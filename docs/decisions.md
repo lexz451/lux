@@ -90,3 +90,23 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   the panel would ignore the theme).
 - **Revisit when:** the shell needs installed data files, or the session and
   image work needs `meson install`.
+
+## 2026-12-20 · Real `luxdev` session on the host, with labwc installed there
+
+- **Decision:** test Lux as a real login session ("Lux (dev)") for the
+  `luxdev` user on Alex's machine, ahead of Phase 2. Install `labwc` and
+  `gtk4-layer-shell` on the host from Fedora; `session/install-dev.sh` copies
+  the toolbox build and the theme into `luxdev`'s home and installs the
+  session file. Nested runs stay the everyday loop.
+- **Why:** nested sessions share the host's D-Bus session bus, GNOME's
+  settings (through the portal) and the home folder, which hid or caused
+  problems (a second panel, missing icons, `cargo fmt`). A real session on
+  real hardware shows Lux without GNOME underneath. labwc and
+  gtk4-layer-shell are two small runtime packages, removable with
+  `dnf remove`, and the host already has the same GTK and libadwaita as the
+  toolbox, so the toolbox build runs there.
+- **Alternatives:** start labwc from a `luxdev` toolbox at login (no host
+  packages, but a compositor on the real seat from a container is unproven);
+  a VM (isolated, but slow to iterate, weak graphics, virtual hardware);
+  running Lux as Alex's own user (would share `~/.config` and restyle GNOME
+  apps).

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Start a Lux session: labwc with lux-shell as the panel.
+# Installed per user in ~/.local/bin by session/install-dev.sh.
+
+# The session .desktop file's DesktopNames sets this under GDM.
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
+
+# lab-sensible-terminal (Super+Enter) doesn't know Ptyxis, Fedora's terminal.
+if [ -z "$TERMINAL" ] && command -v ptyxis >/dev/null; then
+    export TERMINAL=ptyxis
+fi
+
+exec labwc -s "$HOME/.local/bin/lux-shell"

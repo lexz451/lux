@@ -51,8 +51,11 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
   gsettings. For theme tests, set `XDG_CONFIG_HOME` to a folder in the repo
   (e.g. `.dev-config/`), or use the `luxdev` user.
 - Real-session tests run as the separate Linux user `luxdev`.
-- The only host change allowed is the session `.desktop` file for the login
-  screen, and only after asking.
+- Allowed host changes, nothing else without asking: the `luxdev` user;
+  `labwc` and `gtk4-layer-shell` from Fedora (runtime packages for the
+  `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
+  in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
+  file and the current build in place.
 - Distro-level work (greeter, Plymouth, bootc image, installer) happens only
   in a VM: podman build → bootc-image-builder → GNOME Boxes.
 - Ask before running anything with `sudo` on the host.
@@ -123,6 +126,22 @@ toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "$PWD/sh
 ```
 
 Tests: none yet.
+
+Real session as `luxdev` (see `session/README.md`). One-time host setup, each
+step run by Alex since sudo needs a password:
+
+```sh
+sudo dnf install labwc gtk4-layer-shell
+sudo useradd -m luxdev && sudo passwd luxdev
+```
+
+After building the shell and the theme, install them for `luxdev` (rerun after
+every rebuild), then log in as `luxdev` and pick "Lux (dev)" on the login
+screen:
+
+```sh
+sudo session/install-dev.sh
+```
 
 ## Working agreements
 
