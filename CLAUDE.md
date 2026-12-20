@@ -1,0 +1,65 @@
+# Lux
+
+Lux (codename) is a Linux desktop environment: a custom shell running on an
+existing stacking compositor, developed on Fedora Workstation.
+
+Long-term path, in order: shell → session components → bootc image spin of
+Fedora Atomic → own repo and installer (only if people use the spin).
+Don't build ahead of the current stage.
+
+## Settled decisions
+
+The reasons are in `docs/decisions.md`. Don't change these without asking.
+
+- **Compositor:** labwc (wlroots, stacking). Don't write a compositor. Patch
+  or fork labwc only when we hit a real limit.
+- **Shell UI:** GTK4 + gtk4-layer-shell (panel, launcher, OSD, notifications).
+- **Language:** not decided yet. Ask before picking one.
+- **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
+  palette file in `theme/`. Don't patch libadwaita.
+- **Window decorations:** libadwaita apps always draw their own header bar, so
+  labwc's server-side decoration theme must match it: same height, colors and
+  button layout, all from the same palette.
+- **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`
+  (`lux-shell`, `lux-panel`). Never ship a bare `lux` command, because LuxOS
+  already uses that name. Keep the name in one place (meson project name plus an
+  app ID constant), since the codename may change before the first public
+  release.
+
+## Repo layout
+
+- `shell/`: panel, launcher, OSD (GTK4)
+- `theme/`: palette file → generated gtk.css, labwc theme, later GTK3/Qt
+- `session/`: session `.desktop` file and startup script
+- `image/`: Containerfile for the bootc spin
+- `docs/`: decisions and notes
+
+## Dev environment rules
+
+The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
+
+- Build inside the Toolbx container `lux-dev`. Never install build
+  dependencies on the host.
+- Never install to `/usr`. Run from the build directory, or install under the
+  `luxdev` user's home.
+- Iterate nested: run labwc + the shell as a window inside the GNOME session.
+- Never write to the main user's `~/.config/gtk-4.0/gtk.css` or change their
+  gsettings. For theme tests, set `XDG_CONFIG_HOME` to a folder in the repo
+  (e.g. `.dev-config/`), or use the `luxdev` user.
+- Real-session tests run as the separate Linux user `luxdev`.
+- The only host change allowed is the session `.desktop` file for the login
+  screen, and only after asking.
+- Distro-level work (greeter, Plymouth, bootc image, installer) happens only
+  in a VM: podman build → bootc-image-builder → GNOME Boxes.
+- Ask before running anything with `sudo` on the host.
+
+## Commands
+
+Fill this in once the build exists (setup, build, run nested, test).
+
+## Working agreements
+
+- Prefer the simplest thing that works. Push back on overengineering.
+- When a decision is made or changed, add an entry to `docs/decisions.md`
+  (date, decision, why, alternatives) and update this file if it affects the
+  rules above.
