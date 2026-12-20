@@ -62,8 +62,11 @@ Setup (once):
 
 ```sh
 toolbox create -y lux-dev
-toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell python3-gobject meson
+toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel
 ```
+
+The Rust toolchain and the shell's build deps get added when the shell is
+scaffolded, after approval.
 
 Run labwc nested (opens as a window in the GNOME session; close the window
 or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
@@ -74,9 +77,15 @@ mkdir -p .dev-config
 toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc'
 ```
 
-Start a client inside it with `-s '<command>'`, e.g.
-`labwc -s 'python3 shell/foo.py'`. Add `-d` for debug logs. Nested labwc
-serves its own socket (`wayland-1`) to its children.
+To start a client inside it, add `-s` to the labwc command (labwc only
+exists inside the toolbox):
+
+```sh
+toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "<command>"'
+```
+
+Add `-d` for debug logs. Nested labwc serves its own socket (`wayland-1`) to
+its children.
 
 Not installed yet: Xwayland, so X11 apps don't run nested.
 
