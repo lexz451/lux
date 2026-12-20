@@ -2,6 +2,7 @@ mod battery;
 mod clock;
 mod dbus;
 mod network;
+mod power;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -67,11 +68,12 @@ fn build_panel(app: &adw::Application) {
     window.present();
 }
 
-/// Status icons on the right: network, then battery.
+/// Status icons on the right: network, battery, then the power menu.
 fn status() -> gtk::Box {
     let status = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     status.set_margin_end(10);
     status.append(&network::indicator());
     status.append(&battery::indicator());
+    status.append(&power::button());
     status
 }

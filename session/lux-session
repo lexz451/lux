@@ -5,6 +5,10 @@
 # The session .desktop file's DesktopNames sets this under GDM.
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 
+# Tells lux-shell it runs in a real session, so its power menu may call
+# logind. Nested runs leave it unset and never touch the host's power.
+export LUX_SESSION=1
+
 # lab-sensible-terminal (Super+Enter) doesn't know Ptyxis, Fedora's terminal.
 if [ -z "$TERMINAL" ] && command -v ptyxis >/dev/null; then
     export TERMINAL=ptyxis
