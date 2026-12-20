@@ -1,0 +1,108 @@
+# Lux palette: the one source for every theme file.
+#
+# Run `python3 theme/generate.py` to turn this into:
+#   - a user gtk.css that sets libadwaita's CSS variables
+#   - labwc themes (light and dark) whose title bars match libadwaita's header bar
+#
+# The starting values are libadwaita's own defaults, so the first build is a
+# faithful match. Change them here, never in the generated files.
+#
+# Colors are hex: #rrggbb, or #rrggbbaa for translucent ones.
+# Each color key becomes a libadwaita variable: `headerbar_bg` -> `--headerbar-bg-color`.
+
+[window]
+# Corner radius of windows, in px. Sets libadwaita's --window-radius and
+# labwc's <cornerRadius>.
+radius = 15
+# Title font. libadwaita header bar titles are bold, at the interface font size.
+font = "Adwaita Sans"
+font_size = 11
+# Same format as org.gnome.desktop.wm.preferences button-layout.
+# Known names: appmenu, minimize, maximize, close.
+button_layout = "appmenu:minimize,maximize,close"
+
+[light]
+accent_bg = "#3584e4"
+accent_fg = "#ffffff"
+destructive_bg = "#e01b24"
+destructive_fg = "#ffffff"
+success_bg = "#2ec27e"
+success_fg = "#ffffff"
+warning_bg = "#e5a50a"
+warning_fg = "#000000cc"
+error_bg = "#e01b24"
+error_fg = "#ffffff"
+
+window_bg = "#fafafb"
+window_fg = "#000006cc"
+view_bg = "#ffffff"
+view_fg = "#000006cc"
+
+headerbar_bg = "#ffffff"
+headerbar_fg = "#000006cc"
+headerbar_border = "#000006cc"
+headerbar_backdrop = "#fafafb"
+headerbar_shade = "#0000061f"
+headerbar_darker_shade = "#0000061f"
+
+sidebar_bg = "#ebebed"
+sidebar_fg = "#000006cc"
+sidebar_backdrop = "#f2f2f4"
+sidebar_shade = "#00000612"
+sidebar_border = "#00000612"
+
+card_bg = "#ffffff"
+card_fg = "#000006cc"
+card_shade = "#00000612"
+
+dialog_bg = "#fafafb"
+dialog_fg = "#000006cc"
+
+popover_bg = "#ffffff"
+popover_fg = "#000006cc"
+popover_shade = "#00000612"
+
+shade = "#00000612"
+
+[dark]
+accent_bg = "#3584e4"
+accent_fg = "#ffffff"
+destructive_bg = "#c01c28"
+destructive_fg = "#ffffff"
+success_bg = "#26a269"
+success_fg = "#ffffff"
+warning_bg = "#cd9309"
+warning_fg = "#000000cc"
+error_bg = "#c01c28"
+error_fg = "#ffffff"
+
+window_bg = "#222226"
+window_fg = "#ffffff"
+view_bg = "#1d1d20"
+view_fg = "#ffffff"
+
+headerbar_bg = "#2e2e32"
+headerbar_fg = "#ffffff"
+headerbar_border = "#ffffff"
+headerbar_backdrop = "#222226"
+headerbar_shade = "#0000065c"
+headerbar_darker_shade = "#00000ce6"
+
+sidebar_bg = "#2e2e32"
+sidebar_fg = "#ffffff"
+sidebar_backdrop = "#28282c"
+sidebar_shade = "#00000640"
+sidebar_border = "#0000065c"
+
+card_bg = "#ffffff14"
+card_fg = "#ffffff"
+card_shade = "#0000065c"
+
+dialog_bg = "#36363a"
+dialog_fg = "#ffffff"
+
+popover_bg = "#36363a"
+popover_fg = "#ffffff"
+popover_shade = "#00000640"
+
+shade = "#00000640"

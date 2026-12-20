@@ -57,6 +57,8 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
 
 Fill this in once the build exists (setup, build, run nested, test).
 
+- Theme: `python3 theme/generate.py` → `theme/build/` (see `theme/README.md`).
+
 ## Working agreements
 
 - Prefer the simplest thing that works. Push back on overengineering.

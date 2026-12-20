@@ -58,3 +58,15 @@ Newest last. Each entry: date, decision, why, alternatives considered.
 - **Why:** an Arch-based LuxOS already ships a `lux` command. The codename can
   change cheaply until the first COPR package or image is published. After
   that, IDs, config paths and package names need migration code.
+
+## 2026-12-20 · Theme generator in Python, standard library only
+
+- **Decision:** `theme/generate.py` reads `theme/palette.toml` and writes the
+  user `gtk.css`, the labwc themes and an `rc.xml` snippet. This does not pick
+  the shell's language.
+- **Why:** it's a build-time tool, so it needn't match the shell. Python ships
+  on Fedora and in Toolbx, `tomllib` parses the palette, and the color math
+  (flattening translucent colors for labwc) is easy. No new dependencies.
+- **Alternatives:** POSIX shell + sed templates (color math gets brittle);
+  waiting to write it in the shell's language (blocks theme work on that
+  decision).
