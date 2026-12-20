@@ -1,5 +1,5 @@
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 
 /// The one place the app ID lives. Change it here if the codename changes.
@@ -13,10 +13,28 @@ fn main() -> glib::ExitCode {
     // the CSS variables from the generated gtk.css.
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(build_panel);
+
+    // The app is unique per D-Bus session bus. A second lux-shell (another
+    // nested session shares the bus through Toolbx) would only activate the
+    // first one, so say so and exit instead of silently doing nothing here.
+    if let Err(err) = app.register(gio::Cancellable::NONE) {
+        eprintln!("lux-shell: could not register {APP_ID}: {err}");
+        return glib::ExitCode::FAILURE;
+    }
+    if app.is_remote() {
+        eprintln!("lux-shell: already running on this D-Bus session bus, not starting another");
+        return glib::ExitCode::SUCCESS;
+    }
+
     app.run()
 }
 
 fn build_panel(app: &adw::Application) {
+    // `activate` runs again whenever something activates the running app;
+    // keep the one panel instead of stacking another.
+    if !app.windows().is_empty() {
+        return;
+    }
     if !gtk4_layer_shell::is_supported() {
         eprintln!("lux-shell: this compositor has no layer-shell support (run it inside labwc)");
         app.quit();

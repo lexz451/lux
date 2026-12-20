@@ -67,7 +67,8 @@ Setup (once):
 ```sh
 toolbox create -y lux-dev
 toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
-  cargo rust gtk4-devel libadwaita-devel gnome-text-editor foot
+  cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
+  gnome-text-editor foot
 ```
 
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
@@ -105,6 +106,14 @@ Build the shell (plain Cargo, no Meson yet):
 
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && cargo build'
+```
+
+Format and lint check. Call Fedora's `cargo-fmt` and `cargo-clippy` directly:
+`cargo fmt` would pick up the host user's rustup proxies in `~/.cargo/bin`
+(the home folder is shared with the toolbox) and fail:
+
+```sh
+toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy -- -D warnings'
 ```
 
 Run the panel nested inside labwc:
