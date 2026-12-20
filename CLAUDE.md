@@ -55,7 +55,32 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
 
 ## Commands
 
-Fill this in once the build exists (setup, build, run nested, test).
+All commands run from the repo root on the host. Nothing is installed on the
+host: `toolbox run` executes inside the container.
+
+Setup (once):
+
+```sh
+toolbox create -y lux-dev
+toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell python3-gobject meson
+```
+
+Run labwc nested (opens as a window in the GNOME session; close the window
+or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
+host user's `~/.config`:
+
+```sh
+mkdir -p .dev-config
+toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc'
+```
+
+Start a client inside it with `-s '<command>'`, e.g.
+`labwc -s 'python3 shell/foo.py'`. Add `-d` for debug logs. Nested labwc
+serves its own socket (`wayland-1`) to its children.
+
+Not installed yet: Xwayland, so X11 apps don't run nested.
+
+Build and test: not set up yet.
 
 ## Working agreements
 
