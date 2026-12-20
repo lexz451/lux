@@ -42,10 +42,25 @@ Never copy these into your own `~/.config`. Using the nested labwc setup from
 CLAUDE.md:
 
 ```sh
-python3 theme/generate.py
-mkdir -p .dev-config/labwc .dev-data/themes
+toolbox run -c lux-dev python3 theme/generate.py
+mkdir -p .dev-config/labwc .dev-config/labwc-dark .dev-data/themes
 cp -r theme/build/gtk-4.0 .dev-config/
 cp -r theme/build/themes/* .dev-data/themes/
-# merge theme/build/labwc/rc.xml.snippet into .dev-config/labwc/rc.xml
-toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data labwc'
+# wrap the snippet in <labwc_config> as rc.xml, plus a copy naming Lux-dark
+{ echo '<?xml version="1.0"?>'; echo '<labwc_config>'
+  grep -v '^<!--' theme/build/labwc/rc.xml.snippet; echo '</labwc_config>'; } > .dev-config/labwc/rc.xml
+sed 's|<name>Lux</name>|<name>Lux-dark</name>|' .dev-config/labwc/rc.xml > .dev-config/labwc-dark/rc.xml
 ```
+
+Light, with the panel, a libadwaita app and an app labwc decorates (foot) side
+by side. `ADW_DEBUG_COLOR_SCHEME` forces libadwaita's light or dark style
+without touching GNOME's own setting:
+
+```sh
+toolbox run -c lux-dev sh -c 'export XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data ADW_DEBUG_COLOR_SCHEME=prefer-light; labwc -C $PWD/.dev-config/labwc -s "sh -c \"$PWD/shell/target/debug/lux-shell & gnome-text-editor -s & foot\""'
+```
+
+Dark: the same with `prefer-dark` and `-C $PWD/.dev-config/labwc-dark`.
+`gnome-text-editor -s` runs its own instance, so it can't hand off to a Text
+Editor on the host desktop. Run one nested session at a time: a second
+`lux-shell` on the same D-Bus session hands off to the first and exits.
