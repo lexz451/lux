@@ -75,3 +75,18 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   fastest iteration, but weaker typing and more RAM); Vala (most natural fit
   for GObject, but a small community and an uncertain future); C (same
   language as labwc, but slow UI work and easy crash bugs).
+
+## 2026-12-20 · Plain Cargo for the shell, no Meson yet
+
+- **Decision:** build `lux-shell` with Cargo alone. First crates:
+  `gtk4` 0.11, `libadwaita` 0.9, `gtk4-layer-shell` 0.9.
+- **Why:** Meson wrapping Cargo only pays off once we install data files
+  (`.desktop`, icons, session files, GSettings schemas). Until then it is an
+  extra layer with nothing to do. libadwaita is in from the start because
+  the libadwaita stylesheet is what reads the CSS variables our generated
+  `gtk.css` sets.
+- **Alternatives:** Meson driving Cargo (one build entry point and standard
+  install paths, but more setup now); skipping libadwaita (fewer crates, but
+  the panel would ignore the theme).
+- **Revisit when:** the shell needs installed data files, or the session and
+  image work needs `meson install`.
