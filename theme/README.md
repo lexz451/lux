@@ -35,12 +35,14 @@ under the title bar.
 
 ## Trying it without touching your own config
 
-Never copy these into your own `~/.config`. For a nested test:
+Never copy these into your own `~/.config`. Using the nested labwc setup from
+CLAUDE.md:
 
 ```sh
+python3 theme/generate.py
 mkdir -p .dev-config/labwc .dev-data/themes
 cp -r theme/build/gtk-4.0 .dev-config/
 cp -r theme/build/themes/* .dev-data/themes/
 # merge theme/build/labwc/rc.xml.snippet into .dev-config/labwc/rc.xml
-XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data labwc
+toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data labwc'
 ```
