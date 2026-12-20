@@ -1,1 +1,4 @@
+# Generated theme files: rebuild with `python3 theme/generate.py`
+theme/build/
 .dev-config/
+.dev-data/

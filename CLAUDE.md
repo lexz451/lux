@@ -91,6 +91,13 @@ its children.
 
 Not installed yet: Xwayland, so X11 apps don't run nested.
 
+Generate the theme (gtk.css, labwc themes) into `theme/build/`, see
+`theme/README.md`:
+
+```sh
+python3 theme/generate.py
+```
+
 Build and test: not set up yet.
 
 ## Working agreements
