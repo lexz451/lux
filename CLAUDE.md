@@ -6,6 +6,7 @@ existing stacking compositor, developed on Fedora Workstation.
 Long-term path, in order: shell → session components → bootc image spin of
 Fedora Atomic → own repo and installer (only if people use the spin).
 Don't build ahead of the current stage.
+The phases, what's done and what's next are in `docs/roadmap.md`.
 
 ## Settled decisions
 
