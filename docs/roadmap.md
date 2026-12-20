@@ -28,10 +28,11 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 ## Phase 2 · Session components
 
 - Session `.desktop` file and startup script in `session/` that start labwc
-  and `lux-shell` together.
+  and `lux-shell` together. Started early, 2026-12-20: a "Lux (dev)" session
+  for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Real-session tests as the separate `luxdev` user, never the main account.
-- The only host change: installing the session `.desktop` file for the login
-  screen, and only after asking Alex.
+- Host changes for it: the `luxdev` user, `labwc` and `gtk4-layer-shell`, and
+  the session `.desktop` file (see `decisions.md`).
 - Likely the point where Meson wraps Cargo, once there are data files to
   install (see the plain Cargo decision).
 
