@@ -9,7 +9,12 @@ edge that reserves its space. It's a `GtkCenterBox`:
 - end: network (`src/network.rs`, NetworkManager's primary connection) and
   battery (`src/battery.rs`, UPower's display device, hidden without a
   battery). Both read the system bus through `gio::DBusProxy`
-  (`src/dbus.rs`), and their icons follow GNOME's top bar.
+  (`src/dbus.rs`), and their icons follow GNOME's top bar. Then the power
+  menu (`src/power.rs`): Suspend, Restart and Power Off through
+  systemd-logind, enabled only when logind answers "yes" (no polkit agent
+  yet), and Log Out through `labwc --exit`. The logind actions only run when
+  `LUX_SESSION=1`, which `session/lux-session` sets; nested runs share the
+  host's system bus, so there they only print what they would do.
 
 The app ID lives in `APP_ID` in `src/main.rs`. Run `cargo test` for the icon
 choice tests.
