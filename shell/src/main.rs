@@ -1,3 +1,8 @@
+mod battery;
+mod clock;
+mod dbus;
+mod network;
+
 use adw::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
@@ -7,9 +12,6 @@ const APP_ID: &str = "io.github.lexz451.Lux";
 
 /// Panel height in pixels. Later this comes from the theme palette.
 const PANEL_HEIGHT: i32 = 32;
-
-/// Clock text, in GLib's `g_date_time_format` syntax: "Sun Dec 20 15:42".
-const CLOCK_FORMAT: &str = "%a %b %-d %H:%M";
 
 fn main() -> glib::ExitCode {
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -55,42 +57,21 @@ fn build_panel(app: &adw::Application) {
     window.auto_exclusive_zone_enable();
     window.set_height_request(PANEL_HEIGHT);
 
-    // Start, center and end slots; the clock sits in the center, as in GNOME.
+    // Start, center and end slots; the clock sits in the center and the
+    // status icons on the right, as in GNOME.
     let bar = gtk::CenterBox::new();
-    bar.set_center_widget(Some(&clock()));
+    bar.set_center_widget(Some(&clock::clock()));
+    bar.set_end_widget(Some(&status()));
 
     window.set_child(Some(&bar));
     window.present();
 }
 
-fn clock() -> gtk::Label {
-    let label = gtk::Label::new(None);
-    // libadwaita's tabular digits, so the text doesn't shift as it changes.
-    label.add_css_class("numeric");
-    update_clock(&label);
-    // Checking every second keeps the minute exact after suspend or a clock
-    // change; the label only changes when the text does.
-    glib::timeout_add_seconds_local(
-        1,
-        glib::clone!(
-            #[weak]
-            label,
-            #[upgrade_or]
-            glib::ControlFlow::Break,
-            move || {
-                update_clock(&label);
-                glib::ControlFlow::Continue
-            }
-        ),
-    );
-    label
-}
-
-fn update_clock(label: &gtk::Label) {
-    let Ok(text) = glib::DateTime::now_local().and_then(|now| now.format(CLOCK_FORMAT)) else {
-        return;
-    };
-    if label.label() != text {
-        label.set_label(&text);
-    }
+/// Status icons on the right: network, then battery.
+fn status() -> gtk::Box {
+    let status = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    status.set_margin_end(10);
+    status.append(&network::indicator());
+    status.append(&battery::indicator());
+    status
 }
