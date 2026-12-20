@@ -26,6 +26,9 @@ The geometry is libadwaita's header bar, hard-coded in `generate.py` because CSS
 variables can't change it: 46px tall, 34px buttons with a 24px circle, 3px
 apart, 7px from the window edge. The buttons are SVGs with the circle drawn in,
 so they look like libadwaita's `windowcontrols` (10% circle, 15% on hover).
+The glyphs copy GTK's built-in `window-*-symbolic` icons, which libadwaita
+header bars use instead of the icon theme's (2px round strokes, GTK 4.24).
+`appmenu` in the button layout draws nothing, as in libadwaita.
 Inactive windows use the backdrop header bar color with content faded to 50%,
 as libadwaita does. Translucent palette colors are flattened onto the color
 behind them, since labwc draws opaque.
