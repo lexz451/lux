@@ -14,7 +14,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Compositor:** labwc (wlroots, stacking). Don't write a compositor. Patch
   or fork labwc only when we hit a real limit.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, launcher, OSD, notifications).
-- **Language:** not decided yet. Ask before picking one.
+- **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
+  crate). Python standard library only for the theme generator. Ask before
+  adding any crate or Python package.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
   palette file in `theme/`. Don't patch libadwaita.
 - **Window decorations:** libadwaita apps always draw their own header bar, so
