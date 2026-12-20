@@ -18,7 +18,7 @@ radius = 15
 font = "Adwaita Sans"
 font_size = 11
 # Same format as org.gnome.desktop.wm.preferences button-layout.
-# Known names: appmenu, minimize, maximize, close.
+# Known names: appmenu (draws nothing, as in libadwaita), minimize, maximize, close.
 button_layout = "appmenu:minimize,maximize,close"
 
 [light]

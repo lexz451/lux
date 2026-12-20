@@ -55,8 +55,9 @@ REQUIRED_COLORS = {
 }
 
 # GNOME button-layout name -> labwc button name and icon file stem.
+# None means libadwaita draws nothing there, so labwc doesn't either.
 BUTTONS = {
-    "appmenu": ("icon", None),       # labwc draws the app icon itself
+    "appmenu": (None, None),         # GTK4/libadwaita header bars show no app menu or icon
     "minimize": ("iconify", "iconify"),
     "maximize": ("max", "max"),
     "close": ("close", "close"),
@@ -254,17 +255,17 @@ osd.window-switcher.style-thumbnail.item.active.border.color: {k["accent_bg"]}
 """
 
 
-# Glyphs drawn in a 16px box, like libadwaita's window-*-symbolic icons.
+# Glyphs in a 16px box. libadwaita header bars use GTK's built-in
+# window-*-symbolic icons (libgtk-4 resources, /org/gtk/libgtk/icons/, CC0),
+# not the icon theme's, so these copy GTK 4.24's paths: 2px round strokes.
+GLYPH_STROKE = 'fill="none" stroke="{fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
 GLYPHS = {
-    "close": '<path d="M4.5 4.5l7 7m0-7l-7 7" fill="none" stroke="{fg}" '
-             'stroke-width="1.5" stroke-linecap="round"/>',
-    "iconify": '<rect x="4" y="10.5" width="8" height="1.5" rx=".75" fill="{fg}"/>',
-    "max": '<rect x="4.75" y="4.75" width="6.5" height="6.5" rx="1" fill="none" '
-           'stroke="{fg}" stroke-width="1.5"/>',
-    "max_toggled": '<rect x="4.75" y="6.75" width="4.5" height="4.5" rx="1" fill="none" '
-                   'stroke="{fg}" stroke-width="1.5"/>'
-                   '<path d="M6.75 4.75h3.5a1 1 0 0 1 1 1v3.5" fill="none" '
-                   'stroke="{fg}" stroke-width="1.5" stroke-linecap="round"/>',
+    "close": f'<path {GLYPH_STROKE} d="M5 11L11 5M5 5L11 11"/>',
+    "iconify": f'<path {GLYPH_STROKE} d="M4 12L12 12"/>',
+    "max": f'<path {GLYPH_STROKE} d="M5 3h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5'
+           f'a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>',
+    "max_toggled": f'<path {GLYPH_STROKE} d="M7 5h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H7'
+                   f'a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
 }
 
 
@@ -296,8 +297,8 @@ def button_svgs(colors, layout):
 
 
 def rc_snippet(window, layout, name):
-    left = ",".join(BUTTONS[n][0] for n in layout[0])
-    right = ",".join(BUTTONS[n][0] for n in layout[1])
+    left = ",".join(BUTTONS[n][0] for n in layout[0] if BUTTONS[n][0])
+    right = ",".join(BUTTONS[n][0] for n in layout[1] if BUTTONS[n][0])
     font = "\n".join(
         f'  <font place="{place}"><name>{window["font"]}</name>'
         f'<size>{window["font_size"]}</size><weight>bold</weight></font>'

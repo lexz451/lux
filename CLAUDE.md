@@ -67,8 +67,12 @@ Setup (once):
 ```sh
 toolbox create -y lux-dev
 toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
-  cargo rust gtk4-devel libadwaita-devel rustfmt clippy
+  cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
+  gnome-text-editor foot
 ```
+
+`gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
+labwc) are test apps for the theme check in `theme/README.md`.
 
 Run labwc nested (opens as a window in the GNOME session; close the window
 or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
