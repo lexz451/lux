@@ -1,0 +1,50 @@
+# Roadmap
+
+The development phases, in order. Finish one before starting the next, and
+don't build ahead of the current phase. Settled choices and their reasons are
+in `decisions.md`.
+
+## Phase 0 · Foundations (done)
+
+- Repo layout: `shell/`, `theme/`, `session/`, `image/`, `docs/` (PR #1).
+- Theme generator: `theme/palette.toml` → `theme/generate.py` (Python,
+  standard library only) → `gtk.css` plus labwc light and dark themes (PR #2).
+- Language: Rust for the shell (PR #3).
+- Dev setup: `lux-dev` Toolbx with labwc running nested in GNOME (PR #4).
+- Shell scaffold: `lux-shell`, an empty layer-shell top bar, built with plain
+  Cargo and run nested in labwc on Fedora 45 (PR #5).
+
+## Phase 1 · Shell (current)
+
+Everything runs nested inside the GNOME session, in `lux-dev`.
+
+- Check the generated themes in nested labwc: title bar matches the
+  libadwaita header bar, `gtk.css` is picked up by the panel and apps.
+- Panel: build out the top bar.
+- Launcher.
+- OSD (volume, brightness).
+- Notifications.
+
+## Phase 2 · Session components
+
+- Session `.desktop` file and startup script in `session/` that start labwc
+  and `lux-shell` together.
+- Real-session tests as the separate `luxdev` user, never the main account.
+- The only host change: installing the session `.desktop` file for the login
+  screen, and only after asking Alex.
+- Likely the point where Meson wraps Cargo, once there are data files to
+  install (see the plain Cargo decision).
+
+## Phase 3 · bootc image on Fedora Atomic
+
+- `image/Containerfile` that bakes labwc, `lux-shell`, the theme and the
+  session into a Fedora Atomic bootc image.
+- Greeter and Plymouth work belongs here.
+- Build and test only in a VM: podman build → bootc-image-builder → GNOME
+  Boxes.
+
+## Phase 4 · Own repo and installer (only if people use the spin)
+
+- Own package repo and installer.
+- Before the first public package or image: settle the final name, since IDs,
+  config paths and package names need migration code after that.
