@@ -1,3 +1,4 @@
+mod background;
 mod battery;
 mod clock;
 mod dbus;
@@ -46,6 +47,9 @@ fn build_panel(app: &adw::Application) {
         app.quit();
         return;
     }
+
+    background::style();
+    background::window(app).present();
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();
