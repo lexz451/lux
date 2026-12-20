@@ -26,7 +26,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   (`lux-shell`, `lux-panel`). Never ship a bare `lux` command, because LuxOS
   already uses that name. Keep the name in one place (meson project name plus an
   app ID constant), since the codename may change before the first public
-  release.
+  release. The shell has no Meson yet, so for now that means the Cargo package
+  name (`lux-shell`) and `APP_ID` in `shell/src/main.rs`.
 
 ## Repo layout
 
@@ -64,11 +65,9 @@ Setup (once):
 
 ```sh
 toolbox create -y lux-dev
-toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel
+toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
+  cargo rust gtk4-devel libadwaita-devel
 ```
-
-The Rust toolchain and the shell's build deps get added when the shell is
-scaffolded, after approval.
 
 Run labwc nested (opens as a window in the GNOME session; close the window
 or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
@@ -98,7 +97,19 @@ Generate the theme (gtk.css, labwc themes) into `theme/build/`, see
 python3 theme/generate.py
 ```
 
-Build and test: not set up yet.
+Build the shell (plain Cargo, no Meson yet):
+
+```sh
+toolbox run -c lux-dev sh -c 'cd shell && cargo build'
+```
+
+Run the panel nested inside labwc:
+
+```sh
+toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "$PWD/shell/target/debug/lux-shell"'
+```
+
+Tests: none yet.
 
 ## Working agreements
 

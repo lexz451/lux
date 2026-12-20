@@ -2,3 +2,6 @@
 theme/build/
 .dev-config/
 .dev-data/
+
+# Cargo build output
+shell/target/
