@@ -59,14 +59,19 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   change cheaply until the first COPR package or image is published. After
   that, IDs, config paths and package names need migration code.
 
-## 2026-12-20 · Theme generator in Python, standard library only
+## 2026-12-20 · Rust for the shell, Python for the theme generator
 
-- **Decision:** `theme/generate.py` reads `theme/palette.toml` and writes the
-  user `gtk.css`, the labwc themes and an `rc.xml` snippet. This does not pick
-  the shell's language.
-- **Why:** it's a build-time tool, so it needn't match the shell. Python ships
-  on Fedora and in Toolbx, `tomllib` parses the palette, and the color math
-  (flattening translucent colors for labwc) is easy. No new dependencies.
-- **Alternatives:** POSIX shell + sed templates (color math gets brittle);
-  waiting to write it in the shell's language (blocks theme work on that
-  decision).
+- **Decision:** the shell (`lux-shell`, panel, launcher, OSD, notifications)
+  is written in Rust on gtk4-rs, libadwaita-rs and the `gtk4-layer-shell`
+  crate. The palette-to-theme generator in `theme/` is a Python script that
+  uses only the standard library (`tomllib` for the palette file).
+- **Why:** Rust gives memory safety and speed for a long-running session
+  process, and the GTK4 and layer-shell bindings are well maintained (Ironbar
+  is a working example). The generator is a small text-in, text-out build
+  step. Python already runs Meson, so it adds nothing and needs no compile.
+- **Costs:** GObject subclassing in Rust is verbose and compiles are slower.
+  Every crate is a dependency, so each one needs approval.
+- **Alternatives:** Python + PyGObject for everything (fewest dependencies and
+  fastest iteration, but weaker typing and more RAM); Vala (most natural fit
+  for GObject, but a small community and an uncertain future); C (same
+  language as labwc, but slow UI work and easy crash bugs).
