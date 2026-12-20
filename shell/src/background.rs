@@ -1,37 +1,11 @@
 //! Desktop background: a layer-shell surface on the background layer that
 //! fills the output, so the desktop isn't labwc's bare black.
 //!
-//! It takes no input: clicks go through to labwc, whose desktop right-click
-//! menu (with Exit) must keep working.
+//! Its gradient is in `style.rs`. It takes no input: clicks go through to
+//! labwc, whose desktop right-click menu (with Exit) must keep working.
 
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-
-/// A gradient from the theme's accent color, through the CSS variables the
-/// generated gtk.css sets. Loaded at application priority in `style()`.
-const CSS: &str = "
-window.lux-background {
-  background-color: var(--accent-bg-color);
-  background-image: linear-gradient(
-    to bottom right,
-    var(--accent-bg-color),
-    color-mix(in srgb, var(--accent-bg-color) 45%, black)
-  );
-}
-";
-
-pub fn style() {
-    let Some(display) = gtk::gdk::Display::default() else {
-        return;
-    };
-    let provider = gtk::CssProvider::new();
-    provider.load_from_data(CSS);
-    gtk::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
-}
 
 pub fn window(app: &adw::Application) -> gtk::ApplicationWindow {
     let window = gtk::ApplicationWindow::new(app);

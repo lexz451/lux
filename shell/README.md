@@ -18,6 +18,8 @@ clicks through to labwc's desktop menu). The bar is a `GtkCenterBox`:
   `LUX_SESSION=1`, which `session/lux-session` sets; nested runs share the
   host's system bus, so there they only print what they would do.
 
+The bar is 26px tall. That height, the background gradient and a compact
+style for panel buttons are in `src/style.rs`, the shell's own CSS.
 The app ID lives in `APP_ID` in `src/main.rs`. Run `cargo test` for the icon
 choice tests.
 
