@@ -57,10 +57,14 @@ by side. `ADW_DEBUG_COLOR_SCHEME` forces libadwaita's light or dark style
 without touching GNOME's own setting:
 
 ```sh
-toolbox run -c lux-dev sh -c 'export XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data ADW_DEBUG_COLOR_SCHEME=prefer-light; labwc -C $PWD/.dev-config/labwc -s "sh -c \"$PWD/shell/target/debug/lux-shell & gnome-text-editor -s & foot\""'
+toolbox run -c lux-dev sh -c 'export XDG_CONFIG_HOME=$PWD/.dev-config XDG_DATA_HOME=$PWD/.dev-data XDG_DATA_DIRS=$HOME/.local/share:$XDG_DATA_DIRS ADW_DEBUG_COLOR_SCHEME=prefer-light; labwc -C $PWD/.dev-config/labwc -s "sh -c \"$PWD/shell/target/debug/lux-shell & gnome-text-editor -s & foot\""'
 ```
 
 Dark: the same with `prefer-dark` and `-C $PWD/.dev-config/labwc-dark`.
 `gnome-text-editor -s` runs its own instance, so it can't hand off to a Text
-Editor on the host desktop. Run one nested session at a time: a second
-`lux-shell` on the same D-Bus session hands off to the first and exits.
+Editor on the host desktop. `XDG_DATA_DIRS` keeps the host user's
+`~/.local/share` readable: GTK takes the icon theme name from GNOME's
+settings, and a theme installed there would otherwise not be found, leaving
+"missing image" icons. Apps still write only to `.dev-data`. Run one nested
+session at a time: a second `lux-shell` on the same D-Bus session hands off to
+the first and exits.
