@@ -14,6 +14,11 @@
 # Corner radius of windows, in px. Sets libadwaita's --window-radius and
 # labwc's <cornerRadius>.
 radius = 15
+# Header bar and title bar height, in px (libadwaita's default is 46). Sets
+# both libadwaita header bars (through rules in gtk.css) and labwc's title bar.
+# From 40 up, buttons keep libadwaita's 34px; under 40 they shrink to 30px.
+# Even, so the buttons center the same way in both, and at least 36.
+titlebar_height = 38
 # Title font. libadwaita header bar titles are bold, at the interface font size.
 font = "Adwaita Sans"
 font_size = 11

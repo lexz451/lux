@@ -20,7 +20,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   GTK doesn't expose). Python standard library only for the theme generator.
   Ask before adding any crate or Python package.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
-  palette file in `theme/`. Don't patch libadwaita.
+  palette file in `theme/`. CSS rules there only for what variables can't
+  set (header bar height and button size). Don't patch libadwaita.
 - **Window decorations:** libadwaita apps always draw their own header bar, so
   labwc's server-side decoration theme must match it: same height, colors and
   button layout, all from the same palette.
