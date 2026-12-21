@@ -79,6 +79,10 @@ toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
 labwc) are test apps for the theme check in `theme/README.md`.
 
+foot starts the shell in `$SHELL`, which the toolbox takes from the host
+user. If that isn't bash (e.g. zsh), install it in the toolbox too, or foot
+can't open: `toolbox run -c lux-dev sudo dnf install -y zsh`.
+
 Run labwc nested (opens as a window in the GNOME session; close the window
 or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
 host user's `~/.config`:
