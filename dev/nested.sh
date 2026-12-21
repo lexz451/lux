@@ -30,7 +30,13 @@ fi
 dev/reload.sh --build
 
 # The loop ends with labwc (LABWC_PID), so it never outlives the window.
-exec toolbox run -c lux-dev sh -c "
+#
+# labwc exits if Xwayland can't start, and inside the toolbox the host's
+# /tmp/.X11-unix shows up as owned by nobody, which Xwayland refuses. So labwc
+# runs in its own mount namespace with an empty private /tmp/.X11-unix; the
+# user ID stays the same, so D-Bus and the Wayland socket still work.
+exec toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps sh -c "
+    mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix
     unset LUX_SESSION
     export XDG_CONFIG_HOME=\$PWD/.dev-config XDG_DATA_HOME=\$PWD/.dev-data
     export XDG_DATA_DIRS=\$HOME/.local/share:\$XDG_DATA_DIRS
