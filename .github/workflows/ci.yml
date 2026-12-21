@@ -1,0 +1,49 @@
+# Checks for every push and pull request, in the same Fedora release as the
+# lux-dev toolbox: format, lint and tests for the shell, the theme generator,
+# and the dev and session scripts.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    steps:
+      - name: Install dependencies
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
+          gtk4-layer-shell-devel python3 ShellCheck
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            shell/target
+          key: cargo-${{ hashFiles('shell/Cargo.lock') }}
+          restore-keys: cargo-
+
+      - name: Format
+        working-directory: shell
+        run: cargo fmt --check
+
+      - name: Lint
+        working-directory: shell
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        working-directory: shell
+        run: cargo test
+
+      - name: Theme
+        run: python3 theme/generate.py
+
+      - name: Scripts
+        run: shellcheck --severity=warning dev/*.sh session/install-dev.sh session/lux-session

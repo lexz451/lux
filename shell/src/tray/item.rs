@@ -11,7 +11,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
-use super::menu;
+use super::{menu, of_type};
 use crate::dbus::dict_get;
 
 const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
@@ -210,8 +210,9 @@ async fn update(
             -1,
         )
         .await;
-    let all = match reply {
-        Ok(reply) => reply.child_value(0),
+    let all = match reply.map(|reply| of_type(reply, "(a{sv})")) {
+        Ok(Some(reply)) => reply.child_value(0),
+        Ok(None) => return eprintln!("lux-shell: tray: GetAll returned the wrong type"),
         Err(err) => return eprintln!("lux-shell: tray: {}", err.message()),
     };
     let string = |key| {
@@ -251,6 +252,7 @@ async fn update(
 
     // ToolTip: (s icon name, a(iiay) icon pixmaps, s title, s description).
     let tooltip = dict_get(&all, "ToolTip")
+        .and_then(|t| of_type(t, "(sa(iiay)ss)"))
         .and_then(|t| t.child_value(2).get::<String>())
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| string("Title"));
@@ -268,18 +270,26 @@ async fn update(
 /// The pixmap closest to panel size from an `a(iiay)` list: width, height,
 /// ARGB32 pixels in network byte order.
 fn texture(pixmaps: &glib::Variant) -> Option<gdk::MemoryTexture> {
-    let (width, height, bytes) = pixmaps
+    let (width, height, bytes) = of_type(pixmaps.clone(), "a(iiay)")?
         .iter()
         .filter_map(|p| p.get::<(i32, i32, Vec<u8>)>())
-        .filter(|(w, h, bytes)| *w > 0 && *h > 0 && bytes.len() == (*w * *h * 4) as usize)
+        .filter(|(w, h, bytes)| pixmap_len(*w, *h) == Some(bytes.len()))
         .min_by_key(|(w, _, _)| pixmap_rank(*w))?;
     Some(gdk::MemoryTexture::new(
         width,
         height,
         gdk::MemoryFormat::A8r8g8b8,
         &glib::Bytes::from_owned(bytes),
-        (width * 4) as usize,
+        width as usize * 4,
     ))
+}
+
+/// Bytes in a `width` x `height` ARGB32 pixmap, or None for sizes no icon
+/// has (up to 1024 px a side), so the maths can't overflow.
+fn pixmap_len(width: i32, height: i32) -> Option<usize> {
+    const MAX: i32 = 1024;
+    ((1..=MAX).contains(&width) && (1..=MAX).contains(&height))
+        .then(|| width as usize * height as usize * 4)
 }
 
 /// Prefer the smallest pixmap at least 32px wide (sharp at 2x scale), then
@@ -294,7 +304,15 @@ fn pixmap_rank(width: i32) -> (bool, i32) {
 
 #[cfg(test)]
 mod tests {
-    use super::pixmap_rank;
+    use super::{pixmap_len, pixmap_rank};
+
+    #[test]
+    fn pixmap_sizes_are_bounded() {
+        assert_eq!(pixmap_len(16, 16), Some(1024));
+        assert_eq!(pixmap_len(0, 16), None);
+        assert_eq!(pixmap_len(-4, 16), None);
+        assert_eq!(pixmap_len(i32::MAX, i32::MAX), None);
+    }
 
     #[test]
     fn prefers_smallest_pixmap_from_32px() {

@@ -51,14 +51,19 @@ pub async fn load(
     }
     let layout = reply.child_value(1);
     let actions = gio::SimpleActionGroup::new();
-    let menu = build(&layout, &actions, &proxy);
+    let menu = build(&layout, &actions, &proxy, 0);
     Ok((menu, actions))
 }
+
+/// Submenus deeper than this are left out: a broken or hostile app could
+/// nest them without end.
+const MAX_DEPTH: usize = 8;
 
 fn build(
     node: &glib::Variant,
     actions: &gio::SimpleActionGroup,
     proxy: &gio::DBusProxy,
+    depth: usize,
 ) -> gio::Menu {
     let menu = gio::Menu::new();
     let mut section = gio::Menu::new();
@@ -89,7 +94,10 @@ fn build(
         }
         let label = clean_label(&string("label").unwrap_or_default());
         if string("children-display").as_deref() == Some("submenu") {
-            section.append_submenu(Some(&label), &build(&child, actions, proxy));
+            if depth < MAX_DEPTH {
+                let submenu = build(&child, actions, proxy, depth + 1);
+                section.append_submenu(Some(&label), &submenu);
+            }
             continue;
         }
 

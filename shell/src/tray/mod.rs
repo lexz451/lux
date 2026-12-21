@@ -122,6 +122,12 @@ async fn host(area: gtk::Box) -> Result<(), glib::Error> {
     Ok(())
 }
 
+/// `value` if it has D-Bus type `signature`. Everything the tray reads comes
+/// from other apps, and indexing into a value of the wrong shape panics.
+fn of_type(value: glib::Variant, signature: &str) -> Option<glib::Variant> {
+    (value.type_().as_str() == signature).then_some(value)
+}
+
 async fn registered(watcher: &gio::DBusProxy) -> Vec<String> {
     let reply = watcher
         .call_future(
@@ -133,6 +139,7 @@ async fn registered(watcher: &gio::DBusProxy) -> Vec<String> {
         .await;
     reply
         .ok()
+        .and_then(|reply| of_type(reply, "(v)"))
         .and_then(|reply| reply.child_value(0).as_variant())
         .and_then(|items| items.get::<Vec<String>>())
         .unwrap_or_default()
