@@ -24,9 +24,24 @@ How the nested session is kept apart from GNOME:
   icon theme name from GNOME's settings, and a theme installed there would
   otherwise be missing.
 - `ADW_DEBUG_COLOR_SCHEME` sets light or dark without touching GNOME's setting.
-- `LUX_SESSION` stays unset, so the power menu only prints what it would do.
+- `LUX_SESSION` stays unset, so the power menu and the dark style and do not
+  disturb tiles only print what they would do.
+- The command center's other controls act on your machine for real, nested
+  too: volume, screen and keyboard brightness, Wi-Fi, Bluetooth, power mode
+  and airplane mode share the host's audio, backlights and system services.
 - One nested session at a time: they share the D-Bus session bus, and a
   second `lux-shell` would exit.
 
 Inside: Super+Enter opens a terminal (foot), `gnome-text-editor -s` gives a
 libadwaita app to compare title bars with. Close the window to end it.
+
+To try the panel's tray, run the test app, which puts a sun icon there
+(left click switches it to a moon, right click opens its menu; Ctrl+C
+removes it):
+
+```sh
+toolbox run -c lux-dev sh -c 'cd shell && cargo run --example tray-test'
+```
+
+Nested, the tray also shows the host's own tray apps: the shell uses the
+StatusNotifierWatcher already on the shared session bus, if there is one.

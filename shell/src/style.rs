@@ -17,7 +17,7 @@ window.lux-background {
 
 /* Transparent panel over the background. The background is always the
    accent gradient (windows never go under the panel, it reserves its space),
-   so the text and icons are white with a faint shadow. The power menu's
+   so the text and icons are white with a faint shadow. The command center
    popover keeps libadwaita's popover colors. */
 window.lux-panel {
   background: none;
@@ -45,24 +45,80 @@ window.lux-launcher .lux-launcher-card {
   box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
 }
 
-/* Panel icons at 14px instead of GTK's 16px. Popovers opened from the panel
-   (the power menu) are its children in CSS and keep 16px. */
-window.lux-panel image {
-  -gtk-icon-size: 14px;
-}
-window.lux-panel popover image {
-  -gtk-icon-size: 16px;
+/* The rules for the bar itself name its buttons by their place in the bar
+   (.lux-bar > button, .lux-bar > box > menubutton, the tray's buttons),
+   because popovers opened from the panel, like the command center, are its
+   descendants in CSS too. */
+
+/* The command center button holds the battery percentage: plain text, not
+   libadwaita's bold button labels. */
+.lux-bar > box > menubutton > button label {
+  font-weight: normal;
 }
 
-/* Compact panel buttons (Apps, power): libadwaita's are 34px tall, more
-   than the panel. The 3px margin above and below keeps the hover background
-   thinner than the panel, with a matching smaller corner radius. */
-window.lux-panel button {
+/* Panel icons at 14px instead of GTK's 16px. */
+.lux-bar > box > menubutton > button image,
+.lux-bar > box > .lux-tray > button image,
+.lux-bar > button image {
+  -gtk-icon-size: 14px;
+}
+
+/* Compact panel buttons (Apps, tray icons, command center): libadwaita's are 34px tall,
+   more than the panel. The 3px margin above and below keeps the hover
+   background thinner than the panel, with a matching smaller radius. */
+.lux-bar > box > menubutton > button,
+.lux-bar > box > .lux-tray > button,
+.lux-bar > button {
   min-height: 0;
   min-width: 0;
   padding: 0 6px;
   margin: 3px 0;
   border-radius: 6px;
+}
+
+/* Popovers from the panel don't inherit its text and icon shadows. */
+window.lux-panel popover {
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+/* Command center: an opaque popover, as GNOME's quick settings menu is
+   (libadwaita's popover color), with rounder corners. */
+popover.lux-command-center > contents {
+  padding: 14px;
+  border-radius: 18px;
+  /* Room between the command center and the screen's right edge: the
+     popover is pushed against the edge, and this margin stays clear. */
+  margin-right: 8px;
+}
+
+/* Quick action tiles: pills, accent-colored when on (suggested-action). */
+.lux-tile > button {
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.lux-tile > button:first-child {
+  border-top-left-radius: 22px;
+  border-bottom-left-radius: 22px;
+  padding-left: 14px;
+}
+.lux-tile > button:last-child {
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+.lux-tile-subtitle {
+  font-size: smaller;
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+/* The expanded tile's details, under the tiles. */
+.lux-details {
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 12px;
+  padding: 6px;
+  margin-top: 8px;
 }
 ";
 

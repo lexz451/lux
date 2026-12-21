@@ -2,6 +2,7 @@
 theme/build/
 .dev-config/
 .dev-data/
+.dev-vm/
 
 # Cargo build output
 shell/target/

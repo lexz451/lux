@@ -1,4 +1,4 @@
-//! Clock in the center of the panel.
+//! Clock at the right end of the panel.
 
 use gtk::glib;
 use gtk::prelude::*;
