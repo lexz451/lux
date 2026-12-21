@@ -1,5 +1,5 @@
-//! Power menu at the right end of the panel: suspend, restart, power off and
-//! log out.
+//! Power actions for the command center: suspend, restart, power off and log
+//! out, as a menu section and the `power` action group it uses.
 //!
 //! Suspend, restart and power off go to systemd-logind. They only do so in a
 //! real Lux session, where `session/lux-session` sets `LUX_SESSION=1`: nested
@@ -44,8 +44,10 @@ const LOGIND_ACTIONS: [LogindAction; 3] = [
     },
 ];
 
-pub fn button() -> gtk::MenuButton {
-    let real_session = std::env::var("LUX_SESSION").as_deref() == Ok("1");
+/// The power menu and its actions. Insert the actions as `power` on the widget
+/// that shows the menu.
+pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
+    let real_session = crate::real_session();
     let actions = gio::SimpleActionGroup::new();
     let power = gio::Menu::new();
 
@@ -76,13 +78,7 @@ pub fn button() -> gtk::MenuButton {
     menu.append_section(None, &power);
     menu.append_section(None, &session);
 
-    let button = gtk::MenuButton::new();
-    button.set_icon_name("system-shutdown-symbolic");
-    button.set_has_frame(false);
-    button.set_tooltip_text(Some("Power"));
-    button.set_menu_model(Some(&menu));
-    button.insert_action_group("power", Some(&actions));
-    button
+    (menu, actions)
 }
 
 /// Enable the action if logind's `Can*` check allows it right now.

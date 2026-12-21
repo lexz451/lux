@@ -47,3 +47,51 @@ pub fn on_properties_changed<F: Fn(&gio::DBusProxy) + 'static>(
         None
     })
 }
+
+/// Set a property on the proxy's interface (`org.freedesktop.DBus.Properties.Set`).
+/// GDBus updates the proxy's cache when the service announces the change.
+pub async fn set_property(
+    proxy: &gio::DBusProxy,
+    name: &str,
+    value: glib::Variant,
+) -> Result<(), glib::Error> {
+    let args = (proxy.interface_name().as_str(), name, value).to_variant();
+    call(proxy, "org.freedesktop.DBus.Properties.Set", Some(args))
+        .await
+        .map(|_| ())
+}
+
+/// Call a method on the proxy's interface.
+pub async fn call(
+    proxy: &gio::DBusProxy,
+    method: &str,
+    args: Option<glib::Variant>,
+) -> Result<glib::Variant, glib::Error> {
+    proxy
+        .call_future(method, args.as_ref(), gio::DBusCallFlags::NONE, -1)
+        .await
+}
+
+/// An object path argument (D-Bus type `o`). Paths come from D-Bus replies,
+/// so they're valid; an invalid one becomes "/", D-Bus's "none".
+pub fn object_path(path: &str) -> glib::Variant {
+    let path = glib::variant::ObjectPath::try_from(path.to_owned()).unwrap_or_else(|_| {
+        glib::variant::ObjectPath::try_from("/".to_owned()).expect("/ is valid")
+    });
+    path.to_variant()
+}
+
+/// The value for a key in a D-Bus dictionary (`a{sv}`, `a{sa{sv}}`, ...),
+/// unboxed when it's a variant.
+pub fn dict_get(dict: &glib::Variant, key: &str) -> Option<glib::Variant> {
+    dict.iter()
+        .find(|entry| entry.child_value(0).str() == Some(key))
+        .map(|entry| entry.child_value(1))
+        .map(|value| {
+            if value.type_().is_variant() {
+                value.as_variant().unwrap_or(value)
+            } else {
+                value
+            }
+        })
+}

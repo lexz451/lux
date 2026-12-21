@@ -159,3 +159,51 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   Heights under 36px aren't supported.
 - **Alternatives:** keep 46px (no rules, but heavier than wanted); 40px with
   libadwaita's 34px buttons (fewer rules, but not as thin).
+
+## 2026-12-20 · Command center talks to existing system services
+
+- **Decision:** the system icons on the panel are one button that opens a
+  command center (like GNOME's quick settings): the power menu; volume,
+  screen brightness and keyboard backlight sliders; and tiles for Wi-Fi,
+  Bluetooth, power mode, dark style, airplane mode and do not disturb. It uses what the system already runs, with no new crates:
+  volume through WirePlumber's `wpctl`; brightness read from
+  `/sys/class/backlight` and set through logind's `Session.SetBrightness`;
+  keyboard backlight through UPower's `KbdBacklight`; Wi-Fi through
+  NetworkManager, Bluetooth through BlueZ and power mode
+  through power-profiles-daemon, all over D-Bus with GIO; airplane mode
+  switches off Wi-Fi, mobile broadband and Bluetooth through those same
+  services (and restores Bluetooth only if it turned it off); dark style
+  through GNOME's `color-scheme` setting plus switching labwc's theme in
+  rc.xml; do not disturb through GNOME's `show-banners` setting, for the
+  notification server Lux doesn't have yet.
+- **Why:** these are the services Fedora Workstation and Fedora Atomic ship,
+  and what GNOME uses. `wpctl` avoids a PipeWire or PulseAudio binding crate.
+- **Nested:** the controls act on the host for real (they share its audio,
+  backlight and system bus), since they're easy to undo and can't be tested
+  otherwise. Dark style and do not disturb only print nested, because they
+  would change the host user's GNOME settings. Power actions still only
+  print nested.
+- **Limits for now:** state is read when the command center opens, not
+  followed live; joining a new secured Wi-Fi network needs a password prompt
+  and pairing Bluetooth devices needs an agent, neither of which Lux has yet.
+- **Alternatives:** PipeWire or PulseAudio crates for volume (live updates,
+  but a new dependency); writing the backlight in sysfs directly (needs root
+  or a udev rule).
+
+## 2026-12-20 · System tray through StatusNotifierItem
+
+- **Decision:** the panel is a StatusNotifierItem host: apps' tray icons
+  show left of the system status icons, with left click activating the app,
+  right click opening its menu (read over `com.canonical.dbusmenu` into a
+  GTK popover menu), middle click and scrolling passed on. The shell runs
+  the `org.kde.StatusNotifierWatcher` itself only when no one else on the
+  session bus does; otherwise it registers with that one.
+- **Why:** StatusNotifierItem is what current tray apps speak (Qt, Electron
+  and libappindicator apps) and what other panels host (KDE, waybar). All of it is D-Bus, done with GIO, so no
+  new crate. Using an existing watcher lets the nested session share the
+  host's.
+- **Limits for now:** no icons or shortcuts in tray menu items; legacy
+  XEmbed tray icons aren't supported.
+- **Alternatives:** the libdbusmenu or appindicator C libraries (bindings
+  plus a dependency, for a small protocol); leaving tray icons out, as GNOME
+  does (but many apps then lose their only window).

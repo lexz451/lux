@@ -1,12 +1,14 @@
 mod background;
 mod battery;
 mod clock;
+mod command_center;
 mod dbus;
 mod launcher;
 mod network;
 mod power;
 mod style;
 mod toplevels;
+mod tray;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -14,6 +16,13 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 
 /// The one place the app ID lives. Change it here if the codename changes.
 const APP_ID: &str = "io.github.lexz451.Lux";
+
+/// True in a real Lux session, where `session/lux-session` sets
+/// `LUX_SESSION=1`. Nested runs share the host's buses and the host user's
+/// settings, so actions that must not touch the host check this first.
+pub fn real_session() -> bool {
+    std::env::var("LUX_SESSION").as_deref() == Ok("1")
+}
 
 fn main() -> glib::ExitCode {
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -64,12 +73,12 @@ fn build_panel(app: &adw::Application) {
     window.auto_exclusive_zone_enable();
     window.set_height_request(style::PANEL_HEIGHT);
 
-    // Start, center and end slots: the launcher button on the left, the
-    // clock in the center and the status icons on the right, as in GNOME.
+    // The launcher button on the left; on the right the status icons, then
+    // the date and time at the far end, as in macOS. The center stays empty.
     let bar = gtk::CenterBox::new();
+    bar.add_css_class("lux-bar");
     bar.set_start_widget(Some(&apps_button()));
-    bar.set_center_widget(Some(&clock::clock()));
-    bar.set_end_widget(Some(&status()));
+    bar.set_end_widget(Some(&end()));
 
     window.set_child(Some(&bar));
 
@@ -97,12 +106,13 @@ fn apps_button() -> gtk::Button {
     button
 }
 
-/// Status icons on the right: network, battery, then the power menu.
-fn status() -> gtk::Box {
-    let status = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    status.set_margin_end(10);
-    status.append(&network::indicator());
-    status.append(&battery::indicator());
-    status.append(&power::button());
-    status
+/// The right end: tray icons from apps, the system status button, which
+/// opens the command center, then the clock.
+fn end() -> gtk::Box {
+    let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    end.set_margin_end(10);
+    end.append(&tray::area());
+    end.append(&command_center::button());
+    end.append(&clock::clock());
+    end
 }
