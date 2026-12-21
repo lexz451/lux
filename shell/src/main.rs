@@ -5,6 +5,7 @@ mod dbus;
 mod network;
 mod power;
 mod style;
+mod toplevels;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -68,6 +69,19 @@ fn build_panel(app: &adw::Application) {
     bar.set_end_widget(Some(&status()));
 
     window.set_child(Some(&bar));
+
+    // Transparent over the background, solid while a window is maximized.
+    toplevels::watch_maximized(glib::clone!(
+        #[weak]
+        window,
+        move |solid| {
+            if solid {
+                window.add_css_class("solid");
+            } else {
+                window.remove_css_class("solid");
+            }
+        }
+    ));
     window.present();
 }
 

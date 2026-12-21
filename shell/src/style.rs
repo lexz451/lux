@@ -15,6 +15,27 @@ window.lux-background {
   );
 }
 
+/* Transparent panel over the background. The background is always the
+   accent gradient (windows never go under the panel, it reserves its space),
+   so the text and icons are white with a faint shadow. The power menu's
+   popover keeps libadwaita's popover colors. */
+window.lux-panel {
+  background: none;
+  color: white;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  -gtk-icon-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+/* Solid while a window is maximized or fullscreen (toplevels.rs): the
+   header bar colors, so it joins the maximized window's header bar. */
+window.lux-panel.solid {
+  background-color: var(--headerbar-bg-color);
+  color: var(--headerbar-fg-color);
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
 /* Compact panel buttons: libadwaita's are 34px tall, more than the panel. */
 window.lux-panel menubutton > button {
   min-height: 0;
