@@ -126,3 +126,15 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   bottom snap 36px in and need a 100px push to go off screen. Accepted.
 - **Alternatives:** patching labwc to measure snapping from the usable area
   and clamp moves at the top (exact, but a fork for a small gain).
+
+## 2026-12-20 · Add the gio-unix crate for the launcher's search
+
+- **Decision:** add `gio-unix` (0.22, the same gtk-rs release as `gio`) to the
+  shell. The launcher uses its `DesktopAppInfo` to read each app's Keywords,
+  so searching "browser" finds Firefox.
+- **Why:** since GLib 2.86, `GDesktopAppInfo` lives in gio-unix, and gtk-rs
+  moved it out of `gio` into this crate. It's a thin binding from the same
+  project, already linked through GLib, and brings only its own `gio-unix-sys`.
+- **Alternatives:** matching on the app name and command name only (no
+  crate, but misses Keywords); parsing `.desktop` files ourselves (duplicates
+  what GIO already does).

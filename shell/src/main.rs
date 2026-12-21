@@ -2,6 +2,7 @@ mod background;
 mod battery;
 mod clock;
 mod dbus;
+mod launcher;
 mod network;
 mod power;
 mod style;
@@ -49,6 +50,7 @@ fn build_panel(app: &adw::Application) {
 
     style::load();
     background::window(app).present();
+    launcher::install(app);
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();
@@ -62,9 +64,10 @@ fn build_panel(app: &adw::Application) {
     window.auto_exclusive_zone_enable();
     window.set_height_request(style::PANEL_HEIGHT);
 
-    // Start, center and end slots; the clock sits in the center and the
-    // status icons on the right, as in GNOME.
+    // Start, center and end slots: the launcher button on the left, the
+    // clock in the center and the status icons on the right, as in GNOME.
     let bar = gtk::CenterBox::new();
+    bar.set_start_widget(Some(&apps_button()));
     bar.set_center_widget(Some(&clock::clock()));
     bar.set_end_widget(Some(&status()));
 
@@ -83,6 +86,15 @@ fn build_panel(app: &adw::Application) {
         }
     ));
     window.present();
+}
+
+/// Opens the launcher (`launcher.rs`).
+fn apps_button() -> gtk::Button {
+    let button = gtk::Button::with_label("Apps");
+    button.set_has_frame(false);
+    button.set_margin_start(10);
+    button.set_action_name(Some("app.launcher"));
+    button
 }
 
 /// Status icons on the right: network, battery, then the power menu.
