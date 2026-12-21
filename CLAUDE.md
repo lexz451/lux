@@ -20,7 +20,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   GTK doesn't expose). Python standard library only for the theme generator.
   Ask before adding any crate or Python package.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
-  palette file in `theme/`. Don't patch libadwaita.
+  palette file in `theme/`. CSS rules there only for what variables can't
+  set (header bar height and button size). Don't patch libadwaita.
 - **Window decorations:** libadwaita apps always draw their own header bar, so
   labwc's server-side decoration theme must match it: same height, colors and
   button layout, all from the same palette.
@@ -78,6 +79,10 @@ toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
 
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
 labwc) are test apps for the theme check in `theme/README.md`.
+
+foot starts the shell in `$SHELL`, which the toolbox takes from the host
+user. If that isn't bash (e.g. zsh), install it in the toolbox too, or foot
+can't open: `toolbox run -c lux-dev sudo dnf install -y zsh`.
 
 Run labwc nested (opens as a window in the GNOME session; close the window
 or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the

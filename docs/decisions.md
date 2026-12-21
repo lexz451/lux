@@ -138,3 +138,24 @@ Newest last. Each entry: date, decision, why, alternatives considered.
 - **Alternatives:** matching on the app name and command name only (no
   crate, but misses Keywords); parsing `.desktop` files ourselves (duplicates
   what GIO already does).
+
+## 2026-12-20 · Header bar height through CSS rules in the generated gtk.css
+
+- **Decision:** header bars and labwc title bars are 38px instead of
+  libadwaita's 46px, set by `titlebar_height` in `theme/palette.toml`. The
+  generated `gtk.css` adds plain CSS rules for it (header bar `min-height` and
+  vertical padding, with a variant for `.collapse-spacing` top bars), next to
+  the CSS variables. Under 40px, header bar buttons and entries shrink from
+  34px to 30px, and window controls take libadwaita's own compact size (a
+  22px circle in a 30px button, as in its `.default-decoration` header bars).
+  labwc's title bar padding and button SVGs come from the same values.
+- **Why:** libadwaita has no variable for header bar height or button size.
+  User `gtk.css` outranks libadwaita's stylesheet, so a few small rules are
+  enough. Stays within "don't patch libadwaita".
+- **Cost:** the rules follow libadwaita's selectors and spacing (button
+  padding, the 3px `.collapse-spacing` padding), which can change between
+  releases; check after libadwaita updates. `headerbar button` also matches
+  buttons in popovers opened from the header bar, so a rule puts those back.
+  Heights under 36px aren't supported.
+- **Alternatives:** keep 46px (no rules, but heavier than wanted); 40px with
+  libadwaita's 34px buttons (fewer rules, but not as thin).
