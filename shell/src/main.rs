@@ -4,6 +4,7 @@ mod clock;
 mod dbus;
 mod network;
 mod power;
+mod style;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -11,9 +12,6 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 
 /// The one place the app ID lives. Change it here if the codename changes.
 const APP_ID: &str = "io.github.lexz451.Lux";
-
-/// Panel height in pixels. Later this comes from the theme palette.
-const PANEL_HEIGHT: i32 = 32;
 
 fn main() -> glib::ExitCode {
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -48,19 +46,20 @@ fn build_panel(app: &adw::Application) {
         return;
     }
 
-    background::style();
+    style::load();
     background::window(app).present();
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();
     window.set_namespace(Some("lux-panel"));
+    window.add_css_class("lux-panel");
     window.set_layer(Layer::Top);
     for edge in [Edge::Top, Edge::Left, Edge::Right] {
         window.set_anchor(edge, true);
     }
     // Reserve the panel's space so maximized windows don't cover it.
     window.auto_exclusive_zone_enable();
-    window.set_height_request(PANEL_HEIGHT);
+    window.set_height_request(style::PANEL_HEIGHT);
 
     // Start, center and end slots; the clock sits in the center and the
     // status icons on the right, as in GNOME.
