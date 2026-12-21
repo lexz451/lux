@@ -1,6 +1,6 @@
 //! Window states from the compositor, through wlr-foreign-toplevel-management
-//! (labwc supports it). For now it answers one question: is any window
-//! maximized or fullscreen? The panel turns solid while one is.
+//! (Wayfire's foreign-toplevel plugin). For now it answers one question: is
+//! any window maximized or fullscreen? The panel turns solid while one is.
 //!
 //! GTK doesn't expose this protocol, so this opens a second Wayland connection
 //! of its own and reads it from the GLib main loop.

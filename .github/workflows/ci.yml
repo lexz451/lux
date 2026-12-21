@@ -1,6 +1,6 @@
 # Checks for every push and pull request, in the same Fedora release as the
 # lux-dev toolbox: format, lint and tests for the shell, the theme generator,
-# and the dev and session scripts.
+# the dev and session scripts, and the compositor (Wayfire and its plugins).
 name: CI
 
 on:
@@ -46,4 +46,33 @@ jobs:
         run: python3 theme/generate.py
 
       - name: Scripts
-        run: shellcheck --severity=warning dev/*.sh session/install-dev.sh session/lux-session
+        run: >
+          shellcheck --severity=warning dev/*.sh session/install-dev.sh
+          session/lux-session compositor/build.sh
+
+  compositor:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    steps:
+      - name: Install dependencies
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git meson gcc-c++ pkgconf wlroots-devel wayland-devel wayland-protocols-devel
+          libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel
+          libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel
+          libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel
+          libxcb-devel xcb-util-wm-devel yyjson-devel
+
+      - uses: actions/checkout@v4
+
+      # Wayfire itself only changes with the pinned version in build.sh.
+      - uses: actions/cache@v4
+        with:
+          path: compositor/build
+          key: compositor-${{ hashFiles('compositor/build.sh') }}
+
+      - name: Build
+        run: compositor/build.sh
+
+      - name: Test
+        run: meson test -C compositor/build/plugins --print-errorlogs

@@ -64,10 +64,11 @@ pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
 
     let log_out = gio::SimpleAction::new("logout", None);
     log_out.connect_activate(|_, _| {
-        // Ends the labwc this panel runs in (labwc sets LABWC_PID for it),
-        // and with it the session. Nested, that is only the nested window.
-        if let Err(err) = std::process::Command::new("labwc").arg("--exit").spawn() {
-            eprintln!("lux-shell: power: labwc --exit: {err}");
+        // Ends the compositor this panel runs in (wayland-logout finds it
+        // from WAYLAND_DISPLAY), and with it the session. Nested, that is
+        // only the nested window.
+        if let Err(err) = std::process::Command::new("wayland-logout").spawn() {
+            eprintln!("lux-shell: power: wayland-logout: {err}");
         }
     });
     actions.add_action(&log_out);

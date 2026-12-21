@@ -1,20 +1,27 @@
 # dev
 
-Scripts for working on Lux in a nested session that stays open: labwc runs in
-a window on the GNOME desktop, and changes show up in it without restarting.
+Scripts for working on Lux in a nested session that stays open: Wayfire runs
+in a window on the GNOME desktop, and changes show up in it without
+restarting.
 
 ```sh
-dev/nested.sh              # open it (light theme); dev/nested.sh dark for dark
+dev/nested.sh              # open it (light style); dev/nested.sh dark for dark
 dev/reload.sh --watch      # in another terminal: rebuild and apply on every change
 dev/reload.sh              # or once, by hand
 ```
 
-- `nested.sh` builds the shell and the theme, then opens labwc with
-  `lux-shell` in a loop: when the panel exits, the newest build starts.
-- `reload.sh` builds in the `lux-dev` toolbox, regenerates the theme into
-  `.dev-config/` and `.dev-data/`, sends labwc SIGHUP to reload its config and
-  theme, and stops the panel so the loop restarts it (picking up `gtk.css`).
-  `--watch` polls `shell/` and `theme/` every second.
+- `nested.sh` builds the shell, the theme and the compositor, then opens
+  the Wayfire `compositor/build.sh` built, with `lux-shell` in a loop: when
+  the panel exits, the newest build starts. It notes light or dark in
+  `.dev-config/color-scheme`, for the title bars Wayfire draws.
+- `reload.sh` builds in the `lux-dev` toolbox (shell, theme, compositor),
+  copies `gtk.css` into `.dev-config/`, writes `.dev-config/wayfire.ini` from
+  `session/wayfire.ini` plus the generated `[lux-decoration]` section
+  (Wayfire reloads it on change), and stops the panel so the loop restarts
+  it (picking up `gtk.css`). `--watch` polls `shell/`, `theme/`,
+  `compositor/plugins/` and `session/wayfire.ini` every second. A running
+  Wayfire keeps its plugins, so after a plugin change close the session and
+  run `nested.sh` again.
 
 How the nested session is kept apart from GNOME:
 
@@ -36,8 +43,10 @@ How the nested session is kept apart from GNOME:
 - One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
   find "the" session.
 
-Inside: Super+Enter opens a terminal (foot), `gnome-text-editor -s` gives a
-libadwaita app to compare title bars with. Close the window to end it.
+Inside, Alt stands in for Super, which GNOME keeps: Alt alone opens the
+launcher, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
+`dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
+header bars with. Close the window to end it.
 
 Start apps from the toolbox inside the session, on its display and bus,
 with `dev/in-nested.sh`. For the tray: nm-applet (a real tray app, showing

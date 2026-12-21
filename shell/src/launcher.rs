@@ -2,7 +2,7 @@
 //! surface the size of its card, centered on the output.
 //!
 //! The `app.launcher` action opens and closes it. The panel's Apps button
-//! uses it, and so does labwc's Super key (`session/labwc-rc.xml`), through
+//! uses it, and so does Wayfire's Super key (`session/wayfire.ini`), through
 //! `gapplication action io.github.lexz451.Lux launcher`: GApplication exports
 //! its actions on the session bus.
 //!

@@ -1,8 +1,8 @@
 //! Desktop background: a layer-shell surface on the background layer that
-//! fills the output, so the desktop isn't labwc's bare black.
+//! fills the output, so the desktop isn't the compositor's bare background.
 //!
-//! Its gradient is in `style.rs`. It takes no input: clicks go through to
-//! labwc, whose desktop right-click menu (with Exit) must keep working.
+//! Its gradient is in `style.rs`. It takes no input: clicks go through to the
+//! compositor.
 
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};

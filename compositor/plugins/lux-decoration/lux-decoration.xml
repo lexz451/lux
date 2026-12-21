@@ -1,0 +1,79 @@
+<?xml version="1.0"?>
+<!-- lux-decoration options. Lux sets them from theme/palette.toml; these defaults are libadwaita's. -->
+<wayfire>
+	<plugin name="lux-decoration">
+		<_short>Lux decoration</_short>
+		<_long>libadwaita-style title bars for windows that ask the compositor for one.</_long>
+		<category>Effects</category>
+		<option name="titlebar_height" type="int">
+			<_short>Title bar height</_short>
+			<_long>Height of the title bar in logical pixels.</_long>
+			<default>38</default>
+		</option>
+		<option name="radius" type="int">
+			<_short>Corner radius</_short>
+			<_long>Radius of the title bar's top corners.</_long>
+			<default>15</default>
+		</option>
+		<option name="font" type="string">
+			<_short>Title font</_short>
+			<_long>Pango font description of the title.</_long>
+			<default>Adwaita Sans Bold 11</default>
+		</option>
+		<option name="button_layout" type="string">
+			<_short>Button layout</_short>
+			<_long>Window controls, in GTK's decoration-layout syntax: left buttons, a colon, right buttons.</_long>
+			<default>:minimize,maximize,close</default>
+		</option>
+		<option name="color_scheme" type="string">
+			<_short>Color scheme</_short>
+			<_long>light or dark: which colors below to use.</_long>
+			<default>light</default>
+		</option>
+		<option name="light_bg" type="color">
+			<_short>Light background</_short>
+			<_long>Title bar background of the focused window.</_long>
+			<default>#ffffffff</default>
+		</option>
+		<option name="light_backdrop" type="color">
+			<_short>Light backdrop</_short>
+			<_long>Title bar background of unfocused windows.</_long>
+			<default>#fafafbff</default>
+		</option>
+		<option name="light_fg" type="color">
+			<_short>Light foreground</_short>
+			<_long>Title and button color.</_long>
+			<default>#000006cc</default>
+		</option>
+		<option name="light_shade" type="color">
+			<_short>Light shade</_short>
+			<_long>The line under the title bar.</_long>
+			<default>#0000061f</default>
+		</option>
+		<option name="dark_bg" type="color">
+			<_short>Dark background</_short>
+			<_long>Title bar background of the focused window.</_long>
+			<default>#2e2e32ff</default>
+		</option>
+		<option name="dark_backdrop" type="color">
+			<_short>Dark backdrop</_short>
+			<_long>Title bar background of unfocused windows.</_long>
+			<default>#222226ff</default>
+		</option>
+		<option name="dark_fg" type="color">
+			<_short>Dark foreground</_short>
+			<_long>Title and button color.</_long>
+			<default>#ffffffff</default>
+		</option>
+		<option name="dark_shade" type="color">
+			<_short>Dark shade</_short>
+			<_long>The line under the title bar.</_long>
+			<default>#0000065c</default>
+		</option>
+		<option name="ignore_views" type="string">
+			<_short>Ignored windows</_short>
+			<_long>Windows that get no title bar (a window-rules criterion).</_long>
+			<default>none</default>
+		</option>
+	</plugin>
+</wayfire>

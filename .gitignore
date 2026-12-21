@@ -6,3 +6,6 @@ theme/build/
 
 # Cargo build output
 shell/target/
+
+# Wayfire and the compositor plugins, built by compositor/build.sh
+compositor/build/

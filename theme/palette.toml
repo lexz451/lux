@@ -1,8 +1,8 @@
 # Lux palette: the one source for every theme file.
 #
 # Run `python3 theme/generate.py` to turn this into:
-#   - a user gtk.css that sets libadwaita's CSS variables
-#   - labwc themes (light and dark) whose title bars match libadwaita's header bar
+#   - a user gtk.css that sets libadwaita's CSS variables and the header bar
+#     height
 #
 # The starting values are libadwaita's own defaults, so the first build is a
 # faithful match. Change them here, never in the generated files.
@@ -11,20 +11,12 @@
 # Each color key becomes a libadwaita variable: `headerbar_bg` -> `--headerbar-bg-color`.
 
 [window]
-# Corner radius of windows, in px. Sets libadwaita's --window-radius and
-# labwc's <cornerRadius>.
+# Corner radius of windows, in px. Sets libadwaita's --window-radius.
 radius = 15
-# Header bar and title bar height, in px (libadwaita's default is 46). Sets
-# both libadwaita header bars (through rules in gtk.css) and labwc's title bar.
-# From 40 up, buttons keep libadwaita's 34px; under 40 they shrink to 30px.
-# Even, so the buttons center the same way in both, and at least 36.
+# Header bar height, in px (libadwaita's default is 46), set through rules in
+# gtk.css. From 40 up, buttons keep libadwaita's 34px; under 40 they shrink to
+# 30px. Even, so the buttons center, and at least 36.
 titlebar_height = 38
-# Title font. libadwaita header bar titles are bold, at the interface font size.
-font = "Adwaita Sans"
-font_size = 11
-# Same format as org.gnome.desktop.wm.preferences button-layout.
-# Known names: appmenu (draws nothing, as in libadwaita), minimize, maximize, close.
-button_layout = "appmenu:minimize,maximize,close"
 
 [light]
 accent_bg = "#3584e4"

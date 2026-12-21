@@ -1,0 +1,16 @@
+# Lux's Wayfire plugins, built against the Wayfire in compositor/build/prefix
+# by compositor/build.sh.
+project('lux-compositor-plugins', 'cpp',
+    version: '0.1.0',
+    license: 'MIT',
+    meson_version: '>=0.59.0',
+    default_options: ['cpp_std=c++17', 'warning_level=2'])
+
+add_project_arguments(['-DWLR_USE_UNSTABLE', '-DWAYFIRE_PLUGIN',
+    '-Wno-unused-parameter', '-Wno-missing-field-initializers'], language: 'cpp')
+
+wayfire = dependency('wayfire', version: ['>=0.11.0', '<0.12.0'])
+cairo = dependency('cairo')
+pangocairo = dependency('pangocairo')
+
+subdir('lux-decoration')

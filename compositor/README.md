@@ -1,0 +1,46 @@
+# compositor
+
+Wayfire, built for Lux, and Lux's own Wayfire plugins.
+
+- `build.sh`: builds the Wayfire release pinned at its top (now 0.11.0) and
+  the plugins below into `build/prefix/`, in the `lux-dev` toolbox, against
+  Fedora's wlroots. Never installs to `/usr`. The binaries find their
+  libraries relative to themselves, so the prefix can be copied anywhere:
+  `session/install-dev.sh` puts it in `luxdev`'s `~/.local/lib/lux-compositor`.
+  `build.sh --clean` starts over (needed after changing the version).
+- `plugins/`: Lux's plugins, C++17 against Wayfire's plugin API, built with
+  Meson. Rebuilt by `build.sh` and by `dev/reload.sh`; a running Wayfire
+  keeps the old build, so open a new nested session to see changes.
+
+## lux-decoration
+
+Title bars for windows that ask the compositor for one (foot, many Qt and
+X11 apps), drawn like a libadwaita header bar: background and shade line,
+centered bold title, circular window controls with Adwaita's icons, rounded
+top corners and libadwaita's window shadow. Maximized and tiled windows lose
+the corners and shadow, as in libadwaita. Apps that draw their own title bars
+(GTK, libadwaita, browsers) are left alone.
+
+- Mouse: drag the title bar to move, double-click it to maximize, drag just
+  outside a window's edge to resize.
+- Options (`[lux-decoration]` in `wayfire.ini`): `titlebar_height`, `radius`,
+  `font`, `button_layout` (GTK's syntax, e.g. `:minimize,maximize,close`),
+  `color_scheme` (`light` or `dark`), the four colors of each scheme
+  (`light_bg`, `light_backdrop`, `light_fg`, `light_shade`, and `dark_*`), and
+  `ignore_views`. `theme/generate.py` writes them from `theme/palette.toml`;
+  the defaults in `lux-decoration.xml` are libadwaita's. The shell's dark
+  style tile sets `color_scheme` over Wayfire's IPC.
+- `draw.cpp` does all the drawing in Cairo and Pango, with no Wayfire types;
+  `lux-decoration.cpp` is the Wayfire side (scene node, input, options),
+  started from Wayfire's own decoration plugin (MIT).
+- `preview.cpp` composes windows the way the plugin draws them, focused and
+  unfocused, light and dark, at scale 1 and 2. It's the plugin's test:
+
+  ```sh
+  toolbox run -c lux-dev meson test -C compositor/build/plugins
+  toolbox run -c lux-dev compositor/build/plugins/lux-decoration/lux-decoration-preview OUT_DIR
+  ```
+
+Not done yet: the title bar's right-click window menu, keyboard focus rings,
+and HiDPI checks on a real 2x screen (textures are drawn at the output's
+scale, which the nested session doesn't exercise).
