@@ -210,3 +210,41 @@ Newest last. Each entry: date, decision, why, alternatives considered.
 - **Alternatives:** the libdbusmenu or appindicator C libraries (bindings
   plus a dependency, for a small protocol); leaving tray icons out, as GNOME
   does (but many apps then lose their only window).
+
+## 2026-12-20 · Lean 60% cutting-edge, 40% stable
+
+- **Decision:** when choosing between options, lean about 60/40 toward
+  cutting-edge solutions over stable ones. Proposals say which side they're
+  on.
+- **Why:** Lux is early and needs room to iterate, including on better
+  tooling for building it. Newer approaches often give that; stable ones
+  keep the foundation from breaking under us.
+- **Alternatives:** stable-first (safer, but locks in today's tooling early);
+  cutting-edge everywhere (fast, but too much churn at once).
+
+## 2026-12-20 · Relax the crate policy
+
+- **Decision:** crates may be added without asking when they're widely used
+  and maintained and replace code we'd otherwise write by hand (for example
+  `zbus` for typed D-Bus, `system-tray`, a PipeWire binding). Each new crate
+  gets an entry here. Still ask before a crate that brings its own async
+  runtime or UI framework, and before any Python package.
+- **Why:** the review of `main` (`docs/review-2026-12-20.md`) found the
+  hand-written D-Bus code (tray, Wi-Fi, Bluetooth, brightness) is where most
+  of the risky code is, and notifications, media controls, a polkit agent
+  and Bluetooth pairing would each be written by hand again.
+- **Alternatives:** keep asking for every crate (slower, more hand-written
+  protocol code); GIO only with a typed internal layer (no new
+  dependencies, but we'd maintain that layer ourselves).
+
+## 2026-12-20 · Several processes, not one shell
+
+- **Decision:** the desktop runs as several processes: `lux-shell` for the
+  panel, launcher and command center, and separate services for parts that
+  must survive a panel crash, starting with notifications. Each runs
+  supervised and restarts on its own.
+- **Why:** today a panic anywhere in `lux-shell` takes the whole desktop UI
+  down. KDE (plasmashell as a systemd unit) and COSMIC (applets and the tray
+  watcher as their own processes) split for the same reason.
+- **Alternatives:** one process (simplest, but no crash isolation); a
+  process per applet like COSMIC (most isolation, but much more IPC).
