@@ -1,0 +1,23 @@
+<!-- labwc settings the shell needs, merged into rc.xml next to the generated
+     theme settings by dev/reload.sh and session/install-dev.sh. -->
+
+<!-- labwc measures the snap range from the output edge, not from the panel,
+     so the range covers the panel (PANEL_HEIGHT, 26px, in shell/src/style.rs)
+     plus labwc's default 10px: dropping a window just below the panel
+     maximizes it. There is one range for all outer edges, so the sides and
+     bottom snap 36px in as well. -->
+<snapping>
+  <range>
+    <outer>36</outer>
+  </range>
+</snapping>
+
+<!-- Windows can't be dragged up under the panel. labwc's screen edge
+     resistance holds a moving window at the edge of the usable area (below
+     the panel) until it would go this many pixels past it. The pointer can't
+     go above the screen, so a window held by its title bar or header bar
+     (under 74px from its top) can't pass the panel. It still applies to the
+     other edges: a window goes off the sides or bottom after a 100px push. -->
+<resistance>
+  <screenEdgeStrength>100</screenEdgeStrength>
+</resistance>

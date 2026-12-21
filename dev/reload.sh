@@ -4,7 +4,7 @@
 # restarts with the new build.
 #
 #   dev/reload.sh            once
-#   dev/reload.sh --watch    again whenever shell/ or theme/ sources change
+#   dev/reload.sh --watch    again whenever shell/, theme/ or session/labwc-rc.xml change
 #   dev/reload.sh --build    build only, don't touch a running session
 set -eu
 cd "$(dirname "$0")/.."
@@ -24,6 +24,7 @@ build() {
         echo '<?xml version="1.0"?>'
         echo '<labwc_config>'
         grep -v '^<!--' theme/build/labwc/rc.xml.snippet
+        cat session/labwc-rc.xml
         echo '</labwc_config>'
     } > .dev-config/labwc/rc.xml
     sed 's|<name>Lux</name>|<name>Lux-dark</name>|' .dev-config/labwc/rc.xml \
@@ -49,9 +50,9 @@ case "${1:-}" in
     stamp=.dev-data/reload.stamp
     mkdir -p .dev-data
     touch "$stamp"
-    echo "watching shell/ and theme/ (Ctrl+C to stop)"
+    echo "watching shell/, theme/ and session/labwc-rc.xml (Ctrl+C to stop)"
     while :; do
-        changed=$(find shell/src shell/Cargo.toml theme -path theme/build -prune \
+        changed=$(find shell/src shell/Cargo.toml session/labwc-rc.xml theme -path theme/build -prune \
             -o -type f -newer "$stamp" -print | head -n 1)
         if [ -n "$changed" ]; then
             touch "$stamp" # edits made during the build trigger the next round

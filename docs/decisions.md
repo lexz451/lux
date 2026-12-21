@@ -110,3 +110,19 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   a VM (isolated, but slow to iterate, weak graphics, virtual hardware);
   running Lux as Alex's own user (would share `~/.config` and restyle GNOME
   apps).
+
+## 2026-12-20 · Keep windows below the panel with labwc settings, not a patch
+
+- **Decision:** `session/labwc-rc.xml` holds labwc behavior settings the shell
+  needs, apart from the generated theme settings. It sets the outer snap range
+  to 36px (panel plus labwc's default 10px), so dropping a window just below
+  the panel maximizes it, and screen edge resistance to 100px, so a window
+  dragged by its title bar can't go up under the panel.
+- **Why:** labwc measures the snap range from the screen edge, but resistance
+  from the usable area (below the panel); with the pointer stopped at the top
+  of the screen, a strong enough resistance can't be crossed there. Both are
+  stock settings, no fork needed.
+- **Cost:** both settings are one value for every outer edge, so the sides and
+  bottom snap 36px in and need a 100px push to go off screen. Accepted.
+- **Alternatives:** patching labwc to measure snapping from the usable area
+  and clamp moves at the top (exact, but a fork for a small gain).
