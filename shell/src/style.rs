@@ -45,11 +45,24 @@ window.lux-launcher .lux-launcher-card {
   box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
 }
 
-/* Compact panel buttons: libadwaita's are 34px tall, more than the panel. */
-window.lux-panel menubutton > button {
+/* Panel icons at 14px instead of GTK's 16px. Popovers opened from the panel
+   (the power menu) are its children in CSS and keep 16px. */
+window.lux-panel image {
+  -gtk-icon-size: 14px;
+}
+window.lux-panel popover image {
+  -gtk-icon-size: 16px;
+}
+
+/* Compact panel buttons (Apps, power): libadwaita's are 34px tall, more
+   than the panel. The 3px margin above and below keeps the hover background
+   thinner than the panel, with a matching smaller corner radius. */
+window.lux-panel button {
   min-height: 0;
   min-width: 0;
   padding: 0 6px;
+  margin: 3px 0;
+  border-radius: 6px;
 }
 ";
 
