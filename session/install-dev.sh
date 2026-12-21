@@ -36,12 +36,14 @@ as_user -m 755 "$shell_bin" "$home/.local/bin/lux-shell"
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 as_user -m 644 "$theme/gtk-4.0/gtk.css" "$home/.config/gtk-4.0/gtk.css"
 
-# labwc config: the generated theme settings wrapped as rc.xml (light theme).
+# labwc config: the generated theme settings (light theme) and the shell's
+# own labwc settings (session/labwc-rc.xml), wrapped as rc.xml.
 rc=$(mktemp)
 {
     echo '<?xml version="1.0"?>'
     echo '<labwc_config>'
     grep -v '^<!--' "$theme/labwc/rc.xml.snippet"
+    cat session/labwc-rc.xml
     echo '</labwc_config>'
 } > "$rc"
 as_user -m 644 "$rc" "$home/.config/labwc/rc.xml"
