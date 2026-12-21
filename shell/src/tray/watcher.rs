@@ -155,6 +155,7 @@ fn register_item(conn: &gio::DBusConnection, state: &RefCell<State>, sender: &st
         "StatusNotifierItemRegistered",
         Some((id,).to_variant()),
     );
+    properties_changed(conn, state);
 }
 
 fn register_host(conn: &gio::DBusConnection, state: &RefCell<State>, sender: &str, service: &str) {
@@ -166,6 +167,7 @@ fn register_host(conn: &gio::DBusConnection, state: &RefCell<State>, sender: &st
     if !state.borrow().hosts.iter().any(|h| h == name) {
         state.borrow_mut().hosts.push(name.to_owned());
         emit(conn, "StatusNotifierHostRegistered", None);
+        properties_changed(conn, state);
     }
 }
 
@@ -179,6 +181,7 @@ fn forget(conn: &gio::DBusConnection, state: &RefCell<State>, name: &str) {
         .cloned()
         .collect();
     state.borrow_mut().items.retain(|id| !gone.contains(id));
+    let mut changed = !gone.is_empty();
     for id in gone {
         emit(
             conn,
@@ -190,6 +193,40 @@ fn forget(conn: &gio::DBusConnection, state: &RefCell<State>, name: &str) {
     if had_host {
         state.borrow_mut().hosts.retain(|h| h != name);
         emit(conn, "StatusNotifierHostUnregistered", None);
+        changed = true;
+    }
+    if changed {
+        properties_changed(conn, state);
+    }
+}
+
+/// The standard PropertiesChanged signal, besides the watcher's own ones.
+/// libappindicator apps follow IsStatusNotifierHostRegistered through it:
+/// when the watcher appears before its host (the panel registers a moment
+/// after it owns the name), they wait for this to put their icon back.
+fn properties_changed(conn: &gio::DBusConnection, state: &RefCell<State>) {
+    let state = state.borrow();
+    let changed = glib::VariantDict::new(None);
+    changed.insert_value("RegisteredStatusNotifierItems", &state.items.to_variant());
+    changed.insert_value(
+        "IsStatusNotifierHostRegistered",
+        &(!state.hosts.is_empty()).to_variant(),
+    );
+    let invalidated: Vec<String> = Vec::new();
+    // Built from parts: in a Rust tuple the dictionary would be boxed as "v".
+    let params = glib::Variant::tuple_from_iter([
+        IFACE.to_variant(),
+        changed.end(),
+        invalidated.to_variant(),
+    ]);
+    if let Err(err) = conn.emit_signal(
+        None,
+        PATH,
+        "org.freedesktop.DBus.Properties",
+        "PropertiesChanged",
+        Some(&params),
+    ) {
+        eprintln!("lux-shell: tray: watcher: PropertiesChanged: {err}");
     }
 }
 

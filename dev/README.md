@@ -29,19 +29,23 @@ How the nested session is kept apart from GNOME:
 - The command center's other controls act on your machine for real, nested
   too: volume, screen and keyboard brightness, Wi-Fi, Bluetooth, power mode
   and airplane mode share the host's audio, backlights and system services.
-- One nested session at a time: they share the D-Bus session bus, and a
-  second `lux-shell` would exit.
+- The session has its own D-Bus session bus (`dbus-run-session`), so the
+  panel's tray shows only apps started inside it, not your desktop's. Its
+  accessibility bridge is off (`GTK_A11Y=none`), since that service can't
+  start on a private bus.
+- One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
+  find "the" session.
 
 Inside: Super+Enter opens a terminal (foot), `gnome-text-editor -s` gives a
 libadwaita app to compare title bars with. Close the window to end it.
 
-To try the panel's tray, run the test app, which puts a sun icon there
-(left click switches it to a moon, right click opens its menu; Ctrl+C
-removes it):
+Start apps from the toolbox inside the session, on its display and bus,
+with `dev/in-nested.sh`. For the tray: nm-applet (a real tray app, showing
+your actual network), or the test app, which puts a sun icon there (left
+click switches it to a moon, right click opens its menu; Ctrl+C removes it):
 
 ```sh
-toolbox run -c lux-dev sh -c 'cd shell && cargo run --example tray-test'
+dev/in-nested.sh nm-applet --indicator
+toolbox run -c lux-dev sh -c 'cd shell && cargo build --example tray-test'
+dev/in-nested.sh shell/target/debug/examples/tray-test
 ```
-
-Nested, the tray also shows the host's own tray apps: the shell uses the
-StatusNotifierWatcher already on the shared session bus, if there is one.
