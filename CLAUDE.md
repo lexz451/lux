@@ -15,10 +15,17 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Compositor:** labwc (wlroots, stacking). Don't write a compositor. Patch
   or fork labwc only when we hit a real limit.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, launcher, OSD, notifications).
+- **Processes:** the desktop runs as several processes, so one crash can't
+  take the rest down: the panel shell (`lux-shell`) and separate services
+  such as the notification daemon. Each one restarts on its own.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). Python standard library only for the theme generator.
-  Ask before adding any crate or Python package.
+  Crates may be added without asking when they're widely used and
+  maintained, and they replace code we'd otherwise write by hand (e.g.
+  `zbus`, `system-tray`, a PipeWire binding); record each in
+  `docs/decisions.md`. Ask before adding a crate that brings its own async
+  runtime or UI framework, and before any Python package.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
   palette file in `theme/`. CSS rules there only for what variables can't
   set (header bar height and button size). Don't patch libadwaita.
@@ -75,7 +82,7 @@ toolbox create -y lux-dev
 toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
   gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
-  network-manager-applet
+  network-manager-applet ShellCheck
 ```
 
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
@@ -149,7 +156,15 @@ Run the panel nested inside labwc by hand:
 toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "$PWD/shell/target/debug/lux-shell"'
 ```
 
-Tests: none yet.
+Tests: unit tests in the shell, run with the lint check above:
+
+```sh
+toolbox run -c lux-dev sh -c 'cd shell && cargo test'
+```
+
+CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull
+request in a Fedora container: format, clippy, tests, the theme generator,
+and `shellcheck --severity=warning` on the dev and session scripts.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
@@ -170,6 +185,10 @@ sudo session/install-dev.sh
 ## Working agreements
 
 - Prefer the simplest thing that works. Push back on overengineering.
+- Lean about 60% cutting-edge, 40% stable when choosing between options:
+  take the newer approach where it gives room to iterate and better tooling,
+  keep the stable one where breakage would block progress. Say which side a
+  proposal is on.
 - When a decision is made or changed, add an entry to `docs/decisions.md`
   (date, decision, why, alternatives) and update this file if it affects the
   rules above.
