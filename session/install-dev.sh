@@ -30,6 +30,9 @@ done
 
 as_user() { install -o "$user" -g "$user" "$@"; }
 
+# Parents first: install -d gives the owner only to the last folder of each
+# path, and would leave ~/.config and ~/.local owned by root.
+as_user -d "$home/.config" "$home/.local" "$home/.local/share"
 as_user -d "$home/.local/bin" "$home/.config/gtk-4.0" "$home/.config/labwc" \
     "$home/.local/share/themes"
 as_user -m 755 "$shell_bin" "$home/.local/bin/lux-shell"
