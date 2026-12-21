@@ -74,11 +74,15 @@ Setup (once):
 toolbox create -y lux-dev
 toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
-  gnome-text-editor foot xorg-x11-server-Xwayland
+  gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
+  network-manager-applet
 ```
 
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
 labwc) are test apps for the theme check in `theme/README.md`.
+`dbus-daemon` gives the nested session its own session bus, and
+`network-manager-applet` (nm-applet) is a real tray app to test the panel's
+tray with.
 
 foot starts the shell in `$SHELL`, which the toolbox takes from the host
 user. If that isn't bash (e.g. zsh), install it in the toolbox too, or foot
@@ -136,6 +140,7 @@ Everyday loop: a nested session that stays open, updated on every change
 ```sh
 dev/nested.sh              # or: dev/nested.sh dark
 dev/reload.sh --watch      # in another terminal
+dev/in-nested.sh nm-applet --indicator   # an app inside the session
 ```
 
 Run the panel nested inside labwc by hand:

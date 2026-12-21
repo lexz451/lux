@@ -199,9 +199,12 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   the `org.kde.StatusNotifierWatcher` itself only when no one else on the
   session bus does; otherwise it registers with that one.
 - **Why:** StatusNotifierItem is what current tray apps speak (Qt, Electron
-  and libappindicator apps) and what other panels host (KDE, waybar). All of it is D-Bus, done with GIO, so no
-  new crate. Using an existing watcher lets the nested session share the
-  host's.
+  and libappindicator apps) and what other panels host (KDE, waybar). All
+  of it is D-Bus, done with GIO, so no new crate. Using an existing watcher
+  keeps the shell from fighting another tray over the name.
+- **Nested:** the session runs on its own D-Bus session bus
+  (`dev/nested.sh`), so the tray shows only apps started in it
+  (`dev/in-nested.sh`), not the host desktop's.
 - **Limits for now:** no icons or shortcuts in tray menu items; legacy
   XEmbed tray icons aren't supported.
 - **Alternatives:** the libdbusmenu or appindicator C libraries (bindings
