@@ -37,6 +37,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `session/`: session `.desktop` file and startup script
 - `image/`: Containerfile for the bootc spin
 - `docs/`: decisions and notes
+- `dev/`: scripts for the nested dev session (`dev/README.md`)
 
 ## Dev environment rules
 
@@ -119,7 +120,15 @@ Format and lint check. Call Fedora's `cargo-fmt` and `cargo-clippy` directly:
 toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy -- -D warnings'
 ```
 
-Run the panel nested inside labwc:
+Everyday loop: a nested session that stays open, updated on every change
+(see `dev/README.md`):
+
+```sh
+dev/nested.sh              # or: dev/nested.sh dark
+dev/reload.sh --watch      # in another terminal
+```
+
+Run the panel nested inside labwc by hand:
 
 ```sh
 toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "$PWD/shell/target/debug/lux-shell"'
