@@ -61,7 +61,7 @@ jobs:
           libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel
           libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel
           libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel
-          libxcb-devel xcb-util-wm-devel yyjson-devel
+          libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
 
       - uses: actions/checkout@v4
 

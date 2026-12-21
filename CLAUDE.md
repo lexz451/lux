@@ -94,7 +94,7 @@ toolbox run -c lux-dev sudo dnf install -y wayland-logout ptyxis gtk4-layer-shel
   libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
-  libxcb-devel xcb-util-wm-devel yyjson-devel
+  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
 ```
 
 The second half builds Wayfire and its plugins. `wlrctl` drives a virtual
