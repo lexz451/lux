@@ -73,7 +73,7 @@ Setup (once):
 toolbox create -y lux-dev
 toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
-  gnome-text-editor foot
+  gnome-text-editor foot xorg-x11-server-Xwayland
 ```
 
 `gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
@@ -98,7 +98,11 @@ toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "<comman
 Add `-d` for debug logs. Nested labwc serves its own socket (`wayland-1`) to
 its children.
 
-Not installed yet: Xwayland, so X11 apps don't run nested.
+labwc 0.9.6 exits if Xwayland can't start, and inside the toolbox the host's
+`/tmp/.X11-unix` looks owned by `nobody`, which Xwayland refuses. `dev/nested.sh`
+handles this with a private `/tmp/.X11-unix` (`unshare` mount namespace); the
+plain `labwc` commands above need the same wrapper:
+`toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps sh -c 'mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix && XDG_CONFIG_HOME=$PWD/.dev-config labwc'`.
 
 Generate the theme (gtk.css, labwc themes) into `theme/build/`, see
 `theme/README.md`:

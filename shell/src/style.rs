@@ -36,6 +36,15 @@ window.lux-panel.solid {
   -gtk-icon-shadow: none;
 }
 
+/* Launcher: only the card shows, with a shadow in the clear margin. */
+window.lux-launcher {
+  background: none;
+}
+window.lux-launcher .lux-launcher-card {
+  padding: 6px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+}
+
 /* Compact panel buttons: libadwaita's are 34px tall, more than the panel. */
 window.lux-panel menubutton > button {
   min-height: 0;

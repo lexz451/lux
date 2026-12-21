@@ -128,7 +128,10 @@ fn covers_panel(states: &[u32]) -> bool {
 /// The protocol sends states as an array of native-endian u32s.
 fn parse_states(bytes: &[u8]) -> Vec<u32> {
     let (chunks, _) = bytes.as_chunks::<4>();
-    chunks.iter().map(|chunk| u32::from_ne_bytes(*chunk)).collect()
+    chunks
+        .iter()
+        .map(|chunk| u32::from_ne_bytes(*chunk))
+        .collect()
 }
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
