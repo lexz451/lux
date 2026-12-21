@@ -3,7 +3,9 @@
 Panel, launcher, OSD and notifications (GTK4 + gtk4-layer-shell), in Rust.
 
 Right now `lux-shell` is a top bar: a layer-shell surface anchored to the top
-edge that reserves its space. It's a `GtkCenterBox`:
+edge that reserves its space, over a desktop background (`src/background.rs`:
+a gradient from the accent color on labwc's background layer, which lets
+clicks through to labwc's desktop menu). The bar is a `GtkCenterBox`:
 
 - center: clock ("Sun Dec 20 15:42", 24-hour), `src/clock.rs`
 - end: network (`src/network.rs`, NetworkManager's primary connection) and
