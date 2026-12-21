@@ -12,15 +12,20 @@ The phases, what's done and what's next are in `docs/roadmap.md`.
 
 The reasons are in `docs/decisions.md`. Don't change these without asking.
 
-- **Compositor:** labwc (wlroots, stacking). Don't write a compositor. Patch
-  or fork labwc only when we hit a real limit.
+- **Compositor:** Wayfire (wlroots, stacking, effects as plugins: blur,
+  animations, overview, exposé; IPC). Don't write or fork a compositor;
+  extend it with plugins in `compositor/plugins/`. Talk to it through
+  standard Wayland protocols first, its IPC second. Lux builds Wayfire
+  itself (the release pinned in `compositor/build.sh`) against Fedora's
+  wlroots, because Fedora ships an older release.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, launcher, OSD, notifications).
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`) and separate services
   such as the notification daemon. Each one restarts on its own.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
-  GTK doesn't expose). Python standard library only for the theme generator.
+  GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
+  standard library only for the theme generator.
   Crates may be added without asking when they're widely used and
   maintained, and they replace code we'd otherwise write by hand (e.g.
   `zbus`, `system-tray`, a PipeWire binding); record each in
@@ -29,9 +34,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
   palette file in `theme/`. CSS rules there only for what variables can't
   set (header bar height and button size). Don't patch libadwaita.
-- **Window decorations:** libadwaita apps always draw their own header bar, so
-  labwc's server-side decoration theme must match it: same height, colors and
-  button layout, all from the same palette.
+- **Window decorations:** every window looks like a libadwaita one. Apps that
+  draw their own title bars do (libadwaita header bars from the palette);
+  for apps that ask the compositor, the `lux-decoration` plugin draws the
+  same header bar, from the same palette.
 - **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`
   (`lux-shell`, `lux-panel`). Never ship a bare `lux` command, because LuxOS
   already uses that name. Keep the name in one place (meson project name plus an
@@ -42,8 +48,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 ## Repo layout
 
 - `shell/`: panel, launcher, OSD (GTK4)
-- `theme/`: palette file → generated gtk.css, labwc theme, later GTK3/Qt
-- `session/`: session `.desktop` file and startup script
+- `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
+- `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
+- `session/`: session `.desktop` file, startup script and Wayfire config
 - `image/`: Containerfile for the bootc spin
 - `docs/`: decisions and notes
 - `dev/`: scripts for the nested dev session (`dev/README.md`)
@@ -56,13 +63,13 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
   dependencies on the host.
 - Never install to `/usr`. Run from the build directory, or install under the
   `luxdev` user's home.
-- Iterate nested: run labwc + the shell as a window inside the GNOME session.
+- Iterate nested: run Wayfire + the shell as a window inside the GNOME session.
 - Never write to the main user's `~/.config/gtk-4.0/gtk.css` or change their
   gsettings. For theme tests, set `XDG_CONFIG_HOME` to a folder in the repo
   (e.g. `.dev-config/`), or use the `luxdev` user.
 - Real-session tests run as the separate Linux user `luxdev`.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
-  `labwc` and `gtk4-layer-shell` from Fedora (runtime packages for the
+  `wlroots`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from Fedora (runtime packages for the
   `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
   file and the current build in place.
@@ -79,14 +86,24 @@ Setup (once):
 
 ```sh
 toolbox create -y lux-dev
-toolbox run -c lux-dev sudo dnf install -y labwc gtk4-layer-shell-devel \
+toolbox run -c lux-dev sudo dnf install -y wayland-logout ptyxis gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
   gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
-  network-manager-applet ShellCheck
+  network-manager-applet ShellCheck wlrctl \
+  git meson gcc-c++ wlroots-devel wayland-devel wayland-protocols-devel \
+  libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
+  libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
+  libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
+  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
 ```
 
-`gnome-text-editor` (libadwaita header bar) and `foot` (title bar drawn by
-labwc) are test apps for the theme check in `theme/README.md`.
+The second half builds Wayfire and its plugins. `wlrctl` drives a virtual
+pointer and keyboard, to click in the nested session from scripts.
+
+Ptyxis is the session's terminal (Super+Enter). `gnome-text-editor`
+(libadwaita header bar) and `foot` (a terminal that draws a plain title bar
+of its own, like most non-libadwaita apps) are test apps for the theme
+check in `theme/README.md`.
 `dbus-daemon` gives the nested session its own session bus, and
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
 tray with.
@@ -95,36 +112,18 @@ foot starts the shell in `$SHELL`, which the toolbox takes from the host
 user. If that isn't bash (e.g. zsh), install it in the toolbox too, or foot
 can't open: `toolbox run -c lux-dev sudo dnf install -y zsh`.
 
-Run labwc nested (opens as a window in the GNOME session; close the window
-or Ctrl+C to stop). `XDG_CONFIG_HOME` keeps labwc and its clients off the
-host user's `~/.config`:
-
-```sh
-mkdir -p .dev-config
-toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc'
-```
-
-To start a client inside it, add `-s` to the labwc command (labwc only
-exists inside the toolbox):
-
-```sh
-toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "<command>"'
-```
-
-Add `-d` for debug logs. Nested labwc serves its own socket (`wayland-1`) to
-its children.
-
-labwc 0.9.6 exits if Xwayland can't start, and inside the toolbox the host's
-`/tmp/.X11-unix` looks owned by `nobody`, which Xwayland refuses. `dev/nested.sh`
-handles this with a private `/tmp/.X11-unix` (`unshare` mount namespace); the
-plain `labwc` commands above need the same wrapper:
-`toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps sh -c 'mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix && XDG_CONFIG_HOME=$PWD/.dev-config labwc'`.
-
-Generate the theme (gtk.css, labwc themes) into `theme/build/`, see
+Generate the theme (gtk.css) into `theme/build/`, see
 `theme/README.md`:
 
 ```sh
 python3 theme/generate.py
+```
+
+Build Wayfire and Lux's Wayfire plugins into `compositor/build/prefix`
+(a few minutes the first time; see `compositor/README.md`):
+
+```sh
+compositor/build.sh
 ```
 
 Build the shell (plain Cargo, no Meson yet):
@@ -150,33 +149,38 @@ dev/reload.sh --watch      # in another terminal
 dev/in-nested.sh nm-applet --indicator   # an app inside the session
 ```
 
-Run the panel nested inside labwc by hand:
+`dev/nested.sh` runs the Wayfire `compositor/build.sh` built, in the toolbox,
+with a private `/tmp/.X11-unix`
+(Xwayland refuses the host's, which looks owned by `nobody` there) and its
+own D-Bus session bus, so it never touches the host session. Wayfire reads
+`.dev-config/wayfire.ini`, which `dev/reload.sh` writes from
+`session/wayfire.ini` with Alt in place of Super, plus the generated
+`[lux-decoration]` section. A rebuilt plugin needs a new nested session.
 
-```sh
-toolbox run -c lux-dev sh -c 'XDG_CONFIG_HOME=$PWD/.dev-config labwc -s "$PWD/shell/target/debug/lux-shell"'
-```
-
-Tests: unit tests in the shell, run with the lint check above:
+Tests: unit tests in the shell, run with the lint check above, and the
+plugin's drawing (renders previews; see `compositor/README.md`):
 
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && cargo test'
+toolbox run -c lux-dev meson test -C compositor/build/plugins
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull
 request in a Fedora container: format, clippy, tests, the theme generator,
-and `shellcheck --severity=warning` on the dev and session scripts.
+`shellcheck --severity=warning` on the dev and session scripts, and the
+compositor build with its tests.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
 
 ```sh
-sudo dnf install labwc gtk4-layer-shell
+sudo dnf install wlroots wayland-logout ptyxis gtk4-layer-shell
 sudo useradd -m luxdev && sudo passwd luxdev
 ```
 
-After building the shell and the theme, install them for `luxdev` (rerun after
-every rebuild), then log in as `luxdev` and pick "Lux (dev)" on the login
-screen:
+After building the shell, the theme and the compositor, install them for
+`luxdev` (rerun after every rebuild), then log in as `luxdev` and pick
+"Lux (dev)" on the login screen:
 
 ```sh
 sudo session/install-dev.sh

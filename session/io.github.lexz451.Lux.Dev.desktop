@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Lux (dev)
-Comment=Lux on labwc, for the luxdev test user only
+Comment=Lux on Wayfire, for the luxdev test user only
 # Only luxdev has this script; other users can't start this session.
 Exec=/home/luxdev/.local/bin/lux-session
 Type=Application

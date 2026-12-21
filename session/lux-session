@@ -1,5 +1,7 @@
 #!/bin/sh
-# Start a Lux session: labwc with lux-shell as the panel.
+# Start a Lux session: Wayfire, which starts lux-shell as the panel
+# (session/wayfire.ini, installed as ~/.config/lux/wayfire.ini). Wayfire is
+# the one compositor/build.sh built, installed in ~/.local/lib/lux-compositor.
 # Installed per user in ~/.local/bin by session/install-dev.sh.
 
 # The session .desktop file's DesktopNames sets this under GDM.
@@ -9,9 +11,7 @@ export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 # logind. Nested runs leave it unset and never touch the host's power.
 export LUX_SESSION=1
 
-# lab-sensible-terminal (Super+Enter) doesn't know Ptyxis, Fedora's terminal.
-if [ -z "$TERMINAL" ] && command -v ptyxis >/dev/null; then
-    export TERMINAL=ptyxis
-fi
-
-exec labwc -s "$HOME/.local/bin/lux-shell"
+compositor=$HOME/.local/lib/lux-compositor
+export WAYFIRE_PLUGIN_PATH="$compositor/lib64/wayfire"
+export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
+exec "$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini"

@@ -18,8 +18,12 @@ in `decisions.md`.
 
 Everything runs nested inside the GNOME session, in `lux-dev`.
 
-- Check the generated themes in nested labwc: title bar matches the
-  libadwaita header bar, `gtk.css` is picked up by the panel and apps.
+- Check the generated theme in the nested session: `gtk.css` is picked up by
+  the panel and apps.
+- Compositor switched from labwc to Wayfire on 2026-12-20. Wayfire 0.11 is
+  built from source (`compositor/build.sh`), and the `lux-decoration` plugin
+  draws libadwaita-style title bars for apps that don't draw their own (see
+  `decisions.md`).
 - Panel: build out the top bar.
 - Launcher.
 - OSD (volume, brightness).
@@ -27,18 +31,18 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 
 ## Phase 2 · Session components
 
-- Session `.desktop` file and startup script in `session/` that start labwc
+- Session `.desktop` file and startup script in `session/` that start Wayfire
   and `lux-shell` together. Started early, 2026-12-20: a "Lux (dev)" session
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Real-session tests as the separate `luxdev` user, never the main account.
-- Host changes for it: the `luxdev` user, `labwc` and `gtk4-layer-shell`, and
-  the session `.desktop` file (see `decisions.md`).
+- Host changes for it: the `luxdev` user, `wlroots`, `wayland-logout`,
+  `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).
 - Likely the point where Meson wraps Cargo, once there are data files to
   install (see the plain Cargo decision).
 
 ## Phase 3 · bootc image on Fedora Atomic
 
-- `image/Containerfile` that bakes labwc, `lux-shell`, the theme and the
+- `image/Containerfile` that bakes Wayfire, `lux-shell`, the theme and the
   session into a Fedora Atomic bootc image.
 - Greeter and Plymouth work belongs here.
 - Build and test only in a VM: podman build → bootc-image-builder → GNOME

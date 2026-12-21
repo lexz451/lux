@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 session_env=.dev-data/session-env
-if [ ! -e "$session_env" ] || ! pgrep -u "$(id -u)" -x labwc >/dev/null; then
+if [ ! -e "$session_env" ] || ! pgrep -u "$(id -u)" -x wayfire >/dev/null; then
     echo "no nested session running: start one with dev/nested.sh" >&2
     exit 1
 fi

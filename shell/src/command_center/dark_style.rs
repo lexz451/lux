@@ -1,8 +1,8 @@
 //! Dark style tile. In a real Lux session (`LUX_SESSION=1`) it sets GNOME's
 //! `color-scheme` setting, which libadwaita apps follow, switches the shell
-//! itself, and switches labwc's title bars between the Lux and Lux-dark
-//! themes in its rc.xml. Nested it only prints what it would do: the setting
-//! is the host user's own, which nested runs must never change.
+//! itself, and switches the title bars Wayfire draws (lux-decoration, for
+//! apps that don't draw their own). Nested it only prints what it would do:
+//! the setting is the host user's own, which nested runs must never change.
 
 use std::rc::Rc;
 
@@ -13,8 +13,6 @@ use super::Refresh;
 use super::tile::Tile;
 
 const INTERFACE_SCHEMA: &str = "org.gnome.desktop.interface";
-const LIGHT_THEME: &str = "<name>Lux</name>";
-const DARK_THEME: &str = "<name>Lux-dark</name>";
 
 pub fn tile() -> (Tile, Refresh) {
     let tile = Tile::new("weather-clear-night-symbolic", "Dark Style", false);
@@ -27,6 +25,11 @@ pub fn tile() -> (Tile, Refresh) {
             tile.set_subtitle(if dark { "On" } else { "Off" });
         }
     });
+
+    // Title bars start in the palette's light style; match the setting.
+    if crate::real_session() {
+        set_title_bars(is_dark());
+    }
 
     let after = Rc::clone(&refresh);
     tile.connect_clicked(move || {
@@ -57,14 +60,19 @@ fn set_dark(dark: bool) {
     {
         eprintln!("lux-shell: dark style: {err}");
     }
+    set_title_bars(dark);
     // The shell follows right away, without waiting for the settings portal.
     adw::StyleManager::default().set_color_scheme(if dark {
         adw::ColorScheme::ForceDark
     } else {
         adw::ColorScheme::ForceLight
     });
-    if let Err(err) = switch_labwc_theme(dark) {
-        eprintln!("lux-shell: dark style: labwc theme: {err}");
+}
+
+fn set_title_bars(dark: bool) {
+    let scheme = if dark { "dark" } else { "light" };
+    if let Err(err) = crate::wayfire::set_options(&[("lux-decoration/color_scheme", scheme)]) {
+        eprintln!("lux-shell: dark style: title bars: {err}");
     }
 }
 
@@ -73,41 +81,4 @@ fn set_dark(dark: bool) {
 fn interface_settings() -> Option<gio::Settings> {
     gio::SettingsSchemaSource::default()?.lookup(INTERFACE_SCHEMA, true)?;
     Some(gio::Settings::new(INTERFACE_SCHEMA))
-}
-
-/// Point labwc's rc.xml at the light or dark theme and have labwc reload it.
-fn switch_labwc_theme(dark: bool) -> std::io::Result<()> {
-    let path = gtk::glib::user_config_dir().join("labwc").join("rc.xml");
-    let xml = std::fs::read_to_string(&path)?;
-    if let Some(xml) = with_theme(&xml, dark) {
-        std::fs::write(&path, xml)?;
-        std::process::Command::new("labwc")
-            .arg("--reconfigure")
-            .spawn()?;
-    }
-    Ok(())
-}
-
-/// rc.xml with the theme name switched, or None if it's already right.
-fn with_theme(xml: &str, dark: bool) -> Option<String> {
-    let (from, to) = if dark {
-        (LIGHT_THEME, DARK_THEME)
-    } else {
-        (DARK_THEME, LIGHT_THEME)
-    };
-    xml.contains(from).then(|| xml.replacen(from, to, 1))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::with_theme;
-
-    #[test]
-    fn switches_the_theme_name_both_ways() {
-        let light = "<theme>\n  <name>Lux</name>\n</theme>";
-        let dark = "<theme>\n  <name>Lux-dark</name>\n</theme>";
-        assert_eq!(with_theme(light, true).as_deref(), Some(dark));
-        assert_eq!(with_theme(dark, false).as_deref(), Some(light));
-        assert_eq!(with_theme(dark, true), None);
-    }
 }

@@ -1,19 +1,24 @@
 # session
 
-The session `.desktop` file for the login screen and the startup script.
+The session `.desktop` file for the login screen, the startup script and the
+Wayfire config.
 
-- `lux-session`: starts labwc with `lux-shell` as the panel. Installed per
-  user in `~/.local/bin`.
+- `lux-session`: starts Wayfire (the copy of `compositor/build/prefix` in
+  `~/.local/lib/lux-compositor`) with `~/.config/lux/wayfire.ini`. Installed
+  per user in `~/.local/bin`.
+- `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
+  `lux-decoration` for title bars), four workspaces, the panel (`lux-shell`) as autostart,
+  Super for the launcher and Super+Enter for Ptyxis, the terminal. Wayfire's defaults
+  cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
+  Alt+Tab to switch windows.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can
   start it.
-- `labwc-rc.xml`: labwc settings the shell needs, merged into `rc.xml` with
-  the generated theme settings: the snap range covers the panel, so dropping
-  a window just below it maximizes the window, and edge resistance keeps
-  dragged windows from going up under the panel.
 - `install-dev.sh`: copies the current toolbox build of `lux-shell`, the
-  generated theme (light) and `lux-session` into `luxdev`'s home, and installs
-  the session file. Rerun after every rebuild. See the root `CLAUDE.md`.
+  generated `gtk.css`, `lux-session`, the built Wayfire and `wayfire.ini`
+  (with the generated `[lux-decoration]` section) into `luxdev`'s home,
+  and installs the session file. Rerun after every rebuild. See the root
+  `CLAUDE.md`.
 
-In the session: Super+Enter opens a terminal (Ptyxis), and right-clicking the
-desktop opens labwc's menu with Exit.
+In the session: Super+Enter opens a terminal (Ptyxis), and Log
+Out is in the command center's power menu.

@@ -9,6 +9,7 @@ mod power;
 mod style;
 mod toplevels;
 mod tray;
+mod wayfire;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -52,7 +53,7 @@ fn build_panel(app: &adw::Application) {
         return;
     }
     if !gtk4_layer_shell::is_supported() {
-        eprintln!("lux-shell: this compositor has no layer-shell support (run it inside labwc)");
+        eprintln!("lux-shell: this compositor has no layer-shell support (run it inside Wayfire)");
         app.quit();
         return;
     }

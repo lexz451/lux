@@ -248,3 +248,105 @@ Newest last. Each entry: date, decision, why, alternatives considered.
   watcher as their own processes) split for the same reason.
 - **Alternatives:** one process (simplest, but no crash isolation); a
   process per applet like COSMIC (most isolation, but much more IPC).
+
+## 2026-12-20 · Switch the compositor from labwc to Wayfire
+
+- **Decision:** Lux runs on Wayfire instead of labwc. The session config is
+  `session/wayfire.ini` (plugins, Super for the launcher, the panel as
+  autostart); log out goes through `wayland-logout`.
+- **Why:** labwc rules out the effects the desktop should have: its
+  maintainer declined blur in October 2026 as against the project's
+  direction, and it says no to animations and has no control IPC. Forking it
+  would mean writing those in C and rebasing on every wlroots release (as
+  SwayFX does with a team). Wayfire is stacking-first and wlroots-based like
+  labwc, so the shell's protocols (layer-shell, wlr-foreign-toplevel) work
+  unchanged, and blur, animations, an overview (expo), exposé (scale) and an
+  IPC are maintained plugins. A nested test on 2026-12-20 ran the unchanged
+  shell on it: panel, launcher with keyboard focus, blur, overview, exposé,
+  libadwaita apps. The cutting-edge pick under the 60/40 rule.
+- **Costs:** Fedora ships Wayfire 0.10.1 (0.11 would need a COPR); a smaller
+  team than labwc's; snapping and edge resistance from the old labwc config
+  are replaced by Wayfire's own move snapping.
+- **Alternatives:** stay on labwc 0.20 (stable, no effects ever); fork labwc
+  with SceneFX (blur only comes cheap); KWin standalone (full effects, but
+  heavy Qt dependencies and no wlr-foreign-toplevel); cosmic-comp (built
+  around COSMIC's session); niri (not stacking); Hyprland (dropped from
+  Fedora, frequent breakage).
+
+## 2026-12-20 · Client-side window decorations only
+
+Replaced the same day by "Title bars from our own Wayfire plugin" below.
+
+- **Decision:** every app draws its own title bar, as on GNOME. Wayfire runs
+  without its decoration plugin, with `preferred_decoration_mode = client`
+  and `force_preferred_decoration_mode`, so apps that ask for server-side
+  title bars (foot, Qt apps) draw their own too. The theme generator no
+  longer writes a compositor theme; this replaces "labwc's server-side
+  decoration theme must match libadwaita".
+- **Why:** Wayfire's decoration plugin can't match a libadwaita header bar:
+  it sizes the title from the bar height, left-aligns it, has no rounded
+  corners and draws its own buttons. libadwaita, GTK3, Chromium and Electron
+  apps draw their own title bars anyway, and Qt apps can with Fedora's
+  `qadwaitadecorations`.
+- **Alternatives:** Wayfire's decoration plugin themed from the palette (as
+  above, it can't match); the pixdecor plugin (more themable, not packaged
+  in Fedora); writing a decoration plugin (C++ compositor code).
+
+## 2026-12-20 · Title bars from our own Wayfire plugin
+
+- **Decision:** apps that draw their own title bars keep doing so
+  (`preferred_decoration_mode = client`, no longer forced). Apps that ask the
+  compositor for one (foot, many Qt and X11 apps) get it from
+  `lux-decoration`, a Wayfire plugin in `compositor/plugins/` that draws a
+  libadwaita header bar: background and shade line, centered bold title,
+  circular window controls with Adwaita's icons, rounded top corners, and
+  libadwaita's own window shadow (from its compiled stylesheet: `0 0 14px
+  5px`, `0 0 5px 2px`, a 1px ring; lighter when unfocused). Colors and sizes
+  come from `theme/palette.toml`: `theme/generate.py` writes the plugin's
+  `[lux-decoration]` section. The dark style tile switches it over Wayfire's
+  IPC. This replaces "Client-side window decorations only" and brings back
+  matching title bars for every app, which labwc's generated theme gave.
+- **Why:** the owner's goal is that every window looks like the libadwaita
+  ones. Client-side-only left apps with homemade title bars (foot) looking
+  off. pixdecor, tried first, got about 85% there, but its bar height is
+  computed from the font and fixed in code, it rounds every corner, and it
+  only takes PNG button images; matching would mean carrying patches to a
+  6,000-line plugin. Our plugin is about 900 lines, starts from Wayfire's
+  own decoration plugin (MIT) and draws only this look. Square bottom
+  corners match libadwaita's own `.ssd-frame` rule, which is how GNOME
+  draws server-side frames. The cutting-edge side of 60/40.
+- **Costs:** C++ we maintain against Wayfire's plugin API, which changes
+  between releases (0.10 → 0.11 did). Its drawing is plain Cairo and Pango
+  with no Wayfire types (`draw.cpp`), tested by rendering previews.
+- **Alternatives:** client-side only (above); pixdecor with patches;
+  Wayfire's decoration plugin themed from the palette (can't match).
+
+## 2026-12-20 · Build Wayfire from source
+
+- **Decision:** Lux runs Wayfire 0.11.0, the current release, built by
+  `compositor/build.sh` in the toolbox against Fedora's wlroots 0.20, into
+  `compositor/build/prefix` (never `/usr`). Its binaries find their
+  libraries relative to themselves, so `session/install-dev.sh` copies the
+  folder into `luxdev`'s home. The host needs Fedora's `wlroots` package
+  instead of `wayfire`.
+- **Why:** Fedora 44 and 45 ship Wayfire 0.10.1, a release behind, and our
+  plugin is written against 0.11's API. Plugins must be built against the
+  exact Wayfire they load into, so building both together keeps them in
+  step. Fedora's wlroots 0.20 is what 0.11 wants, so only Wayfire and its
+  small helper libraries are built.
+- **Costs:** a few minutes of build on a fresh checkout (cached in CI);
+  updates are a version bump in `build.sh`. Later, the bootc image or a COPR
+  package replaces the copy in a home folder.
+- **Alternatives:** Fedora's Wayfire 0.10.1 (a release behind, and the
+  plugin would follow it); a COPR now (packaging work before there are
+  users).
+
+## 2026-12-20 · C++ for compositor plugins
+
+- **Decision:** code that runs inside Wayfire is C++17, in
+  `compositor/plugins/`, built with Meson. Everything else stays Rust (the
+  shell) or Python (the theme generator).
+- **Why:** Wayfire's plugin API is C++ headers; there is no C or Rust
+  binding to write against. Plugins stay small, and drawing is kept apart
+  from Wayfire types so it can be tested on its own.
+- **Alternatives:** none that keep the title bars in the compositor.

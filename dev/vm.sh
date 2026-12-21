@@ -85,7 +85,8 @@ users:
       - $(cat "$dir/id_ed25519.pub")
 packages:
   # The session and its runtime: what session/lux-session starts.
-  - labwc
+  - wlroots
+  - wayland-logout
   - xorg-x11-server-Xwayland
   - gtk4
   - libadwaita
@@ -127,15 +128,6 @@ runcmd:
         exec "\$HOME/.local/bin/lux-session"
     fi
     PROFILE
-  # The screen size, set when labwc starts: QEMU's window opens at 640x480,
-  # and 1280x720 at scale 1 fits in a window on the host's 1280x832 (2x).
-  - |
-    mkdir -p /home/luxdev/.config/labwc
-    cat > /home/luxdev/.config/labwc/autostart <<'AUTOSTART'
-    # Fit the QEMU window on the host (dev/vm.sh).
-    wlr-randr --output Virtual-1 --custom-mode 1280x720 &
-    AUTOSTART
-    chown -R luxdev:luxdev /home/luxdev/.config
   - systemctl restart getty@tty1
 EOF
 }
@@ -178,17 +170,20 @@ wait_ready() {
 }
 
 deploy() {
-    for f in shell/target/debug/lux-shell theme/build/gtk-4.0/gtk.css; do
-        [ -e "$f" ] || die "missing $f: build the shell and the theme first (see CLAUDE.md)"
+    for f in shell/target/debug/lux-shell theme/build/gtk-4.0/gtk.css compositor/build/prefix/bin/wayfire; do
+        [ -e "$f" ] || die "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)"
     done
     vm_ssh true 2>/dev/null || die "the VM isn't running: dev/vm.sh run"
     # The same files session/install-dev.sh installs from, at the same paths.
     # shellcheck disable=SC2086
     rsync -a --delete -e "ssh $ssh_opts" --relative \
-        shell/target/debug/lux-shell session theme/build \
+        shell/target/debug/lux-shell session theme/build compositor/build/prefix \
         luxdev@127.0.0.1:lux/
+    # QEMU's window opens at 640x480; 1280x720 at scale 1 fits a window on
+    # the host's 1280x832 (2x).
     vm_ssh 'cd lux && sudo session/install-dev.sh >/dev/null &&
-        { pkill -u luxdev -x labwc || sudo systemctl restart getty@tty1; }'
+        printf "\n[output:Virtual-1]\nmode = 1280x720\n" >> ~/.config/lux/wayfire.ini &&
+        { pkill -u luxdev -x wayfire || sudo systemctl restart getty@tty1; }'
     echo "deployed; Lux restarts in the VM"
 }
 
