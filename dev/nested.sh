@@ -1,6 +1,6 @@
 #!/bin/sh
 # A nested Lux session that stays open while you work: Wayfire in a window on
-# the GNOME desktop, with lux-shell restarted whenever it exits. Apply changes
+# the host desktop, with lux-shell restarted whenever it exits. Apply changes
 # with dev/reload.sh (or keep dev/reload.sh --watch running).
 #
 #   dev/nested.sh          light style
@@ -9,8 +9,8 @@
 # Close the window to end it. LUX_SESSION stays unset, so the power menu only
 # prints what it would do. The session has its own D-Bus session bus, so the
 # tray shows only apps started inside it: run them with dev/in-nested.sh.
-# Super belongs to GNOME, so Alt stands in for it (Alt alone for Vicinae,
-# Alt+E overview, Alt+P exposé, Alt+Enter terminal).
+# Super belongs to the host desktop, so Alt stands in for it (Alt alone for
+# Vicinae, Alt+E overview, Alt+P exposé, Alt+Enter terminal).
 set -eu
 cd "$(dirname "$0")/.."
 

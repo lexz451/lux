@@ -1,7 +1,7 @@
 # dev
 
 Scripts for working on Lux in a nested session that stays open: Wayfire runs
-in a window on the GNOME desktop, and changes show up in it without
+in a window on the host desktop, and changes show up in it without
 restarting.
 
 ```sh
@@ -24,14 +24,15 @@ dev/reload.sh              # or once, by hand
   Wayfire keeps its plugins, so after a plugin change close the session and
   run `nested.sh` again.
 
-How the nested session is kept apart from GNOME:
+How the nested session is kept apart from the host desktop:
 
 - `XDG_CONFIG_HOME` and `XDG_DATA_HOME` point at `.dev-config/` and
   `.dev-data/`, so nothing is written to your own config or data.
 - `XDG_DATA_DIRS` starts with your `~/.local/share`, read only: GTK takes the
-  icon theme name from GNOME's settings, and a theme installed there would
-  otherwise be missing.
-- `ADW_DEBUG_COLOR_SCHEME` sets light or dark without touching GNOME's setting.
+  icon theme name from the host desktop's settings, and a theme installed
+  there would otherwise be missing.
+- `ADW_DEBUG_COLOR_SCHEME` sets light or dark without touching the host
+  desktop's setting.
 - `LUX_SESSION` stays unset, so the power menu and the dark style and do not
   disturb tiles only print what they would do.
 - The command center's other controls act on your machine for real, nested
@@ -44,11 +45,12 @@ How the nested session is kept apart from GNOME:
 - One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
   find "the" session.
 
-Inside, Alt stands in for Super, which GNOME keeps: Alt alone opens
+Inside, Alt stands in for Super, which the host desktop keeps: Alt alone opens
 Vicinae, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
 
-The media keys reach GNOME before the nested session, so try the OSD with
-the command they run (it changes the host's real volume or brightness):
+The media keys reach the host desktop before the nested session, so try the
+OSD with the command they run (it changes the host's real volume or
+brightness):
 `dev/in-nested.sh shell/target/debug/lux-shell volume up`.
 
 Vicinae, the launcher, needs to be kept apart from a Vicinae you may run on
@@ -59,8 +61,8 @@ the host:
   its server when the session ends.
 - Its power commands (power off, reboot, sleep) are off in the nested
   session (`.dev-config/vicinae/nested.json`): the system bus is the host's.
-- It follows GNOME's light or dark setting (through the desktop portal), not
-  `dev/nested.sh dark`.
+- It follows the host desktop's light or dark setting (through the desktop
+  portal), not `dev/nested.sh dark`.
 
 `dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
 header bars with. Close the window to end it.
