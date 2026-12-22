@@ -20,6 +20,9 @@ systemd user units and the Wayfire config.
   Super+Enter for Ptyxis, the terminal. Wayfire's defaults
   cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
   Alt+Tab to switch windows.
+- `portals/`: which program answers the desktop portals' requests
+  (`lux-portals.conf`), and the screen sharing settings. See below.
+- `lux-mimeapps.list`: which app opens links, folders, PDFs and so on.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can
   start it.
@@ -93,3 +96,28 @@ Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 `loginctl unlock-session <id>` does unlock.
 
 If the screen should ever stay dark, Super+L turns it on.
+
+## Portals
+
+Browsers and Flatpak apps open files, share the screen, take screenshots and
+read the light or dark style through `xdg-desktop-portal`. D-Bus starts it on
+the first request, and it ends with the session.
+
+They need `xdg-desktop-portal`, `xdg-desktop-portal-gtk` and
+`xdg-desktop-portal-wlr`; `xdg-desktop-portal-gnome` and `nautilus` for the
+Files picker (without the GNOME backend it's a GTK3 one); and
+`adw-gtk3-theme` for the GTK3 dialogs.
+
+Options, for a settings page later:
+
+- `~/.config/xdg-desktop-portal-wlr/Lux`: `max_fps`, the frame limit when
+  sharing the screen. `install-dev.sh` overwrites it.
+- `~/.config/mimeapps.list`: the user's default apps, as every desktop keeps
+  them.
+- `flatpak permission-show`, `flatpak permission-reset`: what apps were
+  allowed, such as screenshots.
+
+```sh
+systemctl --user status 'xdg-desktop-portal*'
+journalctl --user -u xdg-desktop-portal -b
+```
