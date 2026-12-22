@@ -81,7 +81,8 @@ const CSS: &str = "
   min-width: 0;
   min-height: 28px;
   padding: 0;
-  margin: 0 5px;
+  /* What makes it as wide as high, for the circles: a seventh of the pane. */
+  margin: 0 11px;
   border-radius: var(--lux-round);
 }
 .lux-calendar > grid > label.day-number:selected {
@@ -89,9 +90,8 @@ const CSS: &str = "
   color: inherit;
 }
 .lux-calendar > grid > label.day-number.today {
-  /* A circle, whatever the label's shape. */
-  background: radial-gradient(circle closest-side, var(--accent-bg-color) 95%, transparent)
-    center / 28px 28px no-repeat;
+  /* Not a gradient: its shader takes GTK 0.15 seconds to compile. */
+  background: var(--accent-bg-color);
   color: var(--accent-fg-color);
   box-shadow: none;
 }

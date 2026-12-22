@@ -19,7 +19,7 @@ use crate::surface::{GAP, SLIDE, WIDTH};
 
 /// Off the screen, its shadow too.
 const AWAY: f64 = (WIDTH + 3 * GAP) as f64;
-/// How long after the start a pane is drawn for the first time, unseen.
+/// How long after the start a pane is drawn for the first time, out of sight.
 const PREPARE_AFTER: Duration = Duration::from_secs(2);
 
 /// What a pane is doing.
@@ -128,7 +128,7 @@ impl SidePane {
         self.focused.set(false);
         self.tell(Change::Opening);
         // In case it's still being prepared.
-        self.window.set_opacity(1.0);
+        self.set_aside(false);
         self.set_input(true);
         self.window.set_keyboard_mode(KeyboardMode::OnDemand);
         self.window.present();
@@ -151,6 +151,7 @@ impl SidePane {
             {
                 this.window.set_visible(false);
                 this.tell(Change::Closed);
+                give_back_memory();
             }
         });
         self.tell(Change::Closing);
@@ -162,11 +163,11 @@ impl SidePane {
         glib::timeout_add_local_once(Duration::from_millis(u64::from(SLIDE) + 60), f);
     }
 
-    /// Draw the pane once while nothing else happens, so that the first
-    /// opening doesn't have to load icons and fonts and compile shaders,
-    /// which holds it up for a fifth of a second. It's all but transparent
-    /// for that moment (GTK leaves out what is entirely so), and takes no
-    /// input.
+    /// Slide the pane in and out once while nothing else happens, beside the
+    /// screen, so that the first opening doesn't have to load icons and fonts
+    /// and compile shaders, which holds it up for a fifth of a second. It has
+    /// to be the real thing: drawn see-through or without the slide, GTK
+    /// compiles other shaders.
     pub fn prepare(self: &Rc<Self>) {
         let this = Rc::clone(self);
         glib::timeout_add_local_once(PREPARE_AFTER, move || {
@@ -181,22 +182,40 @@ impl SidePane {
 
     fn draw_unseen(self: &Rc<Self>) {
         self.tell(Change::Opening);
-        self.window.set_opacity(0.003);
-        self.shift.set_offset(0.0);
+        self.set_aside(true);
         self.window.set_keyboard_mode(KeyboardMode::None);
         WidgetExt::realize(&self.window);
         self.set_input(false);
         self.window.set_visible(true);
-        let this = Rc::clone(self);
-        glib::timeout_add_local_once(Duration::from_millis(500), move || {
-            if !this.is_open() {
-                this.window.set_visible(false);
-                this.window.set_opacity(1.0);
-                this.shift.set_offset(AWAY);
-                this.tell(Change::Closed);
-            }
-            give_back_memory();
+        let weak = Rc::downgrade(self);
+        self.shift.slide(0.0, SLIDE, move || {
+            // Opened by the user meanwhile, that slide goes on instead.
+            let Some(this) = weak.upgrade().filter(|this| !this.is_open()) else {
+                return;
+            };
+            let weak = Rc::downgrade(&this);
+            this.shift.slide(AWAY, SLIDE, move || {
+                if let Some(this) = weak.upgrade()
+                    && !this.is_open()
+                {
+                    this.window.set_visible(false);
+                    this.set_aside(false);
+                    this.tell(Change::Closed);
+                    give_back_memory();
+                }
+            });
         });
+    }
+
+    /// Move the window beside the screen, or back. Its first column, which is
+    /// empty, stays on the screen: Wayfire doesn't let a window draw that
+    /// isn't on one at all.
+    fn set_aside(&self, aside: bool) {
+        self.window.set_anchor(Edge::Left, !aside);
+        self.window
+            .set_default_width(if aside { AWAY as i32 } else { -1 });
+        let by = if aside { 1 - AWAY as i32 } else { 0 };
+        self.window.set_margin(Edge::Right, by);
     }
 
     // ---------------------------------------------------------- closing

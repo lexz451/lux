@@ -777,11 +777,11 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   keyboard, so Escape did nothing, and a click on the wallpaper, which belongs
   to the same program, didn't close it.
 - **The wallpaper takes clicks**, so that one on it closes other apps' menus.
-- **Both panes are drawn once, unseen, two seconds after the start.** The first
-  opening used to stand still for 0.14 to 0.21 seconds while GTK built its
-  shaders. That left 111 MB of freed memory with the process, so
-  `malloc_trim` gives it back afterwards. The stable side of 60/40: GTK's Cairo
-  renderer needs neither, but is slower on large screens.
+- **Both panes slide in and out once, just off the screen, two seconds after
+  the start.** The first opening used to stand still for 0.14 to 0.21 seconds
+  while GTK built its shaders. That left 111 MB of freed memory with the
+  process, so `malloc_trim` gives it back afterwards. The stable side of 60/40:
+  GTK's Cairo renderer needs neither, but is slower on large screens.
 - **Power actions ask when something blocks them.** logind's inhibitors are
   listed with who and why; going ahead uses its skip-inhibitors flag (systemd
   257 and later, the cutting-edge side), which leaves the lock before sleep
