@@ -437,8 +437,7 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   `src/lib.rs`. Windows come from wlr-foreign-toplevel-management. Their
   positions, which that protocol doesn't have, come from Wayfire's IPC, only
   to know when a window overlaps the dock; without it the dock makes way for
-  maximized windows. By default it slides away for windows instead of
-  reserving space.
+  maximized windows.
 - **Crates:** `gio-unix` (desktop files; it left with our own launcher and is
   back) and `serde_json` (Wayfire's IPC, replacing hand-written JSON). Both
   are widely used and bring no runtime.
@@ -451,3 +450,15 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   previews (they need a capture protocol) and no trash yet.
 - **Alternatives:** an existing dock (another toolkit and theme to keep in
   step); the dock inside `lux-shell` (a crash in either would take both).
+
+## 2026-12-22 · The dock follows macOS's
+
+- **Decision:** the dock looks and behaves like macOS's default one: compact,
+  floating off the bottom edge, one dot under running apps, name bubbles, no
+  magnification and no hiding (windows stop above it). Both can be turned on
+  in its menu. It's made of glass: translucent palette colors, with
+  Wayfire's blur plugin on for `lux-dock` only.
+- **Why:** Alex's choice. The blur was already loaded and costs one setting.
+- **Costs:** the space the dock reserves. Blur needs Wayfire's GLES renderer;
+  without it the dock is plainly translucent. A dot no longer says how many
+  windows an app has; its menu does.

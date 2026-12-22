@@ -1,4 +1,4 @@
-//! One app in the dock: its icon, window dots, badge and progress bar.
+//! One app in the dock: its icon, running dot, badge and progress bar.
 
 use std::cell::{Cell, RefCell};
 
@@ -9,8 +9,6 @@ use lux_shell::toplevels::Window;
 use crate::badges::{Update, count_text};
 use crate::layout;
 
-const MAX_DOTS: usize = 3;
-
 pub struct Item {
     /// Its desktop file ID, or `window:<app ID>` for a window without one.
     pub id: String,
@@ -19,7 +17,8 @@ pub struct Item {
     pub widget: gtk::Box,
     pub windows: RefCell<Vec<Window>>,
     image: gtk::Image,
-    dots: gtk::Box,
+    /// Shown while the app has windows.
+    dot: gtk::Box,
     badge: gtk::Label,
     progress: gtk::ProgressBar,
     /// Counts this item's launches, so an old one's timeout is ignored.
@@ -52,27 +51,31 @@ impl Item {
             margin(&progress, 5);
         }
         let icon = gtk::Overlay::new();
+        icon.add_css_class("icon");
         icon.set_child(Some(&image));
         icon.add_overlay(&badge);
         icon.add_overlay(&progress);
 
-        let dots = gtk::Box::new(gtk::Orientation::Horizontal, 3);
-        dots.set_halign(gtk::Align::Center);
-        dots.set_height_request(4);
+        // Transparent rather than hidden without windows, to keep its room.
+        let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        dot.add_css_class("lux-dock-dot");
+        dot.set_halign(gtk::Align::Center);
+        dot.set_size_request(layout::DOT, layout::DOT);
+        dot.set_opacity(0.0);
 
         let widget = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
-            .spacing(4)
+            .spacing(1)
             .accessible_role(gtk::AccessibleRole::Button)
             .margin_start(layout::ITEM_PADDING)
             .margin_end(layout::ITEM_PADDING)
-            .margin_bottom(4)
+            .margin_bottom(2)
             .valign(gtk::Align::End)
             .build();
         widget.add_css_class("lux-dock-item");
         widget.update_property(&[gtk::accessible::Property::Label(&name)]);
         widget.append(&icon);
-        widget.append(&dots);
+        widget.append(&dot);
 
         let item = Item {
             id: id.to_owned(),
@@ -81,7 +84,7 @@ impl Item {
             widget,
             windows: RefCell::default(),
             image,
-            dots,
+            dot,
             badge,
             progress,
             starts: Cell::new(0),
@@ -133,26 +136,12 @@ impl Item {
         if windows.len() > self.windows.borrow().len() {
             self.widget.remove_css_class("starting");
         }
-        let active = windows.iter().any(Window::is_active);
-        self.set_class("active", active);
-        if active {
+        if windows.iter().any(Window::is_active) {
             self.widget.remove_css_class("urgent");
         }
 
-        let wanted = windows.len().min(MAX_DOTS);
-        let mut shown = self.dots.observe_children().n_items() as usize;
-        while shown < wanted {
-            let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            dot.add_css_class("lux-dock-dot");
-            self.dots.append(&dot);
-            shown += 1;
-        }
-        while shown > wanted {
-            if let Some(dot) = self.dots.last_child() {
-                self.dots.remove(&dot);
-            }
-            shown -= 1;
-        }
+        self.dot
+            .set_opacity(if windows.is_empty() { 0.0 } else { 1.0 });
         self.windows.replace(windows);
     }
 

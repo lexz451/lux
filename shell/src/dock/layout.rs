@@ -4,15 +4,18 @@
 use lux_shell::wayfire::View;
 
 /// Room around the icon in an item, on each side.
-pub const ITEM_PADDING: i32 = 5;
+pub const ITEM_PADDING: i32 = 2;
 /// The dock's padding at its two ends.
-pub const BAR_PADDING: i32 = 6;
+pub const BAR_PADDING: i32 = 4;
 /// A separator with its margins.
-pub const SEPARATOR: i32 = 13;
+pub const SEPARATOR: i32 = 11;
 /// Gap between the dock and the bottom of the screen.
-pub const MARGIN: i32 = 8;
+pub const MARGIN: i32 = 10;
+/// From the bottom of the dock to its icons: the dot, with room around it.
+pub const BELOW_ICON: i32 = 2 + DOT + 1;
+pub const DOT: i32 = 4;
 /// Largest icon under the pointer, relative to its normal size.
-pub const MAX_SCALE: f64 = 1.45;
+pub const MAX_SCALE: f64 = 1.75;
 /// How far from the pointer icons grow, in items.
 const REACH: f64 = 2.6;
 
@@ -25,7 +28,7 @@ pub enum Slot {
 
 /// Height of the dock's background.
 pub fn bar_height(icon_size: i32) -> i32 {
-    icon_size + 20
+    icon_size + 12
 }
 
 /// Height an icon gains at most.
@@ -75,6 +78,37 @@ pub fn scale(distance: f64, icon_size: i32, level: f64) -> f64 {
     1.0 + (MAX_SCALE - 1.0) * level * wave
 }
 
+/// Where the dock starts and how wide it is with its icons at these `sizes`.
+/// It grows around the pointer: what's under it stays under it, so the dock
+/// widens to the right from its left end, and evenly from its middle.
+pub fn placement(
+    slots: &[Slot],
+    sizes: &[i32],
+    icon_size: i32,
+    screen_width: i32,
+    pointer: f64,
+) -> (i32, i32) {
+    let normal = bar_width(slots, icon_size);
+    let start = f64::from(screen_width - normal) / 2.0;
+    let mut sizes = sizes.iter();
+    // How much wider the dock got, in all and left of the pointer.
+    let (mut grown, mut before) = (0.0, 0.0);
+    let mut x = start + f64::from(BAR_PADDING);
+    for slot in slots {
+        let width = f64::from(width(*slot, icon_size));
+        if *slot == Slot::Item {
+            let growth = f64::from(sizes.next().map_or(0, |size| size - icon_size));
+            grown += growth;
+            before += growth * ((pointer - x) / width).clamp(0.0, 1.0);
+        }
+        x += width;
+    }
+    (
+        (start - before).round() as i32,
+        normal + grown.round() as i32,
+    )
+}
+
 /// Where among `centers` something dropped at `x` goes.
 pub fn insert_index(centers: &[f64], x: f64) -> usize {
     centers.iter().filter(|center| **center < x).count()
@@ -105,7 +139,10 @@ mod tests {
         let centers = centers(&[Item, Separator, Item], 48, 1000);
         assert_eq!(centers.len(), 2);
         assert_eq!(centers[0] + centers[1], 1000.0);
-        assert_eq!(centers[1] - centers[0], f64::from(58 + SEPARATOR));
+        assert_eq!(
+            centers[1] - centers[0],
+            f64::from(48 + 2 * ITEM_PADDING + SEPARATOR)
+        );
     }
 
     #[test]
@@ -114,6 +151,20 @@ mod tests {
         assert_eq!(scale(0.0, 48, 0.0), 1.0);
         assert!((scale(1000.0, 48, 1.0) - 1.0).abs() < 1e-9);
         assert!(scale(30.0, 48, 1.0) > scale(-60.0, 48, 1.0));
+    }
+
+    #[test]
+    fn grows_around_the_pointer() {
+        let slots = [Item, Item, Item];
+        let normal = bar_width(&slots, 48);
+        let place = |sizes: [i32; 3], pointer| placement(&slots, &sizes, 48, 1000, pointer);
+        let start = (1000 - normal) / 2;
+        assert_eq!(place([48; 3], 500.0), (start, normal));
+        // At the left end it only grows to the right, and the reverse.
+        assert_eq!(place([68, 58, 48], 0.0), (start, normal + 30));
+        assert_eq!(place([48, 58, 68], 999.0), (start - 30, normal + 30));
+        // Evenly in the middle.
+        assert_eq!(place([58, 68, 58], 500.0), (start - 20, normal + 40));
     }
 
     #[test]

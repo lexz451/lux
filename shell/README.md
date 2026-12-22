@@ -39,17 +39,21 @@ The dock (`src/dock/`) is a second program in this crate, with its own
 process. What the two share is in `src/lib.rs`: the open windows
 (`toplevels.rs`) and Wayfire's IPC (`wayfire.rs`).
 
-- Pinned apps, then the other running ones, with a dot per window. Click:
+- Pinned apps, then the other running ones, with a dot under each
+  running one. Click:
   start, focus, minimize, or go to the app's next window. Middle click or
   Ctrl+click: new window. Scroll: through its windows. Right click: its
   windows, its own actions, pinning, and the dock's settings.
 - Drag an app to move or pin it, or off the dock to unpin it. Drop files on
   an app to open them, or a desktop file on the dock to pin it.
 - Super+1 to 9 run `lux-dock activate <n>`, as if the nth app was clicked.
+- It looks like macOS's: compact, floating off the bottom edge, and of glass,
+  which Wayfire blurs (`[blur]` in `session/wayfire.ini`).
 - Badges, progress bars and attention come from the LauncherEntry D-Bus
   signal (`badges.rs`), which browsers and chat apps send.
-- It slides away while a window overlaps it, and comes back when the pointer
-  touches the bottom edge. Its settings are in `~/.config/lux/dock.ini`:
+- It stays on screen and windows stop above it. Its menu can make it slide
+  away for windows or always (the bottom edge brings it back), change its
+  size, and turn on magnification. The settings are in `~/.config/lux/dock.ini`:
   `pinned`, `hide` (`never`, `dodge`, `always`), `icon-size`, `magnify`.
 
 ## Both

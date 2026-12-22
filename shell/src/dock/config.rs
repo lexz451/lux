@@ -17,7 +17,7 @@ const DEFAULT_PINNED: &[&str] = &[
     "org.gnome.Settings.desktop",
 ];
 
-pub const SIZES: &[(&str, i32)] = &[("Small", 36), ("Medium", 48), ("Large", 64)];
+pub const SIZES: &[(&str, i32)] = &[("Small", 36), ("Medium", 44), ("Large", 64)];
 
 /// When the dock slides off the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,9 +59,9 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             pinned: DEFAULT_PINNED.iter().map(|id| id.to_string()).collect(),
-            hide: Hide::Dodge,
-            icon_size: 48,
-            magnify: true,
+            hide: Hide::Never,
+            icon_size: 44,
+            magnify: false,
         }
     }
 }
@@ -157,9 +157,9 @@ mod tests {
     #[test]
     fn bad_values_keep_defaults() {
         let config = Config::parse("[dock]\nhide=sometimes\nicon-size=9999\nmagnify=7\n");
-        assert_eq!(config.hide, Hide::Dodge);
+        assert_eq!(config.hide, Hide::Never);
         assert_eq!(config.icon_size, 96);
-        assert!(config.magnify);
+        assert!(!config.magnify);
         assert_eq!(Config::parse("not a key file"), Config::default());
     }
 }

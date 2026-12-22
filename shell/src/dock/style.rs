@@ -7,24 +7,30 @@ window.lux-dock-window {
 
 /* Slides down off the screen and back. */
 .lux-dock {
-  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease-out;
+  transition: transform 260ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 60ms linear;
 }
 .lux-dock.away {
-  transform: translateY(140px);
+  transform: translateY(130px);
+  /* Once it's off the screen. Without it GTK leaves out the last frame, and
+     a strip of the dock stays along the edge. */
   opacity: 0;
+  transition: transform 260ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 60ms linear 220ms;
 }
 
+/* Glass: Wayfire blurs what's behind it ([blur] in session/wayfire.ini). */
 .lux-dock-bar {
-  background-color: color-mix(in srgb, var(--popover-bg-color) 82%, transparent);
-  border-radius: 20px;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 25%), 0 0 0 1px rgb(0 0 0 / 8%),
-    inset 0 0 0 1px rgb(255 255 255 / 12%);
+  background-color: color-mix(in srgb, var(--window-bg-color) 42%, transparent);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 0 0 1px rgb(0 0 0 / 14%),
+    0 4px 14px rgb(0 0 0 / 14%);
 }
+.lux-dock-bar.size-36 { border-radius: 15px; }
+.lux-dock-bar.size-64 { border-radius: 24px; }
 
 .lux-dock-separator {
   min-width: 1px;
-  margin: 0 6px 18px 6px;
-  background-color: color-mix(in srgb, var(--popover-fg-color) 22%, transparent);
+  margin: 0 5px 10px 5px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 28%, transparent);
 }
 
 .lux-dock-item image.app {
@@ -43,38 +49,35 @@ window.lux-dock-window {
 /* Bounces while the app starts, and a few times when it wants attention. */
 @keyframes lux-dock-bounce {
   from { transform: none; }
-  45% { transform: translateY(-14px); }
-  90%, to { transform: none; }
+  12% { transform: translateY(-13px); }
+  25% { transform: translateY(-22px); }
+  37% { transform: translateY(-28px); }
+  50% { transform: translateY(-30px); }
+  63% { transform: translateY(-28px); }
+  75% { transform: translateY(-22px); }
+  88% { transform: translateY(-13px); }
+  to { transform: none; }
 }
-.lux-dock-item.starting image.app {
-  animation: lux-dock-bounce 700ms ease-in-out infinite;
+.lux-dock-item.starting .icon {
+  animation: lux-dock-bounce 700ms linear infinite;
 }
-.lux-dock-item.urgent image.app {
-  animation: lux-dock-bounce 700ms ease-in-out 4;
+.lux-dock-item.urgent .icon {
+  animation: lux-dock-bounce 700ms linear 4;
 }
 
-/* One dot per window (at most three), a pill for the active app. */
+/* Under the apps that are running. */
 .lux-dock-dot {
-  min-width: 4px;
-  min-height: 4px;
   border-radius: 2px;
-  background-color: color-mix(in srgb, var(--popover-fg-color) 55%, transparent);
-}
-.lux-dock-item.active .lux-dock-dot {
-  background-color: var(--accent-bg-color);
-}
-.lux-dock-item.active .lux-dock-dot:first-child {
-  min-width: 12px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 80%, transparent);
 }
 
 .lux-dock-badge {
   background-color: var(--error-bg-color);
   color: var(--error-fg-color);
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: bold;
+  font-size: 12px;
   min-width: 10px;
-  padding: 1px 4px;
+  padding: 1px 5px;
 }
 .lux-dock-item progressbar trough,
 .lux-dock-item progressbar progress {
@@ -86,11 +89,22 @@ window.lux-dock-window {
 }
 
 .lux-dock-label {
-  background-color: var(--popover-bg-color);
-  color: var(--popover-fg-color);
-  border-radius: 8px;
-  padding: 4px 10px;
-  box-shadow: 0 1px 5px rgb(0 0 0 / 25%), 0 0 0 1px rgb(0 0 0 / 6%);
+  background-color: color-mix(in srgb, var(--window-bg-color) 80%, transparent);
+  color: var(--window-fg-color);
+  border-radius: 7px;
+  padding: 3px 11px;
+}
+/* A triangle pointing down, in two halves. */
+.lux-dock-arrow {
+  --bubble: color-mix(in srgb, var(--window-bg-color) 80%, transparent);
+  min-width: 14px;
+  min-height: 7px;
+  background-image:
+    linear-gradient(to bottom left, var(--bubble) 48%, transparent 52%),
+    linear-gradient(to bottom right, var(--bubble) 48%, transparent 52%);
+  background-size: 7px 7px;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
 }
 ";
 

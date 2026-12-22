@@ -17,13 +17,13 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::wayfire::{self, View};
 
-use crate::config::{Config, Hide};
+use crate::config::{Config, Hide, SIZES};
 use crate::item::Item;
 use crate::layout::{self, Slot};
 use crate::{apps, badges, menu};
 
 /// Room above the largest icon for its name.
-const LABEL_ROOM: i32 = 44;
+const LABEL_ROOM: i32 = 48;
 /// How long the dock waits before it slides away.
 const HIDE_AFTER: Duration = Duration::from_millis(350);
 /// How long an app bounces if no window of it appears.
@@ -54,6 +54,8 @@ pub struct Dock {
     row: gtk::Box,
     separator: gtk::Box,
     label: gtk::Label,
+    /// The label with the arrow under it.
+    bubble: gtk::Box,
 
     config: RefCell<Config>,
     toplevels: OnceCell<Toplevels>,
@@ -79,6 +81,8 @@ pub struct Dock {
     /// The shown windows' places, or None without Wayfire's IPC.
     views: RefCell<Option<Vec<View>>>,
     away: Cell<bool>,
+    /// Where the dock starts, and its width.
+    place: Cell<(i32, i32)>,
     /// Where input was last set to be taken: x, y, width and height.
     input: Cell<(i32, i32, i32, i32)>,
     hide_timer: RefCell<Option<glib::SourceId>>,
@@ -103,21 +107,28 @@ impl Dock {
         dock.set_child(Some(&bar));
         dock.add_overlay(&row);
         dock.set_measure_overlay(&row, true);
-        dock.set_halign(gtk::Align::Center);
+        // `lay_out` puts it in place.
+        dock.set_halign(gtk::Align::Start);
         dock.set_valign(gtk::Align::End);
         dock.set_margin_bottom(layout::MARGIN);
 
         let label = gtk::Label::new(None);
         label.add_css_class("lux-dock-label");
-        label.set_halign(gtk::Align::Start);
-        label.set_valign(gtk::Align::End);
-        label.set_visible(false);
-        label.set_can_target(false);
+        let arrow = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        arrow.add_css_class("lux-dock-arrow");
+        arrow.set_halign(gtk::Align::Center);
+        let bubble = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        bubble.set_halign(gtk::Align::Start);
+        bubble.set_valign(gtk::Align::End);
+        bubble.set_visible(false);
+        bubble.set_can_target(false);
+        bubble.append(&label);
+        bubble.append(&arrow);
 
         let stage = gtk::Overlay::new();
         stage.set_child(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
         stage.add_overlay(&dock);
-        stage.add_overlay(&label);
+        stage.add_overlay(&bubble);
 
         let window = gtk::Window::new();
         window.set_application(Some(app));
@@ -139,6 +150,7 @@ impl Dock {
             row,
             separator,
             label,
+            bubble,
             config: RefCell::new(Config::load()),
             toplevels: OnceCell::new(),
             windows: RefCell::default(),
@@ -156,6 +168,7 @@ impl Dock {
             drag: RefCell::default(),
             views: RefCell::default(),
             away: Cell::new(false),
+            place: Cell::new((0, 0)),
             input: Cell::new((-1, 0, 0, 0)),
             hide_timer: RefCell::default(),
         });
@@ -444,6 +457,12 @@ impl Dock {
             Hide::Never => height + 2 * layout::MARGIN,
             _ => 0,
         });
+        // Rounder the larger it is.
+        for (_, size) in SIZES {
+            self.bar.remove_css_class(&format!("size-{size}"));
+        }
+        self.bar
+            .add_css_class(&format!("size-{}", config.icon_size));
         for item in self.items.borrow().iter() {
             item.load_icon(config.icon_size);
         }
@@ -567,7 +586,7 @@ impl Dock {
         popover.set_parent(&self.stage);
         popover.set_position(gtk::PositionType::Top);
         let icon = item.map_or(self.config.borrow().icon_size, |item| item.size());
-        let top = self.stage.height() - layout::MARGIN - icon - 20;
+        let top = self.stage.height() - layout::MARGIN - layout::BELOW_ICON - icon - 4;
         popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, top, 1, 1)));
         let this = self.clone();
         popover.connect_closed(move |popover| {
@@ -629,11 +648,23 @@ impl Dock {
 
     fn lay_out(&self) {
         let icon_size = self.config.borrow().icon_size;
+        let mut sizes = Vec::new();
         for (item, center) in self.items.borrow().iter().zip(self.centers()) {
             let distance = self.pointer.get() - center;
             let scale = layout::scale(distance, icon_size, self.level.get());
-            item.set_size((f64::from(icon_size) * scale).round() as i32);
+            let size = (f64::from(icon_size) * scale).round() as i32;
+            item.set_size(size);
+            sizes.push(size);
         }
+        let place = layout::placement(
+            &self.slots(),
+            &sizes,
+            icon_size,
+            self.stage.width(),
+            self.pointer.get(),
+        );
+        self.place.set(place);
+        self.dock.set_margin_start(place.0.max(0));
         self.place_label();
         self.set_input();
     }
@@ -645,7 +676,7 @@ impl Dock {
             .as_ref()
             .filter(|_| !self.menu_open.get() && !self.away.get() && self.drag.borrow().is_none());
         let Some(item) = item else {
-            self.label.set_visible(false);
+            self.bubble.set_visible(false);
             return;
         };
         let Some(bounds) = item.widget.compute_bounds(&self.stage) else {
@@ -654,16 +685,16 @@ impl Dock {
         if self.label.text() != item.name {
             self.label.set_text(&item.name);
         }
-        self.label.set_visible(true);
+        self.bubble.set_visible(true);
         // A widget's measured size includes its margins.
-        let (_, width, _, _) = self.label.measure(gtk::Orientation::Horizontal, -1);
-        let width = width - self.label.margin_start();
+        let (_, width, _, _) = self.bubble.measure(gtk::Orientation::Horizontal, -1);
+        let width = width - self.bubble.margin_start();
         let center = f64::from(bounds.x() + bounds.width() / 2.0);
         let start = (center - f64::from(width) / 2.0)
             .clamp(4.0, f64::from((self.stage.width() - width - 4).max(4)));
-        self.label.set_margin_start(start as i32);
-        self.label
-            .set_margin_bottom(layout::MARGIN + item.size() + 20);
+        self.bubble.set_margin_start(start as i32);
+        self.bubble
+            .set_margin_bottom(layout::MARGIN + layout::BELOW_ICON + item.size() + 6);
     }
 
     /// Take input only where the dock is, down to the screen's edge; while
@@ -672,12 +703,9 @@ impl Dock {
         let Some(surface) = self.window.surface() else {
             return;
         };
-        let (screen, height) = (self.stage.width(), self.stage.height());
+        let height = self.stage.height();
         let config = self.config.borrow();
-        let width = self
-            .dock
-            .width()
-            .max(layout::bar_width(&self.slots(), config.icon_size));
+        let (start, width) = self.place.get();
         let mut tall = 2;
         if !self.away.get() {
             let largest = self.items.borrow().iter().map(|item| item.size()).max();
@@ -685,7 +713,7 @@ impl Dock {
             tall = layout::MARGIN + layout::bar_height(config.icon_size) + growth;
         }
         let area = match self.dock.is_visible() {
-            true => ((screen - width) / 2, height - tall, width, tall),
+            true => (start, height - tall, width, tall),
             false => (0, 0, 0, 0),
         };
         if self.input.replace(area) == area {
