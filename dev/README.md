@@ -38,7 +38,8 @@ How the nested session is kept apart from the host desktop:
 - GNOME settings are the session's own (`.dev-config/dconf`, written through
   its own D-Bus bus), so the dark style tile works without touching the host
   desktop's setting. `nested.sh` sets light or dark there at the start, and
-  `LUX_NESTED=1`, without which the tile only prints.
+  `LUX_NESTED=1`, without which the tile only prints and `lux-bridge` (mouse,
+  touchpad and keyboard settings) does nothing.
 - `LUX_SESSION` stays unset, so the power menu only prints what it would do,
   and do not disturb is only kept in memory.
 - The command center's other controls act on your machine for real, nested
@@ -56,7 +57,7 @@ How the nested session is kept apart from the host desktop:
 Inside, Alt stands in for Super, which the host desktop keeps: Alt+Enter
 opens a terminal (Ptyxis), Alt+E the overview, Alt+P exposé. Vicinae, on
 Super+Space in a real session, is on Alt+Shift+Space here, because GNOME also
-keeps Alt+Space.
+keeps Alt+Space. The next keyboard layout is on Ctrl+Alt+Space.
 
 The media keys reach the host desktop before the nested session, so try the
 OSD with the command they run (it changes the host's real volume or

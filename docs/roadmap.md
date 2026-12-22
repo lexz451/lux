@@ -62,8 +62,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   in `displays.ini`. Still open: a Displays page, the panel and dock on every
   screen.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
-  2026-12-22, with a Dock page. It goes on (`settings-trial.md`). Next: the
-  service that passes mouse and keyboard options to Wayfire.
+  2026-12-22, with a Dock page. It goes on (`settings-trial.md`).
+- Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
+  open: a page for shortcuts, input methods, key repeat in Settings.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
   `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).

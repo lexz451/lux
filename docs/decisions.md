@@ -856,6 +856,55 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   that (the real-time one isn't in Fedora), which tools ship by default
   (a patchbay, an equalizer), and which are only suggested, such as a DAW.
 
+## 2026-12-22 · lux-bridge passes input settings to Wayfire
+
+- **Decision:** a small process without a window, `lux-bridge`, follows GNOME's
+  mouse, touchpad and keyboard settings and sets Wayfire's `[input]` options
+  over IPC. The settings app shows both pages, with what works. The
+  cutting-edge side of 60/40: the settings are GNOME's, the glue is ours.
+- **A process of its own, not lux-shell:** the panel is the largest program and
+  talks to the most services, so it is the likeliest to crash, and what the
+  bridge holds for apps shouldn't go with it. It costs about 4 MB of memory of
+  its own. The settings themselves would survive either way: Wayfire keeps
+  them, also when it reloads its config.
+- **Wayfire gets one layout, the active one**, with US behind it for shortcuts
+  on layouts without Latin letters. With the whole list, Wayfire goes back to
+  the first layout whenever any option changes (dark style, for one), and each
+  keyboard has an active layout of its own.
+- **Which is active** is the first of GNOME's `mru-sources`, so it lasts across
+  crashes and logins, and the panel reads it without asking the bridge.
+- **Super+Shift+Space switches:** GNOME's Super+Space is the launcher here, and
+  XKB's own switching keys need the list in Wayfire. A Wayfire binding also
+  works on the lock screen, where a line says so when there are several.
+- **No layouts yet:** the system's are written to the settings, as GNOME does at
+  a first login, because the settings app shows only what is there. The other
+  defaults are GNOME's: tap to click, two-finger and natural scrolling on
+  touchpads, traditional on mice.
+- **Limits:** no input methods (Chinese, Japanese, Korean). A touchpad can't be
+  turned off for good. A pointing stick shares the mouse's options: Wayfire
+  takes options for one device only from its config file.
+- **Alternatives:** gnome-settings-daemon (its input part moved into Mutter);
+  a Wayfire plugin that reads the settings (GSettings inside the compositor, for
+  no gain); writing `wayfire.ini` (it is Lux's and gets replaced).
+
+## 2026-12-22 · Apps can keep the screen on through org.freedesktop.ScreenSaver
+
+- **Decision:** `lux-bridge` owns that name in the real session and holds a
+  logind idle inhibitor for each request, until the app lets go or leaves the
+  bus. swayidle already respects those. This closes the gap noted under
+  "Portals": Chromium's Wake Lock now holds the lock off (tried in a VM). The
+  stable side of 60/40: an old interface that every desktop offers.
+- **The gtk Inhibit portal is on**, for Flatpak apps: without GNOME's session
+  manager it asks `org.freedesktop.ScreenSaver`. It takes requests about the
+  idle screen only, and tells an app that also wants to hold off suspend or
+  logout that it failed. This replaces "No Inhibit" there.
+- **Never nested:** the toolbox shares the host's logind.
+- **Limits:** if `lux-bridge` crashes, requests are lost and apps don't ask
+  again. Only `Inhibit` and `UnInhibit` are answered, not whether the screen is
+  locked, so the portal always says it isn't.
+- **Alternatives:** in `lux-shell` (it would take the requests along when the
+  panel crashes); a request to Wayfire (needs a window).
+
 ## 2026-12-22 · systemd opens the apps that start at login
 
 - **Decision:** `lux-session.target` wants systemd's

@@ -77,14 +77,17 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Date & Time | automatic time, date and time, time zone (password) | Automatic time zone: gnome-settings-daemon. Time format, first day of the week, clock and calendar: Lux's have a fixed format | |
 | Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
 | About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
-| Mouse & Touchpad | | | everything, so the whole page is hidden |
-| Keyboard | | Shortcuts: Wayfire has its own, in `wayfire.ini` | input sources, switching, special characters |
+| Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |
+| Keyboard | input sources: add, remove, order, view (needs `tecla`); alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts: Wayfire has its own, in `wayfire.ini` | |
 | Displays | | | everything, Night Light included |
 | Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
+
+`lux-bridge` passes the Mouse & Touchpad and Keyboard options on to Wayfire
+(`shell/src/bridge/input.rs`; what else it follows is in `session/README.md`).
 
 Left out of the build: Color, Multitasking, Online Accounts, Privacy, Search,
 Sharing, Accessibility, Wellbeing, Mobile Network and Wacom.
 
 Known gap: search matches GNOME's keywords for a whole page, so "wallpaper"
-still finds Appearance and "suspend" finds Power. Changing the keywords would
+still finds Appearance, "suspend" finds Power and "shortcut" finds Keyboard. Changing the keywords would
 lose their translations.

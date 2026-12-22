@@ -26,7 +26,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   systemd user unit runs its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
-  and the notifications (`lux-notifications`). Each one restarts on its own:
+  and the notifications (`lux-notifications`), and `lux-bridge`, without a
+  window, which applies the input settings and keeps the screen on for apps. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
 - **Password prompts and lock screen:** mate-polkit (`lux-polkit`), gtklock

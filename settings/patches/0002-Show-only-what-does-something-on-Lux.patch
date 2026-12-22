@@ -8,19 +8,34 @@ options that nothing on Lux applies yet. Those are lists in one new file,
 shell/lux-hidden.c, so that showing one again is deleting its line and a new
 release has little to conflict with.
 ---
+ panels/keyboard/cc-keyboard-panel.blp   |   2 +-
  panels/meson.build                      |   6 ++
+ panels/mouse/cc-mouse-panel.c           |  16 +--
  panels/power/cc-power-panel.c           |   4 +-
  panels/system/cc-system-panel.blp       |   2 +-
  panels/system/region/cc-region-page.blp |   4 -
  shell/cc-panel-loader.c                 |  22 ++--
  shell/cc-panel.c                        |  10 +-
- shell/lux-hidden.c                      | 127 ++++++++++++++++++++++++
+ shell/lux-hidden.c                      | 134 ++++++++++++++++++++++++
  shell/lux-hidden.h                      |  16 +++
  shell/meson.build                       |   1 +
- 9 files changed, 168 insertions(+), 24 deletions(-)
+ 11 files changed, 184 insertions(+), 33 deletions(-)
  create mode 100644 shell/lux-hidden.c
  create mode 100644 shell/lux-hidden.h
 
+diff --git a/panels/keyboard/cc-keyboard-panel.blp b/panels/keyboard/cc-keyboard-panel.blp
+index d3e40db..9852a50 100644
+--- a/panels/keyboard/cc-keyboard-panel.blp
++++ b/panels/keyboard/cc-keyboard-panel.blp
+@@ -11,7 +11,7 @@ template $CcKeyboardPanel: $CcPanel {
+     content: Adw.PreferencesPage {
+       Adw.PreferencesGroup {
+         title: _("Input Sources");
+-        description: _("Includes keyboard layouts and input methods");
++        description: _("When there are several, switch between them with Super+Shift+Space or the button in the panel");
+ 
+         $CcInputListBox input_list {
+           vexpand: false;
 diff --git a/panels/meson.build b/panels/meson.build
 index 07c7733..e90c093 100644
 --- a/panels/meson.build
@@ -38,6 +53,59 @@ index 07c7733..e90c093 100644
    cflags = [
      '-DG_LOG_DOMAIN="cc-@0@-panel"'.format(cappletname),
      '-DPANEL_ID="@0@"'.format(cappletname)
+diff --git a/panels/mouse/cc-mouse-panel.c b/panels/mouse/cc-mouse-panel.c
+index ada22fb..f693cfe 100644
+--- a/panels/mouse/cc-mouse-panel.c
++++ b/panels/mouse/cc-mouse-panel.c
+@@ -77,6 +77,8 @@ struct _CcMousePanel {
+ 
+ CC_PANEL_REGISTER (CcMousePanel, cc_mouse_panel)
+ 
++/* Lux: to Wayfire a pointing stick is a mouse, with the mouse's settings, so
++ * it has no page of its own. */
+ static void
+ setup_title_stack (CcMousePanel *self)
+ {
+@@ -162,10 +164,8 @@ can_disable_touchpad (CcMousePanel *self)
+ static gboolean
+ touchpad_enabled_get_mapping (GValue *value, GVariant *variant, gpointer user_data)
+ {
+-    gboolean enabled;
+-
+-    enabled = g_strcmp0 (g_variant_get_string (variant, NULL), "disabled") != 0;
+-    g_value_set_boolean (value, enabled);
++    /* Lux: it stays on even if GNOME was told otherwise, and so do its options. */
++    g_value_set_boolean (value, TRUE);
+ 
+     return TRUE;
+ }
+@@ -350,11 +350,11 @@ static void
+ device_changed (CcMousePanel *self)
+ {
+     self->have_touchpad = touchpad_is_present ();
+-    self->have_pointingstick = pointingstick_is_present ();
++    self->have_pointingstick = FALSE;
+ 
+     setup_title_stack (self);
+ 
+-    self->have_mouse = mouse_is_present ();
++    self->have_mouse = mouse_is_present () || pointingstick_is_present ();
+     gtk_widget_set_visible (GTK_WIDGET (self->mouse_group), self->have_mouse);
+     gtk_widget_set_visible (GTK_WIDGET (self->touchpad_toggle_row), can_disable_touchpad (self));
+ }
+@@ -411,10 +411,10 @@ cc_mouse_panel_init (CcMousePanel *self)
+     g_signal_connect_object (device_manager, "device-added", G_CALLBACK (device_changed), self, G_CONNECT_SWAPPED);
+     g_signal_connect_object (device_manager, "device-removed", G_CALLBACK (device_changed), self, G_CONNECT_SWAPPED);
+ 
+-    self->have_mouse = mouse_is_present ();
++    self->have_mouse = mouse_is_present () || pointingstick_is_present ();
+     self->have_touchpad = touchpad_is_present ();
+     self->have_touchscreen = touchscreen_is_present ();
+-    self->have_pointingstick = pointingstick_is_present ();
++    self->have_pointingstick = FALSE;
+ 
+     setup_dialog (self);
+ }
 diff --git a/panels/power/cc-power-panel.c b/panels/power/cc-power-panel.c
 index e0aaa22..c13d404 100644
 --- a/panels/power/cc-power-panel.c
@@ -182,10 +250,10 @@ index 2373111..9733b19 100644
  GPtrArray *
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
 new file mode 100644
-index 0000000..d537cbc
+index 0000000..2f45a73
 --- /dev/null
 +++ b/shell/lux-hidden.c
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,134 @@
 +/* Lux: what GNOME Settings offers and nothing on Lux applies.
 + *
 + * Kept as lists here instead of edits in each page, so a new GNOME release
@@ -203,7 +271,7 @@ index 0000000..d537cbc
 +#include "lux-hidden.h"
 +
 +/* Every option in these is for Mutter, GNOME Shell or gnome-settings-daemon. */
-+static const char *const hidden_pages[] = { "display", "keyboard", "mouse", "notifications" };
++static const char *const hidden_pages[] = { "display", "notifications" };
 +
 +/* Page, then the widget's name in the page's .blp. "group:" hides the whole
 + * group the widget is in, for groups that have no name. */
@@ -249,6 +317,13 @@ index 0000000..d537cbc
 +    /* gnome-session applies the formats. The language works, through GDM. */
 +    { "region", "formats_row" },
 +    { "region", "login_formats_row" },
++
++    /* Wayfire can only turn a touchpad off while a mouse is connected. */
++    { "mouse", "group:touchpad_toggle_row" },
++
++    /* A layout per window is Mutter's. Wayfire's shortcuts are its own. */
++    { "keyboard", "input_switch_group" },
++    { "keyboard", "group:common_shortcuts_row" },
 +
 +    { "about", "gnome_version_row" },
 +};

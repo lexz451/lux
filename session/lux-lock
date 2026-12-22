@@ -71,7 +71,12 @@ run() {
     mkdir -p "$files"
     user=$(id -un)
     name=$(getent passwd "$user" | cut -d: -f5 | cut -d, -f1)
-    layout=$(cat "$data/lock.ui")
+    # How to change the keyboard layout, for who has several.
+    layouts=0
+    case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
+    *"'xkb'"*"'xkb'"*) layouts=1 ;;
+    esac
+    layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
     printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
     printf '@import url("%s");\n' "$data/$style.css" > "$files/style.css"
     picture=/var/lib/AccountsService/icons/$user

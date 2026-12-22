@@ -108,6 +108,10 @@ case $mode in
     keep_running ./shell/target/debug/lux-notifications
     exit 0
     ;;
+--bridge)
+    keep_running ./shell/target/debug/lux-bridge
+    exit 0
+    ;;
 light | dark) ;;
 *)
     echo "usage: $0 [light|dark]" >&2
