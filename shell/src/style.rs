@@ -111,6 +111,28 @@ popover.lux-command-center > contents {
   padding: 6px;
   margin-top: 8px;
 }
+
+/* OSD (osd.rs): a pill in the popover colors, like the command center,
+   over a transparent window. */
+window.lux-osd-window {
+  background: none;
+}
+.lux-osd {
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 999px;
+  padding: 12px 20px;
+  margin: 12px;
+  min-width: 220px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%), 0 0 0 1px rgb(0 0 0 / 6%);
+  transition: opacity 200ms ease-out;
+}
+.lux-osd.fading {
+  opacity: 0;
+}
+.lux-osd levelbar trough {
+  min-height: 6px;
+}
 ";
 
 pub fn load() {

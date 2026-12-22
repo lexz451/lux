@@ -1,9 +1,12 @@
+mod audio;
 mod background;
+mod backlight;
 mod battery;
 mod clock;
 mod command_center;
 mod dbus;
 mod network;
+mod osd;
 mod power;
 mod style;
 mod toplevels;
@@ -26,9 +29,22 @@ pub fn real_session() -> bool {
 
 fn main() -> glib::ExitCode {
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
-    // the CSS variables from the generated gtk.css.
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    // the CSS variables from the generated gtk.css. It handles its command
+    // line so that `lux-shell volume up` and the like (the media keys in
+    // session/wayfire.ini) reach the running shell: GApplication forwards the
+    // arguments to it over D-Bus.
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
+        .build();
     app.connect_activate(build_panel);
+    app.connect_command_line(command_line);
+
+    let has_args = std::env::args().len() > 1;
+    if has_args && osd::Key::parse(&words(std::env::args())).is_none() {
+        eprintln!("{}", osd::USAGE);
+        return glib::ExitCode::from(2);
+    }
 
     // The app is unique per D-Bus session bus. A second lux-shell (another
     // nested session shares the bus through Toolbx) would only activate the
@@ -37,12 +53,45 @@ fn main() -> glib::ExitCode {
         eprintln!("lux-shell: could not register {APP_ID}: {err}");
         return glib::ExitCode::FAILURE;
     }
-    if app.is_remote() {
-        eprintln!("lux-shell: already running on this D-Bus session bus, not starting another");
-        return glib::ExitCode::SUCCESS;
+    match (app.is_remote(), has_args) {
+        (true, false) => {
+            eprintln!("lux-shell: already running on this D-Bus session bus, not starting another");
+            return glib::ExitCode::SUCCESS;
+        }
+        // A key press with no shell to show it: don't become the shell (that
+        // would leave the session's own lux-shell, started later, nothing
+        // to do), just drop the key.
+        (false, true) => {
+            eprintln!("lux-shell: no running shell, ignoring the key");
+            return glib::ExitCode::SUCCESS;
+        }
+        _ => {}
     }
 
     app.run()
+}
+
+/// The arguments after the program name, as one string of words.
+fn words(args: impl Iterator<Item = impl AsRef<std::ffi::OsStr>>) -> String {
+    args.skip(1)
+        .map(|arg| arg.as_ref().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// In the running shell, for its own command line (none: start the panel)
+/// and those forwarded from `lux-shell volume up` and the like (press the
+/// key). main() has checked the arguments.
+fn command_line(
+    app: &adw::Application,
+    command_line: &gio::ApplicationCommandLine,
+) -> glib::ExitCode {
+    app.activate();
+    let words = words(command_line.arguments().into_iter());
+    if osd::Key::parse(&words).is_some() {
+        app.activate_action("media-key", Some(&words.to_variant()));
+    }
+    glib::ExitCode::SUCCESS
 }
 
 fn build_panel(app: &adw::Application) {
@@ -59,6 +108,7 @@ fn build_panel(app: &adw::Application) {
 
     style::load();
     background::window(app).present();
+    osd::install(app);
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();

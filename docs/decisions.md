@@ -381,3 +381,27 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   Walker or Anyrun (GTK/Rust launchers with fewer features); Ulauncher
   (GTK3, older); fuzzel or wofi (plain menus).
 
+## 2026-12-22 · OSD through lux-shell's command line
+
+- **Decision:** the volume and brightness OSD lives in `lux-shell`
+  (`shell/src/osd.rs`). Wayfire's `command` plugin binds the media keys
+  (`session/wayfire.ini`) to `lux-shell volume up|down|mute` and
+  `lux-shell brightness up|down`. GApplication forwards those arguments over
+  D-Bus to the running shell, which changes the level (`wpctl`, logind) and
+  shows the OSD. The OSD is a layer-shell overlay that takes no input.
+- **Why:** the simplest path. Something has to bind the keys under Wayfire
+  anyway, and the shell already sets volume and brightness for the command
+  center (now shared in `audio.rs` and `backlight.rs`). No new crate, no
+  new process: the roadmap puts the OSD in the shell, and it shows only
+  what the shell itself just changed. The stable side of 60/40.
+- **Costs:** changes made elsewhere (an app's own volume slider, `wpctl`
+  in a terminal) show no OSD, as in GNOME. Each key press starts a short
+  `lux-shell` process to forward it; with no shell running, the key is
+  dropped. Wayfire's repeatable bindings can't be `always_` ones, so volume
+  and brightness up and down do nothing while the overview, exposé or a
+  drag holds input, or the screen is locked (mute still works).
+- **Alternatives:** watch PipeWire and the backlight for any change (needs
+  a PipeWire binding or `pactl subscribe`, and the keys still need
+  binding); a separate OSD daemon such as SwayOSD (another process and
+  theme to keep in step); a D-Bus call from the binding (`gdbus call ...`,
+  harder to read in `wayfire.ini`).

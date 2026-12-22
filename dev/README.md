@@ -47,6 +47,10 @@ How the nested session is kept apart from GNOME:
 Inside, Alt stands in for Super, which GNOME keeps: Alt alone opens
 Vicinae, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
 
+The media keys reach GNOME before the nested session, so try the OSD with
+the command they run (it changes the host's real volume or brightness):
+`dev/in-nested.sh shell/target/debug/lux-shell volume up`.
+
 Vicinae, the launcher, needs to be kept apart from a Vicinae you may run on
 the host:
 - Its socket lives in `$XDG_RUNTIME_DIR`, which the toolbox shares with the
@@ -57,6 +61,7 @@ the host:
   session (`.dev-config/vicinae/nested.json`): the system bus is the host's.
 - It follows GNOME's light or dark setting (through the desktop portal), not
   `dev/nested.sh dark`.
+
 `dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
 header bars with. Close the window to end it.
 
