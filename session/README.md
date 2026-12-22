@@ -108,6 +108,36 @@ Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 
 If the screen should ever stay dark, Super+L turns it on.
 
+## Displays
+
+Every screen gets a scale that suits its size and resolution, at login and
+when it's plugged in. To choose another, `~/.config/lux/displays.ini`:
+
+```ini
+# A monitor, by maker, model and serial number, wherever it's plugged in.
+[Dell Inc. DELL U2720Q ABC123]
+scale = 1.5
+
+# Or whatever is plugged in there.
+[HDMI-A-1]
+scale = 1.6667
+```
+
+- Applies as soon as the file is saved. Without a line, the scale is automatic
+  again. `install-dev.sh` leaves the file alone.
+- From 0.5 to 4. Sharpest are the scales that divide the resolution into whole
+  numbers; on 3840x2160: 1, 1.25, 1.3333, 1.5, 1.6667, 2, 2.5 and 3.
+- The names are in Wayfire's log, for each screen that isn't at 1:
+  `journalctl -b | grep lux-displays:`. A part the monitor doesn't tell is
+  `Unknown`.
+- `scale` in an `[output:HDMI-A-1]` section of `wayfire.ini` holds too, but
+  `install-dev.sh` overwrites that file. `displays.ini` goes first.
+
+X11 apps (Xwayland) have the right size but look soft at a scale other than 1:
+they're drawn at 1 and enlarged. Wayfire can leave the scaling to them
+(`force_xwayland_scaling` in `[workarounds]`), which is sharp, but then apps
+that don't scale themselves are tiny.
+
 ## Portals
 
 Browsers and Flatpak apps open files, share the screen, take screenshots and
