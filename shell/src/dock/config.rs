@@ -11,7 +11,7 @@ const GROUP: &str = "dock";
 /// show.
 const DEFAULT_PINNED: &[&str] = &[
     "org.gnome.Nautilus.desktop",
-    "org.mozilla.firefox.desktop",
+    "brave-origin.desktop",
     "org.gnome.Ptyxis.desktop",
     "org.gnome.TextEditor.desktop",
     "org.gnome.Settings.desktop",
