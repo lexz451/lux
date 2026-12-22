@@ -803,6 +803,59 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** the `pipewire` crate (its own main loop and C headers, for
   the same data); `pactl` (one more package, and PulseAudio's view of it).
 
+## 2026-12-22 · Lux ships Wine and Proton, ready to use (planned)
+
+- **Decision (Alex):** the Lux image comes with Wine and Proton, kept up to
+  date and carefully configured, so that Windows games *and* programs run out
+  of the box. The test program for the second half is AmpliTube, a guitar
+  amplifier: it needs its installer, its license activation and low-latency
+  sound to work. Not started; it belongs to Phase 3, where there is an image
+  to ship it in.
+- **What it means, to check when it's built:** double-clicking an `.exe` or
+  `.msi` installs or runs it, and the program shows up in Vicinae and the dock
+  with its icon; games get Proton and its graphics layers without setup; no
+  terminal and no choice of versions for the user, though one can be made per
+  program.
+- **What Fedora 45 has:** Wine 11.23, DXVK, winetricks, Lutris, Bottles,
+  gamescope, GameMode and MangoHud. Not in its repositories: Proton,
+  umu-launcher (runs Proton outside Steam), Steam, a Direct3D 12 layer
+  (vkd3d-proton) and an ASIO driver for Wine.
+- **To settle then:** the app people see (Bottles and Lutris exist; choose
+  one rather than build one); how Proton gets updates faster than the image
+  does (umu downloads it on first use, about 2.5 GB); the licences of what we
+  would redistribute.
+- **Limits to be honest about:** games whose anti-cheat refuses Linux won't
+  run. AmpliTube works on Alex's machine, with a start script and packages
+  from a COPR: `amplitube-reference.md` describes it, the setup to match. On
+  aarch64 (Asahi) it needs x86 emulation as well, so that comes second.
+
+## 2026-12-22 · Sound for hi-fi listening and for musicians (planned)
+
+- **Decision (Alex):** sound on Lux is state of the art and complete out of
+  the box, for hi-fi output and for musicians' work: recording, live effects,
+  plugins, several interfaces. Not started.
+- **Base:** PipeWire and WirePlumber, which Fedora already uses, with their
+  PulseAudio and JACK interfaces. No second sound server.
+- **Hi-fi, to check when it's built:** music plays at its own sample rate when
+  the device can do it. Fedora's default doesn't: PipeWire may only use
+  48 kHz, so a 44.1 or 96 kHz file is converted. Also bit depth, exclusive or
+  bit-perfect output for players that ask for it, and good Bluetooth codecs
+  as far as their licences allow.
+- **Musicians, to check when it's built:** a guitar played through an effect
+  without noticeable delay or dropouts, with a measured round trip; real-time
+  priority without the user editing files or joining groups (on Fedora
+  only the `pipewire` group gets the full limits); the Pro Audio profile for
+  interfaces; JACK apps as they are; and Windows software through Wine at the
+  same low latency (an ASIO driver, and yabridge for plugins), which is where
+  this meets the decision above. `amplitube-reference.md` has a working setup:
+  256 samples at 48 kHz on Fedora's normal kernel.
+- **Two needs that pull apart:** small buffers for playing, large ones for
+  battery life and safe playback. So it adapts to what runs, and what the user
+  can choose (device, rate, buffer) gets a page in Lux Settings.
+- **To settle then:** whether Fedora's normal kernel stays enough below
+  that (the real-time one isn't in Fedora), which tools ship by default
+  (a patchbay, an equalizer), and which are only suggested, such as a DAW.
+
 ## 2026-12-22 · systemd opens the apps that start at login
 
 - **Decision:** `lux-session.target` wants systemd's
