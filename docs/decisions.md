@@ -498,6 +498,9 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   per app fixes that later. The units get only the variables `lux-session`
   lists, not everything the login set. Vicinae's package has a unit of its
   own, but it waits a minute before restarting.
+- **Host package:** `yyjson`, approved by Alex and installed on 2026-12-22.
+  The Wayfire we build links to it, so the session can't start without it;
+  the toolbox has it through `yyjson-devel`.
 - **Alternatives:** the shell loop the nested session uses (no limits, no
   logs, and it has to notice the session's end itself); uwsm (does this for
   any compositor, but it's one more dependency for what a short script does).

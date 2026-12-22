@@ -45,8 +45,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   of its own for each app the dock starts, portals, a polkit agent, lock and
   idle.
 - Real-session tests as the separate `luxdev` user, never the main account.
-- Host changes for it: the `luxdev` user, `wlroots`, `wayland-logout`,
-  `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).
+- Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
+  `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).
 - Likely the point where Meson wraps Cargo, once there are data files to
   install (see the plain Cargo decision).
 

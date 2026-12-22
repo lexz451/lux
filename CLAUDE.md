@@ -81,8 +81,8 @@ apply the same on every machine.
   `luxdev` user.
 - Real-session tests run as the separate Linux user `luxdev`.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
-  `wlroots`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from Fedora (runtime packages for the
-  `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
+  `wlroots`, `yyjson`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from
+  Fedora (runtime packages for the `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
   file and the current build in place.
 - Nested Vicinae must never reach a Vicinae on the host: the toolbox shares
@@ -240,7 +240,7 @@ Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
 
 ```sh
-sudo dnf install wlroots wayland-logout ptyxis gtk4-layer-shell
+sudo dnf install wlroots yyjson wayland-logout ptyxis gtk4-layer-shell
 sudo useradd -m luxdev && sudo passwd luxdev
 ```
 
