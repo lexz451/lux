@@ -1,0 +1,16 @@
+#!/bin/sh
+# Vicinae for the nested session (dev/nested.sh puts dev/bin first in PATH).
+# Vicinae keeps its socket in $XDG_RUNTIME_DIR/vicinae, and the toolbox
+# shares the host's runtime folder: a nested `vicinae server --replace` would
+# replace the host's own Vicinae, and `vicinae toggle` would open it. So
+# nested Vicinae gets a runtime folder of its own, and the nested display by
+# full path.
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+case ${WAYLAND_DISPLAY:-} in
+/*) ;;
+*) export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ;;
+esac
+export XDG_RUNTIME_DIR="$repo/.dev-data/runtime"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+exec /usr/bin/vicinae "$@"

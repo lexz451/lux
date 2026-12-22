@@ -36,15 +36,6 @@ window.lux-panel.solid {
   -gtk-icon-shadow: none;
 }
 
-/* Launcher: only the card shows, with a shadow in the clear margin. */
-window.lux-launcher {
-  background: none;
-}
-window.lux-launcher .lux-launcher-card {
-  padding: 6px;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
-}
-
 /* The rules for the bar itself name its buttons by their place in the bar
    (.lux-bar > button, .lux-bar > box > menubutton, the tray's buttons),
    because popovers opened from the panel, like the command center, are its

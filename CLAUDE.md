@@ -18,7 +18,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   standard Wayland protocols first, its IPC second. Lux builds Wayfire
   itself (the release pinned in `compositor/build.sh`) against Fedora's
   wlroots, because Fedora ships an older release.
-- **Shell UI:** GTK4 + gtk4-layer-shell (panel, launcher, OSD, notifications).
+- **Shell UI:** GTK4 + gtk4-layer-shell (panel, OSD, notifications).
+- **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
+  from the palette, Super and the panel's Apps button toggle it, Wayfire
+  starts its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`) and separate services
   such as the notification daemon. Each one restarts on its own.
@@ -47,7 +50,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Repo layout
 
-- `shell/`: panel, launcher, OSD (GTK4)
+- `shell/`: panel, OSD (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
 - `session/`: session `.desktop` file, startup script and Wayfire config
@@ -73,6 +76,9 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
   `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
   file and the current build in place.
+- Nested Vicinae must never reach a Vicinae on the host: the toolbox shares
+  the host's `XDG_RUNTIME_DIR`, where its socket lives. Run it through
+  `dev/bin/vicinae` (`dev/README.md`).
 - Distro-level work (greeter, Plymouth, bootc image, installer) happens only
   in a VM: podman build → bootc-image-builder → GNOME Boxes.
 - Ask before running anything with `sudo` on the host.
@@ -86,7 +92,8 @@ Setup (once):
 
 ```sh
 toolbox create -y lux-dev
-toolbox run -c lux-dev sudo dnf install -y wayland-logout ptyxis gtk4-layer-shell-devel \
+toolbox run -c lux-dev sudo dnf copr enable -y quadratech188/vicinae
+toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
   gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
   network-manager-applet ShellCheck wlrctl \
@@ -97,7 +104,8 @@ toolbox run -c lux-dev sudo dnf install -y wayland-logout ptyxis gtk4-layer-shel
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
 ```
 
-The second half builds Wayfire and its plugins. `wlrctl` drives a virtual
+Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
+second half builds Wayfire and its plugins. `wlrctl` drives a virtual
 pointer and keyboard, to click in the nested session from scripts.
 
 Ptyxis is the session's terminal (Super+Enter). `gnome-text-editor`

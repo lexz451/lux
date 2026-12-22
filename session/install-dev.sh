@@ -23,6 +23,7 @@ if ! id "$user" >/dev/null 2>&1; then
     exit 1
 fi
 for f in "$shell_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
+    "$theme/vicinae/lux.json" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
         echo "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)" >&2
@@ -44,6 +45,18 @@ ini=$(mktemp)
 { cat session/wayfire.ini; echo; cat "$theme/wayfire/lux-decoration.ini"; } > "$ini"
 as_user -m 644 "$ini" "$home/.config/lux/wayfire.ini"
 rm -f "$ini"
+
+# Vicinae, the launcher: Lux's themes and settings. settings.json is
+# luxdev's own: made once, importing lux.json, whose values it overrides.
+as_user -d "$home/.local/share/vicinae" "$home/.local/share/vicinae/themes" "$home/.config/vicinae"
+for f in "$theme"/vicinae/themes/*.toml; do
+    as_user -m 644 "$f" "$home/.local/share/vicinae/themes/"
+done
+as_user -m 644 "$theme/vicinae/lux.json" "$home/.config/vicinae/lux.json"
+if [ ! -e "$home/.config/vicinae/settings.json" ]; then
+    printf '{\n  "imports": ["./lux.json"]\n}\n' > "$home/.config/vicinae/settings.json"
+    chown "$user:$user" "$home/.config/vicinae/settings.json"
+fi
 
 # Wayfire and its plugins, built by compositor/build.sh: the whole prefix,
 # replacing the previous copy. Its binaries find their libraries relative to

@@ -9,7 +9,7 @@
 # Close the window to end it. LUX_SESSION stays unset, so the power menu only
 # prints what it would do. The session has its own D-Bus session bus, so the
 # tray shows only apps started inside it: run them with dev/in-nested.sh.
-# Super belongs to GNOME, so Alt stands in for it (Alt alone for the launcher,
+# Super belongs to GNOME, so Alt stands in for it (Alt alone for Vicinae,
 # Alt+E overview, Alt+P exposé, Alt+Enter terminal).
 set -eu
 cd "$(dirname "$0")/.."
@@ -32,11 +32,26 @@ case $mode in
     # The accessibility bus can't start on this private bus (no systemd user
     # session behind it); without this GTK apps log errors every few seconds.
     export GTK_A11Y=none NO_AT_BRIDGE=1
+    # Every vicinae call in the session goes through dev/bin/vicinae, which
+    # keeps it away from a Vicinae running on the host.
+    export PATH="$PWD/dev/bin:$PATH"
     status=0
     # Wayfire as built by compositor/build.sh, with Lux's plugins.
     compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini" || status=$?
     rm -f "$session_env"
+    # Vicinae's server outlives Wayfire on its own; stop it with the session.
+    if [ -s .dev-data/vicinae.pid ]; then
+        kill "$(cat .dev-data/vicinae.pid)" 2>/dev/null || true
+        rm -f .dev-data/vicinae.pid
+    fi
+    # Its extension manager too, found by its path in this repo.
+    pkill -u "$(id -u)" -f "$PWD/.dev-data/vicinae/extension-manager.js" || true
     exit $status
+    ;;
+--vicinae)
+    # Wayfire's autostart: Vicinae's server, noting its PID for the end.
+    echo $$ > .dev-data/vicinae.pid
+    exec vicinae server --replace
     ;;
 --panel)
     # Wayfire's autostart (.dev-config/wayfire.ini): note where the session
