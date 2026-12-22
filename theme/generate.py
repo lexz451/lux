@@ -9,7 +9,8 @@ Outputs (under --out, default theme/build/):
                              decorates (compositor/plugins/lux-decoration)
   vicinae/themes/lux-light.toml, lux-dark.toml
                              Vicinae (the launcher) themes from the palette
-  vicinae/lux.json           Vicinae settings: Lux's themes, no tray icon;
+  vicinae/lux.json           Vicinae settings: Lux's themes, no tray icon,
+                             no usage statistics;
                              imported by the user's settings.json
 
 Python standard library only (tomllib needs Python 3.11+).
@@ -362,6 +363,9 @@ VICINAE_SETTINGS = {
     },
     # The panel's Apps button and Super+Space open Vicinae; no tray icon too.
     "tray": {"enabled": False},
+    # Lux picked the launcher, so sending usage statistics is for the user to
+    # turn on.
+    "telemetry": {"system_info": False},
 }
 
 

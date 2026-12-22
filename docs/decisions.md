@@ -547,3 +547,16 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** SwayNotificationCenter or mako (another toolkit or look
   and theme to keep in step); inside `lux-shell` (any app's bad notification
   could take the panel down); `zbus` (an async runtime for what GIO does).
+
+## 2026-12-22 · Vicinae sends no usage statistics unless the user turns it on
+
+- **Decision:** the generated `lux.json` sets `telemetry.system_info` to
+  `false`. Vicinae's own default is on: once a day, at its start, a
+  description of the system with an ID made for the install.
+- **Why:** Lux picks the launcher and starts it, so the user never got to
+  choose.
+- **Turning it on:** in Vicinae's settings, or with
+  `"telemetry": {"system_info": true}` in the user's own `settings.json`,
+  which wins over the imported `lux.json`.
+- **Alternatives:** leave Vicinae's default (sends without asking); ask at the
+  first start (fairer to Vicinae, but there is no first-run screen yet).
