@@ -25,7 +25,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   draws libadwaita-style title bars for apps that don't draw their own (see
   `decisions.md`).
 - Panel: build out the top bar.
-- Launcher: Vicinae, with themes from the palette, Super and the Apps
+- Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.

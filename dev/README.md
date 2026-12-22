@@ -45,8 +45,10 @@ How the nested session is kept apart from the host desktop:
 - One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
   find "the" session.
 
-Inside, Alt stands in for Super, which the host desktop keeps: Alt alone opens
-Vicinae, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
+Inside, Alt stands in for Super, which the host desktop keeps: Alt+Enter
+opens a terminal (Ptyxis), Alt+E the overview, Alt+P exposé. Vicinae, on
+Super+Space in a real session, is on Alt+Shift+Space here, because GNOME also
+keeps Alt+Space.
 
 The media keys reach the host desktop before the nested session, so try the
 OSD with the command they run (it changes the host's real volume or

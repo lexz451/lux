@@ -17,17 +17,19 @@ build() {
     compositor/build.sh >/dev/null || return 1
 
     # Config for the nested session (gitignored dev folders): the theme, and
-    # the session's Wayfire settings with four changes. Alt stands in for
-    # Super, which the host desktop keeps, the panel runs in dev/nested.sh's
-    # loop, the media keys call the build in shell/target, and
-    # Vicinae's server starts through dev/nested.sh, which stops it at the end.
+    # the session's Wayfire settings with five changes. Alt stands in for
+    # Super, which the host desktop keeps, Vicinae opens with Alt+Shift+Space
+    # (GNOME keeps Alt+Space too), the panel runs in dev/nested.sh's loop,
+    # the media keys call the build in shell/target, and Vicinae's server
+    # starts through dev/nested.sh, which stops it at the end.
     # Then the title bar section from the palette, in the session's style.
     mkdir -p .dev-config .dev-data
     cp -r theme/build/gtk-4.0 .dev-config/
     install_vicinae .dev-config .dev-data
     scheme=$(cat .dev-config/color-scheme 2>/dev/null || echo light)
     {
-        sed -e 's/<super>/<alt>/g' \
+        sed -e 's/^binding_launcher = .*/binding_launcher = <alt> <shift> KEY_SPACE/' \
+            -e 's/<super>/<alt>/g' \
             -e "s|^lux = .*|lux = $PWD/dev/nested.sh --panel|" \
             -e "s|\$HOME/.local/bin/lux-shell|$PWD/shell/target/debug/lux-shell|" \
             -e "s|^vicinae = .*|vicinae = $PWD/dev/nested.sh --vicinae|" \

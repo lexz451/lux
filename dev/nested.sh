@@ -9,8 +9,8 @@
 # Close the window to end it. LUX_SESSION stays unset, so the power menu only
 # prints what it would do. The session has its own D-Bus session bus, so the
 # tray shows only apps started inside it: run them with dev/in-nested.sh.
-# Super belongs to the host desktop, so Alt stands in for it (Alt alone for
-# Vicinae, Alt+E overview, Alt+P exposé, Alt+Enter terminal).
+# Super belongs to the host desktop, so Alt stands in for it (Alt+E
+# overview, Alt+P exposé, Alt+Enter terminal). Vicinae is Alt+Shift+Space.
 set -eu
 cd "$(dirname "$0")/.."
 

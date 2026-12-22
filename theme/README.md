@@ -18,7 +18,7 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 | --- | --- |
 | `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--accent-bg-color` and friends) for light and dark, plus the header bar height rules. Needs libadwaita 1.6+. |
 | `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the palette's accent, window, sidebar and text colors (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
-| `build/vicinae/lux.json` | Vicinae settings: the two themes, and no tray icon (the panel's Apps button and Super open it). The user's `settings.json` imports it and overrides it. |
+| `build/vicinae/lux.json` | Vicinae settings: the two themes, and no tray icon (the panel's Apps button and Super+Space open it). The user's `settings.json` imports it and overrides it. |
 | `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors of both schemes. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
 
 ## Header bar height
