@@ -855,3 +855,75 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **To settle then:** whether Fedora's normal kernel stays enough below
   that (the real-time one isn't in Fedora), which tools ship by default
   (a patchbay, an equalizer), and which are only suggested, such as a DAW.
+
+## 2026-12-22 · systemd opens the apps that start at login
+
+- **Decision:** `lux-session.target` wants systemd's
+  `xdg-desktop-autostart.target`, and systemd's generator makes a unit of each
+  autostart file. No code of ours. The stable side of 60/40; KDE and GNOME
+  use the same.
+- **After the tray:** many apps look for a tray only when they start.
+  `lux-tray.service` waits for it with `gdbus wait`, at most 10 seconds, and a
+  drop-in for all these units (`app-@autostart.service.d`) puts them after it.
+  Other desktops never start `lux-tray`, so the drop-in does nothing there. Our
+  tray now says from its first moment that it shows icons: Qt apps ask once.
+- **Not `lux-shell` as `Type=dbus` or `notify`:** systemd would then stop the
+  panel when the tray's name changes hands or doesn't come. Nor the panel
+  before `graphical-session.target`: the portals wait for that target, and the
+  panel for the portals.
+- **What starts on a Fedora Workstation:** geoclue's agent, which asks with a
+  notification before an app may know where you are; nothing else in Lux does.
+  The helpers for VirtualBox, VMware and the live image end at once outside
+  of those. GNOME's, the keyring, the screen reader and mate-polkit's own
+  entry stay out by their `OnlyShowIn=` or because they have systemd units.
+- **Crashes:** systemd doesn't restart these apps.
+- **Logging out during login** also stops them: `lux-session` looks for the
+  target's pending job, since a target isn't active until all it wants is.
+- **Flatpak apps** ask the Background portal. gtk's backend doesn't have it,
+  so GNOME's answers. It needs no GNOME Shell for this; it can't tell which apps
+  run without a window, so nobody is told about those.
+- **Settings:** GNOME Settings 51 has no list of these apps. Its Apps page has
+  "Run in Background", hidden with the other permissions, and "Media
+  Autostart", for plugged-in drives, hidden too. A page of ours can follow
+  `session/README.md`.
+- **Gap:** reminders of GNOME Calendar. Outside GNOME they come from
+  `evolution-alarm-notify.service`, which Fedora doesn't enable.
+- **Alternatives:** `dex` (one more package for what systemd does); a list of
+  our own in `lux-session`.
+
+## 2026-12-22 · lux-shell warns about a low battery, at UPower's levels
+
+- **Decision:** `lux-shell`, which already watches UPower for the panel, sends
+  a notification at UPower's low level (20 percent) and an urgent one at its
+  critical level (5), once each until the battery charges, with the time left
+  when UPower knows it. Plugging in removes it. The stable side of 60/40.
+- **UPower's levels, not our own:** they are the system's, can be changed in one
+  place, and what UPower does at 2 percent goes by the same numbers.
+- **When it runs empty** UPower acts by itself, with or without a desktop: it
+  asks logind to sleep, or turns off a computer that can't. The screen locks
+  first: swayidle's delay still counts. Without hibernation, as on a standard
+  Fedora, sleep is a plain suspend, and what isn't saved is lost if the battery
+  then runs out. Open for the image: `CriticalPowerAction=PowerOff`.
+- **Found on the way:** the panel's battery never changed after login, as its
+  D-Bus proxy was dropped. Fixed.
+- **Alternatives:** gnome-settings-daemon's power plugin (needs GNOME's session
+  manager); a daemon such as batsignal (one more process, its own levels).
+
+## 2026-12-22 · Brave Origin is the default browser
+
+- **Decision:** Alex chose Brave Origin over Firefox, which the review before
+  Phase 2 had proposed. It's pinned in the dock by default
+  (`brave-origin.desktop`; `com.brave.Origin.desktop` is a hidden copy for
+  portals). For web links it's first in `session/lux-mimeapps.list`.
+- **Without it,** the dock pins the browser that opens web links instead, which
+  is Firefox where it's installed. Pins the user already has aren't changed.
+- **What it is:** Brave without its AI, rewards, wallet and VPN, keeping the
+  ad and tracker blocking. Free on Linux.
+- **Costs:** it isn't in Fedora. It comes from Brave's own RPM repo, for
+  x86_64 and aarch64, so the image needs that repo and its updates depend on
+  Brave. It draws its own title bar, not a libadwaita one.
+- **Open before the image (Phase 3):** Brave's terms give a personal licence
+  to use the browser and none for its name and logo, and say nothing about
+  preinstalling it. Ask Brave, or have the user install it on first start.
+- **Alternatives:** Firefox (in Fedora, no extra repo); GNOME Web (looks
+  libadwaita).
