@@ -60,7 +60,9 @@ export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-conf
 
 # In the background, so that a signal to this script (the login screen ending
 # the session) reaches Wayfire and still leaves time to clean up.
-"$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini" &
+# The shell starts background jobs with Ctrl+C and Ctrl+\ ignored, and all that
+# Wayfire starts would inherit it: env puts them back.
+env --default-signal=INT,QUIT "$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini" &
 wayfire=$!
 trap 'kill "$wayfire" 2>/dev/null' HUP INT TERM
 wait "$wayfire"
