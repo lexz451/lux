@@ -223,6 +223,20 @@ def gtk_css(window, variants):
   }}
 }}
 
+/* Square corners on maximized, tiled and fullscreen windows. libadwaita
+   already sets this, but :root is the window itself in GTK, so the radius
+   above would override it. */
+window.csd.maximized,
+window.csd.fullscreen,
+window.csd.tiled,
+window.csd.tiled-top,
+window.csd.tiled-left,
+window.csd.tiled-right,
+window.csd.tiled-bottom,
+window.solid-csd {{
+  --window-radius: 0px;
+}}
+
 /* Header bar height: {height}px instead of libadwaita's 46px: {box}px buttons
    with {padding}px above and below. User gtk.css outranks libadwaita's stylesheet, so
    these plain selectors win over its more specific ones. Header bars with
@@ -346,7 +360,7 @@ VICINAE_SETTINGS = {
         "light": {"name": "lux-light"},
         "dark": {"name": "lux-dark"},
     },
-    # The panel's Apps button and Super open Vicinae; no tray icon too.
+    # The panel's Apps button and Super+Space open Vicinae; no tray icon too.
     "tray": {"enabled": False},
 }
 

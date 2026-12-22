@@ -22,7 +22,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   wlroots, because Fedora ships an older release.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, OSD, notifications).
 - **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
-  from the palette, Super and the panel's Apps button toggle it, Wayfire
+  from the palette, Super+Space and the panel's Apps button toggle it, Wayfire
   starts its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`) and separate services
@@ -216,8 +216,9 @@ with a private `/tmp/.X11-unix`
 (Xwayland refuses the host's, which looks owned by `nobody` there) and its
 own D-Bus session bus, so it never touches the host session. Wayfire reads
 `.dev-config/wayfire.ini`, which `dev/reload.sh` writes from
-`session/wayfire.ini` with Alt in place of Super, plus the generated
-`[lux-decoration]` section. A rebuilt plugin needs a new nested session.
+`session/wayfire.ini` with Alt in place of Super (Vicinae on Alt+Shift+Space),
+plus the generated `[lux-decoration]` section. A rebuilt plugin needs a new
+nested session.
 
 Tests: unit tests in the shell, run with the lint check above, and the
 plugin's drawing (renders previews; see `compositor/README.md`):

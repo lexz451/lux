@@ -8,7 +8,7 @@ reserves its space, over a desktop background (`src/background.rs`: a
 gradient from the accent color on the background layer). The bar is a
 `GtkCenterBox` with class `lux-bar`:
 
-- start: the Apps button, which runs `vicinae toggle`, as Super does
+- start: the Apps button, which runs `vicinae toggle`, as Super+Space does
   (`session/wayfire.ini`).
 - end:
   - tray icons from apps (`src/tray/`): a StatusNotifierItem host, with

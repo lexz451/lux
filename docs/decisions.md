@@ -405,3 +405,12 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   binding); a separate OSD daemon such as SwayOSD (another process and
   theme to keep in step); a D-Bus call from the binding (`gdbus call ...`,
   harder to read in `wayfire.ini`).
+
+## 2026-12-22 · Super+Space opens the launcher, not Super alone
+
+- **Decision:** `session/wayfire.ini` binds Vicinae to Super+Space
+  (Cmd+Space on a Mac keyboard). Super alone does nothing. Replaces the
+  Super key from "Vicinae as the launcher". The panel's Apps button stays.
+- **Why:** the owner's call, after trying the single-key binding.
+- **Nested development:** Alt+Shift+Space, since GNOME keeps both
+  Super+Space (input source) and Alt+Space (window menu).

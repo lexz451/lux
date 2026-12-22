@@ -8,7 +8,7 @@ Wayfire config.
   per user in `~/.local/bin`.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, the panel (`lux-shell`)
-  and Vicinae's server as autostart, Super for Vicinae (the launcher) and
+  and Vicinae's server as autostart, Super+Space for Vicinae (the launcher) and
   Super+Enter for Ptyxis, the terminal. Wayfire's defaults
   cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
   Alt+Tab to switch windows.

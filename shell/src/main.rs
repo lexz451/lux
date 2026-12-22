@@ -146,7 +146,7 @@ fn build_panel(app: &adw::Application) {
     window.present();
 }
 
-/// Opens and closes Vicinae, the launcher, like Super does
+/// Opens and closes Vicinae, the launcher, like Super+Space does
 /// (session/wayfire.ini).
 fn apps_button() -> gtk::Button {
     let button = gtk::Button::with_label("Apps");
