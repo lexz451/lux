@@ -13,6 +13,7 @@ use gtk::{gdk, gio, glib};
 
 use super::{menu, of_type};
 use crate::dbus::dict_get;
+use crate::menus;
 
 const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
 
@@ -63,6 +64,7 @@ pub async fn new(bus: String, path: String) -> Result<Rc<Item>, glib::Error> {
     let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
     popover.set_has_arrow(false);
     popover.set_parent(&button);
+    menus::watch(&popover);
 
     let props = Rc::new(RefCell::new(Props::default()));
     let item = Rc::new(Item {

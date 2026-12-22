@@ -1,8 +1,5 @@
-//! The pane, like macOS's Notification Center: cards over the desktop along
-//! the right edge, with the notifications by app and a calendar below them.
-//!
-//! Its window covers the screen under the panel, invisible, to catch the
-//! click outside that closes it.
+//! The pane, one surface under the date (`lux_shell::side_pane`): the
+//! notifications by app as cards, a button that clears them, and a calendar.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -11,29 +8,23 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
-use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-use lux_shell::PANEL_HEIGHT;
+use lux_shell::side_pane::{Change, SidePane};
+use lux_shell::surface::{GAP, PADDING};
 
-use crate::card::{self, Card, GAP, WIDTH};
+use crate::card::{self, Card, Place};
 use crate::center::Center;
 use crate::notification::{Notification, ago};
 use crate::server::Reason;
-use crate::shift::Shift;
 use crate::store::Group;
 
-const AWAY: f64 = (WIDTH + 2 * GAP) as f64;
-const SLIDE: u32 = 300;
 /// Most edges that peek out under a stack's first card.
 const PEEK: usize = 2;
 
 pub struct Pane {
-    window: gtk::Window,
-    shift: Shift,
+    side: Rc<SidePane>,
     list: gtk::Box,
+    clear: gtk::Button,
     calendar: gtk::Calendar,
-    open: Cell<bool>,
-    /// Had the keyboard focus since it opened; losing it closes the pane.
-    focused: Cell<bool>,
     /// Groups that show all their notifications.
     expanded: RefCell<HashSet<String>>,
     /// The cards there are, top to bottom, with when they came.
@@ -45,84 +36,100 @@ pub struct Pane {
 impl Pane {
     pub fn new(app: &adw::Application, center: &Rc<Center>) -> Rc<Pane> {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        list.set_margin_start(PADDING);
+        list.set_margin_end(PADDING);
+        // The first card brings the gap above it.
+        list.set_margin_top(PADDING - GAP);
+        let scroll = gtk::ScrolledWindow::new();
+        scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
+        scroll.set_propagate_natural_height(true);
+        scroll.set_vexpand(true);
+        scroll.set_child(Some(&list));
+
+        let clear = pill("Clear");
+        card::set_label(&clear, "Clear All");
+        clear.set_halign(gtk::Align::Start);
+        clear.set_margin_start(PADDING);
+        clear.set_margin_top(GAP);
+
         let calendar = gtk::Calendar::new();
-        calendar.add_css_class("lux-card");
         calendar.add_css_class("lux-calendar");
-        calendar.set_margin_top(GAP);
+        calendar.set_margin_start(PADDING);
+        calendar.set_margin_end(PADDING);
+        calendar.set_margin_top(PADDING);
+        calendar.set_margin_bottom(PADDING);
         card::set_label(&calendar, "Calendar");
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.set_size_request(WIDTH, -1);
-        content.set_margin_start(GAP);
-        content.set_margin_end(GAP);
-        content.set_margin_bottom(GAP);
-        content.append(&list);
+        content.append(&scroll);
+        content.append(&clear);
         content.append(&calendar);
 
-        let scroll = gtk::ScrolledWindow::new();
-        scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
-        scroll.set_child(Some(&content));
-        let shift = Shift::new(&scroll);
-        shift.set_halign(gtk::Align::End);
-        shift.set_offset(AWAY);
-
-        let window = gtk::Window::new();
-        window.set_application(Some(app));
-        window.set_title(Some("Notification Center"));
-        window.init_layer_shell();
-        window.set_namespace(Some("lux-notifications"));
-        window.add_css_class("lux-notifications");
-        window.set_layer(Layer::Overlay);
-        // Over the dock too, but not over the panel, whose date closes it.
-        window.set_exclusive_zone(-1);
-        window.set_margin(Edge::Top, PANEL_HEIGHT);
-        for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
-            window.set_anchor(edge, true);
-        }
-        window.set_child(Some(&shift));
-
         let this = Rc::new(Pane {
-            window,
-            shift,
+            side: SidePane::new(app, "lux-notifications", "Notification Center", &content),
             list,
+            clear,
             calendar,
-            open: Cell::new(false),
-            focused: Cell::new(false),
             expanded: RefCell::default(),
             cards: RefCell::default(),
             refresh_waits: Cell::new(false),
             center: Rc::downgrade(center),
         });
-        this.close_on_leaving();
+        let weak = Rc::downgrade(&this);
+        this.side.connect_changed(move |change| {
+            if let Some(this) = weak.upgrade() {
+                this.changed(change);
+            }
+        });
+        let weak = Rc::downgrade(center);
+        this.clear.connect_clicked(move |_| {
+            if let Some(center) = weak.upgrade() {
+                for id in center.groups().iter().flat_map(ids) {
+                    center.close(id, Reason::Dismissed);
+                }
+            }
+        });
+        this.move_with_arrows();
+        this.side.prepare();
         this
     }
 
     pub fn is_open(&self) -> bool {
-        self.open.get()
+        self.side.is_open()
     }
 
-    pub fn open(self: &Rc<Self>) {
-        if self.open.replace(true) {
-            return;
-        }
-        self.focused.set(false);
-        self.expanded.borrow_mut().clear();
-        self.build();
-        if let Ok(today) = glib::DateTime::now_local() {
-            self.calendar.set_date(Some(&today));
-        }
-        self.set_input(true);
-        self.window.set_keyboard_mode(KeyboardMode::OnDemand);
-        self.window.present();
-        self.window.set_focus_visible(false);
-        self.focus_card(0);
-        self.shift.slide(0.0, SLIDE, || {});
-        self.tell(true);
+    pub fn open(&self) {
+        self.side.open();
+    }
 
-        // Keep "5m ago" right.
+    pub fn close(&self) {
+        self.side.close();
+    }
+
+    fn changed(self: &Rc<Self>, change: Change) {
+        match change {
+            Change::Opening => {
+                self.expanded.borrow_mut().clear();
+                self.build();
+                if let Ok(today) = glib::DateTime::now_local() {
+                    self.calendar.set_date(Some(&today));
+                }
+            }
+            Change::Opened => {
+                self.focus_card(0);
+                self.tell(true);
+                self.keep_times();
+            }
+            Change::Closing => self.tell(false),
+            Change::Closed => self.clear(),
+        }
+    }
+
+    /// Keep "5m ago" right.
+    fn keep_times(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
         glib::timeout_add_seconds_local(20, move || match weak.upgrade() {
-            Some(this) if this.open.get() => {
+            Some(this) if this.is_open() => {
                 this.update_times();
                 glib::ControlFlow::Continue
             }
@@ -130,34 +137,15 @@ impl Pane {
         });
     }
 
-    pub fn close(self: &Rc<Self>) {
-        if !self.open.replace(false) {
-            return;
-        }
-        // The desktop gets the pointer and the keyboard back right away.
-        self.set_input(false);
-        self.window.set_keyboard_mode(KeyboardMode::None);
-        let weak = Rc::downgrade(self);
-        self.shift.slide(AWAY, SLIDE, move || {
-            if let Some(this) = weak.upgrade()
-                && !this.open.get()
-            {
-                this.window.set_visible(false);
-                this.clear();
-            }
-        });
-        self.tell(false);
-    }
-
     /// Show what changed, once for any number of changes at a time.
     pub fn refresh(self: &Rc<Self>) {
-        if !self.open.get() || self.refresh_waits.replace(true) {
+        if !self.is_open() || self.refresh_waits.replace(true) {
             return;
         }
         let this = Rc::clone(self);
         glib::timeout_add_local_once(Duration::from_millis(16), move || {
             this.refresh_waits.set(false);
-            if this.open.get() {
+            if this.is_open() {
                 this.rebuild();
             }
         });
@@ -169,87 +157,29 @@ impl Pane {
         }
     }
 
-    // ---------------------------------------------------------- closing
-
-    /// Escape, a click outside the cards, or the focus going elsewhere (to
-    /// the launcher, or a menu of the panel).
-    fn close_on_leaving(self: &Rc<Self>) {
+    fn move_with_arrows(self: &Rc<Self>) {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
         keys.connect_key_pressed(move |_, key, _, _| {
-            let Some(this) = weak.upgrade() else {
-                return glib::Propagation::Proceed;
+            let by = match key {
+                gdk::Key::Down => 1,
+                gdk::Key::Up => -1,
+                _ => return glib::Propagation::Proceed,
             };
-            let handled = match key {
-                gdk::Key::Escape => {
-                    this.close();
-                    true
-                }
-                gdk::Key::Down => this.move_focus(1),
-                gdk::Key::Up => this.move_focus(-1),
-                _ => false,
-            };
-            if handled {
-                glib::Propagation::Stop
-            } else {
-                glib::Propagation::Proceed
+            match weak.upgrade() {
+                Some(this) if this.move_focus(by) => glib::Propagation::Stop,
+                _ => glib::Propagation::Proceed,
             }
         });
-        self.window.add_controller(keys);
-
-        let click = gtk::GestureClick::new();
-        click.set_button(0);
-        let weak = Rc::downgrade(self);
-        click.connect_pressed(move |_, _, x, y| {
-            if let Some(this) = weak.upgrade()
-                && !this.is_card(x, y)
-            {
-                this.close();
-            }
-        });
-        self.window.add_controller(click);
-
-        let weak = Rc::downgrade(self);
-        self.window.connect_is_active_notify(move |window| {
-            let Some(this) = weak.upgrade() else { return };
-            if window.is_active() {
-                this.focused.set(true);
-            } else if this.focused.get() {
-                this.close();
-            }
-        });
-    }
-
-    fn is_card(&self, x: f64, y: f64) -> bool {
-        let mut widget = self.window.pick(x, y, gtk::PickFlags::DEFAULT);
-        while let Some(current) = widget {
-            if ["lux-card", "lux-pill", "lux-close"]
-                .iter()
-                .any(|class| current.has_css_class(class))
-                || current.is::<gtk::Scrollbar>()
-            {
-                return true;
-            }
-            widget = current.parent();
-        }
-        false
-    }
-
-    fn set_input(&self, on: bool) {
-        if let Some(surface) = self.window.surface() {
-            let nothing = gtk::cairo::Region::create();
-            surface.set_input_region((!on).then_some(&nothing));
-            // GTK sends the region along with the next frame.
-            self.shift.queue_draw();
-        }
+        self.side.window.add_controller(keys);
     }
 
     // ------------------------------------------------------------ cards
 
     /// Build the list again, and keep the focus where it was.
     fn rebuild(self: &Rc<Self>) {
-        let focus = gtk::prelude::GtkWindowExt::focus(&self.window);
+        let focus = gtk::prelude::GtkWindowExt::focus(&self.side.window);
         let at = focus.as_ref().and_then(|focus| {
             let cards = self.cards.borrow();
             let at = cards
@@ -271,7 +201,7 @@ impl Pane {
     /// From a card to the next or the one before, instead of whichever
     /// button is nearest. False outside the cards, or past the first or last.
     fn move_focus(&self, by: isize) -> bool {
-        let focus = gtk::prelude::GtkWindowExt::focus(&self.window);
+        let focus = gtk::prelude::GtkWindowExt::focus(&self.side.window);
         let next = focus.and_then(|focus| {
             let cards = self.cards.borrow();
             let mut cards = cards.iter();
@@ -280,7 +210,7 @@ impl Pane {
         });
         match next {
             Some(at) if at < self.cards.borrow().len() => {
-                self.window.set_focus_visible(true);
+                self.side.window.set_focus_visible(true);
                 self.focus_card(at);
                 true
             }
@@ -314,19 +244,14 @@ impl Pane {
             return;
         };
         let groups = center.groups();
+        self.clear.set_visible(!groups.is_empty());
         if groups.is_empty() {
             let empty = gtk::Label::new(Some("No Notifications"));
-            empty.add_css_class("lux-card");
+            empty.add_css_class("lux-dim");
             empty.add_css_class("lux-empty");
-            empty.set_margin_top(GAP);
             self.list.append(&empty);
             return;
         }
-
-        let all: Vec<u32> = groups.iter().flat_map(ids).collect();
-        let clear = pill("Clear All");
-        self.on_click_close(&clear, all);
-        self.list.append(&header("Notifications", &[clear]));
         for group in &groups {
             if group.items.len() > 1 && self.expanded.borrow().contains(&group.key) {
                 self.add_open_group(group);
@@ -347,15 +272,17 @@ impl Pane {
         }
         let weak = Rc::downgrade(self);
         let key = group.key.clone();
-        card.main.connect_clicked(move |_| {
+        let expand = move |_: &gtk::Button| {
             if let Some(this) = weak.upgrade() {
                 this.expanded.borrow_mut().insert(key.clone());
                 this.rebuild();
             }
-        });
+        };
+        card.main.connect_clicked(expand.clone());
+        card.expand.connect_clicked(expand);
         for depth in 1..=more.min(PEEK) as i32 {
             let edge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            edge.add_css_class("lux-card");
+            edge.add_css_class("lux-fill");
             edge.add_css_class("lux-edge");
             edge.set_margin_start(12 * depth);
             edge.set_margin_end(12 * depth);
@@ -392,7 +319,7 @@ impl Pane {
             }
         };
         let click = act.clone();
-        let card = card::new(item, more, more > 0, move |key| act(Some(key)));
+        let card = card::new(item, more, Place::Pane, move |key| act(Some(key)));
         card.root.set_margin_top(GAP);
         if more == 0 {
             card.main.connect_clicked(move |_| click(None));
@@ -446,15 +373,15 @@ fn pill(text: &str) -> gtk::Button {
     button
 }
 
-/// A title with buttons at the end, each a pill of glass of its own.
+/// A title with buttons at the end.
 fn header(title: &str, buttons: &[gtk::Button]) -> gtk::Box {
     let label = gtk::Label::builder()
         .label(title)
         .accessible_role(gtk::AccessibleRole::Heading)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
-    label.add_css_class("lux-pill");
     label.add_css_class("heading");
+    label.set_margin_start(6);
     let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     space.set_hexpand(true);
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);

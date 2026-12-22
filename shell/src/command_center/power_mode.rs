@@ -8,7 +8,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::tile::Tile;
-use super::{Details, Refresh, clear, details_list, details_note, details_row};
+use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
 use crate::dbus::{self, prop};
 
 const PPD: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -67,7 +67,7 @@ fn unavailable(tile: &Tile) {
     tile.set_subtitle("Unavailable");
 }
 
-async fn load_profiles(list: gtk::ListBox, refresh: Refresh) {
+async fn load_profiles(list: gtk::Box, refresh: Refresh) {
     clear(&list);
     let ppd = match dbus::system_proxy(PPD, PPD_PATH, PPD).await {
         Ok(ppd) => ppd,
@@ -95,13 +95,12 @@ async fn load_profiles(list: gtk::ListBox, refresh: Refresh) {
         .into_iter()
         .filter(|p| available.iter().any(|a| a == p))
     {
-        let end_icon = (profile == active).then_some("object-select-symbolic");
-        let row = details_row(icon(profile), label(profile), end_icon);
-        let gesture = gtk::GestureClick::new();
+        let row = Row::new(icon(profile), label(profile));
+        row.set_end_icon(radio(profile == active));
         let ppd = ppd.clone();
         let refresh = Rc::clone(&refresh);
         let list_for_reload = list.clone();
-        gesture.connect_released(move |_, _, _, _| {
+        row.button.connect_clicked(move |_| {
             let (ppd, refresh, list) = (ppd.clone(), Rc::clone(&refresh), list_for_reload.clone());
             glib::spawn_future_local(async move {
                 let value = profile.to_variant();
@@ -112,8 +111,7 @@ async fn load_profiles(list: gtk::ListBox, refresh: Refresh) {
                 load_profiles(list, refresh).await;
             });
         });
-        row.add_controller(gesture);
-        list.append(&row);
+        list.append(&row.button);
     }
 }
 

@@ -11,7 +11,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use super::tile::Tile;
-use super::{Details, Refresh, clear, details_list, details_note, details_row};
+use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
 use crate::dbus::{self, object_path, path_prop, prop};
 
 const NM: &str = "org.freedesktop.NetworkManager";
@@ -152,7 +152,7 @@ async fn find_device(state: &Rc<RefCell<State>>) -> Result<(), glib::Error> {
     Ok(())
 }
 
-async fn load_networks(state: Rc<RefCell<State>>, list: gtk::ListBox, refresh: Refresh) {
+async fn load_networks(state: Rc<RefCell<State>>, list: gtk::Box, refresh: Refresh) {
     // The tile may still be looking for the device when the details open.
     if let Err(err) = find_device(&state).await {
         eprintln!("lux-shell: wifi: {err}");
@@ -200,25 +200,31 @@ async fn load_networks(state: Rc<RefCell<State>>, list: gtk::ListBox, refresh: R
     }
     for network in sort_networks(networks, &active) {
         let is_active = network.ap == active;
-        let end_icon = if is_active {
-            Some("object-select-symbolic")
-        } else if network.secured {
-            Some("network-wireless-encrypted-symbolic")
-        } else {
-            None
-        };
-        let row = details_row(signal_icon(network.strength), &network.ssid, end_icon);
         let connection = saved.get(&network.ssid).cloned();
-        if network.secured && connection.is_none() {
-            row.set_sensitive(false);
-            row.set_tooltip_text(Some("Needs a password; Lux can't ask for one yet"));
+        let row = Row::new(signal_icon(network.strength), &network.ssid);
+        // Lux can't ask for a new network's password yet.
+        let locked = network.secured && connection.is_none() && !is_active;
+        row.set_subtitle(match (is_active, locked, &connection) {
+            (true, ..) => "Connected",
+            (_, true, _) => "Needs a password",
+            (.., Some(_)) => "Saved",
+            _ => "Open network",
+        });
+        row.button.set_sensitive(!locked);
+        if locked {
+            let why = "Needs a password; Lux can't ask for one yet";
+            row.button.set_tooltip_text(Some(why));
         }
-        let gesture = gtk::GestureClick::new();
+        row.set_end_icon(if locked {
+            "network-wireless-encrypted-symbolic"
+        } else {
+            radio(is_active)
+        });
         let device_path = device_path.clone();
         let refresh = Rc::clone(&refresh);
         let list_for_reload = list.clone();
         let state_for_reload = Rc::clone(&state);
-        gesture.connect_released(move |_, _, _, _| {
+        row.button.connect_clicked(move |_| {
             if is_active {
                 return;
             }
@@ -235,8 +241,7 @@ async fn load_networks(state: Rc<RefCell<State>>, list: gtk::ListBox, refresh: R
                 load_networks(state, list, refresh).await;
             });
         });
-        row.add_controller(gesture);
-        list.append(&row);
+        list.append(&row.button);
     }
 }
 

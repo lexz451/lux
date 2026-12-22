@@ -75,7 +75,7 @@ session needs its own line too, in `dev/reload.sh`.
 
 ## Lock screen
 
-Super+L, Lock in the power menu and `loginctl lock-session` lock the screen.
+Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
 It also locks when idle and always before the computer sleeps. The locker is
 gtklock, styled by `theme/generate.py` for light and dark, with
 `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
