@@ -31,8 +31,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
+use gtk::glib;
 use gtk::prelude::*;
-use gtk::{gio, glib};
 
 use crate::{battery, network, power};
 
@@ -280,20 +280,6 @@ fn details_note(text: &str) -> gtk::ListBoxRow {
     row.set_activatable(false);
     row.set_child(Some(&label));
     row
-}
-
-/// Run a command and return its standard output.
-async fn run(argv: &[&str]) -> Result<String, glib::Error> {
-    let argv: Vec<&std::ffi::OsStr> = argv.iter().map(std::ffi::OsStr::new).collect();
-    let process = gio::Subprocess::newv(&argv, gio::SubprocessFlags::STDOUT_PIPE)?;
-    let (stdout, _) = process.communicate_utf8_future(None).await?;
-    if !process.is_successful() {
-        return Err(glib::Error::new(
-            gio::IOErrorEnum::Failed,
-            &format!("{} failed", argv[0].to_string_lossy()),
-        ));
-    }
-    Ok(stdout.map(|s| s.to_string()).unwrap_or_default())
 }
 
 /// Applies a value, asynchronously.

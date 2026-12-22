@@ -17,8 +17,9 @@ build() {
     compositor/build.sh >/dev/null || return 1
 
     # Config for the nested session (gitignored dev folders): the theme, and
-    # the session's Wayfire settings with three changes. Alt stands in for
-    # Super, which GNOME keeps, the panel runs in dev/nested.sh's loop, and
+    # the session's Wayfire settings with four changes. Alt stands in for
+    # Super, which GNOME keeps, the panel runs in dev/nested.sh's loop, the
+    # media keys call the build in shell/target, and
     # Vicinae's server starts through dev/nested.sh, which stops it at the end.
     # Then the title bar section from the palette, in the session's style.
     mkdir -p .dev-config .dev-data
@@ -28,6 +29,7 @@ build() {
     {
         sed -e 's/<super>/<alt>/g' \
             -e "s|^lux = .*|lux = $PWD/dev/nested.sh --panel|" \
+            -e "s|\$HOME/.local/bin/lux-shell|$PWD/shell/target/debug/lux-shell|" \
             -e "s|^vicinae = .*|vicinae = $PWD/dev/nested.sh --vicinae|" \
             session/wayfire.ini
         echo
