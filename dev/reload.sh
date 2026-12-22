@@ -18,8 +18,8 @@ build() {
 
     # Config for the nested session (gitignored dev folders): the theme, and
     # the session's Wayfire settings with four changes. Alt stands in for
-    # Super, which GNOME keeps, the panel runs in dev/nested.sh's loop, the
-    # media keys call the build in shell/target, and
+    # Super, which the host desktop keeps, the panel runs in dev/nested.sh's
+    # loop, the media keys call the build in shell/target, and
     # Vicinae's server starts through dev/nested.sh, which stops it at the end.
     # Then the title bar section from the palette, in the session's style.
     mkdir -p .dev-config .dev-data

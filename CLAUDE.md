@@ -1,7 +1,9 @@
 # Lux
 
 Lux (codename) is a Linux desktop environment: a custom shell running on an
-existing stacking compositor, developed on Fedora Workstation.
+existing stacking compositor, developed on Fedora (any edition or
+architecture, e.g. Workstation on x86_64 or Fedora Asahi Remix on Apple
+silicon).
 
 Long-term path, in order: shell → session components → bootc image spin of
 Fedora Atomic → own repo and installer (only if people use the spin).
@@ -60,16 +62,20 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Dev environment rules
 
-The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
+The host is whichever of Alex's daily-driver Fedora machines this runs on
+(GNOME, KDE or another Wayland desktop). Never disrupt it. The rules below
+apply the same on every machine.
 
 - Build inside the Toolbx container `lux-dev`. Never install build
   dependencies on the host.
 - Never install to `/usr`. Run from the build directory, or install under the
   `luxdev` user's home.
-- Iterate nested: run Wayfire + the shell as a window inside the GNOME session.
+- Iterate nested: run Wayfire + the shell as a window inside the host's
+  desktop session.
 - Never write to the main user's `~/.config/gtk-4.0/gtk.css` or change their
-  gsettings. For theme tests, set `XDG_CONFIG_HOME` to a folder in the repo
-  (e.g. `.dev-config/`), or use the `luxdev` user.
+  desktop settings (gsettings, KDE config files). For theme tests, set
+  `XDG_CONFIG_HOME` to a folder in the repo (e.g. `.dev-config/`), or use the
+  `luxdev` user.
 - Real-session tests run as the separate Linux user `luxdev`.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   `wlroots`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from Fedora (runtime packages for the
@@ -80,7 +86,7 @@ The host is Alex's daily-driver Fedora GNOME machine. Never disrupt it.
   the host's `XDG_RUNTIME_DIR`, where its socket lives. Run it through
   `dev/bin/vicinae` (`dev/README.md`).
 - Distro-level work (greeter, Plymouth, bootc image, installer) happens only
-  in a VM: podman build → bootc-image-builder → GNOME Boxes.
+  in a VM: podman build → bootc-image-builder → a VM app (e.g. GNOME Boxes).
 - Ask before running anything with `sudo` on the host.
 
 ## Commands
@@ -116,6 +122,54 @@ check in `theme/README.md`.
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
 tray with.
 
+### Setting up another machine
+
+Lux is worked on from more than one Fedora machine, e.g. Fedora Workstation on
+x86_64 and Fedora Asahi Remix (aarch64) on a Mac. On a machine where
+`toolbox list` shows no `lux-dev` yet, set it up in this order, checking each
+step with Alex:
+
+1. Check the host: `uname -m`, `cat /etc/fedora-release` (Asahi says
+   "Fedora Asahi Remix") and `echo $XDG_SESSION_TYPE` (must be `wayland`, or
+   nested Wayfire can't open a window). The steps are the same on x86_64 and
+   aarch64: Fedora ships every package for both, the Vicinae COPR builds for
+   both, Wayfire builds from source, and the crates have no
+   architecture-specific code.
+2. Create the toolbox and install the packages: the setup commands above.
+   `toolbox` and `podman` come with Workstation and Asahi; if they're missing,
+   ask before installing them on the host. If the host user's shell isn't
+   bash, install it in the toolbox too (see the foot note below).
+3. GitHub: `gh auth status`. Push with
+   `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`
+   (the remote is HTTPS with no stored credentials). If the host has no `gh`,
+   ask Alex: either install it on the host or inside the toolbox (`sudo dnf
+   install gh` there, then `gh auth login` in the toolbox).
+4. Build: the theme, `compositor/build.sh` (a few minutes the first time),
+   then the shell. Run the lint and test commands below.
+5. Start the everyday loop (`dev/nested.sh` and `dev/reload.sh --watch`,
+   below) and ask Alex to confirm the panel, background and title bars show
+   up.
+6. Optional: the real `luxdev` session (end of this section), same host steps
+   on every machine, each run by Alex. On an aarch64 host, `dev/vm.sh` runs
+   a Fedora VM with Lux instead, nothing installed on the host (QEMU with
+   KVM; it only supports aarch64).
+
+What differs between machines and isn't a bug:
+
+- Icons follow the host's icon theme (the nested session adds
+  `~/.local/share` to `XDG_DATA_DIRS` for user-installed themes), so they may
+  look different between machines.
+- The battery indicator and the keyboard backlight slider only show on
+  machines that have them (a MacBook has both).
+- Nested, Alt stands in for Super, which the host desktop keeps, on GNOME and
+  KDE alike.
+- Asahi on a MacBook with a notch keeps the strip next to the notch unused by
+  default, so the panel sits below it. If the notch area is turned on
+  (`apple_dcp.show_notch=1`), the panel's center lands behind the notch: tell
+  Alex, it needs handling in the shell.
+- Session memory doesn't move between machines; this file and `docs/` do.
+  Pull main before starting on a machine.
+
 foot starts the shell in `$SHELL`, which the toolbox takes from the host
 user. If that isn't bash (e.g. zsh), install it in the toolbox too, or foot
 can't open: `toolbox run -c lux-dev sudo dnf install -y zsh`.
@@ -141,8 +195,8 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo build'
 ```
 
 Format and lint check. Call Fedora's `cargo-fmt` and `cargo-clippy` directly:
-`cargo fmt` would pick up the host user's rustup proxies in `~/.cargo/bin`
-(the home folder is shared with the toolbox) and fail:
+if the host user has rustup, `cargo fmt` would pick up its proxies in
+`~/.cargo/bin` (the home folder is shared with the toolbox) and fail:
 
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy -- -D warnings'
