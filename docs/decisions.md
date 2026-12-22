@@ -656,8 +656,15 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   the backend's default, only tints the screen without saying why. Stable
   side: wlr is what wlroots desktops use.
 - **No Inhibit:** the gtk backend answers "done" to an app that wants the
-  screen kept on, and does nothing without a session manager. With no answer,
-  apps use Wayland's idle-inhibit, which Wayfire has.
+  screen kept on, and does nothing without a session manager. Firefox then
+  believes it and the screen locks during a video (ran). With no answer,
+  Firefox uses Wayland's idle-inhibit, which holds the lock off; Brave does so
+  for video anyway (ran both).
+- **Gap:** apps that ask only `org.freedesktop.ScreenSaver` on D-Bus don't
+  hold the lock off, such as pages that use the Wake Lock API in Brave. No
+  backend in Fedora serves it for a session like ours. The smallest fix is
+  for `lux-shell` to own that name and hold a logind idle inhibitor, which
+  swayidle respects, for each request. Then the gtk Inhibit can be on too.
 - **GTK3 dialogs** (app chooser, permission questions, printing) follow light
   and dark through the `gtk-theme` that `lux-shell` keeps (see mate-polkit
   above). `lux-session` puts the old value back at logout, since the setting
