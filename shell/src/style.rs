@@ -5,7 +5,7 @@
 pub const PANEL_HEIGHT: i32 = 26;
 
 const CSS: &str = "
-/* Desktop background: a gradient from the accent color. */
+/* Behind the wallpaper (background.rs): a gradient from the accent color. */
 window.lux-background {
   background-color: var(--accent-bg-color);
   background-image: linear-gradient(
@@ -15,9 +15,9 @@ window.lux-background {
   );
 }
 
-/* Transparent panel over the background. The background is always the
-   accent gradient (windows never go under the panel, it reserves its space),
-   so the text and icons are white with a faint shadow. The command center
+/* Transparent panel over the background. Behind it is always the
+   wallpaper's dark sky (windows never go under the panel, it reserves its
+   space), so the text and icons are white with a faint shadow. The command center
    popover keeps libadwaita's popover colors. */
 window.lux-panel {
   background: none;

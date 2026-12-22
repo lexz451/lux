@@ -4,8 +4,8 @@ Panel, OSD and notifications (GTK4 + gtk4-layer-shell), in Rust. The
 launcher is Vicinae, a separate app (`docs/decisions.md`).
 
 `lux-shell` is a top bar: a layer-shell surface anchored to the top edge that
-reserves its space, over a desktop background (`src/background.rs`: a
-gradient from the accent color on the background layer). The bar is a
+reserves its space, over a desktop background (`src/background.rs`: the
+wallpaper in `assets/`, built into the binary, on the background layer). The bar is a
 `GtkCenterBox` with class `lux-bar`:
 
 - start: the Apps button, which runs `vicinae toggle`, as Super+Space does
@@ -27,8 +27,8 @@ gradient from the accent color on the background layer). The bar is a
 The bar is transparent over the background with white text, and turns solid
 (header bar colors) while a window is maximized or fullscreen:
 `src/toplevels.rs` follows window states through
-wlr-foreign-toplevel-management. It is 26px tall. Its styles, the background
-gradient and the command center's styles are in `src/style.rs`, the shell's
+wlr-foreign-toplevel-management. It is 26px tall. Its styles and the
+command center's are in `src/style.rs`, the shell's
 own CSS. The app ID lives in `APP_ID` in `src/main.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 `dev/README.md`).

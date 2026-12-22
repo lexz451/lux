@@ -76,7 +76,7 @@ case "${1:-}" in
     touch "$stamp"
     echo "watching shell/, theme/, compositor/plugins/ and session/wayfire.ini (Ctrl+C to stop)"
     while :; do
-        changed=$(find shell/src shell/Cargo.toml session/wayfire.ini compositor/plugins \
+        changed=$(find shell/src shell/assets shell/Cargo.toml session/wayfire.ini compositor/plugins \
             theme -path theme/build -prune \
             -o -type f -newer "$stamp" -print | head -n 1)
         if [ -n "$changed" ]; then
