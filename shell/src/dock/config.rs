@@ -1,9 +1,11 @@
 //! The dock's settings and pinned apps: `~/.config/lux/dock.ini`, written
-//! when they change from the dock's menu or by dragging.
+//! when they change from the dock's menu or by dragging, and from the Dock page
+//! in Lux's settings (`settings/pages`), which builds this same file.
 
 use std::path::PathBuf;
 
-use gtk::glib;
+use gtk::prelude::*;
+use gtk::{gio, glib};
 
 const GROUP: &str = "dock";
 
@@ -14,7 +16,7 @@ const DEFAULT_PINNED: &[&str] = &[
     "org.mozilla.firefox.desktop",
     "org.gnome.Ptyxis.desktop",
     "org.gnome.TextEditor.desktop",
-    "org.gnome.Settings.desktop",
+    "io.github.lexz451.Lux.Settings.desktop",
 ];
 
 pub const SIZES: &[(&str, i32)] = &[("Small", 36), ("Medium", 44), ("Large", 64)];
@@ -132,6 +134,17 @@ impl Config {
 
 fn path() -> PathBuf {
     glib::user_config_dir().join("lux").join("dock.ini")
+}
+
+/// Call `changed` when the file changes, whoever wrote it, for as long as the
+/// monitor returned is kept.
+pub fn watch(changed: impl Fn() + 'static) -> Option<gio::FileMonitor> {
+    let monitor = gio::File::for_path(path())
+        .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+        .inspect_err(|err| eprintln!("lux-dock: watching {}: {err}", path().display()))
+        .ok()?;
+    monitor.connect_changed(move |_, _, _, _| changed());
+    Some(monitor)
 }
 
 #[cfg(test)]

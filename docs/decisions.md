@@ -678,6 +678,27 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** the gtk picker everywhere (GTK3); GNOME's backend for more
   than files (it needs GNOME Shell).
 
+## 2026-12-22 · The settings trial: patches, a toolbox and Rust pages
+
+- **Decision:** `settings/` builds GNOME Settings 51.2.1 from its release
+  archive with three patches, in a toolbox of its own (`lux-settings`). It is
+  a separate app, `io.github.lexz451.Lux.Settings` (`lux-settings`). It goes
+  on after the trial, whose numbers are in `settings-trial.md`.
+- **Hidden things are one list**, `lux-hidden.c`, not edits in each page, so
+  there is less to redo per release.
+- **Lux's pages are in Rust**, one static library linked into the C app
+  (cutting-edge side), and share the code that reads the settings they change.
+- **Mouse & Touchpad stays hidden** until a service passes its options to
+  Wayfire: today none of them does anything.
+- **`gsd-rfkill` runs in the session** (`lux-rfkill.service`), GNOME's small
+  daemon for radio switches: the Bluetooth page and Airplane Mode need it. The
+  stable side: it exists and runs without GNOME.
+- **The dock follows `dock.ini`** when something else changes it, and pins
+  Lux's settings by default instead of GNOME's, which don't start on Lux.
+- **Alternatives:** a fork (GNOME's source in our repo, harder to update);
+  pages in C (no reason left once Rust linked); an app of our own (see
+  `settings-trial.md`).
+
 ## 2026-12-22 · Screenshots and recordings: lux-capture over grim, wf-recorder and Satty
 
 - **Decision:** one small program, `lux-capture`, with a toolbar like macOS's.

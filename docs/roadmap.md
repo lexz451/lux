@@ -53,6 +53,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Still open: sharing one window, and showing
   that the screen is being shared.
+- Settings app: a trial of a patched GNOME Settings (`settings/`), written
+  2026-12-22, with a Dock page. It goes on (`settings-trial.md`). Next: the
+  service that passes mouse and keyboard options to Wayfire.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
   `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).

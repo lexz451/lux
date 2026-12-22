@@ -17,7 +17,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::wayfire::{self, View};
 
-use crate::config::{Config, Hide, SIZES};
+use crate::config::{self, Config, Hide, SIZES};
 use crate::item::Item;
 use crate::layout::{self, Slot};
 use crate::{apps, badges, menu};
@@ -58,6 +58,7 @@ pub struct Dock {
     bubble: gtk::Box,
 
     config: RefCell<Config>,
+    config_monitor: OnceCell<gio::FileMonitor>,
     toplevels: OnceCell<Toplevels>,
     windows: RefCell<Vec<Window>>,
     items: RefCell<Vec<Rc<Item>>>,
@@ -152,6 +153,7 @@ impl Dock {
             label,
             bubble,
             config: RefCell::new(Config::load()),
+            config_monitor: OnceCell::new(),
             toplevels: OnceCell::new(),
             windows: RefCell::default(),
             items: RefCell::default(),
@@ -188,6 +190,7 @@ impl Dock {
         }
         this.follow_windows();
         this.follow_apps(app);
+        this.follow_config();
         this
     }
 
@@ -422,6 +425,27 @@ impl Dock {
     pub fn configure(self: &Rc<Self>, change: impl FnOnce(&mut Config)) {
         change(&mut self.config.borrow_mut());
         self.config.borrow().save();
+        self.config_changed();
+    }
+
+    /// Take up what another program (Lux's settings) wrote in the file. Not
+    /// during a drag, which saves its own order when it ends.
+    fn follow_config(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let monitor = config::watch(move || {
+            let Some(this) = weak.upgrade() else { return };
+            let config = Config::load();
+            if this.drag.borrow().is_none() && config != *this.config.borrow() {
+                this.config.replace(config);
+                this.config_changed();
+            }
+        });
+        if let Some(monitor) = monitor {
+            let _ = self.config_monitor.set(monitor);
+        }
+    }
+
+    fn config_changed(self: &Rc<Self>) {
         self.apply_config();
         self.sync();
         self.update_away();

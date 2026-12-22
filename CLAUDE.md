@@ -62,6 +62,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
   package (Satty, the screenshot editor)
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
+- `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units and
   Wayfire config
 - `image/`: Containerfile for the bootc spin
@@ -201,6 +202,13 @@ minute; optional):
 
 ```sh
 apps/build-satty.sh
+```
+
+Build the settings app, optional, in its own toolbox `lux-settings` (see
+`settings/README.md`):
+
+```sh
+settings/build.sh
 ```
 
 Build the shell (plain Cargo, no Meson yet):

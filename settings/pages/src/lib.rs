@@ -1,0 +1,27 @@
+//! Lux's own pages in the settings app, a patched GNOME Settings. Each page is
+//! a subclass of its `CcPanel`; the C side only knows a `…_get_type` function
+//! per page, listed in its `cc-panel-loader.c` (settings/patches).
+
+use adw::prelude::*;
+use gtk::glib;
+use gtk::glib::translate::IntoGlib;
+
+mod cc_panel;
+mod dock;
+#[path = "../../../shell/src/dock/config.rs"]
+mod dock_config;
+
+/// The Dock page's type, for the list in `cc-panel-loader.c`.
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
+    page_type::<dock::DockPanel>()
+}
+
+fn page_type<T: StaticType>() -> glib::ffi::GType {
+    if !gtk::is_initialized() {
+        // The C side did it, which gtk-rs can't see. SAFETY: GTK is set up
+        // before any page opens, and pages open on its thread.
+        unsafe { gtk::set_initialized() };
+    }
+    T::static_type().into_glib()
+}
