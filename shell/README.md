@@ -1,6 +1,6 @@
 # shell
 
-Panel, OSD and notifications (GTK4 + gtk4-layer-shell), in Rust. The
+Panel, OSD, notifications, dock and screen capture (GTK4 + gtk4-layer-shell), in Rust. The
 launcher is Vicinae, a separate app (`docs/decisions.md`).
 
 `lux-shell` is a top bar: a layer-shell surface anchored to the top edge that
@@ -85,7 +85,41 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   kept in memory in a nested one.
 - It's glass too, blurred by Wayfire through its layer-shell namespace.
 
-## All three
+## lux-capture
+
+Screenshots and recordings (`src/capture/`), a fourth program. It isn't kept
+running: a key starts it, and it ends once there's nothing left to show.
+
+- `lux-capture` opens the toolbar, or closes it: an area, a window or the
+  screen, as a screenshot or a recording. Dragging or clicking captures at
+  once; Escape closes it. `area` goes straight to dragging one, `screen` takes
+  the focused screen, `stop` ends a recording. The keys are in
+  `session/wayfire.ini`.
+- A screenshot (`shot.rs`: grim, or the `lux-capture` plugin for a window) is
+  saved and copied. `thumbnail.rs` shows it at the bottom right: click to edit
+  it in Satty, drag it into an app, or leave it. An edit replaces the file and
+  is copied again. Satty comes from `apps/build-satty.sh`; without it the
+  picture opens in the default viewer.
+- A recording (`recorder.rs`) is wf-recorder's, VP9 in WebM. The panel shows
+  its time and stops it (`src/recording.rs`), through the GApplication action
+  `recording`, which goes away with the process. If wf-recorder dies the
+  panel's button goes and a notification says so; if `lux-capture` dies,
+  wf-recorder finishes the file and stops. A window's recording is of the
+  place it was in: it doesn't follow the window.
+- With several screens, each capture is of one of them.
+- Settings, in `~/.config/lux/capture.ini` under `[capture]`:
+
+  | Key | Default | |
+  | --- | --- | --- |
+  | `screenshot-folder` | `Screenshots` in Pictures | |
+  | `recording-folder` | `Screencasts` in Videos | |
+  | `thumbnail-seconds` | `6` | up to 60; 0 for no thumbnail |
+  | `pointer` | `false` | the pointer in screenshots; recordings always have it |
+  | `window-shadow` | `true` | a window's shadow in its screenshot |
+  | `frame-rate` | `30` | of recordings, 5 to 120 |
+  | `sound` | `off` | `computer` or `microphone`; the toolbar's choice is kept here |
+
+## All of them
 
 D-Bus goes through GIO (`src/dbus.rs`). Crates are listed in `Cargo.toml`
 and recorded in `docs/decisions.md`. Built with plain Cargo; see the root

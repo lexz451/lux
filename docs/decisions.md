@@ -585,3 +585,40 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   it (what the review in `review-2026-12-22.md` advised; it would show dead
   pages, in two windows); an app of our own (full control, but it rebuilds
   the standard pages).
+
+## 2026-12-22 · Screenshots and recordings: lux-capture over grim, wf-recorder and Satty
+
+- **Decision:** one small program, `lux-capture`, with a toolbar like macOS's.
+  grim takes the pictures, wl-copy keeps them on the clipboard, wf-recorder
+  records and Satty edits. A key starts it and it isn't kept running. A
+  screenshot is saved and copied at once; an edit replaces it and is copied
+  again.
+- **Our own overlay, not slurp:** slurp can't have a toolbar, a sound menu or
+  the shell's look. About 700 lines of GTK, part of which the toolbar
+  needs anyway. The cutting-edge side of 60/40; grim, wl-copy and wf-recorder are
+  the stable one.
+- **A Wayfire plugin for windows:** Wayfire 0.11 gives other programs only
+  whole screens. Cutting a window out of one takes whatever covers it and
+  square corners. The plugin asks Wayfire for the window alone. Cutting-edge.
+- **Recordings are WebM with VP9**, wf-recorder's default in
+  Fedora, which needs nothing from outside it. Encoded on the processor:
+  about 0.6 of a core for a busy 1080p screen at 60 frames a second, on
+  x86_64; Lux records 30 unless told otherwise. wf-recorder 0.6.0 needs
+  three options to behave: a full-range filter (its colors look washed out
+  without), frames all the time (or it can't stop on a still screen), and the
+  PipeWire backend (its PulseAudio one crashes on the computer's own sound).
+- **Satty, pinned at v0.23.1:** a GTK4 and libadwaita app, so it takes our
+  theme. Its Copy button saves too, but its Save button doesn't copy, so
+  `lux-capture` copies the file when Satty closes. Built from source by
+  `apps/build-satty.sh`, as Fedora doesn't package it. MPL-2.0, and a program
+  of its own, so its licence doesn't touch Lux's. Cutting-edge.
+- **Keys:** Print, and macOS's 3, 4 and 5 with Super+Shift, for keyboards
+  without a Print key.
+- **Costs:** one more app to build and update. A window's recording is of the
+  place it was in and doesn't follow it. A capture is of one screen. If
+  wf-recorder is killed, a recording can lose its last seconds, or all of it
+  on a still screen.
+- **Alternatives:** GNOME's own screenshot tool (part of GNOME Shell); Flameshot
+  or Spectacle (Qt, another look); swappy (GTK3, fewer tools); gpu-screen-recorder
+  (light on the processor, but depends on the GPU's encoder);
+  an editor of our own (the largest part of the work, for no gain).

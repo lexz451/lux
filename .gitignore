@@ -9,3 +9,6 @@ shell/target/
 
 # Wayfire and the compositor plugins, built by compositor/build.sh
 compositor/build/
+
+# Satty, built by apps/build-satty.sh
+apps/build/

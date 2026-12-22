@@ -54,8 +54,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Repo layout
 
-- `shell/`: panel, OSD, dock and notifications (GTK4)
+- `shell/`: panel, OSD, dock, notifications and screen capture (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
+- `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
+  package (Satty, the screenshot editor)
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units and
   Wayfire config
@@ -105,7 +107,7 @@ toolbox run -c lux-dev sudo dnf copr enable -y quadratech188/vicinae
 toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
   gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
-  network-manager-applet ShellCheck wlrctl \
+  network-manager-applet ShellCheck wlrctl grim wl-clipboard wf-recorder \
   git meson gcc-c++ wlroots-devel wayland-devel wayland-protocols-devel \
   libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
@@ -189,6 +191,13 @@ Build Wayfire and Lux's Wayfire plugins into `compositor/build/prefix`
 
 ```sh
 compositor/build.sh
+```
+
+Build Satty, which `lux-capture` edits screenshots with (once, about a
+minute; optional):
+
+```sh
+apps/build-satty.sh
 ```
 
 Build the shell (plain Cargo, no Meson yet):

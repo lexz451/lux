@@ -45,6 +45,16 @@ Not done yet: the title bar's right-click window menu, keyboard focus rings,
 and HiDPI checks on a real 2x screen (textures are drawn at the output's
 scale, which the nested session doesn't exercise).
 
+## lux-capture
+
+Gives `lux-capture` (`shell/src/capture/`) a picture of one window, over
+Wayfire's IPC: `lux-capture/view` with the window's `id` and a new `file` to
+write. The window comes alone, whatever covers it, with its title bar, its
+shadow and transparent corners, at its screen's scale. The file holds raw
+BGRA pixels, premultiplied; the reply has their size and where the window
+itself is, without the shadow. Wayfire 0.11 offers other programs only whole
+screens. No options.
+
 ## lux-move
 
 Keeps windows below the panel while they're dragged: their top edge stops at

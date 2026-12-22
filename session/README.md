@@ -31,6 +31,17 @@ The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 (Wayfire links to both), `gtk4-layer-shell`, `wayland-logout` and `ptyxis`.
 The install command is in the root `CLAUDE.md`.
 
+Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
+which aren't on the allowed list yet, and editing them needs Satty: run
+`apps/build-satty.sh` before `install-dev.sh`.
+
+| Keys | |
+| --- | --- |
+| Print or Super+Shift+5 | the capture toolbar |
+| Ctrl+Print or Super+Shift+4 | screenshot of an area |
+| Shift+Print or Super+Shift+3 | screenshot of the screen |
+| Super+Ctrl+Escape | stop recording |
+
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu.
 

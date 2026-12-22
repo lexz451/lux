@@ -15,3 +15,4 @@ pangocairo = dependency('pangocairo')
 
 subdir('lux-decoration')
 subdir('lux-move')
+subdir('lux-capture')

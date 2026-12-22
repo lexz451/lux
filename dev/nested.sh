@@ -53,13 +53,14 @@ case $mode in
     mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix
     unset LUX_SESSION
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
-    export XDG_DATA_DIRS="$HOME/.local/share:$XDG_DATA_DIRS"
+    export XDG_DATA_DIRS="$HOME/.local/share:$PWD/apps/build/prefix/share:$XDG_DATA_DIRS"
     # The accessibility bus can't start on this private bus (no systemd user
     # session behind it); without this GTK apps log errors every few seconds.
     export GTK_A11Y=none NO_AT_BRIDGE=1
     # Every vicinae call in the session goes through dev/bin/vicinae, which
     # keeps it away from a Vicinae running on the host.
-    export PATH="$PWD/dev/bin:$PATH"
+    # Satty, lux-capture's editor, is apps/build-satty.sh's.
+    export PATH="$PWD/dev/bin:$PWD/apps/build/prefix/bin:$PATH"
     status=0
     # Also when Ctrl+C or a closed terminal ends the session.
     trap end_session EXIT

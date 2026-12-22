@@ -1,5 +1,5 @@
-//! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/) and
-//! `lux-notifications` (notifications/).
+//! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
+//! `lux-notifications` (notifications/) and `lux-capture` (capture/).
 
 pub mod toplevels;
 pub mod wayfire;
@@ -12,6 +12,11 @@ pub const APP_ID: &str = "io.github.lexz451.Lux";
 pub const NOTIFICATIONS_ID: &str = "io.github.lexz451.Lux.Notifications";
 pub const PANE_ACTION: &str = "pane";
 pub const DND_ACTION: &str = "do-not-disturb";
+
+/// lux-capture's app ID, and its action: the state is when the recording
+/// started (`glib::monotonic_time`, 0 without one), activating it stops it.
+pub const CAPTURE_ID: &str = "io.github.lexz451.Lux.Capture";
+pub const RECORDING_ACTION: &str = "recording";
 
 /// Panel height in pixels. Later this comes from the theme palette.
 pub const PANEL_HEIGHT: i32 = 26;
@@ -37,5 +42,7 @@ mod tests {
     fn app_ids_share_a_name() {
         let name = super::NOTIFICATIONS_ID.strip_prefix(super::APP_ID);
         assert_eq!(name, Some(".Notifications"));
+        let name = super::CAPTURE_ID.strip_prefix(super::APP_ID);
+        assert_eq!(name, Some(".Capture"));
     }
 }

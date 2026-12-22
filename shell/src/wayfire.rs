@@ -54,6 +54,78 @@ fn parse_view(view: &Value) -> Option<View> {
     })
 }
 
+/// A window as in `View`, and what lux-capture needs to pick it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Window {
+    pub id: i64,
+    pub view: View,
+}
+
+/// The windows that are shown, the one in front first.
+pub fn windows() -> io::Result<Vec<Window>> {
+    let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;
+    let views = reply
+        .as_array()
+        .ok_or_else(|| io::Error::other(reply.to_string()))?;
+    Ok(in_front_first(views))
+}
+
+/// Wayfire doesn't tell the stacking order, but focusing a window raises it.
+fn in_front_first(views: &[Value]) -> Vec<Window> {
+    let mut windows: Vec<_> = views
+        .iter()
+        .filter_map(|view| {
+            let order = (
+                view["always-on-top"] == true,
+                view["last-focus-timestamp"].as_i64().unwrap_or(0),
+            );
+            let (id, view) = (view["id"].as_i64()?, parse_view(view)?);
+            Some((order, Window { id, view }))
+        })
+        .collect();
+    windows.sort_by_key(|(order, _)| std::cmp::Reverse(*order));
+    windows.into_iter().map(|(_, window)| window).collect()
+}
+
+/// The name of the screen in use.
+pub fn focused_output() -> io::Result<String> {
+    let reply = call(&json!({"method": "window-rules/get-focused-output", "data": {}}))?;
+    let name = reply["info"]["name"].as_str();
+    name.map(str::to_owned)
+        .ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+/// What `lux-capture/view` answers (compositor/plugins/lux-capture): the
+/// picture's size, and where the window without its shadow is in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Picture {
+    pub width: usize,
+    pub height: usize,
+    pub window: [usize; 4],
+}
+
+/// Have Wayfire draw a window alone into a new file, as 4-byte pixels.
+pub fn capture_window(id: i64, file: &std::path::Path) -> io::Result<Picture> {
+    let data = json!({"id": id, "file": file});
+    let reply = call(&json!({"method": "lux-capture/view", "data": data}))?;
+    parse_picture(&reply).ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+fn parse_picture(reply: &Value) -> Option<Picture> {
+    let size = |value: &Value| usize::try_from(value.as_i64()?).ok();
+    let window = &reply["window"];
+    Some(Picture {
+        width: size(&reply["width"])?,
+        height: size(&reply["height"])?,
+        window: [
+            size(&window["x"])?,
+            size(&window["y"])?,
+            size(&window["width"])?,
+            size(&window["height"])?,
+        ],
+    })
+}
+
 /// Call `on_views` with the windows that are shown (mapped and not
 /// minimized), once now and again when one appears, goes, moves or is
 /// minimized, or the workspace changes. Returns only when the connection
@@ -161,6 +233,33 @@ mod tests {
     #[test]
     fn frames_with_little_endian_length() {
         assert_eq!(frame("{}"), vec![2, 0, 0, 0, b'{', b'}']);
+    }
+
+    #[test]
+    fn sorts_windows_by_focus() {
+        let view = |id: i64, focus: i64, above: bool| {
+            json!({"id": id, "role": "toplevel", "mapped": true, "minimized": false,
+                "last-focus-timestamp": focus, "always-on-top": above, "output-name": "WL-1",
+                "geometry": {"x": 0.0, "y": 0.0, "width": 30.0, "height": 40.0}})
+        };
+        let views = [
+            view(1, 5, false),
+            view(2, 9, false),
+            view(3, 1, true),
+            json!({}),
+        ];
+        let ids: Vec<_> = in_front_first(&views).iter().map(|w| w.id).collect();
+        assert_eq!(ids, [3, 2, 1]);
+    }
+
+    #[test]
+    fn reads_a_picture() {
+        let reply = json!({"result": "ok", "width": 80, "height": 60,
+            "window": {"x": 5, "y": 6, "width": 70, "height": 48}});
+        let picture = parse_picture(&reply).unwrap();
+        assert_eq!((picture.width, picture.height), (80, 60));
+        assert_eq!(picture.window, [5, 6, 70, 48]);
+        assert_eq!(parse_picture(&json!({"error": "no such window"})), None);
     }
 
     #[test]
