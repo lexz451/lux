@@ -17,15 +17,6 @@ const CSS: &str = "
 .lux-card-main:not(:last-child) {
   background: none;
 }
-.lux-card.critical {
-  box-shadow: inset 0 0 0 1.5px var(--error-bg-color);
-}
-.lux-card.lux-surface {
-  border-radius: 20px;
-}
-.lux-card.lux-surface.critical {
-  box-shadow: inset 0 0 0 1.5px var(--error-bg-color), 0 3px 12px rgb(0 0 0 / 22%);
-}
 .lux-app {
   font-weight: bold;
 }
@@ -52,10 +43,35 @@ const CSS: &str = "
   background-color: var(--lux-fill-active);
 }
 
-/* The next cards in a stack, peeking out under the first. */
-.lux-edge {
-  min-height: 7px;
-  border-radius: 0 0 14px 14px;
+/* The next cards in a stack, behind the first: its own shape as a shadow,
+   narrower and further down. A shadow isn't drawn under the card, which is
+   see-through. The second is also under the first, which makes that one the
+   stronger of the two. */
+.lux-card {
+  --outline: 0 0 transparent;
+  --behind: 0 0 transparent;
+  box-shadow: var(--outline), var(--behind);
+}
+.lux-card.critical {
+  --outline: inset 0 0 0 1.5px var(--error-bg-color);
+}
+.lux-card.one-behind {
+  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 5%, transparent);
+  margin-bottom: 6px;
+}
+.lux-card.two-behind {
+  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 2%, transparent),
+    0 20px 0 -8px color-mix(in srgb, var(--window-fg-color) 3%, transparent);
+  margin-bottom: 12px;
+}
+/* A banner: the shared surface, never a stack. */
+.lux-card.lux-surface {
+  --outline: inset 0 0 0 1px var(--lux-line);
+  --behind: 0 3px 12px rgb(0 0 0 / 22%);
+  border-radius: 20px;
+}
+.lux-card.lux-surface.critical {
+  --outline: inset 0 0 0 1.5px var(--error-bg-color);
 }
 .lux-empty {
   padding: 18px;
