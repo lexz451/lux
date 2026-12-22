@@ -1,0 +1,19 @@
+[package]
+name = "lux-settings-pages"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# Linked into lux-settings, which is C (settings/build.sh).
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
+
+# Most of the size of a page is Rust libraries; this lets the linker drop
+# what it does not use (11 to 4 MB for the whole app).
+[profile.release]
+lto = "thin"

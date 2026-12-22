@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Dock
+Comment=Change the dock's size and when it hides
+Exec=lux-settings dock
+Icon=io.github.lexz451.Lux.Settings-dock-symbolic
+Type=Application
+NoDisplay=true
+OnlyShowIn=Lux;
+Categories=Settings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+Keywords=Dock;Size;Icons;Hide;Autohide;Magnification;Taskbar;

@@ -1,0 +1,313 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Tue, 22 Dec 2026 16:07:03 -0500
+Subject: [PATCH] Run under Lux, beside GNOME Settings
+
+Its own app ID, name, binary (lux-settings), settings schema and message
+domain, and the pages' desktop files and icons in its own data folder: they
+have the same names as GNOME Settings'. The search provider and the global
+shortcuts provider serve GNOME Shell and are left out.
+---
+ data/icons/meson.build                        | 12 ++++++----
+ meson.build                                   | 19 ++++++++-------
+ .../org.gnome.Settings.metainfo.xml.in.in     |  4 ++--
+ shell/cc-application.c                        |  7 +++---
+ shell/cc-panel-loader.c                       | 23 ++++++++++++++-----
+ shell/cc-window.c                             |  6 ++---
+ shell/meson.build                             |  6 ++---
+ shell/org.gnome.Settings.desktop.in           |  6 ++---
+ shell/org.gnome.Settings.gschema.xml          |  2 +-
+ shell/org.gnome.Settings.service.in           |  2 +-
+ 10 files changed, 53 insertions(+), 34 deletions(-)
+
+diff --git a/data/icons/meson.build b/data/icons/meson.build
+index a6a6c22..55a2c6b 100644
+--- a/data/icons/meson.build
++++ b/data/icons/meson.build
+@@ -1,4 +1,8 @@
+-install_subdir(
+-     'hicolor',
+-  install_dir : control_center_icondir
+-)
++# Lux: the app's icon is the shared one, under its own name.
++foreach icon : [['scalable', '.svg'], ['symbolic', '-symbolic.svg']]
++  install_data(
++    'hicolor' / icon[0] / 'apps' / 'org.gnome.Settings' + icon[1],
++    rename: application_id + icon[1],
++    install_dir: control_center_datadir / 'icons' / 'hicolor' / icon[0] / 'apps',
++  )
++endforeach
+diff --git a/meson.build b/meson.build
+index a750ee9..957555d 100644
+--- a/meson.build
++++ b/meson.build
+@@ -13,12 +13,14 @@ control_center_localedir = join_paths(control_center_prefix, get_option('localed
+ control_center_mandir = join_paths(control_center_prefix, get_option('mandir'))
+ control_center_sysconfdir = join_paths(control_center_prefix, get_option('sysconfdir'))
+ 
+-control_center_pkgdatadir = join_paths(control_center_datadir, meson.project_name())
+-control_center_desktopdir = join_paths(control_center_datadir, 'applications')
+-control_center_icondir = join_paths(control_center_datadir, 'icons')
++# Lux: the pages' desktop files and icons are only for this app, and have the
++# same names as GNOME Settings': out of the shared folders.
++control_center_pkgdatadir = join_paths(control_center_datadir, 'lux-settings')
++control_center_desktopdir = join_paths(control_center_pkgdatadir, 'pages')
++control_center_icondir = join_paths(control_center_pkgdatadir, 'icons')
+ control_center_schemadir = join_paths (control_center_datadir, 'glib-2.0', 'schemas')
+ 
+-control_center_gettext = meson.project_name() + '-2.0'
++control_center_gettext = 'lux-settings'
+ 
+ host_is_linux = host_machine.system().contains('linux')
+ host_is_linux_not_s390 = host_is_linux and not host_machine.cpu().contains('s390')
+@@ -33,7 +35,7 @@ blueprint_compiler = find_program('blueprint-compiler', version: '>= 0.19')
+ 
+ config_h.set_quoted('TEST_NM_PYTHON', python.full_path())
+ 
+-application_id = 'org.gnome.Settings'
++application_id = 'io.github.lexz451.Lux.Settings'
+ 
+ version_split = meson.project_version().split('.')
+ 
+@@ -46,7 +48,10 @@ set_defines = [
+   ['VERSION', meson.project_version()],
+   ['MAJOR_VERSION', version_split[0]],
+   # i18n
+-  ['GETTEXT_PACKAGE', control_center_gettext]
++  ['GETTEXT_PACKAGE', control_center_gettext],
++  # Lux
++  ['LUX_PAGES_DIR', control_center_desktopdir],
++  ['LUX_ICONS_DIR', control_center_icondir],
+ ]
+ 
+ foreach define: set_defines
+@@ -411,8 +416,6 @@ subdir('data/icons')
+ subdir('po')
+ subdir('panels')
+ subdir('shell')
+-subdir('global-shortcuts-provider')
+-subdir('search-provider')
+ 
+ if get_option('tests')
+   subdir('tests')
+diff --git a/shell/appdata/org.gnome.Settings.metainfo.xml.in.in b/shell/appdata/org.gnome.Settings.metainfo.xml.in.in
+index 99cdc2d..1aafecc 100644
+--- a/shell/appdata/org.gnome.Settings.metainfo.xml.in.in
++++ b/shell/appdata/org.gnome.Settings.metainfo.xml.in.in
+@@ -5,7 +5,7 @@
+   <provides><id>@appid@.desktop</id></provides>
+   <metadata_license>CC0-1.0</metadata_license>
+   <project_license>GPL-2.0-or-later</project_license>
+-  <name>Settings</name>
++  <name>Lux Settings</name>
+   <summary>Utility to configure the GNOME desktop</summary>
+   <description>
+     <p>
+@@ -102,7 +102,7 @@
+     <release version="50~alpha" date="2026-01-05" type="development"/>
+   </releases>
+ 
+-  <translation type="gettext">gnome-control-center-2.0</translation>
++  <translation type="gettext">lux-settings</translation>
+   <requires>
+     <display_length compare="ge">360</display_length>
+   </requires>
+diff --git a/shell/cc-application.c b/shell/cc-application.c
+index 67c44d2..b39e079 100644
+--- a/shell/cc-application.c
++++ b/shell/cc-application.c
+@@ -174,7 +174,7 @@ is_supported_desktop (void)
+     desktops = get_current_desktops ();
+     for (i = 0; desktops[i] != NULL; i++) {
+         /* This matches OnlyShowIn in gnome-control-center.desktop.in.in */
+-        if (g_ascii_strcasecmp (desktops[i], "GNOME") == 0)
++        if (g_ascii_strcasecmp (desktops[i], "Lux") == 0)
+             return TRUE;
+     }
+ 
+@@ -190,7 +190,7 @@ cc_application_handle_local_options (GApplication *application, GVariantDict *op
+     }
+ 
+     if (!is_supported_desktop ()) {
+-        g_printerr ("Running gnome-control-center is only supported under GNOME and Unity, exiting\n");
++        g_printerr ("lux-settings only runs under Lux (XDG_CURRENT_DESKTOP=Lux), exiting\n");
+         return 1;
+     }
+ 
+@@ -287,6 +287,7 @@ cc_application_startup (GApplication *application)
+     G_APPLICATION_CLASS (cc_application_parent_class)->startup (application);
+ 
+     gtk_window_set_default_icon_name (APPLICATION_ID);
++    gtk_icon_theme_add_search_path (gtk_icon_theme_get_for_display (gdk_display_get_default ()), LUX_ICONS_DIR);
+ 
+     gtk_application_set_accels_for_action (GTK_APPLICATION (application), "app.help", help_accels);
+ 
+@@ -342,7 +343,7 @@ GtkApplication *
+ cc_application_new (void)
+ {
+     return g_object_new (CC_TYPE_APPLICATION, "application-id", APPLICATION_ID, "flags",
+-                         G_APPLICATION_HANDLES_COMMAND_LINE, NULL);
++                         G_APPLICATION_HANDLES_COMMAND_LINE, "resource-base-path", "/org/gnome/Settings", NULL);
+ }
+ 
+ CcShellModel *
+diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
+index d9cabff..9169110 100644
+--- a/shell/cc-panel-loader.c
++++ b/shell/cc-panel-loader.c
+@@ -219,6 +219,21 @@ cc_panel_loader_load_by_name (CcWindow *window, const gchar *name, const gchar *
+ 
+ #endif /* CC_PANEL_LOADER_NO_GTYPES */
+ 
++/* Lux: from this app's own folder. Without Exec, which names GNOME Settings:
++ * GLib refuses a desktop file whose program isn't installed. */
++static GDesktopAppInfo *
++load_page_info (const char *name)
++{
++    g_autoptr(GKeyFile) file = g_key_file_new ();
++    g_autofree char *path = g_strconcat (LUX_PAGES_DIR "/gnome-", name, "-panel.desktop", NULL);
++
++    if (!g_key_file_load_from_file (file, path, G_KEY_FILE_KEEP_TRANSLATIONS, NULL))
++        return NULL;
++
++    g_key_file_remove_key (file, G_KEY_FILE_DESKTOP_GROUP, G_KEY_FILE_DESKTOP_KEY_EXEC, NULL);
++    return g_desktop_app_info_new_from_keyfile (file);
++}
++
+ /**
+  * cc_panel_loader_fill_model:
+  * @model: a #CcShellModel
+@@ -235,11 +250,9 @@ cc_panel_loader_fill_model (CcShellModel *model)
+ 
+     for (i = 0; i < panels_vtable_len; i++) {
+         g_autoptr(GDesktopAppInfo) app = NULL;
+-        g_autofree gchar *desktop_name = NULL;
+         gint category;
+ 
+-        desktop_name = g_strconcat ("gnome-", panels_vtable[i].name, "-panel.desktop", NULL);
+-        app = g_desktop_app_info_new (desktop_name);
++        app = load_page_info (panels_vtable[i].name);
+ 
+         if (!app) {
+             g_warning ("Ignoring broken panel %s (missing desktop file)", panels_vtable[i].name);
+@@ -255,10 +268,8 @@ cc_panel_loader_fill_model (CcShellModel *model)
+ 
+     for (i = 0; i < supages_vtable_len; i++) {
+         g_autoptr(GDesktopAppInfo) app = NULL;
+-        g_autofree gchar *desktop_name = NULL;
+ 
+-        desktop_name = g_strconcat ("gnome-", subpages_vtable[i].name, "-panel.desktop", NULL);
+-        app = g_desktop_app_info_new (desktop_name);
++        app = load_page_info (subpages_vtable[i].name);
+ 
+         if (!app) {
+             g_warning ("Ignoring broken panel %s (missing desktop file)", subpages_vtable[i].name);
+diff --git a/shell/cc-window.c b/shell/cc-window.c
+index 53a4c72..537a86c 100644
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -43,7 +43,7 @@
+ 
+ #define MOUSE_BACK_BUTTON 8
+ 
+-#define DEFAULT_WINDOW_ICON_NAME "gnome-control-center"
++#define DEFAULT_WINDOW_ICON_NAME APPLICATION_ID
+ 
+ struct _CcWindow {
+     AdwApplicationWindow parent;
+@@ -776,7 +776,7 @@ cc_window_init (CcWindow *self)
+ {
+     gtk_widget_init_template (GTK_WIDGET (self));
+ 
+-    self->settings = g_settings_new ("org.gnome.Settings");
++    self->settings = g_settings_new (APPLICATION_ID);
+     self->previous_panels = g_queue_new ();
+     self->previous_list_view = cc_panel_list_get_view (self->panel_list);
+ 
+@@ -789,7 +789,7 @@ cc_window_new (GtkApplication *application, CcShellModel *model)
+     g_return_val_if_fail (GTK_IS_APPLICATION (application), NULL);
+ 
+     return g_object_new (CC_TYPE_WINDOW, "application", application, "resizable", TRUE, "title",
+-                         _("Settings"), "icon-name", DEFAULT_WINDOW_ICON_NAME, "show-menubar", FALSE, "model", model,
++                         "Lux Settings", "icon-name", DEFAULT_WINDOW_ICON_NAME, "show-menubar", FALSE, "model", model,
+                            NULL);
+ }
+ 
+diff --git a/shell/meson.build b/shell/meson.build
+index 79405f9..2fab75f 100644
+--- a/shell/meson.build
++++ b/shell/meson.build
+@@ -1,5 +1,4 @@
+ subdir('appdata')
+-subdir('completions')
+ 
+ service_conf = configuration_data()
+ service_conf.set('bindir', control_center_bindir)
+@@ -30,7 +29,7 @@ i18n.merge_file(
+        output : '@0@.desktop'.format(application_id),
+        po_dir : po_dir,
+       install : true,
+-  install_dir : control_center_desktopdir
++  install_dir : join_paths(control_center_datadir, 'applications')
+ )
+ 
+ cflags = ['-DGNOMELOCALEDIR="@0@"'.format(control_center_localedir)]
+@@ -125,7 +124,7 @@ if host_is_linux_not_s390
+ endif
+ 
+ executable(
+-  meson.project_name(),
++  'lux-settings',
+          shell_sources,
+   include_directories : top_inc,
+          dependencies : shell_deps,
+@@ -173,5 +172,6 @@ libtestshell_deps = common_deps + [ libwidgets_dep, libtestshell_dep ]
+ 
+ install_data (
+   'org.gnome.Settings.gschema.xml',
++  rename : application_id + '.gschema.xml',
+   install_dir : control_center_schemadir
+ )
+diff --git a/shell/org.gnome.Settings.desktop.in b/shell/org.gnome.Settings.desktop.in
+index 7baffcc..183a3f3 100644
+--- a/shell/org.gnome.Settings.desktop.in
++++ b/shell/org.gnome.Settings.desktop.in
+@@ -1,15 +1,15 @@
+ [Desktop Entry]
+-Name=Settings
++Name=Lux Settings
+ # Translators: Do NOT translate or transliterate this text (this is an icon file name)!
+ Icon=@icon@
+-Exec=gnome-control-center
++Exec=lux-settings
+ DBusActivatable=true
+ Terminal=false
+ Type=Application
+ StartupNotify=true
+ Categories=GNOME;GTK;Settings;
+ # See also is_supported_desktop() in main.c
+-OnlyShowIn=GNOME;
++OnlyShowIn=Lux;
+ # Translators: Search terms to find this app. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
+ Keywords=Preferences;Settings;
+ # Translators: Do NOT translate or transliterate this text (these are enum types)!
+diff --git a/shell/org.gnome.Settings.gschema.xml b/shell/org.gnome.Settings.gschema.xml
+index 64f8b4b..52b3f85 100644
+--- a/shell/org.gnome.Settings.gschema.xml
++++ b/shell/org.gnome.Settings.gschema.xml
+@@ -1,5 +1,5 @@
+ <schemalist>
+-  <schema gettext-domain="gnome-control-center-2.0" id="org.gnome.Settings" path="/org/gnome/control-center/">
++  <schema gettext-domain="lux-settings" id="io.github.lexz451.Lux.Settings" path="/io/github/lexz451/Lux/Settings/">
+     <key name="last-panel" type="s">
+       <default>''</default>
+       <summary>The identifier for the last Settings panel to be opened</summary>
+diff --git a/shell/org.gnome.Settings.service.in b/shell/org.gnome.Settings.service.in
+index 181a55a..82367cf 100644
+--- a/shell/org.gnome.Settings.service.in
++++ b/shell/org.gnome.Settings.service.in
+@@ -1,3 +1,3 @@
+ [D-BUS Service]
+ Name=@appid@
+-Exec=@bindir@/gnome-control-center --gapplication-service
++Exec=@bindir@/lux-settings --gapplication-service
