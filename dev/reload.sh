@@ -17,15 +17,18 @@ build() {
     compositor/build.sh >/dev/null || return 1
 
     # Config for the nested session (gitignored dev folders): the theme, and
-    # the session's Wayfire settings with two changes. Alt stands in for
-    # Super, which GNOME keeps, and the panel runs in dev/nested.sh's loop.
+    # the session's Wayfire settings with three changes. Alt stands in for
+    # Super, which GNOME keeps, the panel runs in dev/nested.sh's loop, and
+    # Vicinae's server starts through dev/nested.sh, which stops it at the end.
     # Then the title bar section from the palette, in the session's style.
     mkdir -p .dev-config .dev-data
     cp -r theme/build/gtk-4.0 .dev-config/
+    install_vicinae .dev-config .dev-data
     scheme=$(cat .dev-config/color-scheme 2>/dev/null || echo light)
     {
         sed -e 's/<super>/<alt>/g' \
             -e "s|^lux = .*|lux = $PWD/dev/nested.sh --panel|" \
+            -e "s|^vicinae = .*|vicinae = $PWD/dev/nested.sh --vicinae|" \
             session/wayfire.ini
         echo
         sed -e "s/^color_scheme = .*/color_scheme = $scheme/" \
@@ -33,6 +36,21 @@ build() {
     } > .dev-config/wayfire.ini.new
     # Replaced in one step: Wayfire reloads as soon as the file changes.
     mv .dev-config/wayfire.ini.new .dev-config/wayfire.ini
+}
+
+# Vicinae's Lux themes and settings (theme/build/vicinae) into the nested
+# session's config and data folders. Nested, Vicinae's power commands are
+# off (nested.json): the session shares the host's system bus, so they would
+# power off or suspend the host. settings.json is made once and can be
+# edited, like a user's own.
+install_vicinae() {
+    mkdir -p "$1/vicinae" "$2/vicinae"
+    cp -r theme/build/vicinae/themes "$2/vicinae/"
+    cp theme/build/vicinae/lux.json "$1/vicinae/"
+    printf '{\n  "providers": {\n    "power": { "enabled": false }\n  }\n}\n' \
+        > "$1/vicinae/nested.json"
+    [ -e "$1/vicinae/settings.json" ] ||
+        printf '{\n  "imports": ["./lux.json", "./nested.json"]\n}\n' > "$1/vicinae/settings.json"
 }
 
 # Only our own processes: luxdev's real session belongs to another user.

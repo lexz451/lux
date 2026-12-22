@@ -7,8 +7,9 @@ Wayfire config.
   `~/.local/lib/lux-compositor`) with `~/.config/lux/wayfire.ini`. Installed
   per user in `~/.local/bin`.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
-  `lux-decoration` for title bars), four workspaces, the panel (`lux-shell`) as autostart,
-  Super for the launcher and Super+Enter for Ptyxis, the terminal. Wayfire's defaults
+  `lux-decoration` for title bars), four workspaces, the panel (`lux-shell`)
+  and Vicinae's server as autostart, Super for Vicinae (the launcher) and
+  Super+Enter for Ptyxis, the terminal. Wayfire's defaults
   cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
   Alt+Tab to switch windows.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
@@ -16,7 +17,8 @@ Wayfire config.
   start it.
 - `install-dev.sh`: copies the current toolbox build of `lux-shell`, the
   generated `gtk.css`, `lux-session`, the built Wayfire and `wayfire.ini`
-  (with the generated `[lux-decoration]` section) into `luxdev`'s home,
+  (with the generated `[lux-decoration]` section) and Vicinae's Lux themes
+  and settings into `luxdev`'s home,
   and installs the session file. Rerun after every rebuild. See the root
   `CLAUDE.md`.
 

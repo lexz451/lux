@@ -10,6 +10,7 @@ dev/reload.sh --watch      # in another terminal: rebuild and apply on every cha
 dev/reload.sh              # or once, by hand
 ```
 
+- `bin/vicinae`: the nested session's Vicinae (see below).
 - `nested.sh` builds the shell, the theme and the compositor, then opens
   the Wayfire `compositor/build.sh` built, with `lux-shell` in a loop: when
   the panel exits, the newest build starts. It notes light or dark in
@@ -43,8 +44,19 @@ How the nested session is kept apart from GNOME:
 - One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
   find "the" session.
 
-Inside, Alt stands in for Super, which GNOME keeps: Alt alone opens the
-launcher, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
+Inside, Alt stands in for Super, which GNOME keeps: Alt alone opens
+Vicinae, Alt+Enter a terminal (Ptyxis), Alt+E the overview, Alt+P exposé.
+
+Vicinae, the launcher, needs to be kept apart from a Vicinae you may run on
+the host:
+- Its socket lives in `$XDG_RUNTIME_DIR`, which the toolbox shares with the
+  host, so every `vicinae` call in the session goes through `dev/bin/vicinae`.
+  That wrapper gives it `.dev-data/runtime/` instead. `dev/nested.sh` stops
+  its server when the session ends.
+- Its power commands (power off, reboot, sleep) are off in the nested
+  session (`.dev-config/vicinae/nested.json`): the system bus is the host's.
+- It follows GNOME's light or dark setting (through the desktop portal), not
+  `dev/nested.sh dark`.
 `dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
 header bars with. Close the window to end it.
 

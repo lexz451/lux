@@ -3,7 +3,6 @@ mod battery;
 mod clock;
 mod command_center;
 mod dbus;
-mod launcher;
 mod network;
 mod power;
 mod style;
@@ -60,7 +59,6 @@ fn build_panel(app: &adw::Application) {
 
     style::load();
     background::window(app).present();
-    launcher::install(app);
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();
@@ -74,7 +72,7 @@ fn build_panel(app: &adw::Application) {
     window.auto_exclusive_zone_enable();
     window.set_height_request(style::PANEL_HEIGHT);
 
-    // The launcher button on the left; on the right the status icons, then
+    // The Apps button on the left; on the right the status icons, then
     // the date and time at the far end, as in macOS. The center stays empty.
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
@@ -98,13 +96,25 @@ fn build_panel(app: &adw::Application) {
     window.present();
 }
 
-/// Opens the launcher (`launcher.rs`).
+/// Opens and closes Vicinae, the launcher, like Super does
+/// (session/wayfire.ini).
 fn apps_button() -> gtk::Button {
     let button = gtk::Button::with_label("Apps");
     button.set_has_frame(false);
     button.set_margin_start(10);
-    button.set_action_name(Some("app.launcher"));
+    button.connect_clicked(|_| toggle_vicinae());
     button
+}
+
+fn toggle_vicinae() {
+    match gio::Subprocess::newv(
+        &["vicinae".as_ref(), "toggle".as_ref()],
+        gio::SubprocessFlags::NONE,
+    ) {
+        // Reaped when it exits.
+        Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
+        Err(err) => eprintln!("lux-shell: vicinae toggle: {err}"),
+    }
 }
 
 /// The right end: tray icons from apps, the system status button, which

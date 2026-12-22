@@ -350,3 +350,34 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   binding to write against. Plugins stay small, and drawing is kept apart
   from Wayfire types so it can be tested on its own.
 - **Alternatives:** none that keep the title bars in the compositor.
+
+## 2026-12-21 · Vicinae as the launcher
+
+- **Decision:** Lux's own launcher (`shell/src/launcher.rs`) is removed, and
+  Vicinae is the launcher, integrated as a first-class part of the session:
+  Wayfire starts its server (`session/wayfire.ini`), Super and the panel's
+  Apps button run `vicinae toggle`, and `theme/generate.py` writes Lux light
+  and dark themes for it from the palette (on top of Vicinae's bundled
+  libadwaita themes) plus a `lux.json` settings file that picks them and
+  hides Vicinae's tray icon. The user's `settings.json` imports `lux.json`
+  and can override it. The `gio-unix` crate went with the launcher.
+- **Why:** the owner's call. Vicinae is a maintained, Raycast-style launcher
+  (GPL-3.0, active releases, about 11k stars) with apps, files, clipboard
+  history, calculator and extensions, far beyond the app search Lux had. It
+  runs as its own process, as the several-processes decision wants. The
+  cutting-edge side of 60/40.
+- **Costs:** not in Fedora: the toolbox uses the `quadratech188/vicinae` COPR
+  its docs name, and a host or image needs it too. It's a Qt app with a
+  Node runtime for extensions, so its look comes from its own theme files,
+  not `gtk.css`. Its server isn't supervised yet (Wayfire's autostart
+  doesn't restart it); its systemd user unit fits the supervised session
+  planned next. Anonymous telemetry is on by default in Vicinae.
+- **Nested development:** Vicinae keeps its socket in `$XDG_RUNTIME_DIR`,
+  which the toolbox shares with the host, so a nested `vicinae server
+  --replace` replaced a Vicinae running on the host (found on 2026-12-21).
+  Nested sessions now run it through `dev/bin/vicinae`, with a runtime folder
+  of their own, and turn off its power commands.
+- **Alternatives:** keep our launcher (small, but a whole product to grow);
+  Walker or Anyrun (GTK/Rust launchers with fewer features); Ulauncher
+  (GTK3, older); fuzzel or wofi (plain menus).
+

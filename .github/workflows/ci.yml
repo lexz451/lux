@@ -47,7 +47,7 @@ jobs:
 
       - name: Scripts
         run: >
-          shellcheck --severity=warning dev/*.sh session/install-dev.sh
+          shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
           session/lux-session compositor/build.sh
 
   compositor:

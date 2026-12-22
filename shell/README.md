@@ -1,15 +1,15 @@
 # shell
 
-Panel, launcher, OSD and notifications (GTK4 + gtk4-layer-shell), in Rust.
+Panel, OSD and notifications (GTK4 + gtk4-layer-shell), in Rust. The
+launcher is Vicinae, a separate app (`docs/decisions.md`).
 
 `lux-shell` is a top bar: a layer-shell surface anchored to the top edge that
 reserves its space, over a desktop background (`src/background.rs`: a
 gradient from the accent color on the background layer). The bar is a
 `GtkCenterBox` with class `lux-bar`:
 
-- start: the Apps button, which opens the launcher (`src/launcher.rs`): a
-  centered search over installed apps, also opened by Super through the
-  `app.launcher` action.
+- start: the Apps button, which runs `vicinae toggle`, as Super does
+  (`session/wayfire.ini`).
 - end:
   - tray icons from apps (`src/tray/`): a StatusNotifierItem host, with
     the watcher too when the session has none, and dbusmenu menus.

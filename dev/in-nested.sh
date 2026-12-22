@@ -15,9 +15,9 @@ if [ ! -e "$session_env" ] || ! pgrep -u "$(id -u)" -x wayfire >/dev/null; then
 fi
 [ $# -gt 0 ] || { echo "usage: $0 <command> [args...]" >&2; exit 2; }
 
-# The session's display and bus (one VAR=value per line, no spaces), and no
-# accessibility bridge, as in dev/nested.sh.
+# The session's display and bus (one VAR=value per line, no spaces), no
+# accessibility bridge, and the nested Vicinae wrapper, as in dev/nested.sh.
 # shellcheck disable=SC2046
 exec toolbox run -c lux-dev env $(cat "$session_env") \
     XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data" \
-    GTK_A11Y=none NO_AT_BRIDGE=1 "$@"
+    GTK_A11Y=none NO_AT_BRIDGE=1 PATH="$PWD/dev/bin:/usr/bin:/bin" "$@"
