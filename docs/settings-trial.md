@@ -92,10 +92,13 @@ system services, and no way to reach the machine's own:
 
 **Not tried:** a real login; anything that changes the machine (joining a
 network, pairing, printers, users, the clock, the language); real audio; the
-dock's Make Way for Windows, which needs Wayfire's IPC; switching to dark style while the app is open,
-where the setting was written but the app only follows it through the desktop
-portal, which wasn't running; the password options with the session's polkit
-agent, and app permissions with its portals, both added the same day; aarch64.
+dock's Make Way for Windows, which needs Wayfire's IPC; aarch64.
+
+The session got its polkit agent and desktop portals the same day, after these
+tests. So also not tried: the password options with that agent, app
+permissions with those portals, and switching to dark style with the app open.
+The app follows that through the settings portal, which the test setup didn't
+have: there the setting was written and the open app stayed light.
 
 ## If we stop
 
