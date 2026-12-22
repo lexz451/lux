@@ -42,7 +42,7 @@ window.lux-panel.solid {
 /* The command center button holds the battery percentage: plain text, not
    libadwaita's bold button labels. */
 .lux-bar > box > menubutton > button label,
-.lux-bar > box > .lux-recording label,
+.lux-bar > box > .lux-recording label, .lux-bar > box > .lux-layout label,
 .lux-bar > box > .lux-clock label {
   font-weight: normal;
 }
@@ -60,7 +60,7 @@ window.lux-panel.solid {
    background thinner than the panel, with a matching smaller radius. */
 .lux-bar > box > menubutton > button,
 .lux-bar > box > .lux-tray > button,
-.lux-bar > box > .lux-recording,
+.lux-bar > box > .lux-recording, .lux-bar > box > .lux-layout,
 .lux-bar > box > .lux-clock,
 .lux-bar > button {
   min-height: 0;

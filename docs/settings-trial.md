@@ -53,7 +53,7 @@ libraries in one program clash, and their text isn't translated yet.
 Mouse, touchpad and keyboard options are written to GSettings, and on GNOME
 Mutter applies them. On Lux a small service has to:
 
-- **Mouse and keyboard:** watch `org.gnome.desktop.peripherals.*` and
+- **Mouse and keyboard** (done the same day, `lux-bridge`): watch `org.gnome.desktop.peripherals.*` and
   `org.gnome.desktop.input-sources`, and set Wayfire's `[input]` options over
   its IPC, at login and on each change. `lux-shell` already has the call. Then
   delete `mouse` and `keyboard` from the hidden pages, and hide what Wayfire

@@ -13,6 +13,7 @@ systemd user units and the Wayfire config.
   (`lux-notifications`) and Vicinae's server. See below.
   `lux-polkit` (mate-polkit) shows the password window when an app asks for
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
+  `lux-bridge` applies the mouse, touchpad and keyboard settings.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
@@ -107,6 +108,33 @@ Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 `loginctl unlock-session <id>` does unlock.
 
 If the screen should ever stay dark, Super+L turns it on.
+
+## Mouse, touchpad and keyboard
+
+`lux-bridge` passes GNOME's settings, which Lux's settings app writes, on to
+Wayfire's `[input]` options, at login and on each change. They win over the
+same options in `wayfire.ini`. All of these work with `gsettings` too; the ones
+no page shows are marked with a star:
+
+- `org.gnome.desktop.peripherals.mouse`: `left-handed`, `speed`,
+  `accel-profile`, `natural-scroll`, `middle-click-emulation`*
+- `org.gnome.desktop.peripherals.touchpad`: `speed`, `accel-profile`*,
+  `natural-scroll`, `tap-to-click`, `tap-and-drag`*, `tap-and-drag-lock`*,
+  `click-method`, `two-finger-scrolling-enabled`, `edge-scrolling-enabled`,
+  `disable-while-typing`, `send-events` (only `disabled-on-external-mouse`)
+- `org.gnome.desktop.peripherals.keyboard`: `delay`*, `repeat-interval`*,
+  `repeat`*
+- `org.gnome.desktop.input-sources`: `sources`, `xkb-options`
+
+One device can have settings of its own, by its name, in a section such as
+`[input:Logitech MX Master 3]` of `wayfire.ini` (`install-dev.sh` overwrites
+that file). It then follows only that section, the keyboard layout included.
+
+**Several keyboard layouts:** Super+Shift+Space switches to the next one, on the
+lock screen too, and so does a click on the panel's button, which shows the
+active one and is only there with more than one. The key is
+`always_binding_layout` in `wayfire.ini`. The first login takes the system's
+layouts (`localectl`).
 
 ## Displays
 

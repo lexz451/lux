@@ -763,3 +763,34 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** kanshi (needs a rule written for each monitor, chooses
   nothing itself); a config backend for Wayfire (even earlier, but it would
   replace Wayfire's own, for no gain); fixed scales in `wayfire.ini`.
+
+## 2026-12-22 · lux-bridge passes input settings to Wayfire
+
+- **Decision:** a small process without a window, `lux-bridge`, follows GNOME's
+  mouse, touchpad and keyboard settings and sets Wayfire's `[input]` options
+  over IPC. The settings app shows both pages, with what works. The
+  cutting-edge side of 60/40: the settings are GNOME's, the glue is ours.
+- **A process of its own, not lux-shell:** the panel is the largest program and
+  talks to the most services, so it is the likeliest to crash, and what the
+  bridge holds for apps shouldn't go with it. It costs about 4 MB of memory of
+  its own. The settings themselves would survive either way: Wayfire keeps
+  them, also when it reloads its config.
+- **Wayfire gets one layout, the active one**, with US behind it for shortcuts
+  on layouts without Latin letters. With the whole list, Wayfire goes back to
+  the first layout whenever any option changes (dark style, for one), and each
+  keyboard has an active layout of its own.
+- **Which is active** is the first of GNOME's `mru-sources`, so it lasts across
+  crashes and logins, and the panel reads it without asking the bridge.
+- **Super+Shift+Space switches:** GNOME's Super+Space is the launcher here, and
+  XKB's own switching keys need the list in Wayfire. A Wayfire binding also
+  works on the lock screen, where a line says so when there are several.
+- **No layouts yet:** the system's are written to the settings, as GNOME does at
+  a first login, because the settings app shows only what is there. The other
+  defaults are GNOME's: tap to click, two-finger and natural scrolling on
+  touchpads, traditional on mice.
+- **Limits:** no input methods (Chinese, Japanese, Korean). A touchpad can't be
+  turned off for good. A pointing stick shares the mouse's options: Wayfire
+  takes options for one device only from its config file.
+- **Alternatives:** gnome-settings-daemon (its input part moved into Mutter);
+  a Wayfire plugin that reads the settings (GSettings inside the compositor, for
+  no gain); writing `wayfire.ini` (it is Lux's and gets replaced).

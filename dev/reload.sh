@@ -30,10 +30,12 @@ build() {
     scheme=$(cat .dev-config/color-scheme 2>/dev/null || echo light)
     {
         sed -e 's/^binding_launcher = .*/binding_launcher = <alt> <shift> KEY_SPACE/' \
+            -e 's/^always_binding_layout = .*/always_binding_layout = <alt> <ctrl> KEY_SPACE/' \
             -e 's/<super>/<alt>/g' \
             -e "s|^session = .*|lux = $PWD/dev/nested.sh --panel\\
 dock = $PWD/dev/nested.sh --dock\\
 notifications = $PWD/dev/nested.sh --notifications\\
+bridge = $PWD/dev/nested.sh --bridge\\
 vicinae = $PWD/dev/nested.sh --vicinae|" \
             -e "s|\$HOME/.local/bin/lux-lock|$PWD/session/lux-lock|" \
             -e "s|\$HOME/.local/bin/lux-|$PWD/shell/target/debug/lux-|" \
@@ -78,6 +80,7 @@ apply() {
     pkill -u "$(id -u)" -x lux-dock || true
     # The kernel keeps 15 letters of a program's name.
     pkill -u "$(id -u)" -x lux-notificatio || true
+    pkill -u "$(id -u)" -x lux-bridge || true
 }
 
 case "${1:-}" in

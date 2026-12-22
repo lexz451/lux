@@ -5,6 +5,7 @@ mod battery;
 mod clock;
 mod command_center;
 mod dbus;
+mod layout;
 mod network;
 mod notifications;
 mod osd;
@@ -208,13 +209,14 @@ fn toggle_vicinae() {
     }
 }
 
-/// The right end: the recording, while there is one, tray icons from apps, the system status button, which
+/// The right end: the recording, while there is one, tray icons from apps, the keyboard layout, the system status button, which
 /// opens the command center, then the clock, which opens the notifications.
 fn end(notifications: &Rc<Notifications>, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     end.set_margin_end(10);
     end.append(&recording::button());
     end.append(&tray::area());
+    end.append(&layout::button());
     end.append(&command_center::button(notifications));
     end.append(clock);
     end

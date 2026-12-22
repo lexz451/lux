@@ -73,12 +73,13 @@ else
 fi
 # The linker drops what the pages leave unused of the Rust libraries.
 export LDFLAGS="-Wl,--gc-sections"
-if [ ! -d "$build" ]; then
-    meson setup "$build" "$src" --prefix="$prefix" --buildtype=release \
-        -Dtests=false -Dsnap=false \
-        -Ddistributor_logo=/usr/share/pixmaps/fedora_logo_med.png \
-        -Ddark_mode_distributor_logo=/usr/share/pixmaps/fedora_whitelogo_med.png
-fi
+# Again over an older build, in case the options changed.
+[ -d "$build" ] && set -- --reconfigure || set --
+# No IBus: input methods don't run on Lux.
+meson setup "$@" "$build" "$src" --prefix="$prefix" --buildtype=release \
+    -Dtests=false -Dsnap=false -Dibus=false \
+    -Ddistributor_logo=/usr/share/pixmaps/fedora_logo_med.png \
+    -Ddark_mode_distributor_logo=/usr/share/pixmaps/fedora_whitelogo_med.png
 meson install -C "$build" --quiet --strip
 
 # Lux's pages: how the sidebar and search show them.

@@ -405,7 +405,8 @@ window {{
 #clock-label,
 #user-label,
 #error-label,
-#warning-label {{
+#warning-label,
+#layout-label {{
   color: #ffffff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }}
@@ -478,7 +479,8 @@ window.focused:not(.hidden) #clock-label {{
 }}
 
 #error-label,
-#warning-label {{
+#warning-label,
+#layout-label {{
   margin-top: 8px;
   font-size: 13px;
 }}

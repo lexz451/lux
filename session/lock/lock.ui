@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- gtklock's layout (GTK3), after macOS's lock screen: the date and time at
      the top, the user and the password at the bottom. gtklock finds the
-     widgets by their IDs. lux-lock fills in the user's name, at the one marker
-     below. Colors and sizes come from theme/generate.py. -->
+     widgets by their IDs. lux-lock fills in the markers below: the user's name,
+     and whether there are several keyboard layouts. Colors and sizes come from
+     theme/generate.py. -->
 <interface>
   <object class="GtkBox" id="window-box">
     <property name="name">window-box</property>
@@ -83,6 +84,15 @@
                     </child>
                   </object>
                 </child>
+              </object>
+            </child>
+            <!-- lux-lock shows it when there are several layouts. -->
+            <child>
+              <object class="GtkLabel" id="layout-label">
+                <property name="name">layout-label</property>
+                <property name="label">Super+Shift+Space changes the keyboard layout</property>
+                <property name="no-show-all">1</property>
+                <property name="visible">@LAYOUTS@</property>
               </object>
             </child>
             <child>
