@@ -1,81 +1,101 @@
-//! A notification as a card of glass: a button (the icon, the text, the
-//! picture), its actions, and a close button on the corner. The last two show
-//! while the pointer or the keyboard focus is on the card. Banners and the
-//! pane both use it.
+//! A notification as a card: who sent it and when, its title and a line of
+//! its text, and round buttons to expand and to close it. Expanded, it shows
+//! the whole text and its actions. Banners and the pane both use it.
+
+use std::cell::Cell;
+use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
+use lux_shell::surface::{PADDING, WIDTH as PANE};
 
 use crate::image::Picture;
 use crate::markup;
 use crate::notification::Notification;
 
-/// A card's width, and the room around it: for its shadow, and for the close
-/// button, which sticks out.
-pub const WIDTH: i32 = 344;
-pub const GAP: i32 = 10;
+/// A card's width: a pane's, without the room at its sides.
+pub const WIDTH: i32 = PANE - 2 * PADDING;
+/// Between a card's edge and its text.
+const INSET: i32 = 12;
+/// Of a picture next to the text.
+const PICTURE: i32 = 40;
+
+/// Where a card is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    /// On the pane's surface, expanded with its button.
+    Pane,
+    /// A surface of its own, expanded while the pointer or the keyboard focus
+    /// is on it.
+    Banner,
+}
 
 #[derive(Clone)]
 pub struct Card {
     pub root: gtk::Overlay,
     pub main: gtk::Button,
+    pub expand: gtk::Button,
     pub close: gtk::Button,
     pub time: gtk::Label,
 }
 
-/// `more`: how many others are stacked under this one. `brief`: the body is
-/// one paragraph of a few lines.
-pub fn new(item: &Notification, more: usize, brief: bool, act: impl Fn(&str) + 'static) -> Card {
+/// `more`: how many others are stacked under this one. Then expanding is up
+/// to the caller: it shows the others.
+pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 'static) -> Card {
+    let main = gtk::Button::new();
+    let expand = round("pan-down-symbolic");
+    let close = round("window-close-symbolic");
+    let time = label("", "lux-dim");
+
+    let name = label(&item.app.name, "lux-dim");
+    name.add_css_class("lux-app");
+    name.set_ellipsize(pango::EllipsizeMode::End);
+    let first = gtk::Box::new(gtk::Orientation::Horizontal, 7);
+    first.append(&icon(item));
+    first.append(&name);
+    first.append(&time);
+    // Room for the round buttons, which lie over the card.
+    first.set_margin_end(64);
+
     let title = label(&item.title, "heading");
     title.set_ellipsize(pango::EllipsizeMode::End);
-    title.set_hexpand(true);
-    let time = label("", "lux-caption");
-    let first = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    first.append(&title);
-    first.append(&time);
-
     let text = gtk::Box::new(gtk::Orientation::Vertical, 1);
     text.set_valign(gtk::Align::Center);
-    text.append(&first);
-    if !item.body.is_empty() {
+    text.set_hexpand(true);
+    text.append(&title);
+    let body = (!item.body.is_empty()).then(|| {
         let body = label("", "lux-body");
-        if brief {
-            body.set_markup(&item.body.replace('\n', " "));
-        } else {
-            body.set_markup(&item.body);
-        }
-        body.set_wrap(true);
         body.set_wrap_mode(pango::WrapMode::WordChar);
         body.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
         body.set_max_width_chars(1);
         body.set_hexpand(true);
         body.set_ellipsize(pango::EllipsizeMode::End);
-        body.set_lines(if brief { 4 } else { 10 });
         text.append(&body);
-    }
-    if more > 0 {
-        text.append(&label(&format!("{more} more"), "lux-caption"));
-    }
+        body
+    });
 
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    content.append(&icon(item));
-    content.append(&text);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let mut room = WIDTH - 2 * INSET;
     if let Some(picture) = &item.image {
-        let image = image(picture, 40);
+        let image = image(picture, PICTURE);
         image.add_css_class("lux-picture");
         image.set_overflow(gtk::Overflow::Hidden);
-        image.set_valign(gtk::Align::Center);
-        content.append(&image);
+        image.set_valign(gtk::Align::Start);
+        row.append(&image);
+        room -= PICTURE + 10;
     }
+    row.append(&text);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 5);
+    content.append(&first);
+    content.append(&row);
 
-    let main = gtk::Button::new();
     main.add_css_class("flat");
     main.add_css_class("lux-card-main");
     main.set_child(Some(&content));
     let mut spoken = format!("{}: {}", item.app.name, item.title);
-    let body = markup::plain(&item.body);
-    if !body.is_empty() {
-        spoken = format!("{spoken}. {body}");
+    let plain = markup::plain(&item.body);
+    if !plain.is_empty() {
+        spoken = format!("{spoken}. {plain}");
     }
     if more > 0 {
         spoken = format!("{spoken}. {more} more, press to show them");
@@ -84,16 +104,33 @@ pub fn new(item: &Notification, more: usize, brief: bool, act: impl Fn(&str) + '
 
     let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     card.add_css_class("lux-card");
+    card.add_css_class(match place {
+        Place::Pane => "lux-fill",
+        Place::Banner => "lux-surface",
+    });
     if item.critical {
         card.add_css_class("critical");
     }
+    // The others' edges peek out under it, two at most.
+    match more {
+        0 => {}
+        1 => card.add_css_class("one-behind"),
+        _ => card.add_css_class("two-behind"),
+    }
     card.set_size_request(WIDTH, -1);
     card.append(&main);
+    let actions = actions(item, act).filter(|_| more == 0);
+    if let Some(actions) = &actions {
+        card.append(actions);
+    }
 
-    let close = gtk::Button::from_icon_name("window-close-symbolic");
-    close.add_css_class("lux-close");
-    close.set_halign(gtk::Align::Start);
-    close.set_valign(gtk::Align::Start);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    buttons.set_halign(gtk::Align::End);
+    buttons.set_valign(gtk::Align::Start);
+    buttons.set_margin_top(8);
+    buttons.set_margin_end(8);
+    buttons.append(&expand);
+    buttons.append(&close);
 
     // An alert, so that screen readers read a banner when it shows.
     let root = gtk::Overlay::builder()
@@ -101,17 +138,61 @@ pub fn new(item: &Notification, more: usize, brief: bool, act: impl Fn(&str) + '
         .build();
     set_label(&root, &item.title);
     root.set_child(Some(&card));
-    root.add_overlay(&close);
+    root.add_overlay(&buttons);
 
-    let actions = actions(item, act).filter(|_| more == 0);
-    if let Some(actions) = &actions {
-        card.append(actions);
+    // One line, or all of it.
+    let markup = item.body.clone();
+    let show = Rc::new(glib::clone!(
+        #[weak]
+        expand,
+        move |all: bool| {
+            if let Some(body) = &body {
+                body.set_wrap(all);
+                body.set_lines(if all { 10 } else { 1 });
+                if all {
+                    body.set_markup(&markup);
+                } else {
+                    body.set_markup(&markup.replace('\n', " "));
+                }
+            }
+            if let Some(actions) = &actions {
+                actions.set_reveal_child(all);
+            }
+            expand.set_icon_name(if all {
+                "pan-up-symbolic"
+            } else {
+                "pan-down-symbolic"
+            });
+            set_label(&expand, if all { "Show Less" } else { "Show More" });
+        }
+    ));
+    show(item.critical && more == 0);
+    let hides_some = item.live && !item.actions.is_empty()
+        || plain.contains('\n')
+        || main.create_pango_layout(Some(&plain)).pixel_size().0 > room;
+    expand.set_visible(more > 0 || hides_some);
+    if more == 0 && hides_some {
+        let all = Rc::new(Cell::new(item.critical));
+        match place {
+            Place::Pane => {
+                expand.connect_clicked(move |_| {
+                    all.set(!all.get());
+                    show(all.get());
+                });
+            }
+            Place::Banner => {
+                expand.set_visible(false);
+                if !item.critical {
+                    while_in_use(&root, move |on| show(on));
+                }
+            }
+        }
     }
-    reveal(&root, &close, actions, item.critical);
     delete_closes(&root, &close);
     Card {
         root,
         main,
+        expand,
         close,
         time,
     }
@@ -124,28 +205,27 @@ fn label(text: &str, class: &str) -> gtk::Label {
     label
 }
 
+fn round(icon: &str) -> gtk::Button {
+    let button = gtk::Button::from_icon_name(icon);
+    button.add_css_class("lux-round");
+    button.add_css_class("small");
+    button
+}
+
 pub fn set_label(widget: &impl IsA<gtk::Accessible>, text: &str) {
     widget.update_property(&[gtk::accessible::Property::Label(text)]);
 }
 
+/// The app's icon, small, before its name.
 fn icon(item: &Notification) -> gtk::Image {
-    let image = match &item.icon {
-        Some(picture) => image(picture, 36),
-        None => {
-            let name = if item.critical {
-                "dialog-warning-symbolic"
-            } else {
-                "preferences-system-notifications-symbolic"
-            };
-            let image = gtk::Image::from_icon_name(name);
-            image.set_pixel_size(20);
-            image.set_size_request(36, 36);
-            image.add_css_class("lux-no-icon");
-            image
-        }
-    };
-    image.set_valign(gtk::Align::Center);
-    image
+    match &item.icon {
+        Some(picture) => image(picture, 16),
+        None => gtk::Image::from_icon_name(if item.critical {
+            "dialog-warning-symbolic"
+        } else {
+            "preferences-system-notifications-symbolic"
+        }),
+    }
 }
 
 fn image(picture: &Picture, size: i32) -> gtk::Image {
@@ -176,7 +256,7 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
     if item.actions.is_empty() || !item.live {
         return None;
     }
-    let act = std::rc::Rc::new(act);
+    let act = Rc::new(act);
     let row = gtk::FlowBox::new();
     row.add_css_class("lux-actions");
     row.set_selection_mode(gtk::SelectionMode::None);
@@ -191,7 +271,7 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
         label.set_ellipsize(pango::EllipsizeMode::End);
         let button = gtk::Button::new();
         button.set_child(Some(&label));
-        let (act, key) = (std::rc::Rc::clone(&act), key.clone());
+        let (act, key) = (Rc::clone(&act), key.clone());
         button.connect_clicked(move |_| act(&key));
         // The focus goes to the button, not to the box around it.
         let child = gtk::FlowBoxChild::new();
@@ -210,44 +290,18 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
     Some(revealer)
 }
 
-/// Show the close button and the actions while the card is in use; a
-/// critical one always shows its actions.
-fn reveal(
-    root: &gtk::Overlay,
-    close: &gtk::Button,
-    actions: Option<gtk::Revealer>,
-    critical: bool,
-) {
+/// Tell whether the pointer or the keyboard focus is on the card.
+fn while_in_use(root: &gtk::Overlay, tell: impl Fn(bool) + 'static) {
     let pointer = gtk::EventControllerMotion::new();
     let focus = gtk::EventControllerFocus::new();
-    let update = std::rc::Rc::new(glib::clone!(
-        #[weak]
-        root,
-        #[weak]
-        close,
+    let update = Rc::new(glib::clone!(
         #[weak]
         pointer,
         #[weak]
         focus,
-        move || {
-            // Opening the pane focuses a card too; only the keyboard counts.
-            let keyboard = root
-                .root()
-                .and_downcast::<gtk::Window>()
-                .is_some_and(|window| window.gets_focus_visible());
-            let on = pointer.contains_pointer() || (focus.contains_focus() && keyboard);
-            if on {
-                close.add_css_class("shown");
-            } else {
-                close.remove_css_class("shown");
-            }
-            if let Some(actions) = &actions {
-                actions.set_reveal_child(on || critical);
-            }
-        }
+        move || tell(pointer.contains_pointer() || focus.contains_focus())
     ));
-    update();
-    let again = std::rc::Rc::clone(&update);
+    let again = Rc::clone(&update);
     pointer.connect_contains_pointer_notify(move |_| again());
     focus.connect_contains_focus_notify(move |_| update());
     root.add_controller(pointer);
