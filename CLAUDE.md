@@ -22,11 +22,13 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   wlroots, because Fedora ships an older release.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, dock, OSD, notifications).
 - **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
-  from the palette, Super+Space and the panel's Apps button toggle it, Wayfire
-  starts its server.
+  from the palette, Super+Space and the panel's Apps button toggle it, a
+  systemd user unit runs its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
-  and separate services such as the notification daemon. Each one restarts on its own.
+  and separate services such as the notification daemon. Each one restarts on
+  its own: in the real session as a systemd user unit (`session/systemd/`),
+  nested in `dev/nested.sh`'s loops.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
@@ -55,7 +57,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `shell/`: panel, OSD and dock (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
-- `session/`: session `.desktop` file, startup script and Wayfire config
+- `session/`: session `.desktop` file, startup script, systemd user units and
+  Wayfire config
 - `image/`: Containerfile for the bootc spin
 - `docs/`: decisions and notes
 - `dev/`: scripts for the nested dev session (`dev/README.md`)
@@ -78,8 +81,8 @@ apply the same on every machine.
   `luxdev` user.
 - Real-session tests run as the separate Linux user `luxdev`.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
-  `wlroots`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from Fedora (runtime packages for the
-  `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
+  `wlroots`, `yyjson`, `wayland-logout`, `ptyxis` and `gtk4-layer-shell` from
+  Fedora (runtime packages for the `luxdev` session, not build deps); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
   file and the current build in place.
 - Nested Vicinae must never reach a Vicinae on the host: the toolbox shares
@@ -237,7 +240,7 @@ Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
 
 ```sh
-sudo dnf install wlroots wayland-logout ptyxis gtk4-layer-shell
+sudo dnf install wlroots yyjson wayland-logout ptyxis gtk4-layer-shell
 sudo useradd -m luxdev && sudo passwd luxdev
 ```
 

@@ -1,8 +1,39 @@
 #!/bin/sh
-# Start a Lux session: Wayfire, which starts lux-shell as the panel
-# (session/wayfire.ini, installed as ~/.config/lux/wayfire.ini). Wayfire is
-# the one compositor/build.sh built, installed in ~/.local/lib/lux-compositor.
+# Start a Lux session: Wayfire, then the systemd user units that run beside
+# it (lux-session.target: the panel, the dock, Vicinae), and stop them when
+# Wayfire ends. Wayfire is the one compositor/build.sh built, installed in
+# ~/.local/lib/lux-compositor, with ~/.config/lux/wayfire.ini.
 # Installed per user in ~/.local/bin by session/install-dev.sh.
+#
+#   lux-session            the session, from the login screen
+#   lux-session --ready    from Wayfire's autostart: its displays are up
+
+# What the units, and apps started through systemd or D-Bus, need to know
+# about this session. In the user manager only while the session runs.
+session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
+    XDG_SESSION_TYPE XDG_DATA_DIRS LUX_SESSION LANG PATH"
+
+if [ "${1:-}" = --ready ]; then
+    # shellcheck disable=SC2086
+    dbus-update-activation-environment --systemd $session_env || exit
+    exec systemctl --user start lux-session.target
+fi
+
+# Stop the units, whatever apps they started that outlived the display, and
+# forget this session, so that the user's next one (Lux or not) starts clean.
+clean_up() {
+    # graphical-session.target by name: a running portal keeps it up. Only
+    # when it's ours, not another desktop's.
+    if systemctl --user --quiet is-active lux-session.target; then
+        systemctl --user stop lux-session.target graphical-session.target
+    fi
+    # By name: a pattern skips units that are already stopped.
+    # shellcheck disable=SC2046
+    systemctl --user kill --kill-whom=all $(systemctl --user show -P Wants lux-session.target)
+    systemctl --user reset-failed 'lux-*'
+    # shellcheck disable=SC2086
+    systemctl --user unset-environment $session_env
+} 2>/dev/null
 
 # The session .desktop file's DesktopNames sets this under GDM.
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
@@ -11,7 +42,33 @@ export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 # logind. Nested runs leave it unset and never touch the host's power.
 export LUX_SESSION=1
 
+case ":$PATH:" in
+*":$HOME/.local/bin:"*) ;;
+*) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+
+# Units installed since the last login, and leftovers of a session that was
+# killed before it could clean up.
+systemctl --user daemon-reload
+clean_up
+
 compositor=$HOME/.local/lib/lux-compositor
 export WAYFIRE_PLUGIN_PATH="$compositor/lib64/wayfire"
 export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
-exec "$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini"
+# Built in as a path in the build folder, which other users can't read.
+export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-config-backend.so"
+
+# In the background, so that a signal to this script (the login screen ending
+# the session) reaches Wayfire and still leaves time to clean up.
+"$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini" &
+wayfire=$!
+trap 'kill "$wayfire" 2>/dev/null' HUP INT TERM
+wait "$wayfire"
+status=$?
+# A signal ends wait early: wait again for Wayfire itself.
+while kill -0 "$wayfire" 2>/dev/null; do
+    wait "$wayfire"
+    status=$?
+done
+clean_up
+exit "$status"

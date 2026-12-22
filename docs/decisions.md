@@ -476,3 +476,31 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   releases (we pin one).
 - **Alternatives:** patching or replacing Wayfire's move plugin (a fork to
   keep up).
+
+## 2026-12-22 · systemd user units restart the panel, the dock and Vicinae
+
+- **Decision:** in the real session, `lux-shell`, `lux-dock` and Vicinae's
+  server are systemd user units, grouped by `lux-session.target`, which is
+  bound to `graphical-session.target`. Wayfire's autostart runs
+  `lux-session --ready`: it gives systemd and D-Bus the session's variables,
+  then starts the target. When Wayfire ends, for whatever reason,
+  `lux-session` stops the target and removes the variables again.
+- **Restarts:** `Restart=on-failure`, one second later, at most five starts a
+  minute. Not `always`: the shell and the dock exit cleanly only when another
+  copy already runs or the compositor can't show them, and starting again
+  fixes neither.
+- **Why:** the user manager is there anyway and gives ordering, limits, clean
+  shutdown and logs per process. KDE and GNOME do the same. The stable side
+  of 60/40.
+- **Costs:** apps opened from the dock or Vicinae belong to that unit, so
+  `KillMode=process` leaves them running when it restarts. Memory pressure
+  that makes systemd-oomd act on the unit would still take them all; a scope
+  per app fixes that later. The units get only the variables `lux-session`
+  lists, not everything the login set. Vicinae's package has a unit of its
+  own, but it waits a minute before restarting.
+- **Host package:** `yyjson`, approved by Alex and installed on 2026-12-22.
+  The Wayfire we build links to it, so the session can't start without it;
+  the toolbox has it through `yyjson-devel`.
+- **Alternatives:** the shell loop the nested session uses (no limits, no
+  logs, and it has to notice the session's end itself); uwsm (does this for
+  any compositor, but it's one more dependency for what a short script does).
