@@ -29,9 +29,30 @@ The bar is transparent over the background with white text, and turns solid
 `src/toplevels.rs` follows window states through
 wlr-foreign-toplevel-management. It is 26px tall. Its styles and the
 command center's are in `src/style.rs`, the shell's
-own CSS. The app ID lives in `APP_ID` in `src/main.rs`. Run `cargo test` for
+own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 `dev/README.md`).
+
+## lux-dock
+
+The dock (`src/dock/`) is a second program in this crate, with its own
+process. What the two share is in `src/lib.rs`: the open windows
+(`toplevels.rs`) and Wayfire's IPC (`wayfire.rs`).
+
+- Pinned apps, then the other running ones, with a dot per window. Click:
+  start, focus, minimize, or go to the app's next window. Middle click or
+  Ctrl+click: new window. Scroll: through its windows. Right click: its
+  windows, its own actions, pinning, and the dock's settings.
+- Drag an app to move or pin it, or off the dock to unpin it. Drop files on
+  an app to open them, or a desktop file on the dock to pin it.
+- Super+1 to 9 run `lux-dock activate <n>`, as if the nth app was clicked.
+- Badges, progress bars and attention come from the LauncherEntry D-Bus
+  signal (`badges.rs`), which browsers and chat apps send.
+- It slides away while a window overlaps it, and comes back when the pointer
+  touches the bottom edge. Its settings are in `~/.config/lux/dock.ini`:
+  `pinned`, `hide` (`never`, `dodge`, `always`), `icon-size`, `magnify`.
+
+## Both
 
 D-Bus goes through GIO (`src/dbus.rs`). Crates are listed in `Cargo.toml`
 and recorded in `docs/decisions.md`. Built with plain Cargo; see the root

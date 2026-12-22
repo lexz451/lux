@@ -29,6 +29,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   later.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
+- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash,
+  one per monitor.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
 - Notifications.

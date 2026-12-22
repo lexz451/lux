@@ -429,3 +429,25 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** swaybg or Wayfire's own background client (another
   process for what the shell already does); GNOME's or Fedora's wallpapers
   (CC BY-SA, which asks for credit and the same licence on changes).
+
+## 2026-12-22 · The dock is our own, in its own process
+
+- **Decision:** `lux-dock`, a second program in the shell's crate
+  (`shell/src/dock/`), sharing window tracking with the panel through
+  `src/lib.rs`. Windows come from wlr-foreign-toplevel-management. Their
+  positions, which that protocol doesn't have, come from Wayfire's IPC, only
+  to know when a window overlaps the dock; without it the dock makes way for
+  maximized windows. By default it slides away for windows instead of
+  reserving space.
+- **Crates:** `gio-unix` (desktop files; it left with our own launcher and is
+  back) and `serde_json` (Wayfire's IPC, replacing hand-written JSON). Both
+  are widely used and bring no runtime.
+- **Session environment:** Wayfire's autostart now runs
+  `dbus-update-activation-environment`, since D-Bus starts most GNOME apps
+  and didn't know the session's display.
+- **Why:** the libadwaita look from the same palette, and full control of
+  its behavior. The cutting-edge side of 60/40.
+- **Costs:** one dock, on the monitor the compositor picks. No window
+  previews (they need a capture protocol) and no trash yet.
+- **Alternatives:** an existing dock (another toolkit and theme to keep in
+  step); the dock inside `lux-shell` (a crash in either would take both).

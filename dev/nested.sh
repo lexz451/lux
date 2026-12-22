@@ -1,7 +1,7 @@
 #!/bin/sh
 # A nested Lux session that stays open while you work: Wayfire in a window on
-# the host desktop, with lux-shell restarted whenever it exits. Apply changes
-# with dev/reload.sh (or keep dev/reload.sh --watch running).
+# the host desktop, with lux-shell and lux-dock restarted whenever they exit.
+# Apply changes with dev/reload.sh (or keep dev/reload.sh --watch running).
 #
 #   dev/nested.sh          light style
 #   dev/nested.sh dark     dark style
@@ -16,6 +16,14 @@ cd "$(dirname "$0")/.."
 
 # Written by the session for dev/in-nested.sh: its Wayland display and bus.
 session_env=.dev-data/session-env
+
+# Restart a program whenever it exits, until Wayfire's socket goes away.
+keep_running() {
+    while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
+        "$1" || true
+        sleep 1
+    done
+}
 
 mode=${1:-light}
 case $mode in
@@ -55,13 +63,17 @@ case $mode in
     ;;
 --panel)
     # Wayfire's autostart (.dev-config/wayfire.ini): note where the session
-    # is, then keep the panel running until Wayfire's socket goes away.
+    # is, then keep the panel running.
     printf 'WAYLAND_DISPLAY=%s\nDBUS_SESSION_BUS_ADDRESS=%s\nWAYFIRE_SOCKET=%s\n' \
         "$WAYLAND_DISPLAY" "$DBUS_SESSION_BUS_ADDRESS" "${WAYFIRE_SOCKET:-}" > "$session_env"
-    while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
-        ./shell/target/debug/lux-shell || true
-        sleep 1
-    done
+    # Apps started through the session's own D-Bus open in the session, not
+    # on the host's display, which the toolbox passes on.
+    dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET
+    keep_running ./shell/target/debug/lux-shell
+    exit 0
+    ;;
+--dock)
+    keep_running ./shell/target/debug/lux-dock
     exit 0
     ;;
 light | dark) ;;
