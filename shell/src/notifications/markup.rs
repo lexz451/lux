@@ -9,15 +9,22 @@ use gtk::pango;
 /// lines of each paragraph.
 const MAX: usize = 2000;
 const MAX_LINES: usize = 8;
+/// Unicode's line and paragraph separators, which aren't control characters.
+const SEPARATORS: [char; 2] = ['\u{2028}', '\u{2029}'];
 
 pub fn clean(body: &str) -> String {
-    let body = cut(body.trim(), MAX);
+    let body = cut(body.trim(), MAX).replace(SEPARATORS, "\n");
     let markup = short(&convert(&body));
     // Whatever slipped through (`&#0;`) is shown as it was sent.
     match pango::parse_markup(&markup, '\0') {
         Ok(_) => markup,
         Err(_) => short(&escape(&body)),
     }
+}
+
+/// With spaces for line breaks and other control characters.
+pub fn one_line(text: &str) -> String {
+    text.replace(|c: char| c.is_control() || SEPARATORS.contains(&c), " ")
 }
 
 /// The first `max` characters, with an ellipsis when there were more.
@@ -227,6 +234,7 @@ mod tests {
         let body = clean(&format!("<b>{}x</b>", "y\n".repeat(500)));
         assert_eq!(body.lines().count(), MAX_LINES);
         assert!(body.ends_with("x</b>"));
+        assert_eq!(clean(&"y\u{2029}".repeat(500)).lines().count(), MAX_LINES);
     }
 
     #[test]

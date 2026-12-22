@@ -14,6 +14,9 @@ use crate::markup;
 const BANNER: Duration = Duration::from_secs(5);
 const MAX_TITLE: usize = 200;
 const MAX_ACTIONS: usize = 6;
+/// Longest action key, in bytes. A longer one can't be cut: it has to go back
+/// to the app as it was, so its action is dropped.
+const MAX_KEY: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Timeout {
@@ -116,9 +119,10 @@ impl Notification {
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|[key, label]| (key.clone(), markup::cut(label, 60)))
+            .filter(|[key, _]| key.len() <= MAX_KEY)
+            .map(|[key, label]| (key.clone(), markup::cut(&markup::one_line(label), 60)))
             .collect();
-        let title = markup::cut(&summary.replace(char::is_control, " "), MAX_TITLE);
+        let title = markup::cut(&markup::one_line(&summary), MAX_TITLE);
         let notification = Notification {
             id: 0,
             title: if title.trim().is_empty() {
@@ -173,8 +177,8 @@ impl App {
     fn find(entry: &str, app_name: &str) -> App {
         let desktop = [entry, app_name].into_iter().find_map(desktop_file);
         let name = match &desktop {
-            Some(desktop) => desktop.name().to_string(),
-            None => markup::cut(app_name.trim(), 60),
+            Some(desktop) => markup::one_line(&desktop.name()),
+            None => markup::cut(markup::one_line(app_name).trim(), 60),
         };
         let key = match desktop.as_ref().and_then(|desktop| desktop.id()) {
             Some(id) => id.to_string(),
@@ -255,6 +259,25 @@ pub mod tests {
                 .len(),
             6
         );
+    }
+
+    #[test]
+    fn actions_with_long_keys_are_dropped() {
+        let (fits, long) = ("k".repeat(MAX_KEY), "k".repeat(MAX_KEY + 1));
+        let n = notify("x", &[&long, "Long", &fits, "Fits"], vec![], -1);
+        assert_eq!(n.actions, [(fits, "Fits".to_owned())]);
+    }
+
+    #[test]
+    fn labels_and_app_names_are_one_line() {
+        let n = notify(
+            "My\nold\u{2028}app\n",
+            &["a", "b\nc\td\u{2029}e"],
+            vec![],
+            -1,
+        );
+        assert_eq!(n.app.name, "My old app");
+        assert_eq!(n.actions[0].1, "b c d e");
     }
 
     #[test]
