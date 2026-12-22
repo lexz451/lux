@@ -25,7 +25,7 @@ if ! id "$user" >/dev/null 2>&1; then
     exit 1
 fi
 for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
-    "$theme/vicinae/lux.json" \
+    "$theme/vicinae/lux.json" "$theme/gtklock/light.css" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
         echo "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)" >&2
@@ -43,6 +43,11 @@ as_user -m 755 "$shell_bin" "$home/.local/bin/lux-shell"
 as_user -m 755 "$dock_bin" "$home/.local/bin/lux-dock"
 as_user -m 755 "$notifications_bin" "$home/.local/bin/lux-notifications"
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
+# The lock screen: its script, layout, styles and picture.
+as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
+as_user -d "$home/.local/share/lux" "$home/.local/share/lux/lock"
+as_user -m 644 session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg \
+    "$home/.local/share/lux/lock/"
 # The systemd user units lux-session starts. Not in ~/.config/systemd/user,
 # which stays luxdev's own, to override them.
 as_user -d "$home/.local/share/systemd" "$home/.local/share/systemd/user"
