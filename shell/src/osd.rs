@@ -91,6 +91,7 @@ impl Osd {
         }
 
         let pill = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        pill.add_css_class("lux-surface");
         pill.add_css_class("lux-osd");
         pill.append(&icon);
         pill.append(&level);
@@ -99,7 +100,7 @@ impl Osd {
         window.set_application(Some(app));
         window.init_layer_shell();
         window.set_namespace(Some("lux-osd"));
-        window.add_css_class("lux-osd-window");
+        window.add_css_class("lux-pane");
         window.set_layer(Layer::Overlay);
         window.set_keyboard_mode(KeyboardMode::None);
         window.set_anchor(Edge::Bottom, true);

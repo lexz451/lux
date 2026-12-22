@@ -20,7 +20,7 @@ impl Tile {
         title.set_xalign(0.0);
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         let subtitle = gtk::Label::new(None);
-        subtitle.add_css_class("lux-tile-subtitle");
+        subtitle.add_css_class("lux-dim");
         subtitle.set_xalign(0.0);
         subtitle.set_ellipsize(gtk::pango::EllipsizeMode::End);
 

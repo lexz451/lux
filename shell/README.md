@@ -15,12 +15,15 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
     the watcher too when the session has none, and dbusmenu menus.
   - the system status button: network (`src/network.rs`) and battery
     (`src/battery.rs`) icons, which open the command center
-    (`src/command_center/`): power actions, volume, screen and keyboard
-    brightness, and tiles for Wi-Fi, Bluetooth, power mode, dark style,
-    airplane mode and do not disturb (a switch of `lux-notifications`).
-    The power menu (`src/power.rs`) has
+    (`src/command_center/`): round buttons for a screenshot, the settings,
+    locking and power, each only there when its program is; volume, with an
+    arrow to choose the output when there are several (`src/audio/outputs.rs`,
+    needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
+    style, airplane mode and do not disturb (a switch of `lux-notifications`).
+    The power page (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
-    through `wayland-logout`. Power actions
+    through `wayland-logout`. When a program blocks one (an inhibitor), its
+    row says so, and choosing it shows who and why and asks. Power actions
     only act when `LUX_SESSION=1`, which `session/lux-session` sets; nested
     they only print what they would do. Dark style also acts when
     `LUX_NESTED=1`, which `dev/nested.sh` sets: that session has its own
@@ -36,6 +39,14 @@ command center's are in `src/style.rs`, the shell's
 own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 `dev/README.md`).
+
+The command center and the notification pane are the same kind of window
+(`src/side_pane.rs`): Escape or a click anywhere else closes them, opening one
+closes the other, and each slides in once off the screen after the program
+starts, so that the first opening is smooth. They share their look with the banners, the
+OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
+and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
+`src/menus.rs` closes the tray's menus for Escape and clicks on the wallpaper.
 
 ## lux-dock
 
@@ -71,7 +82,7 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   the right dismisses it. They go after 5 seconds or the app's own time;
   critical ones stay.
 - The pane (`pane.rs`) opens from the date: notifications by app, newest
-  first, several of one app as a stack that a click opens, and a calendar.
+  first, several of one app as a stack that its arrow opens, and a calendar.
   Escape, a click outside or the date closes it. Up and Down go through the
   cards, Enter runs one, Delete closes it.
 - At most 100 are kept (`store.rs`), in memory; an app that sends more only
@@ -83,7 +94,7 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
 - The panel uses its two GApplication actions, `pane` and `do-not-disturb`.
   The second is GNOME's `show-banners` setting in a real session, and only
   kept in memory in a nested one.
-- It's glass too, blurred by Wayfire through its layer-shell namespace.
+- Its look is the shared one of `src/surface.rs`.
 
 ## lux-capture
 

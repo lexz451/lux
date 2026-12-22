@@ -36,6 +36,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Still open: keeping them across
   restarts, sounds, replying from a banner.
+- Command center and notification pane: one look and one kind of window, done
+  2026-12-22. Still open: asking for a new Wi-Fi network's password, a card
+  for what's playing.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
   the editor. Still open: a recording that follows its window, one capture
   across several screens, its page in Settings.
