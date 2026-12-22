@@ -452,9 +452,9 @@ impl Dock {
         self.stage.set_height_request(
             layout::MARGIN + height + layout::growth(config.icon_size) + LABEL_ROOM,
         );
-        // Without hiding, windows are kept off the dock.
+        // Without hiding, maximized windows end right at the dock's top.
         self.window.set_exclusive_zone(match config.hide {
-            Hide::Never => height + 2 * layout::MARGIN,
+            Hide::Never => height + layout::MARGIN,
             _ => 0,
         });
         // Rounder the larger it is.
