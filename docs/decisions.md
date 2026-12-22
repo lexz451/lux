@@ -935,8 +935,9 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   "Run in Background", hidden with the other permissions, and "Media
   Autostart", for plugged-in drives, hidden too. A page of ours can follow
   `session/README.md`.
-- **Gap:** reminders of GNOME Calendar. Outside GNOME they come from
-  `evolution-alarm-notify.service`, which Fedora doesn't enable.
+- **Reminders of GNOME Calendar** come from `evolution-alarm-notify.service`
+  outside GNOME. Fedora doesn't enable it, so `lux-session.target` wants it;
+  without the package systemd skips it.
 - **Alternatives:** `dex` (one more package for what systemd does); a list of
   our own in `lux-session`.
 
