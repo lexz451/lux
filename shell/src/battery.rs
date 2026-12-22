@@ -1,10 +1,14 @@
 //! Battery indicator: UPower's display device (all batteries combined).
 //!
-//! Hidden when there is no battery, e.g. on a desktop.
+//! Hidden when there is no battery, e.g. on a desktop. It also feeds the low
+//! battery warning.
+
+use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+use crate::battery_warning::Warning;
 use crate::dbus::{self, prop};
 
 const UPOWER: &str = "org.freedesktop.UPower";
@@ -28,7 +32,9 @@ pub fn indicator() -> gtk::Box {
                 Ok(proxy) => proxy,
                 Err(err) => return eprintln!("lux-shell: battery: {err}"),
             };
+            let warning = Rc::new(Warning::default());
             let update = move |proxy: &gio::DBusProxy| {
+                warning.update(proxy);
                 let view = view(
                     prop(proxy, "IsPresent").unwrap_or(false),
                     prop(proxy, "Percentage").unwrap_or(0.0),
@@ -42,6 +48,8 @@ pub fn indicator() -> gtk::Box {
             };
             update(&proxy);
             dbus::on_properties_changed(&proxy, update);
+            // Dropping it would end the updates; it lives as long as the panel.
+            std::mem::forget(proxy);
         }
     ));
     indicator

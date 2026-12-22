@@ -1,0 +1,12 @@
+# Apps that open at login look for the tray once, when they start, so they wait
+# for this (app-@autostart.service.d). Not longer than 10 seconds: without a
+# panel they start anyway.
+[Unit]
+Description=Lux tray is ready
+PartOf=lux-session.target
+After=graphical-session-pre.target lux-shell.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/gdbus wait --session --timeout 10 org.kde.StatusNotifierWatcher

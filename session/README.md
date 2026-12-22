@@ -15,6 +15,7 @@ systemd user units and the Wayfire config.
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
   `lux-bridge` applies the mouse, touchpad and keyboard settings, and keeps
   the screen on for apps that ask.
+  `lux-tray` holds back the apps that open at login until the tray is up.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
@@ -74,6 +75,46 @@ systemctl --user start lux-shell
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
 every file in `systemd/`, but the binary needs its own line there. The nested
 session needs its own line too, in `dev/reload.sh`.
+
+## Apps that open at login
+
+Apps with a `.desktop` file in `~/.config/autostart` or `/etc/xdg/autostart`
+(XDG autostart) open at login, once the panel's tray is up, and end with the
+session. systemd makes a unit of each at login, so a new file counts from the
+next one. An app that crashes stays closed. Nested sessions start none.
+
+```sh
+systemctl --user list-units --all 'app-*@autostart.service'
+```
+
+Apps ask for it themselves, Flatpak ones through the Background portal, or put
+a copy of the app's `.desktop` file in `~/.config/autostart`. To turn one off,
+delete the file there; for one in `/etc/xdg/autostart`, put a file with the same
+name in `~/.config/autostart`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Hidden=true
+```
+
+A settings page can do the same: list both folders by file name, the user's
+file first, without those that have `NoDisplay=true` or that `OnlyShowIn=` or
+`NotShowIn=` keep off Lux, and switch them with `Hidden=`. Not with
+`X-GNOME-Autostart-enabled=`, which systemd ignores.
+
+## Low battery
+
+`lux-shell` warns at 20 percent and again, until closed, at 5, once each until
+the battery charges. The levels are UPower's and hold for the whole computer:
+`PercentageLow` and `PercentageCritical` in a file of your own in
+`/etc/UPower/UPower.conf.d/` (its `README.md` explains the names).
+
+At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. By
+default it asks logind to sleep, which is a plain suspend where there is no
+hibernation, as on a standard Fedora: what isn't saved is lost when the battery
+then runs out. `CriticalPowerAction=PowerOff` there turns the computer off
+instead.
 
 ## Lock screen
 

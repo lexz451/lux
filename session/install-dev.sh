@@ -68,7 +68,10 @@ as_user -m 644 session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpape
 # The systemd user units lux-session starts. Not in ~/.config/systemd/user,
 # which stays luxdev's own, to override them.
 as_user -d "$home/.local/share/systemd" "$home/.local/share/systemd/user"
-as_user -m 644 session/systemd/* "$home/.local/share/systemd/user/"
+as_user -m 644 session/systemd/lux-* "$home/.local/share/systemd/user/"
+autostart=app-@autostart.service.d
+as_user -d "$home/.local/share/systemd/user/$autostart"
+as_user -m 644 "session/systemd/$autostart/lux.conf" "$home/.local/share/systemd/user/$autostart/"
 as_user -m 644 "$theme/gtk-4.0/gtk.css" "$home/.config/gtk-4.0/gtk.css"
 # Wayfire's settings, then the title bar section generated from the palette.
 ini=$(mktemp)

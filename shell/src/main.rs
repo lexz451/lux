@@ -2,6 +2,7 @@ mod audio;
 mod background;
 mod backlight;
 mod battery;
+mod battery_warning;
 mod clock;
 mod command_center;
 mod dbus;

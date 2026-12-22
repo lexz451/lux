@@ -23,8 +23,10 @@ fi
 # forget this session, so that the user's next one (Lux or not) starts clean.
 clean_up() {
     # graphical-session.target by name: a running portal keeps it up. Only
-    # when it's ours, not another desktop's.
-    if systemctl --user --quiet is-active lux-session.target; then
+    # when it's ours, not another desktop's: active, or with a job, still
+    # waiting for what it starts.
+    if systemctl --user --quiet is-active lux-session.target ||
+        [ -n "$(systemctl --user show -P Job lux-session.target)" ]; then
         systemctl --user stop lux-session.target graphical-session.target
     fi
     # By name: a pattern skips units that are already stopped.

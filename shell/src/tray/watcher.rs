@@ -77,7 +77,9 @@ pub async fn start(conn: &gio::DBusConnection) -> bool {
             let state = props.borrow();
             match property {
                 "RegisteredStatusNotifierItems" => state.items.to_variant(),
-                "IsStatusNotifierHostRegistered" => (!state.hosts.is_empty()).to_variant(),
+                // The tray in this process shows them, or is about to. Apps that
+                // start with the session ask only once.
+                "IsStatusNotifierHostRegistered" => true.to_variant(),
                 _ => 0i32.to_variant(),
             }
         })
@@ -201,17 +203,12 @@ fn forget(conn: &gio::DBusConnection, state: &RefCell<State>, name: &str) {
 }
 
 /// The standard PropertiesChanged signal, besides the watcher's own ones.
-/// libappindicator apps follow IsStatusNotifierHostRegistered through it:
-/// when the watcher appears before its host (the panel registers a moment
-/// after it owns the name), they wait for this to put their icon back.
+/// libappindicator apps follow IsStatusNotifierHostRegistered through it.
 fn properties_changed(conn: &gio::DBusConnection, state: &RefCell<State>) {
     let state = state.borrow();
     let changed = glib::VariantDict::new(None);
     changed.insert_value("RegisteredStatusNotifierItems", &state.items.to_variant());
-    changed.insert_value(
-        "IsStatusNotifierHostRegistered",
-        &(!state.hosts.is_empty()).to_variant(),
-    );
+    changed.insert_value("IsStatusNotifierHostRegistered", &true.to_variant());
     let invalidated: Vec<String> = Vec::new();
     // Built from parts: in a Rust tuple the dictionary would be boxed as "v".
     let params = glib::Variant::tuple_from_iter([
