@@ -41,6 +41,10 @@ as_user -d "$home/.local/bin" "$home/.config/gtk-4.0" "$home/.config/lux"
 as_user -m 755 "$shell_bin" "$home/.local/bin/lux-shell"
 as_user -m 755 "$dock_bin" "$home/.local/bin/lux-dock"
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
+# The systemd user units lux-session starts. Not in ~/.config/systemd/user,
+# which stays luxdev's own, to override them.
+as_user -d "$home/.local/share/systemd" "$home/.local/share/systemd/user"
+as_user -m 644 session/systemd/* "$home/.local/share/systemd/user/"
 as_user -m 644 "$theme/gtk-4.0/gtk.css" "$home/.config/gtk-4.0/gtk.css"
 # Wayfire's settings, then the title bar section generated from the palette.
 ini=$(mktemp)
