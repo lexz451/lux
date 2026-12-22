@@ -9,11 +9,13 @@ use gtk::{gio, glib};
 
 const GROUP: &str = "dock";
 
+const BROWSER: &str = "brave-origin.desktop";
+
 /// Pinned until the user changes it; the ones that aren't installed don't
 /// show.
 const DEFAULT_PINNED: &[&str] = &[
     "org.gnome.Nautilus.desktop",
-    "org.mozilla.firefox.desktop",
+    BROWSER,
     "org.gnome.Ptyxis.desktop",
     "org.gnome.TextEditor.desktop",
     "io.github.lexz451.Lux.Settings.desktop",
@@ -60,12 +62,27 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            pinned: DEFAULT_PINNED.iter().map(|id| id.to_string()).collect(),
+            pinned: DEFAULT_PINNED
+                .iter()
+                .map(|id| or_other_browser(id))
+                .collect(),
             hide: Hide::Never,
             icon_size: 44,
             magnify: false,
         }
     }
+}
+
+/// The app itself, or without Lux's browser the one that opens web links.
+fn or_other_browser(id: &str) -> String {
+    let there = |app: &gio::AppInfo| app.id().is_some_and(|other| other == id);
+    if id == BROWSER && !gio::AppInfo::all().iter().any(there) {
+        let other = gio::AppInfo::default_for_uri_scheme("https").and_then(|app| app.id());
+        if let Some(other) = other {
+            return other.into();
+        }
+    }
+    id.to_owned()
 }
 
 impl Config {

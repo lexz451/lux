@@ -816,3 +816,22 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   D-Bus proxy was dropped. Fixed.
 - **Alternatives:** gnome-settings-daemon's power plugin (needs GNOME's session
   manager); a daemon such as batsignal (one more process, its own levels).
+
+## 2026-12-22 · Brave Origin is the default browser
+
+- **Decision:** Alex chose Brave Origin over Firefox, which the review before
+  Phase 2 had proposed. It's pinned in the dock by default
+  (`brave-origin.desktop`; `com.brave.Origin.desktop` is a hidden copy for
+  portals). For web links it's first in `session/lux-mimeapps.list`.
+- **Without it,** the dock pins the browser that opens web links instead, which
+  is Firefox where it's installed. Pins the user already has aren't changed.
+- **What it is:** Brave without its AI, rewards, wallet and VPN, keeping the
+  ad and tracker blocking. Free on Linux.
+- **Costs:** it isn't in Fedora. It comes from Brave's own RPM repo, for
+  x86_64 and aarch64, so the image needs that repo and its updates depend on
+  Brave. It draws its own title bar, not a libadwaita one.
+- **Open before the image (Phase 3):** Brave's terms give a personal licence
+  to use the browser and none for its name and logo, and say nothing about
+  preinstalling it. Ask Brave, or have the user install it on first start.
+- **Alternatives:** Firefox (in Fedora, no extra repo); GNOME Web (looks
+  libadwaita).
