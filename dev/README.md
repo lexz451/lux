@@ -31,10 +31,12 @@ How the nested session is kept apart from the host desktop:
 - `XDG_DATA_DIRS` starts with your `~/.local/share`, read only: GTK takes the
   icon theme name from the host desktop's settings, and a theme installed
   there would otherwise be missing.
-- `ADW_DEBUG_COLOR_SCHEME` sets light or dark without touching the host
-  desktop's setting.
-- `LUX_SESSION` stays unset, so the power menu and the dark style and do not
-  disturb tiles only print what they would do.
+- GNOME settings are the session's own (`.dev-config/dconf`, written through
+  its own D-Bus bus), so the dark style tile works without touching the host
+  desktop's setting. `nested.sh` sets light or dark there at the start, and
+  `LUX_NESTED=1`, without which the tile only prints.
+- `LUX_SESSION` stays unset, so the power menu and the do not disturb tile
+  only print what they would do.
 - The command center's other controls act on your machine for real, nested
   too: volume, screen and keyboard brightness, Wi-Fi, Bluetooth, power mode
   and airplane mode share the host's audio, backlights and system services.
@@ -63,8 +65,8 @@ the host:
   its server when the session ends.
 - Its power commands (power off, reboot, sleep) are off in the nested
   session (`.dev-config/vicinae/nested.json`): the system bus is the host's.
-- It follows the host desktop's light or dark setting (through the desktop
-  portal), not `dev/nested.sh dark`.
+- It follows the nested session's light or dark setting (through the desktop
+  portal), like the apps.
 
 `dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
 header bars with. Close the window to end it.

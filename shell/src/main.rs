@@ -17,10 +17,18 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::{APP_ID, toplevels};
 
 /// True in a real Lux session, where `session/lux-session` sets
-/// `LUX_SESSION=1`. Nested runs share the host's buses and the host user's
-/// settings, so actions that must not touch the host check this first.
+/// `LUX_SESSION=1`. Nested runs share the host's system services, so actions
+/// that must not touch the host check this first.
 pub fn real_session() -> bool {
     std::env::var("LUX_SESSION").as_deref() == Ok("1")
+}
+
+/// True where GNOME's settings are the session's own to change: in a real
+/// session, and in the nested one, where `dev/nested.sh` sets `LUX_NESTED=1`
+/// because it has its own session bus and settings. Anywhere else (lux-shell
+/// run by hand) they are the host user's.
+pub fn own_settings() -> bool {
+    real_session() || std::env::var("LUX_NESTED").as_deref() == Ok("1")
 }
 
 fn main() -> glib::ExitCode {

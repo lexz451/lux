@@ -477,6 +477,19 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** patching or replacing Wayfire's move plugin (a fork to
   keep up).
 
+## 2026-12-22 · Dark style works in the nested session
+
+- **Decision:** the dark style tile also acts when `LUX_NESTED=1`, which only
+  `dev/nested.sh` sets, together with the session's own D-Bus bus and
+  settings. `nested.sh` puts the starting style in those settings instead of
+  `ADW_DEBUG_COLOR_SCHEME`, which would override the tile. This changes
+  "Nested" in "Command center talks to existing system services": there the
+  setting was still the host user's.
+- **Why:** switching styles is part of the everyday loop. An explicit marker,
+  because without it (`lux-shell` run by hand) the setting is the host's.
+- **Alternatives:** act whenever `LUX_SESSION` is unset (could change the
+  host's setting).
+
 ## 2026-12-22 · systemd user units restart the panel, the dock and Vicinae
 
 - **Decision:** in the real session, `lux-shell`, `lux-dock` and Vicinae's

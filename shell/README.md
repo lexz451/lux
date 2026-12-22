@@ -19,9 +19,11 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
     brightness, and tiles for Wi-Fi, Bluetooth, power mode, dark style,
     airplane mode and do not disturb. The power menu (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
-    through `wayland-logout`. Power actions, dark style and do not disturb
+    through `wayland-logout`. Power actions and do not disturb
     only act when `LUX_SESSION=1`, which `session/lux-session` sets; nested
-    they only print what they would do.
+    they only print what they would do. Dark style also acts when
+    `LUX_NESTED=1`, which `dev/nested.sh` sets: that session has its own
+    settings. Run any other way, it only prints too.
   - the clock (`src/clock.rs`).
 
 The bar is transparent over the background with white text, and turns solid
