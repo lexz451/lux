@@ -12,12 +12,31 @@ jobs:
   check:
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
+    env:
+      PACKAGES: >-
+        git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
+        gtk4-layer-shell-devel python3 ShellCheck
     steps:
+      # dnf's metadata and downloaded packages, so the install mostly skips
+      # the mirrors. A new cache each week (per package list), seeded from the
+      # last one, so updates arrive as small downloads.
+      - name: Cache key
+        id: dnf
+        run: |
+          echo "base=dnf-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: /var/cache/libdnf5
+          key: ${{ steps.dnf.outputs.base }}-${{ steps.dnf.outputs.week }}
+          restore-keys: ${{ steps.dnf.outputs.base }}-
+
       - name: Install dependencies
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
-          gtk4-layer-shell-devel python3 ShellCheck
+          --setopt=keepcache=True --setopt=max_parallel_downloads=10
+          $PACKAGES
 
       - uses: actions/checkout@v4
 
@@ -53,15 +72,33 @@ jobs:
   compositor:
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:44
+    env:
+      PACKAGES: >-
+        git meson gcc-c++ pkgconf wlroots-devel wayland-devel
+        wayland-protocols-devel libinput-devel libevdev-devel libxml2-devel
+        cairo-devel pango-devel libdrm-devel mesa-libEGL-devel
+        mesa-libGLES-devel pixman-devel libxkbcommon-devel systemd-devel
+        libjpeg-turbo-devel libpng-devel libxcb-devel xcb-util-wm-devel
+        yyjson-devel glm-devel
     steps:
+      # Same dnf cache as in the check job.
+      - name: Cache key
+        id: dnf
+        run: |
+          echo "base=dnf-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: /var/cache/libdnf5
+          key: ${{ steps.dnf.outputs.base }}-${{ steps.dnf.outputs.week }}
+          restore-keys: ${{ steps.dnf.outputs.base }}-
+
       - name: Install dependencies
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git meson gcc-c++ pkgconf wlroots-devel wayland-devel wayland-protocols-devel
-          libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel
-          libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel
-          libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel
-          libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
+          --setopt=keepcache=True --setopt=max_parallel_downloads=10
+          $PACKAGES
 
       - uses: actions/checkout@v4
 
