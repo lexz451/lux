@@ -2,6 +2,9 @@
 Description=Vicinae, the Lux launcher
 PartOf=lux-session.target
 After=graphical-session-pre.target
+# The unit Vicinae's package brings. If a user enabled it, the two servers
+# would keep replacing each other.
+Conflicts=vicinae.service
 # A crash loop stops at the fifth start within a minute.
 StartLimitIntervalSec=60
 StartLimitBurst=5
