@@ -798,3 +798,21 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   `evolution-alarm-notify.service`, which Fedora doesn't enable.
 - **Alternatives:** `dex` (one more package for what systemd does); a list of
   our own in `lux-session`.
+
+## 2026-12-22 · lux-shell warns about a low battery, at UPower's levels
+
+- **Decision:** `lux-shell`, which already watches UPower for the panel, sends
+  a notification at UPower's low level (20 percent) and an urgent one at its
+  critical level (5), once each until the battery charges, with the time left
+  when UPower knows it. Plugging in removes it. The stable side of 60/40.
+- **UPower's levels, not our own:** they are the system's, can be changed in one
+  place, and what UPower does at 2 percent goes by the same numbers.
+- **When it runs empty** UPower acts by itself, with or without a desktop: it
+  asks logind to sleep, or turns off a computer that can't. The screen locks
+  first: swayidle's delay still counts. Without hibernation, as on a standard
+  Fedora, sleep is a plain suspend, and what isn't saved is lost if the battery
+  then runs out. Open for the image: `CriticalPowerAction=PowerOff`.
+- **Found on the way:** the panel's battery never changed after login, as its
+  D-Bus proxy was dropped. Fixed.
+- **Alternatives:** gnome-settings-daemon's power plugin (needs GNOME's session
+  manager); a daemon such as batsignal (one more process, its own levels).

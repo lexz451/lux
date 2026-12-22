@@ -50,8 +50,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   Still open: a scope of its own for each app the dock starts.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
   written 2026-12-22. Still open: an agent of our own with libadwaita.
-- Apps that open at login (XDG autostart): done 2026-12-22. Still open: a page
-  in Settings to list and switch them.
+- Apps that open at login (XDG autostart) and the low battery warning: done
+  2026-12-22. Still open: a page in Settings to list and switch the apps.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Still open: sharing one window, and showing
   that the screen is being shared.

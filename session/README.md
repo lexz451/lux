@@ -101,6 +101,19 @@ file first, without those that have `NoDisplay=true` or that `OnlyShowIn=` or
 `NotShowIn=` keep off Lux, and switch them with `Hidden=`. Not with
 `X-GNOME-Autostart-enabled=`, which systemd ignores.
 
+## Low battery
+
+`lux-shell` warns at 20 percent and again, until closed, at 5, once each until
+the battery charges. The levels are UPower's and hold for the whole computer:
+`PercentageLow` and `PercentageCritical` in a file of your own in
+`/etc/UPower/UPower.conf.d/` (its `README.md` explains the names).
+
+At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. By
+default it asks logind to sleep, which is a plain suspend where there is no
+hibernation, as on a standard Fedora: what isn't saved is lost when the battery
+then runs out. `CriticalPowerAction=PowerOff` there turns the computer off
+instead.
+
 ## Lock screen
 
 Super+L, Lock in the power menu and `loginctl lock-session` lock the screen.
