@@ -786,8 +786,8 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   does (umu downloads it on first use, about 2.5 GB); the licences of what we
   would redistribute.
 - **Limits to be honest about:** games whose anti-cheat refuses Linux won't
-  run. AmpliTube is reported to work under Wine by users, not by its maker,
-  and we haven't tried it. On aarch64 (Asahi) it needs x86 emulation as well,
+  run. AmpliTube works on Alex's machine, with a start script and packages
+  from a COPR: `amplitube-reference.md` describes it, the setup to match. On aarch64 (Asahi) it needs x86 emulation as well,
   so that comes second.
 
 ## 2026-12-22 · Sound for hi-fi listening and for musicians (planned)
@@ -808,10 +808,11 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   only the `pipewire` group gets the full limits); the Pro Audio profile for
   interfaces; JACK apps as they are; and Windows software through Wine at the
   same low latency (an ASIO driver, and yabridge for plugins), which is where
-  this meets the decision above.
+  this meets the decision above. `amplitube-reference.md` has a working setup:
+  256 samples at 48 kHz on Fedora's normal kernel.
 - **Two needs that pull apart:** small buffers for playing, large ones for
   battery life and safe playback. So it adapts to what runs, and what the user
   can choose (device, rate, buffer) gets a page in Lux Settings.
-- **To settle then:** whether Fedora's normal kernel is enough (it is
-  preemptible; the real-time one isn't in Fedora), which tools ship by default
+- **To settle then:** whether Fedora's normal kernel stays enough below
+  that (the real-time one isn't in Fedora), which tools ship by default
   (a patchbay, an equalizer), and which are only suggested, such as a DAW.
