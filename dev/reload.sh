@@ -35,6 +35,7 @@ build() {
 dock = $PWD/dev/nested.sh --dock\\
 notifications = $PWD/dev/nested.sh --notifications\\
 vicinae = $PWD/dev/nested.sh --vicinae|" \
+            -e "s|\$HOME/.local/bin/lux-lock|$PWD/session/lux-lock|" \
             -e "s|\$HOME/.local/bin/lux-|$PWD/shell/target/debug/lux-|" \
             session/wayfire.ini
         echo

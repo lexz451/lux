@@ -1,5 +1,5 @@
-//! Power actions for the command center: suspend, restart, power off and log
-//! out, as a menu section and the `power` action group it uses.
+//! Power actions for the command center: lock, suspend, restart, power off and
+//! log out, as a menu section and the `power` action group it uses.
 //!
 //! Suspend, restart and power off go to systemd-logind. They only do so in a
 //! real Lux session, where `session/lux-session` sets `LUX_SESSION=1`: nested
@@ -51,6 +51,14 @@ pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
     let actions = gio::SimpleActionGroup::new();
     let power = gio::Menu::new();
 
+    // Only where there is a lock screen: no menu item that does nothing.
+    if glib::find_program_in_path("gtklock").is_some() {
+        let lock = gio::SimpleAction::new("lock", None);
+        lock.connect_activate(move |_, _| lock_screen(real_session));
+        actions.add_action(&lock);
+        power.append(Some("Lock"), Some("power.lock"));
+    }
+
     for action in &LOGIND_ACTIONS {
         let simple = gio::SimpleAction::new(action.name, None);
         // Disabled until logind says it's allowed.
@@ -82,6 +90,20 @@ pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
     (menu, actions)
 }
 
+/// Lock the screen with session/lux-lock, as Super+L does.
+fn lock_screen(real_session: bool) {
+    if !real_session {
+        eprintln!("lux-shell: power: would lock the screen, but LUX_SESSION isn't 1");
+        return;
+    }
+    let locker = glib::home_dir().join(".local/bin/lux-lock");
+    match gio::Subprocess::newv(&[locker.as_os_str()], gio::SubprocessFlags::NONE) {
+        // Reaped when it exits.
+        Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
+        Err(err) => eprintln!("lux-shell: power: lux-lock: {err}"),
+    }
+}
+
 /// Enable the action if logind's `Can*` check allows it right now.
 async fn enable_if_allowed(action: gio::SimpleAction, check: &'static str) {
     let answer = match logind_call(check, None, gio::DBusCallFlags::NONE).await {
@@ -92,9 +114,9 @@ async fn enable_if_allowed(action: gio::SimpleAction, check: &'static str) {
 }
 
 /// logind answers yes, no, challenge (needs a password), inhibited or na.
-/// Lux has no polkit agent yet to ask for a password, so only "yes" counts.
+/// A challenge is fine: the session's polkit agent (lux-polkit.service) asks.
 fn allowed(answer: &str) -> bool {
-    answer == "yes"
+    matches!(answer, "yes" | "challenge")
 }
 
 fn call_logind(method: &'static str, real_session: bool) {
@@ -103,7 +125,7 @@ fn call_logind(method: &'static str, real_session: bool) {
         return;
     }
     glib::spawn_future_local(async move {
-        // `true`: interactive, so polkit may ask once Lux has an agent.
+        // `true`: interactive, so polkit may ask for a password.
         let args = (true,).to_variant();
         let flags = gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION;
         if let Err(err) = logind_call(method, Some(&args), flags).await {
@@ -126,9 +148,10 @@ mod tests {
     use super::allowed;
 
     #[test]
-    fn only_yes_is_allowed() {
+    fn yes_and_a_password_are_allowed() {
         assert!(allowed("yes"));
-        for answer in ["no", "challenge", "inhibited", "na", ""] {
+        assert!(allowed("challenge"));
+        for answer in ["no", "inhibited", "na", ""] {
             assert!(!allowed(answer), "{answer}");
         }
     }
