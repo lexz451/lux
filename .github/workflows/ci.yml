@@ -15,7 +15,7 @@ jobs:
     env:
       PACKAGES: >-
         git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
-        gtk4-layer-shell-devel python3 ShellCheck
+        gtk4-layer-shell-devel python3 ShellCheck patch xz
     steps:
       # dnf's metadata and downloaded packages, so the install mostly skips
       # the mirrors. A new cache each week (per package list), seeded from the
@@ -67,7 +67,16 @@ jobs:
       - name: Scripts
         run: >
           shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
-          session/lux-session compositor/build.sh
+          session/lux-session session/lux-lock compositor/build.sh settings/build.sh
+          apps/build-satty.sh
+
+      # Fedora 44 is too old to build GNOME Settings 51 itself.
+      - name: Settings patches
+        run: settings/build.sh --source
+
+      - name: Settings pages
+        working-directory: settings/pages
+        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
   compositor:
     runs-on: ubuntu-latest
