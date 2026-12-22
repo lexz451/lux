@@ -199,8 +199,14 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
         child.set_child(Some(&button));
         row.append(&child);
     }
+    // The row asks for room for its whole labels: never more than the card's
+    // width, or a long one would widen the card. They end in dots instead.
+    let clamp = adw::Clamp::new();
+    clamp.set_unit(adw::LengthUnit::Px);
+    clamp.set_maximum_size(WIDTH);
+    clamp.set_child(Some(&row));
     let revealer = gtk::Revealer::new();
-    revealer.set_child(Some(&row));
+    revealer.set_child(Some(&clamp));
     Some(revealer)
 }
 

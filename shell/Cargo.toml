@@ -20,7 +20,7 @@ path = "src/notifications/main.rs"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
-adw = { package = "libadwaita", version = "0.9" }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }
 gtk4-layer-shell = "0.9"
 wayland-client = "0.31.15"
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
