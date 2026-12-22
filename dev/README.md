@@ -33,8 +33,8 @@ How the nested session is kept apart from the host desktop:
   there would otherwise be missing.
 - `ADW_DEBUG_COLOR_SCHEME` sets light or dark without touching the host
   desktop's setting.
-- `LUX_SESSION` stays unset, so the power menu and the dark style and do not
-  disturb tiles only print what they would do.
+- `LUX_SESSION` stays unset, so the power menu and the dark style tile only
+  print what they would do, and do not disturb only applies to the session.
 - The command center's other controls act on your machine for real, nested
   too: volume, screen and keyboard brightness, Wi-Fi, Bluetooth, power mode
   and airplane mode share the host's audio, backlights and system services.
@@ -54,6 +54,9 @@ The media keys reach the host desktop before the nested session, so try the
 OSD with the command they run (it changes the host's real volume or
 brightness):
 `dev/in-nested.sh shell/target/debug/lux-shell volume up`.
+
+Notifications sent on the session's own bus show up in it, not on the host:
+`dev/in-nested.sh notify-send -A reply=Reply "Hello" "From the nested session"`.
 
 Vicinae, the launcher, needs to be kept apart from a Vicinae you may run on
 the host:

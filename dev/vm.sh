@@ -170,14 +170,14 @@ wait_ready() {
 }
 
 deploy() {
-    for f in shell/target/debug/lux-shell shell/target/debug/lux-dock theme/build/gtk-4.0/gtk.css compositor/build/prefix/bin/wayfire; do
+    for f in shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications theme/build/gtk-4.0/gtk.css compositor/build/prefix/bin/wayfire; do
         [ -e "$f" ] || die "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)"
     done
     vm_ssh true 2>/dev/null || die "the VM isn't running: dev/vm.sh run"
     # The same files session/install-dev.sh installs from, at the same paths.
     # shellcheck disable=SC2086
     rsync -a --delete -e "ssh $ssh_opts" --relative \
-        shell/target/debug/lux-shell shell/target/debug/lux-dock session theme/build compositor/build/prefix \
+        shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications session theme/build compositor/build/prefix \
         luxdev@127.0.0.1:lux/
     # QEMU's window opens at 640x480; 1280x720 at scale 1 fits a window on
     # the host's 1280x832 (2x).

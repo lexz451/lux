@@ -17,12 +17,14 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
     (`src/battery.rs`) icons, which open the command center
     (`src/command_center/`): power actions, volume, screen and keyboard
     brightness, and tiles for Wi-Fi, Bluetooth, power mode, dark style,
-    airplane mode and do not disturb. The power menu (`src/power.rs`) has
+    airplane mode and do not disturb (a switch of `lux-notifications`).
+    The power menu (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
-    through `wayland-logout`. Power actions, dark style and do not disturb
+    through `wayland-logout`. Power actions and dark style
     only act when `LUX_SESSION=1`, which `session/lux-session` sets; nested
     they only print what they would do.
-  - the clock (`src/clock.rs`).
+  - the clock (`src/clock.rs`), a button that opens the notification pane.
+    `src/notifications.rs` reaches `lux-notifications` for it.
 
 The bar is transparent over the background with white text, and turns solid
 (header bar colors) while a window is maximized or fullscreen:
@@ -36,7 +38,7 @@ the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 ## lux-dock
 
 The dock (`src/dock/`) is a second program in this crate, with its own
-process. What the two share is in `src/lib.rs`: the open windows
+process. What the programs share is in `src/lib.rs`: the open windows
 (`toplevels.rs`) and Wayfire's IPC (`wayfire.rs`).
 
 - Pinned apps, then the other running ones, with a dot under each
@@ -56,7 +58,32 @@ process. What the two share is in `src/lib.rs`: the open windows
   size, and turn on magnification. The settings are in `~/.config/lux/dock.ini`:
   `pinned`, `hide` (`never`, `dodge`, `always`), `icon-size`, `magnify`.
 
-## Both
+## lux-notifications
+
+The notification server (`src/notifications/`), a third program with its own
+process. It owns `org.freedesktop.Notifications` (`server.rs`).
+
+- Banners (`banners.rs`) slide in under the panel's right end, up to four. A
+  click runs the default action, or opens the app. The close button and the
+  actions show under the pointer, which also stops the clock; dragging one to
+  the right dismisses it. They go after 5 seconds or the app's own time;
+  critical ones stay.
+- The pane (`pane.rs`) opens from the date: notifications by app, newest
+  first, several of one app as a stack that a click opens, and a calendar.
+  Escape, a click outside or the date closes it. Up and Down go through the
+  cards, Enter runs one, Delete closes it.
+- At most 100 are kept (`store.rs`), in memory; an app that sends more only
+  pushes out its own. When an app's own time limit runs out the app is told
+  (reason 1) and the notification stays in the pane without its actions.
+- Everything from apps is checked: `markup.rs` keeps bold, italic and
+  underline, `image.rs` bounds pictures, and hints of the wrong type are
+  ignored.
+- The panel uses its two GApplication actions, `pane` and `do-not-disturb`.
+  The second is GNOME's `show-banners` setting in a real session, and only
+  kept in memory in a nested one.
+- It's glass too, blurred by Wayfire through its layer-shell namespace.
+
+## All three
 
 D-Bus goes through GIO (`src/dbus.rs`). Crates are listed in `Cargo.toml`
 and recorded in `docs/decisions.md`. Built with plain Cargo; see the root

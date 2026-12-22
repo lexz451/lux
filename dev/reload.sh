@@ -19,10 +19,9 @@ build() {
     # Config for the nested session (gitignored dev folders): the theme, and
     # the session's Wayfire settings with these changes. Alt stands in for
     # Super, which the host desktop keeps, Vicinae opens with Alt+Shift+Space
-    # (GNOME keeps Alt+Space too), the panel and the dock run in
-    # dev/nested.sh's loops, the keys call the builds in shell/target, and
-    # Vicinae's server
-    # starts through dev/nested.sh, which stops it at the end.
+    # (GNOME keeps Alt+Space too), the panel, the dock and the notifications
+    # run in dev/nested.sh's loops, the keys call the builds in shell/target,
+    # and Vicinae's server starts through dev/nested.sh, which stops it at the end.
     # Then the title bar section from the palette, in the session's style.
     mkdir -p .dev-config .dev-data
     cp -r theme/build/gtk-4.0 .dev-config/
@@ -34,6 +33,7 @@ build() {
             -e "s|^lux = .*|lux = $PWD/dev/nested.sh --panel|" \
             -e '/^environment = /d' \
             -e "s|^dock = .*|dock = $PWD/dev/nested.sh --dock|" \
+            -e "s|^notifications = .*|notifications = $PWD/dev/nested.sh --notifications|" \
             -e "s|\$HOME/.local/bin/lux-|$PWD/shell/target/debug/lux-|" \
             -e "s|^vicinae = .*|vicinae = $PWD/dev/nested.sh --vicinae|" \
             session/wayfire.ini
@@ -62,10 +62,12 @@ install_vicinae() {
 
 # Only our own processes: luxdev's real session belongs to another user.
 apply() {
-    # dev/nested.sh restarts the panel and the dock when they exit; gtk.css
-    # reloads with them.
+    # dev/nested.sh restarts the panel, the dock and the notifications when
+    # they exit; gtk.css reloads with them.
     pkill -u "$(id -u)" -x lux-shell || true
     pkill -u "$(id -u)" -x lux-dock || true
+    # The kernel keeps 15 letters of a program's name.
+    pkill -u "$(id -u)" -x lux-notificatio || true
 }
 
 case "${1:-}" in

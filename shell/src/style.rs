@@ -1,9 +1,6 @@
 //! The shell's own CSS, on top of libadwaita's stylesheet and the generated
 //! gtk.css (whose CSS variables it uses). Loaded at application priority.
 
-/// Panel height in pixels. Later this comes from the theme palette.
-pub const PANEL_HEIGHT: i32 = 26;
-
 const CSS: &str = "
 /* Behind the wallpaper (background.rs): a gradient from the accent color. */
 window.lux-background {
@@ -37,13 +34,15 @@ window.lux-panel.solid {
 }
 
 /* The rules for the bar itself name its buttons by their place in the bar
-   (.lux-bar > button, .lux-bar > box > menubutton, the tray's buttons),
+   (.lux-bar > button, .lux-bar > box > menubutton, the tray's buttons, the
+   clock),
    because popovers opened from the panel, like the command center, are its
    descendants in CSS too. */
 
 /* The command center button holds the battery percentage: plain text, not
    libadwaita's bold button labels. */
-.lux-bar > box > menubutton > button label {
+.lux-bar > box > menubutton > button label,
+.lux-bar > box > .lux-clock label {
   font-weight: normal;
 }
 
@@ -54,17 +53,24 @@ window.lux-panel.solid {
   -gtk-icon-size: 14px;
 }
 
-/* Compact panel buttons (Apps, tray icons, command center): libadwaita's are 34px tall,
+/* Compact panel buttons (Apps, tray icons, command center, clock): libadwaita's are 34px tall,
    more than the panel. The 3px margin above and below keeps the hover
    background thinner than the panel, with a matching smaller radius. */
 .lux-bar > box > menubutton > button,
 .lux-bar > box > .lux-tray > button,
+.lux-bar > box > .lux-clock,
 .lux-bar > button {
   min-height: 0;
   min-width: 0;
   padding: 0 6px;
   margin: 3px 0;
   border-radius: 6px;
+}
+
+/* The clock's text keeps its place at the end of the bar: only the button's
+   background reaches past it. */
+.lux-bar > box > .lux-clock {
+  margin: 3px -6px;
 }
 
 /* Popovers from the panel don't inherit its text and icon shadows. */

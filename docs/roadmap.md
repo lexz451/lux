@@ -33,7 +33,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   one per monitor.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
-- Notifications.
+- Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
+  with a calendar that opens from the date. Still open: keeping them across
+  restarts, sounds, replying from a banner.
 
 ## Phase 2 · Session components
 

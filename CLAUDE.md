@@ -26,7 +26,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   starts its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
-  and separate services such as the notification daemon. Each one restarts on its own.
+  and the notifications (`lux-notifications`). Each one restarts on its own.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
@@ -52,7 +52,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Repo layout
 
-- `shell/`: panel, OSD and dock (GTK4)
+- `shell/`: panel, OSD, dock and notifications (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
 - `session/`: session `.desktop` file, startup script and Wayfire config

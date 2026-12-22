@@ -1,63 +1,38 @@
-//! Do Not Disturb tile: GNOME's `show-banners` setting, off while Do Not
-//! Disturb is on, as GNOME does it. Lux has no notification server yet; the
-//! one to come reads this setting. Like dark style, it only changes in a
-//! real Lux session (`LUX_SESSION=1`): nested, the setting is the host
-//! user's own, so the tile only prints what it would do.
+//! Do Not Disturb tile: a switch of lux-notifications, which shows no banners
+//! while it's on. That process keeps it in GNOME's `show-banners` setting in
+//! a real Lux session, and only to itself in a nested one, where the setting
+//! is the host user's own.
 
 use std::rc::Rc;
 
-use gtk::gio;
-use gtk::prelude::*;
+use lux_shell::DND_ACTION;
 
 use super::Refresh;
 use super::tile::Tile;
+use crate::notifications::Notifications;
 
-const SCHEMA: &str = "org.gnome.desktop.notifications";
-const KEY: &str = "show-banners";
-
-pub fn tile() -> (Tile, Refresh) {
+pub fn tile(notifications: &Rc<Notifications>) -> (Tile, Refresh) {
     let tile = Tile::new("notifications-disabled-symbolic", "Do Not Disturb", false);
 
     let refresh: Refresh = Rc::new({
         let tile = tile.clone();
-        move || match settings() {
-            Some(settings) => {
-                let on = !settings.boolean(KEY);
-                tile.set_sensitive(true);
-                tile.set_active(on);
-                tile.set_subtitle(if on { "On" } else { "Off" });
-            }
-            None => {
-                tile.set_sensitive(false);
-                tile.set_subtitle("Unavailable");
-            }
+        let notifications = Rc::clone(notifications);
+        move || {
+            let on = notifications.is_on(DND_ACTION);
+            tile.set_sensitive(on.is_some());
+            tile.set_active(on == Some(true));
+            tile.set_subtitle(match on {
+                Some(true) => "On",
+                Some(false) => "Off",
+                None => "Unavailable",
+            });
         }
     });
 
-    let after = Rc::clone(&refresh);
-    tile.connect_clicked(move || {
-        let Some(settings) = settings() else {
-            return;
-        };
-        let show_banners = !settings.boolean(KEY);
-        if !crate::real_session() {
-            eprintln!(
-                "lux-shell: do not disturb: would set {KEY} to {show_banners}, but LUX_SESSION isn't 1"
-            );
-            return;
-        }
-        if let Err(err) = settings.set_boolean(KEY, show_banners) {
-            eprintln!("lux-shell: do not disturb: {err}");
-        }
-        after();
-    });
+    let changed = Rc::clone(&refresh);
+    notifications.connect_changed(move || changed());
+    let notifications = Rc::clone(notifications);
+    tile.connect_clicked(move || notifications.toggle(DND_ACTION));
 
     (tile, refresh)
-}
-
-/// The notification settings, if the schema is installed (a missing schema
-/// would abort `gio::Settings::new`).
-fn settings() -> Option<gio::Settings> {
-    gio::SettingsSchemaSource::default()?.lookup(SCHEMA, true)?;
-    Some(gio::Settings::new(SCHEMA))
 }
