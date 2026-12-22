@@ -74,6 +74,10 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - `image/Containerfile` that bakes Wayfire, `lux-shell`, the theme and the
   session into a Fedora Atomic bootc image.
 - Greeter and Plymouth work belongs here.
+- Wine and Proton, up to date and configured, so Windows games and programs
+  (AmpliTube is the test) run out of the box. See `decisions.md`.
+- Sound for hi-fi listening and musicians' work. Its PipeWire settings can be
+  tried in the `luxdev` session before there is an image. See `decisions.md`.
 - Build and test only in a VM: podman build → bootc-image-builder → GNOME
   Boxes.
 
