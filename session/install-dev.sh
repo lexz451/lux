@@ -66,6 +66,14 @@ if [ ! -e "$home/.config/vicinae/settings.json" ]; then
     chown "$user:$user" "$home/.config/vicinae/settings.json"
 fi
 
+# Desktop portals: which program answers what, and the screen sharing
+# question. Then the default apps.
+as_user -d "$home/.local/share/xdg-desktop-portal" \
+    "$home/.config/xdg-desktop-portal-wlr" "$home/.local/share/applications"
+as_user -m 644 session/portals/lux-portals.conf "$home/.local/share/xdg-desktop-portal/"
+as_user -m 644 session/portals/xdg-desktop-portal-wlr.ini "$home/.config/xdg-desktop-portal-wlr/Lux"
+as_user -m 644 session/lux-mimeapps.list "$home/.local/share/applications/"
+
 # Wayfire and its plugins, built by compositor/build.sh: the whole prefix,
 # replacing the previous copy. Its binaries find their libraries relative to
 # themselves, and lux-session points Wayfire at the plugins.

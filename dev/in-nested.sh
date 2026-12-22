@@ -20,4 +20,4 @@ fi
 # shellcheck disable=SC2046
 exec toolbox run -c lux-dev env $(cat "$session_env") \
     XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data" \
-    GTK_A11Y=none NO_AT_BRIDGE=1 PATH="$PWD/dev/bin:/usr/bin:/bin" "$@"
+    XDG_CURRENT_DESKTOP=Lux GTK_A11Y=none NO_AT_BRIDGE=1 PATH="$PWD/dev/bin:/usr/bin:/bin" "$@"

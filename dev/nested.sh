@@ -19,6 +19,10 @@ session_env=.dev-data/session-env
 
 # Restart a program whenever it exits, until Wayfire's socket goes away.
 keep_running() {
+    # Apps started through the session's own D-Bus, such as the portals, open
+    # in the session, not on the host's display, which the toolbox passes on.
+    # Here, because any of these programs may be the first to start one.
+    dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET
     while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
         "$1" || true
         sleep 1
@@ -52,6 +56,8 @@ case $mode in
     # nobody inside the toolbox, so this namespace has an empty private one.
     mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix
     unset LUX_SESSION
+    # Not the host's, which the toolbox passes on: it picks the portals.
+    export XDG_CURRENT_DESKTOP=Lux
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
     export XDG_DATA_DIRS="$HOME/.local/share:$XDG_DATA_DIRS"
     # The accessibility bus can't start on this private bus (no systemd user
@@ -90,9 +96,6 @@ case $mode in
     # is, then keep the panel running.
     printf 'WAYLAND_DISPLAY=%s\nDBUS_SESSION_BUS_ADDRESS=%s\nWAYFIRE_SOCKET=%s\n' \
         "$WAYLAND_DISPLAY" "$DBUS_SESSION_BUS_ADDRESS" "${WAYFIRE_SOCKET:-}" > "$session_env"
-    # Apps started through the session's own D-Bus open in the session, not
-    # on the host's display, which the toolbox passes on.
-    dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET
     keep_running ./shell/target/debug/lux-shell
     exit 0
     ;;

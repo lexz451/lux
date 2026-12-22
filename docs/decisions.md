@@ -585,3 +585,41 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   it (what the review in `review-2026-12-22.md` advised; it would show dead
   pages, in two windows); an app of our own (full control, but it rebuilds
   the standard pages).
+
+## 2026-12-22 · Portals: gtk, wlr, and Files as the file picker
+
+- **Decision:** `session/portals/lux-portals.conf` names a backend for every
+  request. gtk by default, wlr for screenshots and screen sharing, GNOME's for
+  the file picker only, no Inhibit. Installed in
+  `~/.local/share/xdg-desktop-portal/`, so the user's own file in `~/.config`
+  wins, and later in `/usr/share` on the image.
+- **File picker:** the one of Files (Nautilus): libadwaita, and the same as in
+  the file manager. `xdg-desktop-portal-gnome` only passes the request on to
+  Nautilus. Tested without GNOME Shell and Mutter: open, save, cancel, live
+  dark style, and a crash of either program (the app gets an error, the next
+  request works). It needs both packages; without the GNOME backend the gtk
+  picker takes over. The cutting-edge side of 60/40.
+- **Not Nautilus directly:** a `.portal` file naming Nautilus itself works
+  too, but the portal then starts Nautilus at its own start and waits for it,
+  while Nautilus waits for the portal's settings: 25 seconds without portals
+  at each login.
+- **Screen sharing:** Vicinae asks which monitor (`vicinae dmenu`, set in
+  `session/portals/xdg-desktop-portal-wlr.ini`, installed as the file the
+  backend reads only on Lux). Escape, or no Vicinae, shares nothing. slurp,
+  the backend's default, only tints the screen without saying why. Stable
+  side: wlr is what wlroots desktops use.
+- **No Inhibit:** the gtk backend answers "done" to an app that wants the
+  screen kept on, and does nothing without a session manager. With no answer,
+  apps use Wayland's idle-inhibit, which Wayfire has.
+- **GTK3 dialogs** (app chooser, permission questions, printing): `lux-shell`
+  keeps the `gtk-theme` setting on adw-gtk3's light or dark theme, unless the
+  user picked another one. `lux-session` puts the old value back at logout,
+  since the setting is shared with other desktops. Stable side.
+- **Default apps:** `session/lux-mimeapps.list`, the apps chosen in
+  `review-2026-12-22.md`. The user's `~/.config/mimeapps.list` wins.
+- **Limits:** only whole monitors can be shared: Wayfire 0.11 doesn't have the
+  protocols for one window. Apps ask again each time. Nothing on screen says
+  that it is being shared. The screenshot question mentions privacy settings,
+  which Lux doesn't have yet.
+- **Alternatives:** the gtk picker everywhere (GTK3); GNOME's backend for more
+  than files (it needs GNOME Shell).
