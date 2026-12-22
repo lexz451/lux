@@ -11,6 +11,9 @@ systemd user units and the Wayfire config.
 - `systemd/`: `lux-session.target` and a unit each for the panel
   (`lux-shell`), the dock (`lux-dock`), the notifications
   (`lux-notifications`) and Vicinae's server. See below.
+  `lux-polkit` (mate-polkit) shows the password window when an app asks for
+  admin rights; `lux-idle` and `lux-lock` are the lock screen's.
+- `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
   autostart, Super+Space for Vicinae (the launcher) and
@@ -29,7 +32,10 @@ systemd user units and the Wayfire config.
 
 The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 (Wayfire links to both), `gtk4-layer-shell`, `wayland-logout` and `ptyxis`.
-The install command is in the root `CLAUDE.md`.
+The install command is in the root `CLAUDE.md`. The password window needs
+`mate-polkit` and `adw-gtk3-theme`, the lock screen `gtklock` (which brings
+its PAM file, `/etc/pam.d/gtklock`) and `swayidle`; without them the session
+runs, but can't ask for a password or lock.
 
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu.
@@ -52,3 +58,38 @@ systemctl --user start lux-shell
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
 every file in `systemd/`, but the binary needs its own line there. The nested
 session needs its own line too, in `dev/reload.sh`.
+
+## Lock screen
+
+Super+L, Lock in the power menu and `loginctl lock-session` lock the screen.
+It also locks when idle and always before the computer sleeps. The locker is
+gtklock, styled by `theme/generate.py` for light and dark, with
+`lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
+
+`~/.config/lux/lock.ini`, in seconds, 0 for never. The defaults hold for
+what is missing:
+
+```ini
+[lock]
+# Without input for this long, the screen locks: on battery, and plugged in.
+on-battery=300
+on-mains=600
+# A locked screen turns off after this long without input.
+screen-off=30
+```
+
+After a change: `systemctl --user restart lux-idle`.
+
+Video players hold the lock off while they play, as does
+`systemd-inhibit --what=idle`. They also keep a locked screen
+from going dark.
+
+**If the locker crashes** the screen stays locked and a new one comes up
+within a second, with a plain look. If only Wayfire's crash picture stays,
+press Super+L. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
+as the same user and run `systemctl --user start lux-lock`; the last resort
+is `loginctl terminate-session <id>`, which ends the session and its apps.
+Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
+`loginctl unlock-session <id>` does unlock.
+
+If the screen should ever stay dark, Super+L turns it on.

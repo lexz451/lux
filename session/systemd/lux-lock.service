@@ -1,0 +1,25 @@
+# Started by lux-lock when the screen should lock, not with the session.
+[Unit]
+Description=Lux lock screen
+PartOf=lux-session.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# While the screen is locked there must be a locker to unlock it with: no
+# limit on restarts.
+StartLimitIntervalSec=0
+
+[Service]
+# Started once the screen is locked: gtklock then runs systemd-notify.
+Type=notify
+NotifyAccess=all
+TimeoutStartSec=10
+ExecStart=%h/.local/bin/lux-lock --run
+# If it crashes the compositor keeps the screen locked, and the next one takes
+# over. A clean exit is an unlock.
+Restart=on-failure
+RestartSec=500ms
+# gtklock isn't installed.
+RestartPreventExitStatus=127
+# gtklock unlocks on SIGTERM. Stopping the unit must not.
+KillSignal=SIGKILL
+OOMPolicy=continue

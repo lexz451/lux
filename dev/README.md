@@ -26,6 +26,10 @@ dev/reload.sh              # or once, by hand
 
 How the nested session is kept apart from the host desktop:
 
+- It never locks, blanks or asks for passwords: `session/lux-lock` only
+  prints there (Alt+L), and nothing starts the idle watch or the polkit
+  agent, which would register for your real login session.
+
 - `XDG_CONFIG_HOME` and `XDG_DATA_HOME` point at `.dev-config/` and
   `.dev-data/`, so nothing is written to your own config or data.
 - `XDG_DATA_DIRS` starts with your `~/.local/share`, read only: GTK takes the

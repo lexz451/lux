@@ -1,5 +1,5 @@
-//! Power actions for the command center: suspend, restart, power off and log
-//! out, as a menu section and the `power` action group it uses.
+//! Power actions for the command center: lock, suspend, restart, power off and
+//! log out, as a menu section and the `power` action group it uses.
 //!
 //! Suspend, restart and power off go to systemd-logind. They only do so in a
 //! real Lux session, where `session/lux-session` sets `LUX_SESSION=1`: nested
@@ -51,6 +51,14 @@ pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
     let actions = gio::SimpleActionGroup::new();
     let power = gio::Menu::new();
 
+    // Only where there is a lock screen: no menu item that does nothing.
+    if glib::find_program_in_path("gtklock").is_some() {
+        let lock = gio::SimpleAction::new("lock", None);
+        lock.connect_activate(move |_, _| lock_screen(real_session));
+        actions.add_action(&lock);
+        power.append(Some("Lock"), Some("power.lock"));
+    }
+
     for action in &LOGIND_ACTIONS {
         let simple = gio::SimpleAction::new(action.name, None);
         // Disabled until logind says it's allowed.
@@ -80,6 +88,20 @@ pub fn menu() -> (gio::Menu, gio::SimpleActionGroup) {
     menu.append_section(None, &session);
 
     (menu, actions)
+}
+
+/// Lock the screen with session/lux-lock, as Super+L does.
+fn lock_screen(real_session: bool) {
+    if !real_session {
+        eprintln!("lux-shell: power: would lock the screen, but LUX_SESSION isn't 1");
+        return;
+    }
+    let locker = glib::home_dir().join(".local/bin/lux-lock");
+    match gio::Subprocess::newv(&[locker.as_os_str()], gio::SubprocessFlags::NONE) {
+        // Reaped when it exits.
+        Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
+        Err(err) => eprintln!("lux-shell: power: lux-lock: {err}"),
+    }
 }
 
 /// Enable the action if logind's `Can*` check allows it right now.

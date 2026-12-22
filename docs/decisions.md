@@ -601,3 +601,34 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   logind wants a password.
 - **Alternatives:** an agent of our own with libadwaita (matches better, and
   can come later); lxqt-policykit or polkit-kde (Qt).
+
+## 2026-12-22 · gtklock and swayidle lock the screen
+
+- **Decision:** the lock screen is gtklock with a layout of ours
+  (`session/lock/lock.ui`, after macOS's) and styles generated from the
+  palette. swayidle locks when idle, before sleep and on
+  `loginctl lock-session`. One script, `session/lux-lock`, holds both, run by
+  `lux-lock.service` and `lux-idle.service`. The stable side of 60/40: what
+  guards the computer stays on proven parts.
+- **As a unit:** a crash leaves the screen locked (ext-session-lock
+  guarantees it) and systemd starts another locker, without limit, which
+  takes over. After a crash it comes back with gtklock's plain look, in case
+  our layout or picture is the reason. `KillSignal=SIGKILL`, because gtklock
+  unlocks on SIGTERM and stopping a unit must not unlock.
+- **Locked means locked:** the unit counts as started once the compositor
+  says the screen is locked, and swayidle holds the sleep until then.
+- **Screen off** is `lux-shell screen off`, a small wlr-output-power-management
+  client, so no extra package is needed. Only a locked screen goes dark. It
+  watches for input itself (the `wayland-protocols` crate, already a
+  dependency of `wayland-protocols-wlr`): with swayidle's `resume`, the screen
+  stayed dark if something began to hold off idle meanwhile.
+- **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
+  before sleep has no setting.
+- **Wayfire's idle plugin** no longer starts its cube screensaver after an
+  hour, and a fullscreen window alone no longer counts as activity: players
+  ask for that themselves.
+- **Nested:** `lux-lock` only prints. The toolbox shares the host's logind and
+  user systemd.
+- **Alternatives:** swaylock (no widgets, so no layout like macOS's); a
+  locker of our own (nice later, but it is the wrong place to learn);
+  wlopm for the screen (one more host package).
