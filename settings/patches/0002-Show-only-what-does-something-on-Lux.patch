@@ -228,7 +228,7 @@ index 0000000..d537cbc
 +    /* GLib and most browsers follow it only when the desktop is GNOME. */
 +    { "network", "group:proxy_row" },
 +
-+    /* Permissions need portals; the rest is GNOME Shell's. */
++    /* Not checked with Lux's portals yet; the rest is GNOME Shell's. */
 +    { "applications", "sandbox_banner" },
 +    { "applications", "permissions_group" },
 +    { "applications", "global_shortcuts_row" },

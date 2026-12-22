@@ -30,7 +30,7 @@ clean_up() {
     # By name: a pattern skips units that are already stopped.
     # shellcheck disable=SC2046
     systemctl --user kill --kill-whom=all $(systemctl --user show -P Wants lux-session.target)
-    systemctl --user reset-failed 'lux-*'
+    systemctl --user reset-failed 'lux-*' 'xdg-desktop-portal*'
     # shellcheck disable=SC2086
     systemctl --user unset-environment $session_env
 } 2>/dev/null
@@ -58,6 +58,9 @@ export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
 # Built in as a path in the build folder, which other users can't read.
 export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-config-backend.so"
 
+# lux-shell sets the GTK3 theme on Lux; other desktops get theirs back.
+gtk_theme=$(gsettings get org.gnome.desktop.interface gtk-theme)
+
 # In the background, so that a signal to this script (the login screen ending
 # the session) reaches Wayfire and still leaves time to clean up.
 # The shell starts background jobs with Ctrl+C and Ctrl+\ ignored, and all that
@@ -73,4 +76,7 @@ while kill -0 "$wayfire" 2>/dev/null; do
     status=$?
 done
 clean_up
+case $(gsettings get org.gnome.desktop.interface gtk-theme) in
+*adw-gtk3*) gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" ;;
+esac
 exit "$status"

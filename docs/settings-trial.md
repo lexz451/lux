@@ -3,7 +3,7 @@
 2026-12-22. The question from `decisions.md`: are the patches worth carrying?
 How to build it and the list of every option are in `settings/README.md`.
 
-**Recommendation: continue.** The patches are small and most of the app comes
+**Recommendation: continue**, which Alex decided the same day. The patches are small and most of the app comes
 finished. The work is in what the pages need from the rest of Lux, and an app
 of our own would need that too.
 
@@ -94,7 +94,8 @@ system services, and no way to reach the machine's own:
 network, pairing, printers, users, the clock, the language); real audio; the
 dock's Make Way for Windows, which needs Wayfire's IPC; switching to dark style while the app is open,
 where the setting was written but the app only follows it through the desktop
-portal, which wasn't running; aarch64.
+portal, which wasn't running; the password options with the session's polkit
+agent, and app permissions with its portals, both added the same day; aarch64.
 
 ## If we stop
 

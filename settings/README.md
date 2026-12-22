@@ -57,7 +57,8 @@ changes to the pages below.
 ## Every option
 
 **Works** means something on Lux acts on it. **Password** means it asks for an
-administrator's password, so it needs a polkit agent in the session. Which of
+administrator's password, so it needs the session's polkit agent (`lux-polkit.service`)
+and GNOME Settings' polkit policies (`docs/settings-trial.md`, packaging). Which of
 these were tried, and how, is in `docs/settings-trial.md`.
 
 | Page | Works | Hidden, and why | Needs the bridge |
@@ -69,7 +70,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
 | Appearance | light or dark style | Accent color: Lux's `gtk.css` sets it. Background: `lux-shell` draws its own | |
 | Dock | icon size, magnification, hiding | | |
-| Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": need portals, or are GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
+| Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
 | Printers | add and remove (password), options, jobs, details, default printer | | |
 | System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |
 | Region & Language | language, for the account and for the login screen (password), from the next login | Formats: gnome-session applies them | |
