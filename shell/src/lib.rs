@@ -3,6 +3,9 @@
 //! `lux-bridge` (bridge/).
 
 pub mod layouts;
+pub mod shift;
+pub mod side_pane;
+pub mod surface;
 pub mod toplevels;
 pub mod wayfire;
 

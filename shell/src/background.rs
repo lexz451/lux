@@ -32,11 +32,5 @@ pub fn window(app: &adw::Application) -> gtk::ApplicationWindow {
         }
         Err(err) => eprintln!("lux-shell: wallpaper: {err}"),
     }
-    window.connect_realize(|window| {
-        if let Some(surface) = window.surface() {
-            // An empty region, not None: None means "input everywhere".
-            surface.set_input_region(Some(&gtk::cairo::Region::create()));
-        }
-    });
     window
 }

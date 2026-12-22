@@ -12,7 +12,6 @@ const NAMES: &str = "/usr/share/X11/xkb/rules/evdev.lst";
 pub fn button() -> gtk::Button {
     let button = gtk::Button::with_label("");
     button.set_has_frame(false);
-    button.add_css_class("lux-layout");
     button.set_visible(false);
     // Otherwise the settings are the host user's, and nothing applies them.
     if !crate::own_settings() {

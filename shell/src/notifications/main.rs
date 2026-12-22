@@ -14,7 +14,6 @@ mod markup;
 mod notification;
 mod pane;
 mod server;
-mod shift;
 mod store;
 mod style;
 mod timers;

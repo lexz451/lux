@@ -8,7 +8,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::tile::Tile;
-use super::{Details, Refresh, clear, details_list, details_note, details_row};
+use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
 use crate::dbus;
 
 const BLUEZ: &str = "org.bluez";
@@ -107,7 +107,7 @@ fn subtitle(powered: bool, connected: &[&str]) -> String {
     }
 }
 
-async fn load_devices(list: gtk::ListBox, refresh: Refresh) {
+async fn load_devices(list: gtk::Box, refresh: Refresh) {
     clear(&list);
     let bluez = match read().await {
         Ok(bluez) => bluez,
@@ -133,40 +133,39 @@ async fn load_devices(list: gtk::ListBox, refresh: Refresh) {
         } else {
             format!("{}-symbolic", device.icon)
         };
-        let end_icon = device.connected.then_some("object-select-symbolic");
-        let row = details_row(&icon, &device.alias, end_icon);
-        row.set_tooltip_text(Some(if device.connected {
+        let row = Row::new(&icon, &device.alias);
+        row.set_subtitle(if device.connected {
+            "Connected"
+        } else {
+            "Not connected"
+        });
+        row.set_end_icon(radio(device.connected));
+        row.button.set_tooltip_text(Some(if device.connected {
             "Disconnect"
         } else {
             "Connect"
         }));
-        let gesture = gtk::GestureClick::new();
         let refresh = Rc::clone(&refresh);
         let list_for_reload = list.clone();
-        gesture.connect_released(glib::clone!(
-            #[weak]
-            row,
-            move |_, _, _, _| {
-                row.set_sensitive(false);
-                let (path, connected) = (device.path.clone(), device.connected);
-                let refresh = Rc::clone(&refresh);
-                let list = list_for_reload.clone();
-                glib::spawn_future_local(async move {
-                    let method = if connected { "Disconnect" } else { "Connect" };
-                    let result = match dbus::system_proxy(BLUEZ, &path, DEVICE_IFACE).await {
-                        Ok(device) => dbus::call(&device, method, None).await.map(|_| ()),
-                        Err(err) => Err(err),
-                    };
-                    if let Err(err) = result {
-                        eprintln!("lux-shell: bluetooth: {method}: {err}");
-                    }
-                    refresh();
-                    load_devices(list, refresh).await;
-                });
-            }
-        ));
-        row.add_controller(gesture);
-        list.append(&row);
+        row.button.connect_clicked(move |button| {
+            button.set_sensitive(false);
+            let (path, connected) = (device.path.clone(), device.connected);
+            let refresh = Rc::clone(&refresh);
+            let list = list_for_reload.clone();
+            glib::spawn_future_local(async move {
+                let method = if connected { "Disconnect" } else { "Connect" };
+                let result = match dbus::system_proxy(BLUEZ, &path, DEVICE_IFACE).await {
+                    Ok(device) => dbus::call(&device, method, None).await.map(|_| ()),
+                    Err(err) => Err(err),
+                };
+                if let Err(err) = result {
+                    eprintln!("lux-shell: bluetooth: {method}: {err}");
+                }
+                refresh();
+                load_devices(list, refresh).await;
+            });
+        });
+        list.append(&row.button);
     }
 }
 
