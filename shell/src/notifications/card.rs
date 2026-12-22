@@ -111,6 +111,12 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
     if item.critical {
         card.add_css_class("critical");
     }
+    // The others' edges peek out under it, two at most.
+    match more {
+        0 => {}
+        1 => card.add_css_class("one-behind"),
+        _ => card.add_css_class("two-behind"),
+    }
     card.set_size_request(WIDTH, -1);
     card.append(&main);
     let actions = actions(item, act).filter(|_| more == 0);

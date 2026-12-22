@@ -17,9 +17,6 @@ use crate::notification::{Notification, ago};
 use crate::server::Reason;
 use crate::store::Group;
 
-/// Most edges that peek out under a stack's first card.
-const PEEK: usize = 2;
-
 pub struct Pane {
     side: Rc<SidePane>,
     list: gtk::Box,
@@ -280,14 +277,6 @@ impl Pane {
         };
         card.main.connect_clicked(expand.clone());
         card.expand.connect_clicked(expand);
-        for depth in 1..=more.min(PEEK) as i32 {
-            let edge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            edge.add_css_class("lux-fill");
-            edge.add_css_class("lux-edge");
-            edge.set_margin_start(12 * depth);
-            edge.set_margin_end(12 * depth);
-            self.list.append(&edge);
-        }
     }
 
     fn add_open_group(self: &Rc<Self>, group: &Group) {
