@@ -41,9 +41,11 @@ the corners and shadow, as in libadwaita. Apps that draw their own title bars
   toolbox run -c lux-dev compositor/build/plugins/lux-decoration/lux-decoration-preview OUT_DIR
   ```
 
-Not done yet: the title bar's right-click window menu, keyboard focus rings,
-and HiDPI checks on a real 2x screen (textures are drawn at the output's
-scale, which the nested session doesn't exercise).
+Everything is placed on whole pixels of the screen, at fractional scales too:
+Wayfire rounds each rectangle by itself, which left one-pixel steps and seams
+between the parts.
+
+Not done yet: the title bar's right-click window menu and keyboard focus rings.
 
 ## lux-capture
 
@@ -64,3 +66,23 @@ It corrects the motions of the drag helper Wayfire's plugins share, so the
 move plugin itself is stock. It also keeps the dragged window behind the panel
 and the dock, where the helper would draw it in front of everything. No
 options.
+
+## lux-displays
+
+Gives every screen its scale: the user's from `~/.config/lux/displays.ini`
+(`session/README.md` explains the file), or one that suits its size and
+resolution. Without it, every screen would be at 1. It acts before the first
+frame at login and in the same step in which Wayfire adds a screen that's
+plugged in, so nothing jumps.
+
+- `scale.cpp` chooses, as Mutter does: as large as on an unscaled screen with
+  100 dots per inch, or 135 under 20 inches (laptops), rounded to a scale from
+  1 to 4 that gives whole logical pixels. 1 for screens that don't tell a
+  believable size (projectors, some TVs, virtual ones) and for those with
+  fewer than 1200 lines, such as 1080p. No Wayfire types in it; `test.cpp`
+  tests it with real screens' sizes, as part of `meson test`.
+- Wayfire's log has a line for each screen it scales, with the monitor's name
+  and size.
+- A nested Wayfire's window has no physical size, so it stays at 1.
+- The screen's resolution counts when it's plugged in: after changing the mode
+  of a running screen, its scale stays until the next login.

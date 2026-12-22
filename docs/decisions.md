@@ -735,3 +735,31 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   or Spectacle (Qt, another look); swappy (GTK3, fewer tools); gpu-screen-recorder
   (light on the processor, but depends on the GPU's encoder);
   an editor of our own (the largest part of the work, for no gain).
+
+## 2026-12-22 · Screens get their scale from a small Wayfire plugin
+
+- **Decision:** `lux-displays` (`compositor/plugins/`) sets each screen's scale
+  when Wayfire adds it: the user's from `~/.config/lux/displays.ini`, or one
+  chosen from the screen's size and resolution. Our own, so the cutting-edge
+  side of 60/40; the way of choosing is Mutter's, the stable one.
+- **Why a plugin:** it runs before the first frame and before any app, so
+  nothing changes size at login or when a screen is plugged in. A program that
+  sets the scale from outside (over IPC or wlr-output-management) comes after
+  the first frames, and needs to be running for every screen plugged in.
+- **100 dots per inch for monitors, not Mutter's 110:** a 27 inch 4K monitor
+  gets 1.67. Mutter 51 gives it 1.5, and Alex had set 1.67 in GNOME. A 24
+  inch 4K one gets 2 (Mutter 1.67) and a 32 inch one 1.33 (Mutter 1.25).
+  Laptops keep Mutter's 135.
+- **Two more differences:** the nearest scale is found by ratio, not by
+  difference, which gives a 13 inch MacBook Air 2 rather than 1.33 when the
+  strip next to its notch is in use. And screens with fewer than 1200 lines
+  stay at 1, small 1080p laptops too: they'd have too little room.
+- **A file of its own:** `wayfire.ini` is Lux's and gets replaced. A monitor
+  goes by its name, so its scale follows it to another port. The future
+  Displays page only has to write the file.
+- **X11 apps stay enlarged by Wayfire**, the right size but soft. The other
+  way is sharp, but apps come out at 60% of their size on such a monitor
+  unless something tells each one the scale, which nothing on Lux does yet.
+- **Alternatives:** kanshi (needs a rule written for each monitor, chooses
+  nothing itself); a config backend for Wayfire (even earlier, but it would
+  replace Wayfire's own, for no gain); fixed scales in `wayfire.ini`.

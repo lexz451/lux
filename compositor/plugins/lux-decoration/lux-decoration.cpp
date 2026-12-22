@@ -316,14 +316,43 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         auto& style = shared->style;
         bool active = is_active();
         double scale = data.target.scale;
-        auto o = offset();
         double w = size.width, h = size.height, t = titlebar();
+
+        // The parts share one grid of pixels, or at fractional scales they'd
+        // miss or overlap each other by one: Wayfire rounds each by itself.
+        // It starts where Wayfire draws the app's surface (rounded down on
+        // the left and top, up on the right), whole pixels away from there.
+        auto origin = data.target.geometry;
+        auto px     = [=] (double length) { return std::round(length * scale); };
+        const double epsilon = 1e-3;
+        double left   = std::floor(-origin.x * scale + epsilon);
+        double right  = std::ceil((w - origin.x) * scale - epsilon);
+        double top    = std::floor(-origin.y * scale + epsilon) - px(t);
+        double bottom = std::ceil((h - t - origin.y) * scale - epsilon);
+        // Exactly as large as the surface when that's whole pixels.
+        if (std::abs(w * scale - px(w)) < epsilon)
+        {
+            right = left + px(w);
+        }
+
+        if (std::abs((h - t) * scale - px(h - t)) < epsilon)
+        {
+            bottom = top + px(t) + px(h - t);
+        }
+
+        auto grid_x = [=] (double x) { return x <= w / 2 ? left + px(x) : right - px(w - x); };
+        auto grid_y = [=] (double y) { return y <= std::max(t, h / 2) ? top + px(y) : bottom - px(h - y); };
+        auto place  = [=] (double x1, double y1, double x2, double y2)
+        {
+            return wf::geometry_t{x1 / scale + origin.x, y1 / scale + origin.y,
+                (x2 - x1) / scale, (y2 - y1) / scale};
+        };
         auto rect = [&] (lux::rgba c, double x, double y, double rw, double rh)
         {
             if ((rw > 0) && (rh > 0))
             {
                 data.pass->add_rect(premultiplied(c), data.target,
-                    wf::geometry_t{x, y, rw, rh} + o, data.damage);
+                    place(grid_x(x), grid_y(y), grid_x(x + rw), grid_y(y + rh)), data.damage);
             }
         };
         auto tex = [&] (const wf::owned_texture_t& t, double x, double y, double tw, double th)
@@ -331,7 +360,18 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
             if (t.get_texture() && (tw > 0) && (th > 0))
             {
                 data.pass->add_texture(t.get_texture(), data.target,
-                    wf::geometry_t{x, y, tw, th} + o, data.damage);
+                    place(grid_x(x), grid_y(y), grid_x(x + tw), grid_y(y + th)), data.damage);
+            }
+        };
+        // The same for the title and the buttons, which must keep their size
+        // in pixels: from the left, or on the right half from the right.
+        auto sharp = [&] (const wf::owned_texture_t& t, double x, double y, double tw, double th)
+        {
+            if (t.get_texture())
+            {
+                double x1 = x + tw / 2 <= w / 2 ? grid_x(x) : grid_x(x + tw) - px(tw);
+                data.pass->add_texture(t.get_texture(), data.target,
+                    place(x1, grid_y(y), x1 + px(tw), grid_y(y) + px(th)), data.damage);
             }
         };
 
@@ -374,7 +414,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         update_title(max_width, active, scale);
         if (max_width > 0)
         {
-            tex(title.texture, std::round((w - title.width) / 2), 0, title.width, t);
+            sharp(title.texture, std::round((w - title.width) / 2), 0, title.width, t);
         }
 
         for (auto& b : buttons)
@@ -388,7 +428,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
                 b.drawn = key;
             }
 
-            tex(b.texture, b.box.x, b.box.y, b.box.width, b.box.height);
+            sharp(b.texture, b.box.x, b.box.y, b.box.width, b.box.height);
         }
     }
 

@@ -10,11 +10,13 @@ namespace lux
 {
 namespace
 {
+// Rounded as lux-decoration.cpp places the parts, so that each texture is
+// drawn pixel for pixel, at fractional scales too.
 cairo_surface_t *new_surface(double width, double height, double scale)
 {
     auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
-        std::max(1, (int)std::ceil(width * scale)),
-        std::max(1, (int)std::ceil(height * scale)));
+        std::max(1, (int)std::round(width * scale)),
+        std::max(1, (int)std::round(height * scale)));
     cairo_surface_set_device_scale(surface, scale, scale);
     return surface;
 }
@@ -256,8 +258,9 @@ cairo_surface_t *draw_title(const style_t& style, const std::string& text,
 cairo_surface_t *draw_corner(const style_t& style, bool active, bool right,
     double scale)
 {
-    double r     = style.radius;
-    auto surface = new_surface(r, r, scale);
+    auto surface = new_surface(style.radius, style.radius, scale);
+    // As large as the picture: one ending within a pixel leaves a faint seam.
+    double r = cairo_image_surface_get_width(surface) / scale;
     auto cr = cairo_create(surface);
     set_color(cr, active ? style.bg : style.backdrop);
     cairo_move_to(cr, right ? 0 : r, r);
