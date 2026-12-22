@@ -467,7 +467,8 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 
 - **Decision:** `lux-move`, a Wayfire plugin (`compositor/plugins/`), stops a
   dragged window's top edge at the panel's bottom edge. Pushing the pointer on
-  into the panel maximizes it, which Wayfire already did.
+  into the panel maximizes it, which Wayfire already did. It also draws the
+  window behind the panel and the dock during the drag, not only after it.
 - **Why:** labwc did this with its edge resistance setting, which was lost in
   the switch; Wayfire has no such option. The plugin only answers a signal of
   the drag helper that Wayfire's plugins share.
