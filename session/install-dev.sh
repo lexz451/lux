@@ -74,6 +74,12 @@ as_user -d "$home/.local/lib"
 cp -r "$compositor" "$home/.local/lib/lux-compositor"
 chown -R "$user:$user" "$home/.local/lib/lux-compositor"
 
+# Lux's settings app, a trial: only when settings/build.sh --luxdev built it.
+if [ -d settings/build/luxdev ]; then
+    cp -r settings/build/luxdev/home/luxdev/.local/. "$home/.local/"
+    chown -R "$user:$user" "$home/.local"
+fi
+
 install -o root -g root -m 644 session/io.github.lexz451.Lux.Dev.desktop \
     /usr/share/wayland-sessions/io.github.lexz451.Lux.Dev.desktop
 

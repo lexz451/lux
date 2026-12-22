@@ -1,0 +1,89 @@
+# settings
+
+Lux's settings app, a trial: GNOME Settings at the release pinned in
+`build.sh`, with the patches in `patches/` and Lux's own pages (`pages/`, in
+Rust) linked in. What the trial found is in `docs/settings-trial.md`.
+
+- `build.sh`: downloads the release, checks it, patches it and builds it.
+  GNOME's source is never in this repo.
+- `patches/0001`: starts under Lux only, with a name, app ID, settings and
+  files of its own, so it can sit beside GNOME's.
+- `patches/0002`: leaves out GNOME's own pages, and hides what does nothing on
+  Lux. What is hidden is one list, `shell/lux-hidden.c`: when something starts
+  to work, delete its line.
+- `patches/0003`: links `pages/` and adds the Dock page to the sidebar.
+- `pages/`: the Dock page. It shares `shell/src/dock/config.rs` with the dock.
+
+## Build
+
+It needs a toolbox of its own, `lux-settings` (about 500 packages, none of
+them for `lux-dev`):
+
+```sh
+toolbox create -y lux-settings
+toolbox run -c lux-settings sudo dnf install -y dnf5-plugins
+toolbox run -c lux-settings sudo dnf builddep -y gnome-control-center
+toolbox run -c lux-settings sudo dnf install -y cargo rust rustfmt clippy git patch
+```
+
+```sh
+settings/build.sh             # into settings/build/prefix
+settings/build.sh --luxdev    # for luxdev; session/install-dev.sh copies it
+settings/build.sh --source    # only fetch, patch and check the source
+settings/build.sh --clean     # start over
+```
+
+**Don't run it in your own session to try it out.** It changes the real
+machine: network, users, printers, the clock. Opening the Bluetooth page alone
+makes the computer visible to others. Use the `luxdev` session, knowing that
+those pages still change the machine there.
+
+## Changing the patches, or moving to a new release
+
+```sh
+tar -xf settings/build/gnome-control-center-*.tar.xz -C <scratch folder>
+cd <scratch folder>/gnome-control-center-*
+git init -q && git add -A && git commit -qm base
+git am <repo>/settings/patches/*.patch
+# edit, commit --fixup, rebase --autosquash, then:
+git format-patch --no-signature --zero-commit -N -o <repo>/settings/patches <base commit>
+```
+
+For a new release, change `VERSION` and `SHA256` in `build.sh` first. The build
+stops when a patch doesn't fit exactly, or when an option to hide is gone from
+its page. It can't notice a *new* option that does nothing: read the release's
+changes to the pages below.
+
+## Every option
+
+**Works** means something on Lux acts on it. **Password** means it asks for an
+administrator's password, so it needs a polkit agent in the session. Which of
+these were tried, and how, is in `docs/settings-trial.md`.
+
+| Page | Works | Hidden, and why | Needs the bridge |
+| --- | --- | --- | --- |
+| Wi-Fi | on/off, networks and their options, saved and hidden networks, sharing by QR code, hotspot; Airplane Mode (needs `lux-rfkill.service`) | | |
+| Network | wired, VPN and Bluetooth connections, with all their options | Proxy: GLib and most browsers follow it only when the desktop is GNOME | |
+| Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
+| Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app | Alert Sound: nothing plays it | |
+| Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
+| Appearance | light or dark style | Accent color: Lux's `gtk.css` sets it. Background: `lux-shell` draws its own | |
+| Dock | icon size, magnification, hiding | | |
+| Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": need portals, or are GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
+| Printers | add and remove (password), options, jobs, details, default printer | | |
+| System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |
+| Region & Language | language, for the account and for the login screen (password), from the next login | Formats: gnome-session applies them | |
+| Date & Time | automatic time, date and time, time zone (password) | Automatic time zone: gnome-settings-daemon. Time format, first day of the week, clock and calendar: Lux's have a fixed format | |
+| Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
+| About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
+| Mouse & Touchpad | | | everything, so the whole page is hidden |
+| Keyboard | | Shortcuts: Wayfire has its own, in `wayfire.ini` | input sources, switching, special characters |
+| Displays | | | everything, Night Light included |
+| Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
+
+Left out of the build: Color, Multitasking, Online Accounts, Privacy, Search,
+Sharing, Accessibility, Wellbeing, Mobile Network and Wacom.
+
+Known gap: search matches GNOME's keywords for a whole page, so "wallpaper"
+still finds Appearance and "suspend" finds Power. Changing the keywords would
+lose their translations.

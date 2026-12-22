@@ -1,0 +1,349 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Tue, 22 Dec 2026 16:08:59 -0500
+Subject: [PATCH] Show only what does something on Lux
+
+Leaves out the pages that are only about GNOME, and hides the pages and
+options that nothing on Lux applies yet. Those are lists in one new file,
+shell/lux-hidden.c, so that showing one again is deleting its line and a new
+release has little to conflict with.
+---
+ panels/meson.build                      |   6 ++
+ panels/power/cc-power-panel.c           |   4 +-
+ panels/system/cc-system-panel.blp       |   2 +-
+ panels/system/region/cc-region-page.blp |   4 -
+ shell/cc-panel-loader.c                 |  22 ++--
+ shell/cc-panel.c                        |  10 +-
+ shell/lux-hidden.c                      | 127 ++++++++++++++++++++++++
+ shell/lux-hidden.h                      |  16 +++
+ shell/meson.build                       |   1 +
+ 9 files changed, 168 insertions(+), 24 deletions(-)
+ create mode 100644 shell/lux-hidden.c
+ create mode 100644 shell/lux-hidden.h
+
+diff --git a/panels/meson.build b/panels/meson.build
+index 07c7733..e90c093 100644
+--- a/panels/meson.build
++++ b/panels/meson.build
+@@ -39,6 +39,12 @@ endif
+ panels_list = []
+ panels_libs = []
+ foreach cappletname: dependent_panels + panels
++  # Lux: these are only about GNOME.
++  if cappletname in ['color', 'multitasking', 'online-accounts', 'privacy', 'search', 'sharing',
++                     'universal-access', 'wacom', 'wellbeing', 'wwan']
++    continue
++  endif
++
+   cflags = [
+     '-DG_LOG_DOMAIN="cc-@0@-panel"'.format(cappletname),
+     '-DPANEL_ID="@0@"'.format(cappletname)
+diff --git a/panels/power/cc-power-panel.c b/panels/power/cc-power-panel.c
+index e0aaa22..c13d404 100644
+--- a/panels/power/cc-power-panel.c
++++ b/panels/power/cc-power-panel.c
+@@ -1099,8 +1099,8 @@ setup_general_section (CcPowerPanel *self)
+ 
+     gtk_widget_set_visible (GTK_WIDGET (self->general_section), show_section);
+ 
+-    if (!self->has_batteries)
+-        switch_to_single_page_layout (self);
++    /* Lux: nothing on the Power Saving page works yet, so never show it. */
++    switch_to_single_page_layout (self);
+ }
+ 
+ static gint
+diff --git a/panels/system/cc-system-panel.blp b/panels/system/cc-system-panel.blp
+index fa39bf6..94ca61c 100644
+--- a/panels/system/cc-system-panel.blp
++++ b/panels/system/cc-system-panel.blp
+@@ -47,7 +47,7 @@ template $CcSystemPanel: $CcPanel {
+           action-target: "'remote-desktop'";
+         }
+ 
+-        $CcListRow {
++        $CcListRow secure_shell_row {
+           title: _("Se_cure Shell");
+           subtitle: _("SSH network access");
+           icon-name: "utilities-terminal-symbolic";
+diff --git a/panels/system/region/cc-region-page.blp b/panels/system/region/cc-region-page.blp
+index 4818f92..65066ea 100644
+--- a/panels/system/region/cc-region-page.blp
++++ b/panels/system/region/cc-region-page.blp
+@@ -14,13 +14,9 @@ template $CcRegionPage: $CcPanel {
+ 
+       Adw.Banner banner {
+         title: _("Language and format will be changed after next login");
+-        button-label: _("Log _Out…");
+-        button-clicked => $restart_now(template);
+       }
+ 
+       Adw.PreferencesPage {
+-        description: _("The language setting is used for interface text and web pages. Formats are used for numbers, dates, and currencies.");
+-
+         Adw.PreferencesGroup {
+           title: _("Your Account");
+ 
+diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
+index 9169110..758fe85 100644
+--- a/shell/cc-panel-loader.c
++++ b/shell/cc-panel-loader.c
+@@ -27,6 +27,7 @@
+ 
+ #include "cc-panel-loader.h"
+ #include "cc-panel.h"
++#include "lux-hidden.h"
+ 
+ #ifndef CC_PANEL_LOADER_NO_GTYPES
+ 
+@@ -90,32 +91,18 @@ static CcPanelLoaderVtable default_panels[] = {
+ #ifdef BUILD_BLUETOOTH
+     PANEL_TYPE ("bluetooth", cc_bluetooth_panel_get_type, NULL),
+ #endif
+-    PANEL_TYPE ("color", cc_color_panel_get_type, NULL),
+     PANEL_TYPE ("display", cc_display_panel_get_type, NULL),
+     PANEL_TYPE ("keyboard", cc_keyboard_panel_get_type, NULL),
+     PANEL_TYPE ("mouse", cc_mouse_panel_get_type, NULL),
+-    PANEL_TYPE ("multitasking", cc_multitasking_panel_get_type, NULL),
+ #ifdef BUILD_NETWORK
+     PANEL_TYPE ("network", cc_network_panel_get_type, NULL),
+     PANEL_TYPE ("wifi", cc_wifi_panel_get_type, cc_wifi_panel_static_init_func),
+ #endif
+     PANEL_TYPE ("notifications", cc_notifications_panel_get_type, NULL),
+-    PANEL_TYPE ("online-accounts", cc_online_accounts_panel_get_type, NULL),
+     PANEL_TYPE ("power", cc_power_panel_get_type, NULL),
+     PANEL_TYPE ("printers", cc_printers_panel_get_type, NULL),
+-    PANEL_TYPE ("privacy", cc_privacy_panel_get_type, NULL),
+-    PANEL_TYPE ("search", cc_search_panel_get_type, NULL),
+-    PANEL_TYPE ("sharing", cc_sharing_panel_get_type, cc_sharing_panel_static_init_func),
+     PANEL_TYPE ("sound", cc_sound_panel_get_type, NULL),
+     PANEL_TYPE ("system", cc_system_panel_get_type, NULL),
+-    PANEL_TYPE ("universal-access", cc_ua_panel_get_type, NULL),
+-#ifdef BUILD_WACOM
+-    PANEL_TYPE ("wacom", cc_wacom_panel_get_type, cc_wacom_panel_static_init_func),
+-#endif
+-    PANEL_TYPE ("wellbeing", cc_wellbeing_panel_get_type, NULL),
+-#ifdef BUILD_WWAN
+-    PANEL_TYPE ("wwan", cc_wwan_panel_get_type, cc_wwan_panel_static_init_func),
+-#endif
+ };
+ 
+ /* Override for the panel vtable. When NULL, the default_panels will
+@@ -214,7 +201,11 @@ cc_panel_loader_load_by_name (CcWindow *window, const gchar *name, const gchar *
+     get_type = g_hash_table_lookup (panel_types, name);
+     g_assert (get_type != NULL);
+ 
+-    return g_object_new (get_type (), "window", window, "parameters", parameters, "title", title, NULL);
++    CcPanel *panel = g_object_new (get_type (), "window", window, "parameters", parameters, "title", title, NULL);
++    g_autoptr(GList) subpages = cc_panel_get_subpages (panel);
++
++    lux_hide_options (name, GTK_WIDGET (panel), subpages);
++    return panel;
+ }
+ 
+ #endif /* CC_PANEL_LOADER_NO_GTYPES */
+@@ -289,6 +280,7 @@ cc_panel_loader_fill_model (CcShellModel *model)
+         if (panels_vtable[i].static_init_func)
+             panels_vtable[i].static_init_func ();
+     }
++    lux_hide_pages (model);
+ #endif
+ }
+ 
+diff --git a/shell/cc-panel.c b/shell/cc-panel.c
+index 2373111..9733b19 100644
+--- a/shell/cc-panel.c
++++ b/shell/cc-panel.c
+@@ -34,6 +34,7 @@
+ 
+ #include "cc-panel.h"
+ #include "cc-window.h"
++#include "lux-hidden.h"
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -370,10 +371,15 @@ cc_panel_get_static_subpage (CcPanel *panel, const gchar *tag)
+ 
+     page_type = GPOINTER_TO_TYPE (page_type_ptr);
+ 
++    AdwNavigationPage *page;
++
+     if (g_type_is_a (page_type, CC_TYPE_PANEL))
+-        return g_object_new (page_type, "window", priv->window, NULL);
++        page = g_object_new (page_type, "window", priv->window, NULL);
++    else
++        page = g_object_new (page_type, NULL);
+ 
+-    return g_object_new (page_type, NULL);
++    lux_hide_options (tag, GTK_WIDGET (page), NULL);
++    return page;
+ }
+ 
+ GPtrArray *
+diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
+new file mode 100644
+index 0000000..d537cbc
+--- /dev/null
++++ b/shell/lux-hidden.c
+@@ -0,0 +1,127 @@
++/* Lux: what GNOME Settings offers and nothing on Lux applies.
++ *
++ * Kept as lists here instead of edits in each page, so a new GNOME release
++ * has little to conflict with. To show something once it works, delete its
++ * line. Lux's settings/build.sh fails when a name here is gone from the
++ * page's .blp files, so an upstream rename can't bring an option back.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "config.h"
++
++#include <adwaita.h>
++
++#include "lux-hidden.h"
++
++/* Every option in these is for Mutter, GNOME Shell or gnome-settings-daemon. */
++static const char *const hidden_pages[] = { "display", "keyboard", "mouse", "notifications" };
++
++/* Page, then the widget's name in the page's .blp. "group:" hides the whole
++ * group the widget is in, for groups that have no name. */
++static const struct {
++    const char *page, *name;
++} hidden_options[] = {
++    /* Lux's gtk.css sets the accent color; the shell draws its own wallpaper. */
++    { "background", "group:accent_box" },
++    { "background", "group:background_chooser" },
++
++    /* gnome-settings-daemon acts on these; the panel has no percentage. */
++    { "power", "general_section" },
++    { "power", "power_saving_group" },
++    { "power", "blank_screen_group" },
++    { "power", "suspend_on_battery_group" },
++    { "power", "suspend_on_ac_group" },
++    { "power", "suspend_notice_group" },
++
++    /* Nothing plays alert sounds: Wayfire has no system bell. */
++    { "sound", "alert_sound_row" },
++
++    /* GLib and most browsers follow it only when the desktop is GNOME. */
++    { "network", "group:proxy_row" },
++
++    /* Permissions need portals; the rest is GNOME Shell's. */
++    { "applications", "sandbox_banner" },
++    { "applications", "permissions_group" },
++    { "applications", "global_shortcuts_row" },
++    /* GNOME Shell starts apps for plugged-in media. */
++    { "applications", "group:autorun_never_row" },
++    { "applications", "removable_media_settings" },
++
++    /* GNOME's remote desktop, and SSH, which isn't one of Lux's pages. */
++    { "system", "remote_desktop_row" },
++    { "system", "secure_shell_row" },
++
++    /* gnome-settings-daemon changes the time zone; Lux's clock and calendar
++     * have a fixed format. */
++    { "datetime", "auto_timezone_row" },
++    { "datetime", "group:week_start_day_row" },
++    { "datetime", "group:weekday_row" },
++
++    /* gnome-session applies the formats. The language works, through GDM. */
++    { "region", "formats_row" },
++    { "region", "login_formats_row" },
++
++    { "about", "gnome_version_row" },
++};
++
++void
++lux_hide_pages (CcShellModel *model)
++{
++    for (gsize i = 0; i < G_N_ELEMENTS (hidden_pages); i++)
++        cc_shell_model_set_panel_visibility (model, hidden_pages[i], CC_PANEL_HIDDEN);
++}
++
++static GtkWidget *
++find_widget (GtkWidget *widget, const char *name)
++{
++    if (g_strcmp0 (gtk_buildable_get_buildable_id (GTK_BUILDABLE (widget)), name) == 0)
++        return widget;
++
++    for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child)) {
++        GtkWidget *found = find_widget (child, name);
++
++        if (found)
++            return found;
++    }
++
++    return NULL;
++}
++
++/* Pages show and hide their options as hardware comes and goes. */
++static void
++keep_hidden (GtkWidget *widget)
++{
++    if (gtk_widget_get_visible (widget))
++        gtk_widget_set_visible (widget, FALSE);
++}
++
++void
++lux_hide_options (const char *page, GtkWidget *root, GList *subpages)
++{
++    for (gsize i = 0; i < G_N_ELEMENTS (hidden_options); i++) {
++        const char *name = hidden_options[i].name;
++        gboolean group;
++        GtkWidget *widget;
++
++        if (g_strcmp0 (hidden_options[i].page, page) != 0)
++            continue;
++
++        group = g_str_has_prefix (name, "group:");
++        if (group)
++            name += strlen ("group:");
++
++        widget = find_widget (root, name);
++        for (GList *l = subpages; l && !widget; l = l->next)
++            widget = find_widget (l->data, name);
++        if (widget && group)
++            widget = gtk_widget_get_ancestor (widget, ADW_TYPE_PREFERENCES_GROUP);
++        if (!widget) {
++            g_warning ("Lux: no %s to hide in the %s page", hidden_options[i].name, page);
++            continue;
++        }
++
++        g_signal_connect (widget, "notify::visible", G_CALLBACK (keep_hidden), NULL);
++        keep_hidden (widget);
++    }
++}
+diff --git a/shell/lux-hidden.h b/shell/lux-hidden.h
+new file mode 100644
+index 0000000..ba4b5ab
+--- /dev/null
++++ b/shell/lux-hidden.h
+@@ -0,0 +1,16 @@
++/* Lux: what GNOME Settings offers and nothing on Lux applies. The lists are
++ * in lux-hidden.c.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#pragma once
++
++#include "cc-shell-model.h"
++
++/* Hide the pages where nothing works yet, from the sidebar and from search. */
++void lux_hide_pages (CcShellModel *model);
++
++/* Hide the options that do nothing in @page (a page's name, or a System
++ * subpage's), which is made of @root and the pages in @subpages. */
++void lux_hide_options (const char *page, GtkWidget *root, GList *subpages);
+diff --git a/shell/meson.build b/shell/meson.build
+index 2fab75f..94c1717 100644
+--- a/shell/meson.build
++++ b/shell/meson.build
+@@ -62,6 +62,7 @@ common_sources = files(
+   'cc-panel.c',
+   'cc-panel-list.c',
+   'cc-window.c',
++  'lux-hidden.c',
+ )
+ 
+ 

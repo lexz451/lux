@@ -9,3 +9,7 @@ shell/target/
 
 # Wayfire and the compositor plugins, built by compositor/build.sh
 compositor/build/
+
+# Lux's settings app, built by settings/build.sh
+settings/build/
+settings/pages/target/

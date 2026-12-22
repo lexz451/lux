@@ -46,6 +46,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
   Still open: a scope of its own for each app the dock starts, portals, a
   polkit agent, lock and idle.
+- Settings app: a trial of a patched GNOME Settings (`settings/`), written
+  2026-12-22, with a Dock page. Next: whether to go on (`settings-trial.md`),
+  then the service that passes mouse and keyboard options to Wayfire.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
   `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).

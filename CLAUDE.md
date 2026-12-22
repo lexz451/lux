@@ -57,6 +57,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `shell/`: panel, OSD, dock and notifications (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
+- `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units and
   Wayfire config
 - `image/`: Containerfile for the bootc spin
@@ -189,6 +190,13 @@ Build Wayfire and Lux's Wayfire plugins into `compositor/build/prefix`
 
 ```sh
 compositor/build.sh
+```
+
+Build the settings app, optional, in its own toolbox `lux-settings` (see
+`settings/README.md`):
+
+```sh
+settings/build.sh
 ```
 
 Build the shell (plain Cargo, no Meson yet):
