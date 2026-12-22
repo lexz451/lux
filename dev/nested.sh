@@ -25,6 +25,24 @@ keep_running() {
     done
 }
 
+# What outlives Wayfire, stopped with the session.
+end_session() {
+    rm -f "$session_env"
+    # Vicinae's server.
+    if [ -s .dev-data/vicinae.pid ]; then
+        kill "$(cat .dev-data/vicinae.pid)" 2>/dev/null || true
+        rm -f .dev-data/vicinae.pid
+    fi
+    # Its extension manager too, found by its path in this repo.
+    pkill -u "$(id -u)" -f "$PWD/.dev-data/vicinae/extension-manager.js" || true
+    # The bus, when a signal ended dbus-run-session before it could, and what
+    # the bus started (the desktop portal and its helpers).
+    if [ -s .dev-data/bus-address ]; then
+        dev/end-bus.sh "$(cat .dev-data/bus-address)" || true
+        rm -f .dev-data/bus-address
+    fi
+}
+
 mode=${1:-light}
 case $mode in
 --inside)
@@ -43,6 +61,9 @@ case $mode in
     # keeps it away from a Vicinae running on the host.
     export PATH="$PWD/dev/bin:$PATH"
     status=0
+    # Also when Ctrl+C or a closed terminal ends the session.
+    trap end_session EXIT
+    trap 'exit 1' HUP INT TERM
     # Wayfire as built by compositor/build.sh, with Lux's plugins, on a bus of
     # its own that ends with it. The bus starts only here, after the exports:
     # apps it starts get its environment, and without these they'd use the
@@ -53,17 +74,10 @@ case $mode in
     [ "$2" = light ] || scheme=prefer-dark
     # shellcheck disable=SC2016
     LUX_NESTED=1 dbus-run-session -- sh -c '
+        echo "$DBUS_SESSION_BUS_ADDRESS" > .dev-data/bus-address
         gsettings set org.gnome.desktop.interface color-scheme "$1"
         exec compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini"
     ' sh "$scheme" || status=$?
-    rm -f "$session_env"
-    # Vicinae's server outlives Wayfire on its own; stop it with the session.
-    if [ -s .dev-data/vicinae.pid ]; then
-        kill "$(cat .dev-data/vicinae.pid)" 2>/dev/null || true
-        rm -f .dev-data/vicinae.pid
-    fi
-    # Its extension manager too, found by its path in this repo.
-    pkill -u "$(id -u)" -f "$PWD/.dev-data/vicinae/extension-manager.js" || true
     exit $status
     ;;
 --vicinae)

@@ -43,7 +43,9 @@ How the nested session is kept apart from the host desktop:
 - The session has its own D-Bus session bus (`dbus-run-session`), so the
   panel's tray shows only apps started inside it, not your desktop's. Its
   accessibility bridge is off (`GTK_A11Y=none`), since that service can't
-  start on a private bus.
+  start on a private bus. `end-bus.sh` ends the bus and what it started (the
+  desktop portal and its helpers) with the session. It finds them by the
+  bus's address, so the host's own are never touched.
 - One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
   find "the" session.
 
