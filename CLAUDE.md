@@ -48,6 +48,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   draw their own title bars do (libadwaita header bars from the palette);
   for apps that ask the compositor, the `lux-decoration` plugin draws the
   same header bar, from the same palette.
+- **Planned for the image, not started:** Wine and Proton ready to use for
+  games and programs, and sound (PipeWire) for hi-fi and musicians' work.
+  Don't choose anything that would get in their way.
 - **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`
   (`lux-shell`, `lux-panel`). Never ship a bare `lux` command, because LuxOS
   already uses that name. Keep the name in one place (meson project name plus an
