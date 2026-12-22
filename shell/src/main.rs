@@ -10,6 +10,7 @@ mod notifications;
 mod osd;
 mod power;
 mod recording;
+mod screen;
 mod style;
 mod tray;
 
@@ -23,6 +24,19 @@ use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, own_settings, real_session, t
 use crate::notifications::Notifications;
 
 fn main() -> glib::ExitCode {
+    // `lux-shell screen on|off` (session/lux-lock) talks to the compositor
+    // itself, so it works without a running shell.
+    let args = words(std::env::args());
+    if let Some(on) = screen::parse(&args) {
+        return match screen::run(on) {
+            Ok(()) => glib::ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("lux-shell: {args}: {err}");
+                glib::ExitCode::FAILURE
+            }
+        };
+    }
+
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
     // the CSS variables from the generated gtk.css. It handles its command
     // line so that `lux-shell volume up` and the like (the media keys in
@@ -36,7 +50,7 @@ fn main() -> glib::ExitCode {
     app.connect_command_line(command_line);
 
     let has_args = std::env::args().len() > 1;
-    if has_args && osd::Key::parse(&words(std::env::args())).is_none() {
+    if has_args && osd::Key::parse(&args).is_none() {
         eprintln!("{}", osd::USAGE);
         return glib::ExitCode::from(2);
     }

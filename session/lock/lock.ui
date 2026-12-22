@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- gtklock's layout (GTK3), after macOS's lock screen: the date and time at
+     the top, the user and the password at the bottom. gtklock finds the
+     widgets by their IDs. lux-lock fills in the user's name, at the one marker
+     below. Colors and sizes come from theme/generate.py. -->
+<interface>
+  <object class="GtkBox" id="window-box">
+    <property name="name">window-box</property>
+    <property name="halign">center</property>
+    <property name="orientation">vertical</property>
+    <child>
+      <object class="GtkBox" id="info-box">
+        <property name="name">info-box</property>
+        <property name="orientation">vertical</property>
+        <child>
+          <object class="GtkBox" id="time-box">
+            <property name="name">time-box</property>
+            <property name="orientation">vertical</property>
+            <child>
+              <object class="GtkLabel" id="date-label">
+                <property name="name">date-label</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="clock-label">
+                <property name="name">clock-label</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkRevealer" id="body-revealer">
+        <property name="transition-type">none</property>
+        <property name="reveal-child">0</property>
+        <property name="halign">center</property>
+        <child>
+          <object class="GtkBox" id="body-grid">
+            <property name="name">body</property>
+            <property name="orientation">vertical</property>
+            <child>
+              <object class="GtkImage" id="avatar">
+                <property name="name">avatar</property>
+                <property name="halign">center</property>
+                <property name="icon-name">avatar-default-symbolic</property>
+                <property name="pixel-size">32</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="user-label">
+                <property name="name">user-label</property>
+                <property name="label">@NAME@</property>
+                <property name="ellipsize">end</property>
+                <property name="max-width-chars">32</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="name">password</property>
+                <property name="halign">center</property>
+                <child>
+                  <object class="GtkEntry" id="input-field">
+                    <property name="name">input-field</property>
+                    <property name="width-chars">18</property>
+                    <property name="visibility">0</property>
+                    <property name="caps-lock-warning">0</property>
+                    <property name="input-purpose">password</property>
+                    <property name="placeholder-text">Enter Password</property>
+                    <signal name="activate" handler="window_pw_check"/>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="unlock-button">
+                    <property name="name">unlock-button</property>
+                    <property name="valign">center</property>
+                    <property name="tooltip-text">Unlock</property>
+                    <signal name="clicked" handler="window_pw_check"/>
+                    <child>
+                      <object class="GtkImage">
+                        <property name="icon-name">go-next-symbolic</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="error-label">
+                <property name="name">error-label</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="warning-label">
+                <property name="name">warning-label</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkRevealer" id="message-revealer">
+                <property name="transition-type">none</property>
+                <property name="no-show-all">1</property>
+                <child>
+                  <object class="GtkScrolledWindow" id="message-scrolled-window">
+                    <property name="hscrollbar-policy">never</property>
+                    <property name="max-content-height">160</property>
+                    <property name="propagate-natural-height">1</property>
+                    <child>
+                      <object class="GtkViewport">
+                        <child>
+                          <object class="GtkBox" id="message-box">
+                            <property name="orientation">vertical</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+      <packing>
+        <property name="pack-type">end</property>
+      </packing>
+    </child>
+  </object>
+</interface>

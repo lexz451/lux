@@ -91,6 +91,10 @@ packages:
   - gtk4
   - libadwaita
   - gtk4-layer-shell
+  - mate-polkit
+  - adw-gtk3-theme
+  - gtklock
+  - swayidle
   - mesa-dri-drivers
   - adwaita-icon-theme
   - default-fonts-core-sans
@@ -177,7 +181,7 @@ deploy() {
     # The same files session/install-dev.sh installs from, at the same paths.
     # shellcheck disable=SC2086
     rsync -a --delete -e "ssh $ssh_opts" --relative \
-        shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications session theme/build compositor/build/prefix \
+        shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications shell/assets/wallpaper.jpg session theme/build compositor/build/prefix \
         luxdev@127.0.0.1:lux/
     # QEMU's window opens at 640x480; 1280x720 at scale 1 fits a window on
     # the host's 1280x832 (2x).

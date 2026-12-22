@@ -586,6 +586,98 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   pages, in two windows); an app of our own (full control, but it rebuilds
   the standard pages).
 
+## 2026-12-22 · mate-polkit asks for the admin password, for now
+
+- **Decision:** `lux-polkit.service` runs mate-polkit's agent in the real
+  session, so apps that need admin rights show a password window. It is GTK3,
+  so `lux-shell` keeps `gtk-theme` on `adw-gtk3` or `adw-gtk3-dark`, following
+  `color-scheme`; a theme the user picked is left alone. The stable side of
+  60/40.
+- **Only in Lux:** the unit belongs to `lux-session.target` and has
+  `ConditionEnvironment=LUX_SESSION=1`, so it can't start in another desktop
+  of the same user. The nested session has no systemd units, and nothing in
+  `dev/` starts the agent: it would register for the host's login session.
+- **Power menu:** Suspend, Restart and Power Off are now also offered when
+  logind wants a password.
+- **Alternatives:** an agent of our own with libadwaita (matches better, and
+  can come later); lxqt-policykit or polkit-kde (Qt).
+
+## 2026-12-22 · gtklock and swayidle lock the screen
+
+- **Decision:** the lock screen is gtklock with a layout of ours
+  (`session/lock/lock.ui`, after macOS's) and styles generated from the
+  palette. swayidle locks when idle, before sleep and on
+  `loginctl lock-session`. One script, `session/lux-lock`, holds both, run by
+  `lux-lock.service` and `lux-idle.service`. The stable side of 60/40: what
+  guards the computer stays on proven parts.
+- **As a unit:** a crash leaves the screen locked (ext-session-lock
+  guarantees it) and systemd starts another locker, without limit, which
+  takes over. After a crash it comes back with gtklock's plain look, in case
+  our layout or picture is the reason. `KillSignal=SIGKILL`, because gtklock
+  unlocks on SIGTERM and stopping a unit must not unlock.
+- **Locked means locked:** the unit counts as started once the compositor
+  says the screen is locked, and swayidle holds the sleep until then.
+- **Screen off** is `lux-shell screen off`, a small wlr-output-power-management
+  client, so no extra package is needed. Only a locked screen goes dark. It
+  watches for input itself (the `wayland-protocols` crate, already a
+  dependency of `wayland-protocols-wlr`): with swayidle's `resume`, the screen
+  stayed dark if something began to hold off idle meanwhile.
+- **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
+  before sleep has no setting.
+- **Wayfire's idle plugin** no longer starts its cube screensaver after an
+  hour, and a fullscreen window alone no longer counts as activity: players
+  ask for that themselves.
+- **Nested:** `lux-lock` only prints. The toolbox shares the host's logind and
+  user systemd.
+- **Alternatives:** swaylock (no widgets, so no layout like macOS's); a
+  locker of our own (nice later, but it is the wrong place to learn);
+  wlopm for the screen (one more host package).
+
+## 2026-12-22 · Portals: gtk, wlr, and Files as the file picker
+
+- **Decision:** `session/portals/lux-portals.conf` names a backend for every
+  request. gtk by default, wlr for screenshots and screen sharing, GNOME's for
+  the file picker only, no Inhibit. Installed in
+  `~/.local/share/xdg-desktop-portal/`, so the user's own file in `~/.config`
+  wins, and later in `/usr/share` on the image.
+- **File picker:** the one of Files (Nautilus): libadwaita, and the same as in
+  the file manager. `xdg-desktop-portal-gnome` only passes the request on to
+  Nautilus. Tested without GNOME Shell and Mutter: open, save, cancel, live
+  dark style, and a crash of either program (the app gets an error, the next
+  request works). It needs both packages; without the GNOME backend the gtk
+  picker takes over. The cutting-edge side of 60/40.
+- **Not Nautilus directly:** a `.portal` file naming Nautilus itself works
+  too, but the portal then starts Nautilus at its own start and waits for it,
+  while Nautilus waits for the portal's settings: 25 seconds without portals
+  at each login.
+- **Screen sharing:** Vicinae asks which monitor (`vicinae dmenu`, set in
+  `session/portals/xdg-desktop-portal-wlr.ini`, installed as the file the
+  backend reads only on Lux). Escape, or no Vicinae, shares nothing. slurp,
+  the backend's default, only tints the screen without saying why. Stable
+  side: wlr is what wlroots desktops use.
+- **No Inhibit:** the gtk backend answers "done" to an app that wants the
+  screen kept on, and does nothing without a session manager. Firefox then
+  believes it and the screen locks during a video (ran). With no answer,
+  Firefox uses Wayland's idle-inhibit, which holds the lock off; Brave does so
+  for video anyway (ran both).
+- **Gap:** apps that ask only `org.freedesktop.ScreenSaver` on D-Bus don't
+  hold the lock off, such as pages that use the Wake Lock API in Brave. No
+  backend in Fedora serves it for a session like ours. The smallest fix is
+  for `lux-shell` to own that name and hold a logind idle inhibitor, which
+  swayidle respects, for each request. Then the gtk Inhibit can be on too.
+- **GTK3 dialogs** (app chooser, permission questions, printing) follow light
+  and dark through the `gtk-theme` that `lux-shell` keeps (see mate-polkit
+  above). `lux-session` puts the old value back at logout, since the setting
+  is shared with other desktops.
+- **Default apps:** `session/lux-mimeapps.list`, the apps chosen in
+  `review-2026-12-22.md`. The user's `~/.config/mimeapps.list` wins.
+- **Limits:** only whole monitors can be shared: Wayfire 0.11 doesn't have the
+  protocols for one window. Apps ask again each time. Nothing on screen says
+  that it is being shared. The screenshot question mentions privacy settings,
+  which Lux doesn't have yet.
+- **Alternatives:** the gtk picker everywhere (GTK3); GNOME's backend for more
+  than files (it needs GNOME Shell).
+
 ## 2026-12-22 · Screenshots and recordings: lux-capture over grim, wf-recorder and Satty
 
 - **Decision:** one small program, `lux-capture`, with a toolbar like macOS's.
