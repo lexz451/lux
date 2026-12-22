@@ -763,3 +763,38 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** kanshi (needs a rule written for each monitor, chooses
   nothing itself); a config backend for Wayfire (even earlier, but it would
   replace Wayfire's own, for no gain); fixed scales in `wayfire.ini`.
+
+## 2026-12-22 · systemd opens the apps that start at login
+
+- **Decision:** `lux-session.target` wants systemd's
+  `xdg-desktop-autostart.target`, and systemd's generator makes a unit of each
+  autostart file. No code of ours. The stable side of 60/40; KDE and GNOME
+  use the same.
+- **After the tray:** many apps look for a tray only when they start.
+  `lux-tray.service` waits for it with `gdbus wait`, at most 10 seconds, and a
+  drop-in for all these units (`app-@autostart.service.d`) puts them after it.
+  Other desktops never start `lux-tray`, so the drop-in does nothing there. Our
+  tray now says from its first moment that it shows icons: Qt apps ask once.
+- **Not `lux-shell` as `Type=dbus` or `notify`:** systemd would then stop the
+  panel when the tray's name changes hands or doesn't come. Nor the panel
+  before `graphical-session.target`: the portals wait for that target, and the
+  panel for the portals.
+- **What starts on a Fedora Workstation:** geoclue's agent, which asks with a
+  notification before an app may know where you are; nothing else in Lux does.
+  The helpers for VirtualBox, VMware and the live image end at once outside
+  of those. GNOME's, the keyring, the screen reader and mate-polkit's own
+  entry stay out by their `OnlyShowIn=` or because they have systemd units.
+- **Crashes:** systemd doesn't restart these apps.
+- **Logging out during login** also stops them: `lux-session` looks for the
+  target's pending job, since a target isn't active until all it wants is.
+- **Flatpak apps** ask the Background portal. gtk's backend doesn't have it,
+  so GNOME's answers. It needs no GNOME Shell for this; it can't tell which apps
+  run without a window, so nobody is told about those.
+- **Settings:** GNOME Settings 51 has no list of these apps. Its Apps page has
+  "Run in Background", hidden with the other permissions, and "Media
+  Autostart", for plugged-in drives, hidden too. A page of ours can follow
+  `session/README.md`.
+- **Gap:** reminders of GNOME Calendar. Outside GNOME they come from
+  `evolution-alarm-notify.service`, which Fedora doesn't enable.
+- **Alternatives:** `dex` (one more package for what systemd does); a list of
+  our own in `lux-session`.
