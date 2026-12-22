@@ -16,8 +16,9 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
   - the system status button: network (`src/network.rs`) and battery
     (`src/battery.rs`) icons, which open the command center
     (`src/command_center/`): round buttons for a screenshot, the settings,
-    locking and power, each only there when its program is; volume, screen
-    and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
+    locking and power, each only there when its program is; volume, with an
+    arrow to choose the output when there are several (`src/audio/outputs.rs`,
+    needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
     style, airplane mode and do not disturb (a switch of `lux-notifications`).
     The power page (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
