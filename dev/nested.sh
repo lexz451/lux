@@ -28,7 +28,7 @@ keep_running() {
 mode=${1:-light}
 case $mode in
 --inside)
-    # In the toolbox, in a private mount namespace, on the session's own bus.
+    # In the toolbox, in a private mount namespace.
     #
     # Xwayland refuses the host's /tmp/.X11-unix, which shows up as owned by
     # nobody inside the toolbox, so this namespace has an empty private one.
@@ -44,8 +44,11 @@ case $mode in
     # keeps it away from a Vicinae running on the host.
     export PATH="$PWD/dev/bin:$PATH"
     status=0
-    # Wayfire as built by compositor/build.sh, with Lux's plugins.
-    compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini" || status=$?
+    # Wayfire as built by compositor/build.sh, with Lux's plugins, on a bus of
+    # its own that ends with it. The bus starts only here, after the exports:
+    # apps it starts get its environment, and without these they'd use the
+    # host user's own settings and files.
+    dbus-run-session -- compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini" || status=$?
     rm -f "$session_env"
     # Vicinae's server outlives Wayfire on its own; stop it with the session.
     if [ -s .dev-data/vicinae.pid ]; then
@@ -95,6 +98,5 @@ echo "$mode" > .dev-config/color-scheme
 dev/reload.sh --build
 
 # unshare keeps the user ID, so the Wayland socket still works.
-# dbus-run-session gives the session a bus of its own, ended with it.
 exec toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps \
-    dbus-run-session -- "$0" --inside "$mode"
+    "$0" --inside "$mode"
