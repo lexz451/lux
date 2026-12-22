@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-displays">
+		<_short>Lux displays</_short>
+		<_long>Gives every screen a scale that suits its size and resolution, or the one set in ~/.config/lux/displays.ini.</_long>
+		<category>General</category>
+	</plugin>
+</wayfire>
