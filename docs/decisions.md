@@ -414,3 +414,18 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Why:** the owner's call, after trying the single-key binding.
 - **Nested development:** Alt+Shift+Space, since GNOME keeps both
   Super+Space (input source) and Alt+Space (window menu).
+
+## 2026-12-22 · A CC0 wallpaper built into lux-shell
+
+- **Decision:** the desktop shows `shell/assets/wallpaper.jpg`, a photo under
+  CC0 (source in `shell/assets/README.md`), compiled into `lux-shell` and
+  drawn by the existing background window. The accent gradient stays behind
+  it as a fallback.
+- **Why:** the simplest path: no new process, and no data file for the
+  session installs to place. CC0 lets the repo and a later image ship it
+  without conditions. Needs GTK 4.8 (`GtkPicture`'s cover fit).
+- **Costs:** the binary grows by 1.1 MB, and changing the wallpaper means a
+  rebuild. A user setting can load a file instead once there are settings.
+- **Alternatives:** swaybg or Wayfire's own background client (another
+  process for what the shell already does); GNOME's or Fedora's wallpapers
+  (CC BY-SA, which asks for credit and the same licence on changes).
