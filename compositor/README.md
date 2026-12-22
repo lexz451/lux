@@ -44,3 +44,11 @@ the corners and shadow, as in libadwaita. Apps that draw their own title bars
 Not done yet: the title bar's right-click window menu, keyboard focus rings,
 and HiDPI checks on a real 2x screen (textures are drawn at the output's
 scale, which the nested session doesn't exercise).
+
+## lux-move
+
+Keeps windows below the panel while they're dragged: their top edge stops at
+the panel's bottom edge. The pointer goes on, and reaching the panel with it
+maximizes the window (Wayfire's own snapping, measured from the same edge).
+It corrects the motions of the drag helper Wayfire's plugins share, so the
+move plugin itself is stock. No options.
