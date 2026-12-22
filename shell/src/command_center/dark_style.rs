@@ -71,7 +71,7 @@ fn set_dark(dark: bool) {
 
 fn set_title_bars(dark: bool) {
     let scheme = if dark { "dark" } else { "light" };
-    if let Err(err) = crate::wayfire::set_options(&[("lux-decoration/color_scheme", scheme)]) {
+    if let Err(err) = lux_shell::wayfire::set_options(&[("lux-decoration/color_scheme", scheme)]) {
         eprintln!("lux-shell: dark style: title bars: {err}");
     }
 }

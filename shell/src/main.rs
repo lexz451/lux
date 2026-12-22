@@ -9,16 +9,12 @@ mod network;
 mod osd;
 mod power;
 mod style;
-mod toplevels;
 mod tray;
-mod wayfire;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-
-/// The one place the app ID lives. Change it here if the codename changes.
-const APP_ID: &str = "io.github.lexz451.Lux";
+use lux_shell::{APP_ID, toplevels};
 
 /// True in a real Lux session, where `session/lux-session` sets
 /// `LUX_SESSION=1`. Nested runs share the host's buses and the host user's

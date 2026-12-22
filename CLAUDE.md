@@ -20,13 +20,13 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   standard Wayland protocols first, its IPC second. Lux builds Wayfire
   itself (the release pinned in `compositor/build.sh`) against Fedora's
   wlroots, because Fedora ships an older release.
-- **Shell UI:** GTK4 + gtk4-layer-shell (panel, OSD, notifications).
+- **Shell UI:** GTK4 + gtk4-layer-shell (panel, dock, OSD, notifications).
 - **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
   from the palette, Super+Space and the panel's Apps button toggle it, Wayfire
   starts its server.
 - **Processes:** the desktop runs as several processes, so one crash can't
-  take the rest down: the panel shell (`lux-shell`) and separate services
-  such as the notification daemon. Each one restarts on its own.
+  take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
+  and separate services such as the notification daemon. Each one restarts on its own.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
@@ -48,11 +48,11 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   already uses that name. Keep the name in one place (meson project name plus an
   app ID constant), since the codename may change before the first public
   release. The shell has no Meson yet, so for now that means the Cargo package
-  name (`lux-shell`) and `APP_ID` in `shell/src/main.rs`.
+  name (`lux-shell`) and `APP_ID` in `shell/src/lib.rs`.
 
 ## Repo layout
 
-- `shell/`: panel, OSD (GTK4)
+- `shell/`: panel, OSD and dock (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
 - `session/`: session `.desktop` file, startup script and Wayfire config
