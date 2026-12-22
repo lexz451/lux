@@ -92,9 +92,9 @@ async fn enable_if_allowed(action: gio::SimpleAction, check: &'static str) {
 }
 
 /// logind answers yes, no, challenge (needs a password), inhibited or na.
-/// Lux has no polkit agent yet to ask for a password, so only "yes" counts.
+/// A challenge is fine: the session's polkit agent (lux-polkit.service) asks.
 fn allowed(answer: &str) -> bool {
-    answer == "yes"
+    matches!(answer, "yes" | "challenge")
 }
 
 fn call_logind(method: &'static str, real_session: bool) {
@@ -103,7 +103,7 @@ fn call_logind(method: &'static str, real_session: bool) {
         return;
     }
     glib::spawn_future_local(async move {
-        // `true`: interactive, so polkit may ask once Lux has an agent.
+        // `true`: interactive, so polkit may ask for a password.
         let args = (true,).to_variant();
         let flags = gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION;
         if let Err(err) = logind_call(method, Some(&args), flags).await {
@@ -126,9 +126,10 @@ mod tests {
     use super::allowed;
 
     #[test]
-    fn only_yes_is_allowed() {
+    fn yes_and_a_password_are_allowed() {
         assert!(allowed("yes"));
-        for answer in ["no", "challenge", "inhibited", "na", ""] {
+        assert!(allowed("challenge"));
+        for answer in ["no", "inhibited", "na", ""] {
             assert!(!allowed(answer), "{answer}");
         }
     }

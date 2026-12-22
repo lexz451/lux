@@ -585,3 +585,19 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   it (what the review in `review-2026-12-22.md` advised; it would show dead
   pages, in two windows); an app of our own (full control, but it rebuilds
   the standard pages).
+
+## 2026-12-22 · mate-polkit asks for the admin password, for now
+
+- **Decision:** `lux-polkit.service` runs mate-polkit's agent in the real
+  session, so apps that need admin rights show a password window. It is GTK3,
+  so `lux-shell` keeps `gtk-theme` on `adw-gtk3` or `adw-gtk3-dark`, following
+  `color-scheme`; a theme the user picked is left alone. The stable side of
+  60/40.
+- **Only in Lux:** the unit belongs to `lux-session.target` and has
+  `ConditionEnvironment=LUX_SESSION=1`, so it can't start in another desktop
+  of the same user. The nested session has no systemd units, and nothing in
+  `dev/` starts the agent: it would register for the host's login session.
+- **Power menu:** Suspend, Restart and Power Off are now also offered when
+  logind wants a password.
+- **Alternatives:** an agent of our own with libadwaita (matches better, and
+  can come later); lxqt-policykit or polkit-kde (Qt).
