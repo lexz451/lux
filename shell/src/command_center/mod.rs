@@ -3,10 +3,13 @@
 //! command center, as GNOME's quick settings do. None of the icons has a
 //! menu of its own.
 //!
-//! The command center is an opaque popover, as in GNOME. From the top: the
-//! power menu; volume, screen brightness and keyboard backlight sliders; and
+//! It's a pane like the notifications' (`lux_shell::side_pane`). From the top:
+//! round buttons for a screenshot, the settings, locking the screen and the
+//! power page; volume (with the list of sound outputs), screen brightness and
+//! keyboard backlight sliders; and
 //! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
-//! mode, do not disturb), each row followed by its expanded tile's details.
+//! mode, do not disturb). Each row is followed by the details of what's
+//! expanded in it.
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
@@ -28,23 +31,31 @@ mod wifi;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use gtk::glib;
+use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
+use gtk::{gio, glib};
+use lux_shell::PANE_ACTION;
+use lux_shell::side_pane::{Change, SidePane};
+use lux_shell::surface::PADDING;
 
 use crate::notifications::Notifications;
 use crate::{battery, network, power};
 
+/// Lux's settings (settings/), a program of its own that may be missing.
+const SETTINGS: &str = "io.github.lexz451.Lux.Settings.desktop";
+
 /// Reads a part's state again; run each time the command center opens.
-type Refresh = Rc<dyn Fn()>;
+pub type Refresh = Rc<dyn Fn()>;
 
-pub fn button(notifications: &Rc<Notifications>) -> gtk::MenuButton {
-    let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    icons.append(&network::indicator());
-    icons.append(&battery::indicator());
-
+/// The button in the panel, and the pane it opens.
+pub fn new(
+    app: &adw::Application,
+    notifications: &Rc<Notifications>,
+) -> (gtk::ToggleButton, Rc<SidePane>) {
     let details = Details::new();
     // Shared, so airplane mode can refresh everything it changes.
     let refreshes: Rc<RefCell<Vec<Refresh>>> = Rc::default();
@@ -57,15 +68,36 @@ pub fn button(notifications: &Rc<Notifications>) -> gtk::MenuButton {
         })
     };
 
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    content.set_width_request(360);
-    // The power menu sits at the top right, as in GNOME.
-    content.append(&power_row());
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.set_margin_top(PADDING);
+    content.set_margin_bottom(PADDING);
+    content.set_margin_start(PADDING);
+    content.set_margin_end(PADDING);
+    // Only a small screen with a long list open needs it.
+    let scroll = gtk::ScrolledWindow::new();
+    scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
+    scroll.set_propagate_natural_height(true);
+    scroll.set_vexpand(true);
+    scroll.set_child(Some(&content));
+    let pane = SidePane::new(app, "lux-command-center", "Command Center", &scroll);
 
-    for (row, refresh) in [volume::row(), brightness::row(), keyboard::row()] {
-        content.append(&row);
+    let (row, refresh) = top_row(&pane, &details);
+    content.append(&row);
+    content.append(&details.section());
+    refreshes.borrow_mut().push(refresh);
+
+    let sliders = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    sliders.set_margin_top(6);
+    sliders.set_margin_bottom(6);
+    let (volume, refresh, watch_sound) = volume::row(&details);
+    sliders.append(&volume);
+    sliders.append(&details.section());
+    refreshes.borrow_mut().push(refresh);
+    for (row, refresh) in [brightness::row(), keyboard::row()] {
+        sliders.append(&row);
         refreshes.borrow_mut().push(refresh);
     }
+    content.append(&sliders);
 
     // Tiles two to a row, each row followed by the details of its tiles, so
     // an expanded tile's list opens right under it.
@@ -95,22 +127,64 @@ pub fn button(notifications: &Rc<Notifications>) -> gtk::MenuButton {
     );
     content.append(&tiles);
 
-    let popover = gtk::Popover::new();
-    popover.add_css_class("lux-command-center");
-    // Lux popovers have no arrow pointing at their button.
-    popover.set_has_arrow(false);
-    popover.set_child(Some(&content));
-    popover.connect_show(move |_| {
-        details.close();
-        refresh_all();
-    });
-
-    let button = gtk::MenuButton::new();
+    let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    icons.append(&network::indicator());
+    icons.append(&battery::indicator());
+    let button = gtk::ToggleButton::new();
     button.set_child(Some(&icons));
     button.set_has_frame(false);
+    button.add_css_class("lux-status");
     button.set_tooltip_text(Some("System"));
-    button.set_popover(Some(&popover));
-    button
+    button.connect_clicked(glib::clone!(
+        #[strong]
+        pane,
+        move |button| {
+            pane.toggle();
+            button.set_active(pane.is_open());
+        }
+    ));
+
+    // One pane at a time.
+    let others = Rc::clone(notifications);
+    pane.connect_changed(glib::clone!(
+        #[weak]
+        button,
+        move |change| match change {
+            Change::Opening => {
+                details.close();
+                refresh_all();
+            }
+            Change::Opened => {
+                watch_sound(true);
+                button.set_active(true);
+                if others.is_on(PANE_ACTION) == Some(true) {
+                    others.toggle(PANE_ACTION);
+                }
+            }
+            Change::Closing => {
+                watch_sound(false);
+                button.set_active(false);
+            }
+            Change::Closed => {}
+        }
+    ));
+    let was_on = Cell::new(false);
+    let (weak, others) = (Rc::downgrade(&pane), Rc::downgrade(notifications));
+    notifications.connect_changed(move || {
+        let on = others
+            .upgrade()
+            .and_then(|others| others.is_on(PANE_ACTION))
+            == Some(true);
+        if on
+            && !was_on.replace(on)
+            && let Some(pane) = weak.upgrade()
+        {
+            pane.close();
+        }
+        was_on.set(on);
+    });
+    pane.prepare();
+    (button, pane)
 }
 
 /// A row of tiles, then the details area for the pages they just added.
@@ -133,24 +207,110 @@ fn add_tile_row(
     column.append(&details.section());
 }
 
-/// The power menu (`power.rs`) behind a button at the top right.
-fn power_row() -> gtk::Box {
-    let (menu, actions) = power::menu();
-    let button = gtk::MenuButton::new();
-    button.set_icon_name("system-shutdown-symbolic");
-    button.set_tooltip_text(Some("Power"));
-    button.add_css_class("circular");
-    button.set_menu_model(Some(&menu));
-    if let Some(popover) = button.popover() {
-        popover.set_has_arrow(false);
-    }
-    button.insert_action_group("power", Some(&actions));
+/// Round buttons, as in GNOME: a screenshot and the settings on the left,
+/// locking the screen and the power page on the right. Each is only there
+/// when it does something.
+fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let round = |icon: &str, name: &str| {
+        let button = gtk::Button::from_icon_name(icon);
+        button.add_css_class("lux-round");
+        button.set_tooltip_text(Some(name));
+        button.update_property(&[gtk::accessible::Property::Label(name)]);
+        row.append(&button);
+        button
+    };
 
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    row.set_halign(gtk::Align::End);
-    row.append(&button);
-    row
+    let capture = round("applets-screenshooter-symbolic", "Take a Screenshot");
+    capture.connect_clicked(glib::clone!(
+        #[weak]
+        pane,
+        move |_| pane.close_then(|| {
+            if let Some(capture) = capture_program() {
+                run(&capture);
+            }
+        })
+    ));
+    let settings = round("emblem-system-symbolic", "Settings");
+    settings.connect_clicked(glib::clone!(
+        #[weak]
+        pane,
+        move |button| {
+            pane.close();
+            let context = button.display().app_launch_context();
+            if let Some(app) = DesktopAppInfo::new(SETTINGS)
+                && let Err(err) = app.launch(&[], Some(&context))
+            {
+                eprintln!("lux-shell: settings: {err}");
+            }
+        }
+    ));
+    let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    space.set_hexpand(true);
+    row.append(&space);
+    let lock = round("system-lock-screen-symbolic", "Lock");
+    lock.connect_clicked(glib::clone!(
+        #[weak]
+        pane,
+        move |_| {
+            pane.close();
+            power::lock_screen();
+        }
+    ));
+
+    let weak = Rc::downgrade(pane);
+    let (page, refresh_power) = power::page(Rc::new(move || {
+        if let Some(pane) = weak.upgrade() {
+            pane.close();
+        }
+    }));
+    let menu = round("system-shutdown-symbolic", "Power");
+    details.add("power", "Power", &page, Rc::clone(&refresh_power));
+    menu.connect_clicked(glib::clone!(
+        #[strong]
+        details,
+        move |_| details.toggle("power")
+    ));
+    details.connect_open(glib::clone!(
+        #[weak]
+        menu,
+        move |open| {
+            if open == Some("power") {
+                menu.add_css_class("open");
+            } else {
+                menu.remove_css_class("open");
+            }
+        }
+    ));
+
+    // What's installed may change while the shell runs. The power page also
+    // reads its state each time it opens; this is so that it's right at once.
+    let refresh: Refresh = Rc::new(move || {
+        capture.set_visible(
+            capture_program().is_some() && glib::find_program_in_path("grim").is_some(),
+        );
+        settings.set_visible(DesktopAppInfo::new(SETTINGS).is_some());
+        lock.set_visible(power::can_lock());
+        refresh_power();
+    });
+    (row, refresh)
 }
+
+/// lux-capture, installed or built beside this program.
+fn capture_program() -> Option<PathBuf> {
+    let path = std::env::current_exe().ok()?.with_file_name("lux-capture");
+    path.exists().then_some(path)
+}
+
+fn run(program: &std::path::Path) {
+    match gio::Subprocess::newv(&[program.as_os_str()], gio::SubprocessFlags::NONE) {
+        // Reaped when it exits.
+        Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
+        Err(err) => eprintln!("lux-shell: {}: {err}", program.display()),
+    }
+}
+
+type Listener = Box<dyn Fn(Option<&str>)>;
 
 /// The details areas: one under each row of tiles, with a page per
 /// expandable tile in that row. At most one page shows at a time.
@@ -162,6 +322,8 @@ pub struct Details {
     /// Page name -> its section and what to run when it opens.
     pages: RefCell<HashMap<String, (usize, Refresh)>>,
     open: RefCell<Option<String>>,
+    /// Told which page is open whenever that changes.
+    listener: RefCell<Option<Listener>>,
 }
 
 impl Details {
@@ -171,7 +333,19 @@ impl Details {
             pending: RefCell::default(),
             pages: RefCell::default(),
             open: RefCell::default(),
+            listener: RefCell::default(),
         })
+    }
+
+    fn connect_open(&self, f: impl Fn(Option<&str>) + 'static) {
+        self.listener.replace(Some(Box::new(f)));
+    }
+
+    fn set_open(&self, name: Option<&str>) {
+        self.open.replace(name.map(str::to_owned));
+        if let Some(listener) = &*self.listener.borrow() {
+            listener(name);
+        }
     }
 
     /// Add a page with a title over its content; `on_open` runs when shown.
@@ -196,6 +370,7 @@ impl Details {
     fn section(&self) -> gtk::Revealer {
         let stack = gtk::Stack::new();
         stack.set_vhomogeneous(false);
+        stack.add_css_class("lux-fill");
         stack.add_css_class("lux-details");
         for (name, page) in self.pending.borrow_mut().drain(..) {
             stack.add_named(&page, Some(&name));
@@ -209,14 +384,14 @@ impl Details {
 
     /// Show the page under its row, or hide it if it's the one showing.
     fn toggle(&self, name: &str) {
-        if self.open.borrow().as_deref() == Some(name) {
+        if self.is_open(name) {
             self.close();
             return;
         }
         let Some((section, on_open)) = self.pages.borrow().get(name).cloned() else {
             return;
         };
-        self.open.replace(Some(name.to_owned()));
+        self.set_open(Some(name));
         for (i, (revealer, stack)) in self.sections.borrow().iter().enumerate() {
             if i == section {
                 stack.set_visible_child_name(name);
@@ -226,8 +401,12 @@ impl Details {
         on_open();
     }
 
+    fn is_open(&self, name: &str) -> bool {
+        self.open.borrow().as_deref() == Some(name)
+    }
+
     fn close(&self) {
-        self.open.replace(None);
+        self.set_open(None);
         for (revealer, _) in self.sections.borrow().iter() {
             revealer.set_reveal_child(false);
         }
@@ -235,52 +414,93 @@ impl Details {
 }
 
 /// A list for a details page, scrolling past a few rows.
-fn details_list() -> (gtk::ScrolledWindow, gtk::ListBox) {
-    let list = gtk::ListBox::new();
-    list.set_selection_mode(gtk::SelectionMode::None);
-    list.add_css_class("navigation-sidebar");
+fn details_list() -> (gtk::ScrolledWindow, gtk::Box) {
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
     scroll.set_propagate_natural_height(true);
-    scroll.set_max_content_height(220);
+    scroll.set_max_content_height(240);
     scroll.set_child(Some(&list));
     (scroll, list)
 }
 
-fn clear(list: &gtk::ListBox) {
+fn clear(list: &gtk::Box) {
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
 }
 
-/// A clickable row for a details list: icon, label, and an optional icon at
-/// the end (e.g. a check mark).
-fn details_row(icon: &str, label: &str, end_icon: Option<&str>) -> gtk::ListBoxRow {
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    content.append(&gtk::Image::from_icon_name(icon));
-    let text = gtk::Label::new(Some(label));
-    text.set_xalign(0.0);
-    text.set_hexpand(true);
-    text.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    content.append(&text);
-    if let Some(end_icon) = end_icon {
-        content.append(&gtk::Image::from_icon_name(end_icon));
+/// At the end of a row that is one of several to choose from.
+fn radio(on: bool) -> &'static str {
+    if on {
+        "radio-checked-symbolic"
+    } else {
+        "radio-symbolic"
     }
-    let row = gtk::ListBoxRow::new();
-    row.set_child(Some(&content));
-    row
+}
+
+/// A clickable row of a details page: an icon, a title over a dimmed second
+/// line, and an optional icon at the end.
+#[derive(Clone)]
+pub struct Row {
+    pub button: gtk::Button,
+    content: gtk::Box,
+    subtitle: gtk::Label,
+}
+
+impl Row {
+    pub fn new(icon: &str, title: &str) -> Row {
+        let image = gtk::Image::from_icon_name(icon);
+        image.add_css_class("lux-row-icon");
+        image.set_valign(gtk::Align::Center);
+        let label = |text: &str, class: &str| {
+            let label = gtk::Label::new(Some(text));
+            label.add_css_class(class);
+            label.set_xalign(0.0);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            label
+        };
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        text.set_valign(gtk::Align::Center);
+        text.set_hexpand(true);
+        text.append(&label(title, "title"));
+        let subtitle = label("", "lux-dim");
+        subtitle.set_visible(false);
+        text.append(&subtitle);
+
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        content.append(&image);
+        content.append(&text);
+        let button = gtk::Button::new();
+        button.add_css_class("lux-row");
+        button.set_child(Some(&content));
+        Row {
+            button,
+            content,
+            subtitle,
+        }
+    }
+
+    pub fn set_subtitle(&self, text: &str) {
+        self.subtitle.set_label(text);
+        self.subtitle.set_visible(!text.is_empty());
+    }
+
+    fn set_end_icon(&self, icon: &str) {
+        self.content.append(&gtk::Image::from_icon_name(icon));
+    }
 }
 
 /// A note in a details list, for "nothing here" and errors.
-fn details_note(text: &str) -> gtk::ListBoxRow {
+fn details_note(text: &str) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
-    label.add_css_class("dim-label");
+    label.add_css_class("lux-dim");
     label.set_wrap(true);
     label.set_xalign(0.0);
-    let row = gtk::ListBoxRow::new();
-    row.set_activatable(false);
-    row.set_child(Some(&label));
-    row
+    label.set_margin_start(6);
+    label.set_margin_top(6);
+    label.set_margin_bottom(6);
+    label
 }
 
 /// Applies a value, asynchronously.
@@ -332,6 +552,8 @@ fn slider_row(icon: &str, tooltip: &str) -> (gtk::Box, gtk::Button, gtk::Scale) 
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.01);
     scale.set_hexpand(true);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.set_margin_top(2);
+    row.set_margin_bottom(2);
     row.append(&icon_button);
     row.append(&scale);
     (row, icon_button, scale)

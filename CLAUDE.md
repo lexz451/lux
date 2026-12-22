@@ -116,7 +116,7 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
-  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
+  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -129,7 +129,8 @@ of its own, like most non-libadwaita apps) are test apps for the theme
 check in `theme/README.md`.
 `dbus-daemon` gives the nested session its own session bus, and
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
-tray with.
+tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
+reads.
 
 ### Setting up another machine
 

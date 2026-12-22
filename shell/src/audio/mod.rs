@@ -1,6 +1,8 @@
 //! The default audio output, through WirePlumber's `wpctl`: read and set its
 //! volume and mute. Used by the command center's slider and the OSD.
 
+pub mod outputs;
+
 use gtk::{gio, glib};
 
 const SINK: &str = "@DEFAULT_AUDIO_SINK@";

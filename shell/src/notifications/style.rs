@@ -1,98 +1,77 @@
-//! The banners' and the pane's own CSS, on top of libadwaita's (and the
-//! generated gtk.css). Glass, as the dock is (dock/style.rs): Wayfire blurs
-//! what's behind it ([blur] in session/wayfire.ini). More opaque than the
-//! dock, since it holds text.
+//! The banners' and the pane's own CSS, on top of what Lux's surfaces share
+//! (`lux_shell::surface`).
 
 const CSS: &str = "
-window.lux-notifications {
-  background: none;
-}
-
-.lux-card,
-.lux-pill,
-.lux-close {
-  background-color: color-mix(in srgb, var(--window-bg-color) 72%, transparent);
-  color: var(--window-fg-color);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 0 0 1px rgb(0 0 0 / 14%),
-    0 4px 14px rgb(0 0 0 / 14%);
-}
-.lux-card {
-  border-radius: 18px;
-}
-.lux-card.critical {
-  box-shadow: inset 0 0 0 1.5px var(--error-bg-color), 0 4px 14px rgb(0 0 0 / 14%);
-}
-
 .lux-card-main {
-  padding: 10px 14px 10px 12px;
-  border-radius: 18px;
+  padding: 9px 12px 11px 12px;
+  border-radius: inherit;
   font-weight: normal;
-  min-height: 40px;
 }
 .lux-card-main:hover {
-  background-color: color-mix(in srgb, currentColor 5%, transparent);
+  background-color: var(--lux-fill);
 }
 .lux-card-main:active {
-  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  background-color: var(--lux-fill-hover);
 }
-.lux-caption {
-  font-size: smaller;
-  font-weight: normal;
-  opacity: 0.65;
+/* With its actions under it, a fill would end halfway down the card. */
+.lux-card-main:not(:last-child) {
+  background: none;
+}
+.lux-app {
+  font-weight: bold;
 }
 .lux-picture {
-  border-radius: 7px;
-}
-.lux-no-icon {
-  background-color: color-mix(in srgb, currentColor 10%, transparent);
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .lux-actions {
-  padding: 2px 12px 12px 12px;
+  padding: 0 12px 12px 12px;
 }
 .lux-actions flowboxchild {
   padding: 0;
 }
 .lux-actions button {
-  min-height: 28px;
+  min-height: 30px;
   padding: 0 10px;
-  border-radius: 9px;
+  background-color: var(--lux-fill);
+  border-radius: var(--lux-round);
+}
+.lux-actions button:hover {
+  background-color: var(--lux-fill-hover);
+}
+.lux-actions button:active {
+  background-color: var(--lux-fill-active);
 }
 
-/* On the card's corner, while the card is in use. */
-.lux-close {
-  min-width: 22px;
-  min-height: 22px;
-  padding: 0;
-  margin: 0;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--window-bg-color) 94%, var(--window-fg-color));
-  -gtk-icon-size: 12px;
-  transform: translate(-6px, -6px);
-  opacity: 0;
-  transition: opacity 120ms ease-out;
+/* The next cards in a stack, behind the first: its own shape as a shadow,
+   narrower and further down. A shadow isn't drawn under the card, which is
+   see-through. The second is also under the first, which makes that one the
+   stronger of the two. */
+.lux-card {
+  --outline: 0 0 transparent;
+  --behind: 0 0 transparent;
+  box-shadow: var(--outline), var(--behind);
 }
-.lux-close.shown {
-  opacity: 1;
+.lux-card.critical {
+  --outline: inset 0 0 0 1.5px var(--error-bg-color);
 }
-.lux-close:hover {
-  background-color: color-mix(in srgb, var(--window-bg-color) 82%, var(--window-fg-color));
+.lux-card.one-behind {
+  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 5%, transparent);
+  margin-bottom: 6px;
 }
-
-/* The next cards in a stack, peeking out under the first. */
-.lux-edge {
-  min-height: 7px;
-  border-radius: 0 0 14px 14px;
+.lux-card.two-behind {
+  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 2%, transparent),
+    0 20px 0 -8px color-mix(in srgb, var(--window-fg-color) 3%, transparent);
+  margin-bottom: 12px;
 }
-
-.lux-pill {
-  min-height: 26px;
-  padding: 0 12px;
-  border-radius: 999px;
+/* A banner: the shared surface, never a stack. */
+.lux-card.lux-surface {
+  --outline: inset 0 0 0 1px var(--lux-line);
+  --behind: 0 3px 12px rgb(0 0 0 / 22%);
+  border-radius: 20px;
 }
-button.lux-pill:hover {
-  background-color: color-mix(in srgb, var(--window-bg-color) 82%, var(--window-fg-color));
+.lux-card.lux-surface.critical {
+  --outline: inset 0 0 0 1.5px var(--error-bg-color);
 }
 .lux-empty {
   padding: 18px;
@@ -100,8 +79,9 @@ button.lux-pill:hover {
 
 /* A month, with today in a circle. */
 .lux-calendar {
+  background: none;
+  color: inherit;
   border: none;
-  padding: 8px 10px 12px 10px;
 }
 .lux-calendar > header {
   border: none;
@@ -111,41 +91,33 @@ button.lux-pill:hover {
   min-width: 26px;
   min-height: 26px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--lux-round);
 }
 .lux-calendar > grid > label.day-number {
   min-width: 0;
   min-height: 28px;
   padding: 0;
-  margin: 0 5px;
-  border-radius: 999px;
+  /* What makes it as wide as high, for the circles: a seventh of the pane. */
+  margin: 0 11px;
+  border-radius: var(--lux-round);
 }
 .lux-calendar > grid > label.day-number:selected {
   background-color: color-mix(in srgb, currentColor 14%, transparent);
   color: inherit;
 }
 .lux-calendar > grid > label.day-number.today {
-  /* A circle, whatever the label's shape. */
-  background: radial-gradient(circle closest-side, var(--accent-bg-color) 95%, transparent)
-    center / 28px 28px no-repeat;
+  /* Not a gradient: its shader takes GTK 0.15 seconds to compile. */
+  background: var(--accent-bg-color);
   color: var(--accent-fg-color);
   box-shadow: none;
 }
 .lux-calendar > grid > label.day-name {
   font-size: smaller;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 ";
 
 pub fn load() {
-    let Some(display) = gtk::gdk::Display::default() else {
-        return;
-    };
-    let provider = gtk::CssProvider::new();
-    provider.load_from_data(CSS);
-    gtk::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+    lux_shell::surface::load();
+    lux_shell::surface::add_css(CSS);
 }

@@ -9,18 +9,18 @@ use std::time::Duration;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use lux_shell::shift::Shift;
+use lux_shell::surface::{GAP, SLIDE};
 
-use crate::card::{self, GAP, WIDTH};
+use crate::card::{self, Place, WIDTH};
 use crate::center::Center;
 use crate::notification::Notification;
 use crate::server::Reason;
-use crate::shift::Shift;
 
 /// Most banners at a time; the oldest makes way.
 const MAX: usize = 4;
 /// How far a banner is off the screen.
-const AWAY: f64 = (WIDTH + 2 * GAP) as f64;
-const SLIDE: u32 = 320;
+const AWAY: f64 = (WIDTH + 3 * GAP) as f64;
 const LEAVE: u32 = 220;
 /// Dragged this far, a banner goes.
 const FAR: f64 = 90.0;
@@ -52,7 +52,7 @@ impl Banners {
         window.set_title(Some("Notifications"));
         window.init_layer_shell();
         window.set_namespace(Some("lux-notifications"));
-        window.add_css_class("lux-notifications");
+        window.add_css_class("lux-pane");
         // Over fullscreen windows too.
         window.set_layer(Layer::Overlay);
         window.set_keyboard_mode(KeyboardMode::None);
@@ -139,7 +139,7 @@ impl Banners {
             }
         };
         let click = act.clone();
-        let card = card::new(item, 0, true, move |key| act(Some(key)));
+        let card = card::new(item, 0, Place::Banner, move |key| act(Some(key)));
         card.time.set_label("now");
         card.root.set_margin_start(GAP);
         card.root.set_margin_end(GAP);

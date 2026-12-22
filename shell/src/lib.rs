@@ -1,6 +1,9 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
 //! `lux-notifications` (notifications/) and `lux-capture` (capture/).
 
+pub mod shift;
+pub mod side_pane;
+pub mod surface;
 pub mod toplevels;
 pub mod wayfire;
 

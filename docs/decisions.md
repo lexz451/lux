@@ -764,6 +764,45 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   nothing itself); a config backend for Wayfire (even earlier, but it would
   replace Wayfire's own, for no gain); fixed scales in `wayfire.ini`.
 
+## 2026-12-22 · Panes, banners, OSD and dialogs: one blurred surface, not glass
+
+- **Decision:** they share one look, after GNOME's with blur: a surface of the
+  window color at 88%, blurred by Wayfire, with a hairline and a soft shadow,
+  and lighter cards, rows and pills on it. `shell/src/surface.rs` has all the
+  values. The dock stays glass. The panel's buttons are pills in every state.
+- **Why:** glass let too much through to read over a busy window. At 88% the
+  text keeps its contrast over pure white and pure black, in both styles.
+- **The command center is a window like the notification pane**, not a popover
+  (`shell/src/side_pane.rs`). On Wayfire a popover of the panel gets no
+  keyboard, so Escape did nothing, and a click on the wallpaper, which belongs
+  to the same program, didn't close it.
+- **The wallpaper takes clicks**, so that one on it closes other apps' menus.
+- **Both panes slide in and out once, just off the screen, two seconds after
+  the start.** The first opening used to stand still for 0.14 to 0.21 seconds
+  while GTK built its shaders. That left 111 MB of freed memory with the
+  process, so `malloc_trim` gives it back afterwards. The stable side of 60/40:
+  GTK's Cairo renderer needs neither, but is slower on large screens.
+- **Power actions ask when something blocks them.** logind's inhibitors are
+  listed with who and why; going ahead uses its skip-inhibitors flag (systemd
+  257 and later, the cutting-edge side), which leaves the lock before sleep
+  alone. A menu that only greys Suspend out says neither.
+- **Alternatives:** glass everywhere (hard to read); an opaque popover (closes
+  badly, looks like another program); a library for the blur (Wayfire has it).
+
+## 2026-12-22 · Sound outputs: pw-dump and wpctl, no PipeWire crate
+
+- **Decision:** the volume slider's arrow lists the outputs. `pw-dump
+  --monitor` runs while the command center is open and says what there is and
+  what changes; `wpctl set-default` switches, and WirePlumber moves what's
+  playing. The stable side of 60/40.
+- **Why pw-dump:** `wpctl` doesn't tell an output's port, so its names aren't
+  the ones people know ("Headphones"), nor whether something is plugged in.
+- **Costs:** `pw-dump` is in Fedora's `pipewire-utils`; without it there's no
+  arrow. An output that needs another profile of its card first (HDMI on some
+  computers) isn't listed. An app tied to an output by a mixer stays there.
+- **Alternatives:** the `pipewire` crate (its own main loop and C headers, for
+  the same data); `pactl` (one more package, and PulseAudio's view of it).
+
 ## 2026-12-22 · systemd opens the apps that start at login
 
 - **Decision:** `lux-session.target` wants systemd's

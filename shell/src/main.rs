@@ -6,6 +6,8 @@ mod battery_warning;
 mod clock;
 mod command_center;
 mod dbus;
+mod dialog;
+mod menus;
 mod network;
 mod notifications;
 mod osd;
@@ -20,6 +22,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use lux_shell::side_pane::SidePane;
 use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, own_settings, real_session, toplevels};
 
 use crate::notifications::Notifications;
@@ -117,7 +120,9 @@ fn build_panel(app: &adw::Application) {
     }
 
     style::load();
-    background::window(app).present();
+    let background = background::window(app);
+    background.present();
+    menus::close_on_click(&background);
     osd::install(app);
 
     let window = gtk::ApplicationWindow::new(app);
@@ -139,8 +144,9 @@ fn build_panel(app: &adw::Application) {
     bar.set_start_widget(Some(&apps_button()));
     let notifications = notifications::Notifications::new();
     let clock = clock::button(&notifications);
-    bar.set_end_widget(Some(&end(&notifications, &clock)));
-    close_pane_on_click(&bar, &notifications, &clock);
+    let (status, command_center) = command_center::new(app, &notifications);
+    bar.set_end_widget(Some(&end(&status, &clock)));
+    close_panes_on_click(&bar, &notifications, &clock, &command_center, &status);
 
     window.set_child(Some(&bar));
 
@@ -159,12 +165,14 @@ fn build_panel(app: &adw::Application) {
     window.present();
 }
 
-/// A click on the rest of the panel closes the notification pane, as one
-/// anywhere else does: its window doesn't cover the panel.
-fn close_pane_on_click(
+/// A click on the rest of the panel closes the open pane, as one anywhere
+/// else does: the panes' windows don't cover the panel.
+fn close_panes_on_click(
     bar: &gtk::CenterBox,
     notifications: &Rc<Notifications>,
     clock: &gtk::ToggleButton,
+    command_center: &Rc<SidePane>,
+    status: &gtk::ToggleButton,
 ) {
     let click = gtk::GestureClick::new();
     click.set_button(0);
@@ -176,12 +184,22 @@ fn close_pane_on_click(
         notifications,
         #[weak]
         clock,
+        #[strong]
+        command_center,
+        #[weak]
+        status,
         move |_, _, x, y| {
-            let on_clock = bar
-                .pick(x, y, gtk::PickFlags::DEFAULT)
-                .is_some_and(|widget| widget == clock || widget.is_ancestor(&clock));
-            if !on_clock && notifications.is_on(PANE_ACTION) == Some(true) {
+            let clicked = bar.pick(x, y, gtk::PickFlags::DEFAULT);
+            let on = |button: &gtk::ToggleButton| {
+                clicked
+                    .as_ref()
+                    .is_some_and(|widget| widget == button || widget.is_ancestor(button))
+            };
+            if !on(&clock) && notifications.is_on(PANE_ACTION) == Some(true) {
                 notifications.toggle(PANE_ACTION);
+            }
+            if !on(&status) {
+                command_center.close();
             }
         }
     ));
@@ -211,12 +229,12 @@ fn toggle_vicinae() {
 
 /// The right end: the recording, while there is one, tray icons from apps, the system status button, which
 /// opens the command center, then the clock, which opens the notifications.
-fn end(notifications: &Rc<Notifications>, clock: &gtk::ToggleButton) -> gtk::Box {
+fn end(status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     end.set_margin_end(10);
     end.append(&recording::button());
     end.append(&tray::area());
-    end.append(&command_center::button(notifications));
+    end.append(status);
     end.append(clock);
     end
 }
