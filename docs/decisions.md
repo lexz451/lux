@@ -560,3 +560,28 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   which wins over the imported `lux.json`.
 - **Alternatives:** leave Vicinae's default (sends without asking); ask at the
   first start (fairer to Vicinae, but there is no first-run screen yet).
+
+## 2026-12-22 · Settings is a patched GNOME Settings
+
+- **Decision:** Lux's settings app will be GNOME Settings with patches of our
+  own: pages that do nothing on Lux are removed, and Lux's pages (dock,
+  shortcuts, screenshots and recording, lock screen, and what comes later)
+  are in the same sidebar and search. Not built yet.
+- **No dead options:** a page or an option shows only once it does something
+  on Lux. Displays, Keyboard and Notifications stay hidden until they do.
+- **Settings come with the feature:** a new feature that can be configured
+  adds its options in the same pull request.
+- **First a trial:** take out the GNOME-only pages and add one real page, for
+  the dock. It shows how hard the patches are to carry, and whether our pages
+  can be in Rust although the app is C.
+- **Why:** the pages everyone expects (network, printers, users, sound) come
+  finished and in the right look, tens of thousands of lines we'd otherwise
+  write. Its pages are compiled in, from one list in `cc-panel-loader.c`, so
+  hiding or adding any needs a patch. The cutting-edge side of 60/40.
+- **Costs:** the patches move to each GNOME release, about twice a year, and
+  we build and package it. A patch doesn't make mouse, keyboard or display
+  settings reach Wayfire: a service of ours still has to apply them.
+- **Alternatives:** GNOME Settings unpatched with a small Lux window beside
+  it (what the review in `review-2026-12-22.md` advised; it would show dead
+  pages, in two windows); an app of our own (full control, but it rebuilds
+  the standard pages).
