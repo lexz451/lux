@@ -30,12 +30,11 @@ build() {
     {
         sed -e 's/^binding_launcher = .*/binding_launcher = <alt> <shift> KEY_SPACE/' \
             -e 's/<super>/<alt>/g' \
-            -e "s|^lux = .*|lux = $PWD/dev/nested.sh --panel|" \
-            -e '/^environment = /d' \
-            -e "s|^dock = .*|dock = $PWD/dev/nested.sh --dock|" \
-            -e "s|^notifications = .*|notifications = $PWD/dev/nested.sh --notifications|" \
+            -e "s|^session = .*|lux = $PWD/dev/nested.sh --panel\\
+dock = $PWD/dev/nested.sh --dock\\
+notifications = $PWD/dev/nested.sh --notifications\\
+vicinae = $PWD/dev/nested.sh --vicinae|" \
             -e "s|\$HOME/.local/bin/lux-|$PWD/shell/target/debug/lux-|" \
-            -e "s|^vicinae = .*|vicinae = $PWD/dev/nested.sh --vicinae|" \
             session/wayfire.ini
         echo
         sed -e "s/^color_scheme = .*/color_scheme = $scheme/" \

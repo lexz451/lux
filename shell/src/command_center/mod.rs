@@ -10,9 +10,9 @@
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
-//! audio, backlights, NetworkManager, BlueZ and power profiles), except dark
-//! style, which would change the host user's GNOME settings and only prints
-//! there, and do not disturb, which then only applies to the nested session.
+//! audio, backlights, NetworkManager, BlueZ and power profiles). Dark style
+//! changes the nested session's own setting, never the host user's, and do
+//! not disturb is only kept in memory there.
 
 mod airplane;
 mod bluetooth;

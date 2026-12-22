@@ -20,9 +20,11 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
     airplane mode and do not disturb (a switch of `lux-notifications`).
     The power menu (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
-    through `wayland-logout`. Power actions and dark style
+    through `wayland-logout`. Power actions
     only act when `LUX_SESSION=1`, which `session/lux-session` sets; nested
-    they only print what they would do.
+    they only print what they would do. Dark style also acts when
+    `LUX_NESTED=1`, which `dev/nested.sh` sets: that session has its own
+    settings. Run any other way, it only prints too.
   - the clock (`src/clock.rs`), a button that opens the notification pane.
     `src/notifications.rs` reaches `lux-notifications` for it.
 

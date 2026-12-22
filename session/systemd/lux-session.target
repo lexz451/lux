@@ -1,0 +1,12 @@
+# Everything that runs beside Wayfire in a real Lux session. lux-session
+# starts it once Wayfire is up and stops it when Wayfire ends.
+#
+# To add a process: a lux-<name>.service like the ones here, and its name in
+# Wants=.
+[Unit]
+Description=Lux session
+# The standard "a desktop is running" target, for units that aren't Lux's.
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=lux-shell.service lux-dock.service lux-notifications.service lux-vicinae.service

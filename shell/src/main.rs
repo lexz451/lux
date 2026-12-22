@@ -17,7 +17,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, real_session, toplevels};
+use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, own_settings, real_session, toplevels};
 
 use crate::notifications::Notifications;
 
