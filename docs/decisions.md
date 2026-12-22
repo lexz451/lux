@@ -788,3 +788,17 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   alone. A menu that only greys Suspend out says neither.
 - **Alternatives:** glass everywhere (hard to read); an opaque popover (closes
   badly, looks like another program); a library for the blur (Wayfire has it).
+
+## 2026-12-22 · Sound outputs: pw-dump and wpctl, no PipeWire crate
+
+- **Decision:** the volume slider's arrow lists the outputs. `pw-dump
+  --monitor` runs while the command center is open and says what there is and
+  what changes; `wpctl set-default` switches, and WirePlumber moves what's
+  playing. The stable side of 60/40.
+- **Why pw-dump:** `wpctl` doesn't tell an output's port, so its names aren't
+  the ones people know ("Headphones"), nor whether something is plugged in.
+- **Costs:** `pw-dump` is in Fedora's `pipewire-utils`; without it there's no
+  arrow. An output that needs another profile of its card first (HDMI on some
+  computers) isn't listed. An app tied to an output by a mixer stays there.
+- **Alternatives:** the `pipewire` crate (its own main loop and C headers, for
+  the same data); `pactl` (one more package, and PulseAudio's view of it).

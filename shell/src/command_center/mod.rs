@@ -5,7 +5,8 @@
 //!
 //! It's a pane like the notifications' (`lux_shell::side_pane`). From the top:
 //! round buttons for a screenshot, the settings, locking the screen and the
-//! power page; volume, screen brightness and keyboard backlight sliders; and
+//! power page; volume (with the list of sound outputs), screen brightness and
+//! keyboard backlight sliders; and
 //! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
 //! mode, do not disturb). Each row is followed by the details of what's
 //! expanded in it.
@@ -85,10 +86,14 @@ pub fn new(
     content.append(&details.section());
     refreshes.borrow_mut().push(refresh);
 
-    let sliders = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    sliders.set_margin_top(8);
-    sliders.set_margin_bottom(8);
-    for (row, refresh) in [volume::row(), brightness::row(), keyboard::row()] {
+    let sliders = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    sliders.set_margin_top(6);
+    sliders.set_margin_bottom(6);
+    let (volume, refresh, watch_sound) = volume::row(&details);
+    sliders.append(&volume);
+    sliders.append(&details.section());
+    refreshes.borrow_mut().push(refresh);
+    for (row, refresh) in [brightness::row(), keyboard::row()] {
         sliders.append(&row);
         refreshes.borrow_mut().push(refresh);
     }
@@ -150,12 +155,16 @@ pub fn new(
                 refresh_all();
             }
             Change::Opened => {
+                watch_sound(true);
                 button.set_active(true);
                 if others.is_on(PANE_ACTION) == Some(true) {
                     others.toggle(PANE_ACTION);
                 }
             }
-            Change::Closing => button.set_active(false),
+            Change::Closing => {
+                watch_sound(false);
+                button.set_active(false);
+            }
             Change::Closed => {}
         }
     ));
@@ -375,7 +384,7 @@ impl Details {
 
     /// Show the page under its row, or hide it if it's the one showing.
     fn toggle(&self, name: &str) {
-        if self.open.borrow().as_deref() == Some(name) {
+        if self.is_open(name) {
             self.close();
             return;
         }
@@ -390,6 +399,10 @@ impl Details {
             revealer.set_reveal_child(i == section);
         }
         on_open();
+    }
+
+    fn is_open(&self, name: &str) -> bool {
+        self.open.borrow().as_deref() == Some(name)
     }
 
     fn close(&self) {
@@ -539,6 +552,8 @@ fn slider_row(icon: &str, tooltip: &str) -> (gtk::Box, gtk::Button, gtk::Scale) 
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.01);
     scale.set_hexpand(true);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.set_margin_top(2);
+    row.set_margin_bottom(2);
     row.append(&icon_button);
     row.append(&scale);
     (row, icon_button, scale)
