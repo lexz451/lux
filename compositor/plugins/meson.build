@@ -14,3 +14,4 @@ cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
 
 subdir('lux-decoration')
+subdir('lux-move')
