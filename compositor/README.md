@@ -51,4 +51,6 @@ Keeps windows below the panel while they're dragged: their top edge stops at
 the panel's bottom edge. The pointer goes on, and reaching the panel with it
 maximizes the window (Wayfire's own snapping, measured from the same edge).
 It corrects the motions of the drag helper Wayfire's plugins share, so the
-move plugin itself is stock. No options.
+move plugin itself is stock. It also keeps the dragged window behind the panel
+and the dock, where the helper would draw it in front of everything. No
+options.
