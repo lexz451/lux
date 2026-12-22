@@ -1,8 +1,9 @@
-//! Dark style tile. In a real Lux session (`LUX_SESSION=1`) it sets GNOME's
-//! `color-scheme` setting, which libadwaita apps follow, switches the shell
-//! itself, and switches the title bars Wayfire draws (lux-decoration, for
-//! apps that don't draw their own). Nested it only prints what it would do:
-//! the setting is the host user's own, which nested runs must never change.
+//! Dark style tile. It sets GNOME's `color-scheme` setting, which libadwaita
+//! apps follow, switches the shell itself, and switches the title bars
+//! Wayfire draws (lux-decoration, for apps that don't draw their own). This
+//! works in a real Lux session and in `dev/nested.sh`'s, which has settings of
+//! its own (`crate::own_settings`). Run any other way it only prints what it
+//! would do: the setting is the host user's.
 
 use std::rc::Rc;
 
@@ -26,8 +27,8 @@ pub fn tile() -> (Tile, Refresh) {
         }
     });
 
-    // Title bars start in the palette's light style; match the setting.
-    if crate::real_session() {
+    // Title bars start in the config file's style; match the setting.
+    if crate::own_settings() {
         set_title_bars(is_dark());
     }
 
@@ -42,16 +43,16 @@ pub fn tile() -> (Tile, Refresh) {
 
 fn is_dark() -> bool {
     match interface_settings() {
-        Some(settings) if crate::real_session() => settings.string("color-scheme") == "prefer-dark",
+        Some(settings) if crate::own_settings() => settings.string("color-scheme") == "prefer-dark",
         _ => adw::StyleManager::default().is_dark(),
     }
 }
 
 fn set_dark(dark: bool) {
     let scheme = if dark { "prefer-dark" } else { "default" };
-    if !crate::real_session() {
+    if !crate::own_settings() {
         eprintln!(
-            "lux-shell: dark style: would set color-scheme to {scheme}, but LUX_SESSION isn't 1"
+            "lux-shell: dark style: would set color-scheme to {scheme}, but neither LUX_SESSION nor LUX_NESTED is 1"
         );
         return;
     }

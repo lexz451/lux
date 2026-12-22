@@ -36,7 +36,6 @@ case $mode in
     unset LUX_SESSION
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
     export XDG_DATA_DIRS="$HOME/.local/share:$XDG_DATA_DIRS"
-    export ADW_DEBUG_COLOR_SCHEME="prefer-$2"
     # The accessibility bus can't start on this private bus (no systemd user
     # session behind it); without this GTK apps log errors every few seconds.
     export GTK_A11Y=none NO_AT_BRIDGE=1
@@ -47,8 +46,16 @@ case $mode in
     # Wayfire as built by compositor/build.sh, with Lux's plugins, on a bus of
     # its own that ends with it. The bus starts only here, after the exports:
     # apps it starts get its environment, and without these they'd use the
-    # host user's own settings and files.
-    dbus-run-session -- compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini" || status=$?
+    # host user's own settings and files. LUX_NESTED tells lux-shell that
+    # the settings are the session's own, so its dark style tile may change
+    # them; the starting style is set there first.
+    scheme=default
+    [ "$2" = light ] || scheme=prefer-dark
+    # shellcheck disable=SC2016
+    LUX_NESTED=1 dbus-run-session -- sh -c '
+        gsettings set org.gnome.desktop.interface color-scheme "$1"
+        exec compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini"
+    ' sh "$scheme" || status=$?
     rm -f "$session_env"
     # Vicinae's server outlives Wayfire on its own; stop it with the session.
     if [ -s .dev-data/vicinae.pid ]; then
