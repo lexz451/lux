@@ -586,6 +586,53 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   pages, in two windows); an app of our own (full control, but it rebuilds
   the standard pages).
 
+## 2026-12-22 · mate-polkit asks for the admin password, for now
+
+- **Decision:** `lux-polkit.service` runs mate-polkit's agent in the real
+  session, so apps that need admin rights show a password window. It is GTK3,
+  so `lux-shell` keeps `gtk-theme` on `adw-gtk3` or `adw-gtk3-dark`, following
+  `color-scheme`; a theme the user picked is left alone. The stable side of
+  60/40.
+- **Only in Lux:** the unit belongs to `lux-session.target` and has
+  `ConditionEnvironment=LUX_SESSION=1`, so it can't start in another desktop
+  of the same user. The nested session has no systemd units, and nothing in
+  `dev/` starts the agent: it would register for the host's login session.
+- **Power menu:** Suspend, Restart and Power Off are now also offered when
+  logind wants a password.
+- **Alternatives:** an agent of our own with libadwaita (matches better, and
+  can come later); lxqt-policykit or polkit-kde (Qt).
+
+## 2026-12-22 · gtklock and swayidle lock the screen
+
+- **Decision:** the lock screen is gtklock with a layout of ours
+  (`session/lock/lock.ui`, after macOS's) and styles generated from the
+  palette. swayidle locks when idle, before sleep and on
+  `loginctl lock-session`. One script, `session/lux-lock`, holds both, run by
+  `lux-lock.service` and `lux-idle.service`. The stable side of 60/40: what
+  guards the computer stays on proven parts.
+- **As a unit:** a crash leaves the screen locked (ext-session-lock
+  guarantees it) and systemd starts another locker, without limit, which
+  takes over. After a crash it comes back with gtklock's plain look, in case
+  our layout or picture is the reason. `KillSignal=SIGKILL`, because gtklock
+  unlocks on SIGTERM and stopping a unit must not unlock.
+- **Locked means locked:** the unit counts as started once the compositor
+  says the screen is locked, and swayidle holds the sleep until then.
+- **Screen off** is `lux-shell screen off`, a small wlr-output-power-management
+  client, so no extra package is needed. Only a locked screen goes dark. It
+  watches for input itself (the `wayland-protocols` crate, already a
+  dependency of `wayland-protocols-wlr`): with swayidle's `resume`, the screen
+  stayed dark if something began to hold off idle meanwhile.
+- **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
+  before sleep has no setting.
+- **Wayfire's idle plugin** no longer starts its cube screensaver after an
+  hour, and a fullscreen window alone no longer counts as activity: players
+  ask for that themselves.
+- **Nested:** `lux-lock` only prints. The toolbox shares the host's logind and
+  user systemd.
+- **Alternatives:** swaylock (no widgets, so no layout like macOS's); a
+  locker of our own (nice later, but it is the wrong place to learn);
+  wlopm for the screen (one more host package).
+
 ## 2026-12-22 · The settings trial: patches, a toolbox and Rust pages
 
 - **Decision:** `settings/` builds GNOME Settings 51.2.1 from its release

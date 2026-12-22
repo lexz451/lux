@@ -44,8 +44,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
-  Still open: a scope of its own for each app the dock starts, portals, a
-  polkit agent, lock and idle.
+  Still open: a scope of its own for each app the dock starts, portals.
+- Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
+  written 2026-12-22. Still open: an agent of our own with libadwaita.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with a Dock page. Next: whether to go on (`settings-trial.md`),
   then the service that passes mouse and keyboard options to Wayfire.

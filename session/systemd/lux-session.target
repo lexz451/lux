@@ -9,5 +9,5 @@ Description=Lux session
 BindsTo=graphical-session.target
 Wants=graphical-session-pre.target
 After=graphical-session-pre.target
-Wants=lux-shell.service lux-dock.service lux-notifications.service lux-vicinae.service
+Wants=lux-shell.service lux-dock.service lux-notifications.service lux-vicinae.service lux-polkit.service lux-idle.service
 Wants=lux-rfkill.service

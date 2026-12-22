@@ -29,6 +29,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   and the notifications (`lux-notifications`). Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
+- **Password prompts and lock screen:** mate-polkit (`lux-polkit`), gtklock
+  and swayidle (`session/lux-lock`), only in the real session. Nested, they
+  must never reach the host's login session.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python

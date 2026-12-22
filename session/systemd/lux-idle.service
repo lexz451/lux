@@ -1,0 +1,16 @@
+[Unit]
+Description=Lux idle watch: locks the screen when idle and before sleep
+PartOf=lux-session.target
+After=graphical-session-pre.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# A crash loop stops at the fifth start within a minute.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStart=%h/.local/bin/lux-lock --idle
+# Also after a clean exit: swayidle has one when it loses D-Bus.
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
