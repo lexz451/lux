@@ -18,6 +18,10 @@ path = "src/dock/main.rs"
 name = "lux-notifications"
 path = "src/notifications/main.rs"
 
+[[bin]]
+name = "lux-capture"
+path = "src/capture/main.rs"
+
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }

@@ -1,0 +1,7 @@
+shared_module('lux-capture', 'lux-capture.cpp',
+    dependencies: [wayfire],
+    install: true,
+    install_dir: get_option('libdir') / 'wayfire')
+
+install_data('lux-capture.xml',
+    install_dir: get_option('datadir') / 'wayfire' / 'metadata')

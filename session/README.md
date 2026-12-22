@@ -40,6 +40,17 @@ The install command is in the root `CLAUDE.md`. The password window needs
 its PAM file, `/etc/pam.d/gtklock`) and `swayidle`; without them the session
 runs, but can't ask for a password or lock.
 
+Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
+which aren't on the allowed list yet, and editing them needs Satty: run
+`apps/build-satty.sh` before `install-dev.sh`.
+
+| Keys | |
+| --- | --- |
+| Print or Super+Shift+5 | the capture toolbar |
+| Ctrl+Print or Super+Shift+4 | screenshot of an area |
+| Shift+Print or Super+Shift+3 | screenshot of the screen |
+| Super+Ctrl+Escape | stop recording |
+
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu.
 

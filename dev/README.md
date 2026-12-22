@@ -63,6 +63,13 @@ OSD with the command they run (it changes the host's real volume or
 brightness):
 `dev/in-nested.sh shell/target/debug/lux-shell volume up`.
 
+Screenshots and recordings: Alt+Shift+3, 4 and 5, since the host desktop
+keeps Print (GNOME also keeps Alt+Ctrl+Escape: stop from the panel, or with
+`dev/in-nested.sh shell/target/debug/lux-capture stop`). They're saved in
+your own Pictures and Videos, as the session shares your home folder. Run
+`apps/build-satty.sh` once for the editor. The `lux-capture` plugin needs a
+session opened after it was built.
+
 Notifications sent on the session's own bus show up in it, not on the host:
 `dev/in-nested.sh notify-send -A reply=Reply "Hello" "From the nested session"`.
 

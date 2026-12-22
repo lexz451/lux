@@ -42,6 +42,7 @@ window.lux-panel.solid {
 /* The command center button holds the battery percentage: plain text, not
    libadwaita's bold button labels. */
 .lux-bar > box > menubutton > button label,
+.lux-bar > box > .lux-recording label,
 .lux-bar > box > .lux-clock label {
   font-weight: normal;
 }
@@ -49,6 +50,7 @@ window.lux-panel.solid {
 /* Panel icons at 14px instead of GTK's 16px. */
 .lux-bar > box > menubutton > button image,
 .lux-bar > box > .lux-tray > button image,
+.lux-bar > box > .lux-recording image,
 .lux-bar > button image {
   -gtk-icon-size: 14px;
 }
@@ -58,6 +60,7 @@ window.lux-panel.solid {
    background thinner than the panel, with a matching smaller radius. */
 .lux-bar > box > menubutton > button,
 .lux-bar > box > .lux-tray > button,
+.lux-bar > box > .lux-recording,
 .lux-bar > box > .lux-clock,
 .lux-bar > button {
   min-height: 0;
@@ -71,6 +74,15 @@ window.lux-panel.solid {
    background reaches past it. */
 .lux-bar > box > .lux-clock {
   margin: 3px -6px;
+}
+
+/* A recording (recording.rs): red, to be noticed. */
+.lux-bar > box > .lux-recording {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+.lux-bar > box > .lux-recording:hover {
+  background-color: color-mix(in srgb, var(--error-bg-color) 85%, black);
 }
 
 /* Popovers from the panel don't inherit its text and icon shadows. */

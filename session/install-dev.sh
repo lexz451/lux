@@ -13,6 +13,8 @@ home=/home/$user
 shell_bin=shell/target/debug/lux-shell
 dock_bin=shell/target/debug/lux-dock
 notifications_bin=shell/target/debug/lux-notifications
+capture_bin=shell/target/debug/lux-capture
+satty=apps/build/prefix
 theme=theme/build
 compositor=compositor/build/prefix
 
@@ -24,7 +26,7 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
     "$theme/vicinae/lux.json" "$theme/gtklock/light.css" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
@@ -42,6 +44,19 @@ as_user -d "$home/.local/bin" "$home/.config/gtk-4.0" "$home/.config/lux"
 as_user -m 755 "$shell_bin" "$home/.local/bin/lux-shell"
 as_user -m 755 "$dock_bin" "$home/.local/bin/lux-dock"
 as_user -m 755 "$notifications_bin" "$home/.local/bin/lux-notifications"
+as_user -m 755 "$capture_bin" "$home/.local/bin/lux-capture"
+# lux-capture's editor, if apps/build-satty.sh built it: without it,
+# screenshots open in the default image viewer.
+if [ -e "$satty/bin/satty" ]; then
+    as_user -m 755 "$satty/bin/satty" "$home/.local/bin/satty"
+    icons=$home/.local/share/icons
+    as_user -d "$home/.local/share/applications" "$icons" "$icons/hicolor" \
+        "$icons/hicolor/scalable" "$icons/hicolor/scalable/apps"
+    as_user -m 644 "$satty/share/applications/satty.desktop" "$home/.local/share/applications/"
+    as_user -m 644 "$satty/share/icons/hicolor/scalable/apps/satty.svg" "$icons/hicolor/scalable/apps/"
+else
+    echo "no Satty: build it with apps/build-satty.sh to edit screenshots" >&2
+fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 # The lock screen: its script, layout, styles and picture.
 as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
