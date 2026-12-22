@@ -9,7 +9,8 @@ systemd user units and the Wayfire config.
   per user in `~/.local/bin`. Wayfire's autostart runs `lux-session --ready`,
   which hands those variables to systemd and D-Bus, then starts the units.
 - `systemd/`: `lux-session.target` and a unit each for the panel
-  (`lux-shell`), the dock (`lux-dock`) and Vicinae's server. See below.
+  (`lux-shell`), the dock (`lux-dock`), the notifications
+  (`lux-notifications`) and Vicinae's server. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
   autostart, Super+Space for Vicinae (the launcher) and
@@ -35,8 +36,8 @@ Out is in the command center's power menu.
 
 ## Crash recovery
 
-The panel, the dock and Vicinae's server are systemd user units, so each one
-comes back a second after it crashes. After five starts within a minute it
+The panel, the dock, the notifications and Vicinae's server are systemd user
+units, so each one comes back a second after it crashes. After five starts within a minute it
 stays down. A clean exit isn't a crash and also stays down.
 
 ```sh

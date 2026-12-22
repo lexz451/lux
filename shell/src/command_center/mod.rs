@@ -10,9 +10,9 @@
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
-//! audio, backlights, NetworkManager, BlueZ and power profiles), except do
-//! not disturb, which only prints there. Dark style changes the nested
-//! session's own setting, never the host user's.
+//! audio, backlights, NetworkManager, BlueZ and power profiles). Dark style
+//! changes the nested session's own setting, never the host user's, and do
+//! not disturb is only kept in memory there.
 
 mod airplane;
 mod bluetooth;
@@ -34,12 +34,13 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::notifications::Notifications;
 use crate::{battery, network, power};
 
 /// Reads a part's state again; run each time the command center opens.
 type Refresh = Rc<dyn Fn()>;
 
-pub fn button() -> gtk::MenuButton {
+pub fn button(notifications: &Rc<Notifications>) -> gtk::MenuButton {
     let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     icons.append(&network::indicator());
     icons.append(&battery::indicator());
@@ -89,7 +90,7 @@ pub fn button() -> gtk::MenuButton {
         &refreshes,
         [
             airplane::tile(Rc::clone(&refresh_all)),
-            do_not_disturb::tile(),
+            do_not_disturb::tile(notifications),
         ],
     );
     content.append(&tiles);

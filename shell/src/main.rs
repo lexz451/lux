@@ -6,30 +6,20 @@ mod clock;
 mod command_center;
 mod dbus;
 mod network;
+mod notifications;
 mod osd;
 mod power;
 mod style;
 mod tray;
 
+use std::rc::Rc;
+
 use adw::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use lux_shell::{APP_ID, toplevels};
+use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, own_settings, real_session, toplevels};
 
-/// True in a real Lux session, where `session/lux-session` sets
-/// `LUX_SESSION=1`. Nested runs share the host's system services, so actions
-/// that must not touch the host check this first.
-pub fn real_session() -> bool {
-    std::env::var("LUX_SESSION").as_deref() == Ok("1")
-}
-
-/// True where GNOME's settings are the session's own to change: in a real
-/// session, and in the nested one, where `dev/nested.sh` sets `LUX_NESTED=1`
-/// because it has its own session bus and settings. Anywhere else (lux-shell
-/// run by hand) they are the host user's.
-pub fn own_settings() -> bool {
-    real_session() || std::env::var("LUX_NESTED").as_deref() == Ok("1")
-}
+use crate::notifications::Notifications;
 
 fn main() -> glib::ExitCode {
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -124,14 +114,17 @@ fn build_panel(app: &adw::Application) {
     }
     // Reserve the panel's space so maximized windows don't cover it.
     window.auto_exclusive_zone_enable();
-    window.set_height_request(style::PANEL_HEIGHT);
+    window.set_height_request(PANEL_HEIGHT);
 
     // The Apps button on the left; on the right the status icons, then
     // the date and time at the far end, as in macOS. The center stays empty.
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
     bar.set_start_widget(Some(&apps_button()));
-    bar.set_end_widget(Some(&end()));
+    let notifications = notifications::Notifications::new();
+    let clock = clock::button(&notifications);
+    bar.set_end_widget(Some(&end(&notifications, &clock)));
+    close_pane_on_click(&bar, &notifications, &clock);
 
     window.set_child(Some(&bar));
 
@@ -148,6 +141,35 @@ fn build_panel(app: &adw::Application) {
         }
     ));
     window.present();
+}
+
+/// A click on the rest of the panel closes the notification pane, as one
+/// anywhere else does: its window doesn't cover the panel.
+fn close_pane_on_click(
+    bar: &gtk::CenterBox,
+    notifications: &Rc<Notifications>,
+    clock: &gtk::ToggleButton,
+) {
+    let click = gtk::GestureClick::new();
+    click.set_button(0);
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(glib::clone!(
+        #[weak]
+        bar,
+        #[strong]
+        notifications,
+        #[weak]
+        clock,
+        move |_, _, x, y| {
+            let on_clock = bar
+                .pick(x, y, gtk::PickFlags::DEFAULT)
+                .is_some_and(|widget| widget == clock || widget.is_ancestor(&clock));
+            if !on_clock && notifications.is_on(PANE_ACTION) == Some(true) {
+                notifications.toggle(PANE_ACTION);
+            }
+        }
+    ));
+    bar.add_controller(click);
 }
 
 /// Opens and closes Vicinae, the launcher, like Super+Space does
@@ -172,12 +194,12 @@ fn toggle_vicinae() {
 }
 
 /// The right end: tray icons from apps, the system status button, which
-/// opens the command center, then the clock.
-fn end() -> gtk::Box {
+/// opens the command center, then the clock, which opens the notifications.
+fn end(notifications: &Rc<Notifications>, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     end.set_margin_end(10);
     end.append(&tray::area());
-    end.append(&command_center::button());
-    end.append(&clock::clock());
+    end.append(&command_center::button(notifications));
+    end.append(clock);
     end
 }

@@ -517,3 +517,33 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** the shell loop the nested session uses (no limits, no
   logs, and it has to notice the session's end itself); uwsm (does this for
   any compositor, but it's one more dependency for what a short script does).
+
+## 2026-12-22 · Notifications are our own, in their own process
+
+- **Decision:** `lux-notifications`, a third program in the shell's crate
+  (`shell/src/notifications/`), is the notification server, its banners and
+  the pane. No new crates: D-Bus goes through GIO. It looks and behaves like
+  macOS's Notification Center: banners at the top right, and a pane of glass
+  cards that opens from the date in the panel, grouped by app, with a month
+  calendar (GTK's) as its only widget.
+- **Panel and pane:** the panel toggles the pane through a GApplication
+  action, which GIO already carries over D-Bus, and its state highlights the
+  date. If the process isn't running, a click does nothing.
+- **Do Not Disturb** belongs to that process, and the command center's tile is
+  a switch for it. In a real session it's GNOME's `show-banners` setting.
+  Nested, it's only kept in memory, so the tile works there too without
+  touching the host's setting.
+- **When a banner's time is up** the notification stays in the pane, still
+  open for the app, as in GNOME. With a time limit of the app's own, the app
+  is told it expired and the pane keeps it as history. Transient ones go.
+- **Restarting:** a systemd user unit like the dock's
+  (`session/systemd/lux-notifications.service`), with `KillMode=process` for
+  the same reason: a click on a notification can start an app from it.
+- **Why:** the libadwaita look from the same palette, and one design with the
+  dock. The cutting-edge side of 60/40.
+- **Costs:** history is lost when it restarts. While the pane is open, its
+  invisible window covers the screen, so the click that closes it doesn't
+  reach the window under it. No links in bodies, sounds or inline replies.
+- **Alternatives:** SwayNotificationCenter or mako (another toolkit or look
+  and theme to keep in step); inside `lux-shell` (any app's bad notification
+  could take the panel down); `zbus` (an async runtime for what GIO does).

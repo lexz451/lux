@@ -1,7 +1,7 @@
 #!/bin/sh
 # A nested Lux session that stays open while you work: Wayfire in a window on
-# the host desktop, with lux-shell and lux-dock restarted whenever they exit.
-# Apply changes with dev/reload.sh (or keep dev/reload.sh --watch running).
+# the host desktop, with lux-shell, lux-dock and lux-notifications restarted
+# whenever they exit. Apply changes with dev/reload.sh (or keep dev/reload.sh --watch running).
 #
 #   dev/nested.sh          light style
 #   dev/nested.sh dark     dark style
@@ -84,6 +84,10 @@ case $mode in
     ;;
 --dock)
     keep_running ./shell/target/debug/lux-dock
+    exit 0
+    ;;
+--notifications)
+    keep_running ./shell/target/debug/lux-notifications
     exit 0
     ;;
 light | dark) ;;

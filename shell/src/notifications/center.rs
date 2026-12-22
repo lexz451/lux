@@ -1,0 +1,259 @@
+//! What happens to notifications: they come in from D-Bus (server.rs), show
+//! as banners (banners.rs), stay in the pane (pane.rs), and end.
+
+use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
+
+use gio_unix::DesktopAppInfo;
+use gtk::prelude::*;
+use gtk::{gio, glib};
+use lux_shell::toplevels::{Toplevels, Window};
+use lux_shell::{DND_ACTION, PANE_ACTION};
+
+use crate::banners::Banners;
+use crate::notification::{Notification, Timeout};
+use crate::pane::Pane;
+use crate::server::{self, Reason};
+use crate::store::{Group, Store};
+use crate::timers::Timers;
+
+/// GNOME's setting, off while Do Not Disturb is on.
+const SCHEMA: &str = "org.gnome.desktop.notifications";
+const KEY: &str = "show-banners";
+
+pub struct Center {
+    connection: gio::DBusConnection,
+    store: RefCell<Store>,
+    timers: Rc<Timers>,
+    banners: OnceCell<Rc<Banners>>,
+    pane: OnceCell<Rc<Pane>>,
+    pane_open: gio::SimpleAction,
+    do_not_disturb: gio::SimpleAction,
+    windows: Rc<RefCell<Vec<Window>>>,
+    toplevels: Option<Toplevels>,
+}
+
+impl Center {
+    pub fn new(app: &adw::Application, connection: &gio::DBusConnection) -> Rc<Center> {
+        let windows: Rc<RefCell<Vec<Window>>> = Rc::default();
+        let list = Rc::clone(&windows);
+        let toplevels = Toplevels::watch(move |windows| {
+            list.replace(windows.to_vec());
+        })
+        .inspect_err(|err| eprintln!("lux-notifications: windows: {err}"))
+        .ok();
+
+        let this = Rc::new_cyclic(|weak: &std::rc::Weak<Center>| {
+            let ended = weak.clone();
+            Center {
+                connection: connection.clone(),
+                // Not from 1, so that an ID from before a restart, which an
+                // app may still use, is unlikely to be someone else's now.
+                store: RefCell::new(Store::new((glib::real_time() / 1000) as u32 >> 1)),
+                timers: Timers::new(move |id| {
+                    if let Some(center) = ended.upgrade() {
+                        center.time_is_up(id);
+                    }
+                }),
+                banners: OnceCell::new(),
+                pane: OnceCell::new(),
+                pane_open: toggle_action(PANE_ACTION),
+                do_not_disturb: toggle_action(DND_ACTION),
+                windows,
+                toplevels,
+            }
+        });
+        let _ = this.banners.set(Banners::new(app, &this));
+        let _ = this.pane.set(Pane::new(app, &this));
+
+        this.pane_open.connect_activate(glib::clone!(
+            #[strong]
+            this,
+            move |_, _| {
+                if this.pane().is_open() {
+                    this.pane().close();
+                } else {
+                    this.banners().hide_all();
+                    this.pane().open();
+                }
+            }
+        ));
+        app.add_action(&this.pane_open);
+        set_up_do_not_disturb(&this.do_not_disturb);
+        app.add_action(&this.do_not_disturb);
+        this
+    }
+
+    fn banners(&self) -> &Rc<Banners> {
+        self.banners.get().expect("set in new")
+    }
+
+    fn pane(&self) -> &Rc<Pane> {
+        self.pane.get().expect("set in new")
+    }
+
+    /// Tell the panel, which highlights the date.
+    pub fn pane_changed(&self, open: bool) {
+        self.pane_open.set_state(&open.to_variant());
+    }
+
+    pub fn groups(&self) -> Vec<Group> {
+        self.store.borrow().groups()
+    }
+
+    /// A new notification, or a new version of the one called `replaces`.
+    pub fn notify(self: &Rc<Self>, new: Notification, replaces: u32) -> u32 {
+        let (critical, lifetime) = (new.critical, new.lifetime());
+        let (id, pushed_out) = self.store.borrow_mut().add(new.clone(), replaces);
+        for old in pushed_out {
+            self.forget(&old, Reason::Other);
+        }
+        self.timers.stop(id);
+        if let Some(lifetime) = lifetime {
+            self.timers.start(id, lifetime);
+        }
+        let quiet = self.do_not_disturb.state().and_then(|on| on.get()) == Some(true);
+        if self.pane().is_open() {
+            self.pane().refresh();
+        } else if critical || !quiet {
+            self.banners().show(&Notification { id, ..new });
+        } else {
+            self.banners().hide(id);
+        }
+        id
+    }
+
+    /// Remove a notification for good. False if there's none with this ID.
+    pub fn close(&self, id: u32, reason: Reason) -> bool {
+        let Some(old) = self.store.borrow_mut().remove(id) else {
+            return false;
+        };
+        self.forget(&old, reason);
+        self.pane().refresh();
+        true
+    }
+
+    fn forget(&self, old: &Notification, reason: Reason) {
+        self.timers.stop(old.id);
+        self.banners().hide(old.id);
+        if old.live {
+            server::closed(&self.connection, old.id, reason);
+        }
+    }
+
+    fn time_is_up(&self, id: u32) {
+        let (transient, timeout) = match self.store.borrow().get(id) {
+            Some(item) => (item.transient, item.timeout),
+            None => return,
+        };
+        if transient {
+            self.close(id, Reason::Expired);
+            return;
+        }
+        self.banners().hide(id);
+        // Its own time limit: it ended for the app, and stays as history.
+        if matches!(timeout, Timeout::After(_)) {
+            if let Some(item) = self.store.borrow_mut().get_mut(id) {
+                item.live = false;
+            }
+            server::closed(&self.connection, id, Reason::Expired);
+            self.pane().refresh();
+        }
+    }
+
+    /// The pointer is on the banners, or left them.
+    pub fn hold(&self, hold: bool) {
+        if hold {
+            self.timers.pause();
+        } else {
+            self.timers.resume();
+        }
+    }
+
+    /// Run an action, or with None what a click does: the default action, or
+    /// opening the app when there's none.
+    pub fn invoke(&self, id: u32, action: Option<&str>) {
+        let Some(item) = self.store.borrow().get(id).cloned() else {
+            return;
+        };
+        let key = action.or(item.has_default.then_some("default"));
+        match key.filter(|_| item.live) {
+            Some(key) => {
+                // Without an app: only its ID in the token would change.
+                let token = gtk::gdk::Display::default().and_then(|display| {
+                    let context = display.app_launch_context();
+                    context.startup_notify_id(item.app.desktop.as_ref(), &[])
+                });
+                server::invoked(&self.connection, id, key, token.as_deref());
+            }
+            None => {
+                if let Some(app) = &item.app.desktop {
+                    self.open_app(app);
+                }
+            }
+        }
+        // A resident one stays, for more of its actions (a music player's).
+        if !item.resident {
+            self.close(id, Reason::Dismissed);
+        }
+        if !item.resident || action.is_none() {
+            self.banners().hide(id);
+            self.pane().close();
+        }
+    }
+
+    /// Focus the app's window, or start it.
+    fn open_app(&self, app: &DesktopAppInfo) {
+        let id = app.id().unwrap_or_default();
+        let id = id.strip_suffix(".desktop").unwrap_or(&id);
+        let class = app.startup_wm_class();
+        let windows = self.windows.borrow();
+        let window = windows.iter().rev().find(|window| {
+            window.app_id.eq_ignore_ascii_case(id)
+                || class
+                    .as_ref()
+                    .is_some_and(|class| window.app_id.eq_ignore_ascii_case(class))
+        });
+        if let (Some(window), Some(toplevels)) = (window, &self.toplevels) {
+            toplevels.activate(window);
+            return;
+        }
+        let context = gtk::gdk::Display::default().map(|display| display.app_launch_context());
+        if let Err(err) = app.launch(&[], context.as_ref()) {
+            eprintln!("lux-notifications: starting {}: {err}", app.name());
+        }
+    }
+}
+
+fn toggle_action(name: &str) -> gio::SimpleAction {
+    gio::SimpleAction::new_stateful(name, None, &false.to_variant())
+}
+
+/// In a real session Do Not Disturb is GNOME's setting, as GNOME's own apps
+/// expect. Nested, that setting is the host user's, so it's only kept here.
+fn set_up_do_not_disturb(action: &gio::SimpleAction) {
+    let settings = gio::SettingsSchemaSource::default()
+        .and_then(|source| source.lookup(SCHEMA, true))
+        .filter(|_| lux_shell::real_session())
+        .map(|_| gio::Settings::new(SCHEMA));
+    if let Some(settings) = &settings {
+        action.set_state(&(!settings.boolean(KEY)).to_variant());
+        settings.connect_changed(
+            Some(KEY),
+            glib::clone!(
+                #[strong]
+                action,
+                move |settings, _| action.set_state(&(!settings.boolean(KEY)).to_variant())
+            ),
+        );
+    }
+    action.connect_activate(move |action, _| {
+        let on = action.state().and_then(|on| on.get()) != Some(true);
+        if let Some(settings) = &settings
+            && let Err(err) = settings.set_boolean(KEY, !on)
+        {
+            eprintln!("lux-notifications: do not disturb: {err}");
+        }
+        action.set_state(&on.to_variant());
+    });
+}

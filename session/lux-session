@@ -1,7 +1,7 @@
 #!/bin/sh
 # Start a Lux session: Wayfire, then the systemd user units that run beside
-# it (lux-session.target: the panel, the dock, Vicinae), and stop them when
-# Wayfire ends. Wayfire is the one compositor/build.sh built, installed in
+# it (lux-session.target: the panel, the dock, the notifications, Vicinae),
+# and stop them when Wayfire ends. Wayfire is the one compositor/build.sh built, installed in
 # ~/.local/lib/lux-compositor, with ~/.config/lux/wayfire.ini.
 # Installed per user in ~/.local/bin by session/install-dev.sh.
 #

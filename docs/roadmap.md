@@ -33,17 +33,19 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   one per monitor.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
-- Notifications.
+- Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
+  with a calendar that opens from the date. Still open: keeping them across
+  restarts, sounds, replying from a banner.
 
 ## Phase 2 · Session components
 
 - Session `.desktop` file and startup script in `session/` that start Wayfire
   and `lux-shell` together. Started early, 2026-12-20: a "Lux (dev)" session
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
-- Crash recovery: the panel, the dock and Vicinae run as systemd user units
-  that restart (`session/systemd/`), written 2026-12-22. Still open: a scope
-  of its own for each app the dock starts, portals, a polkit agent, lock and
-  idle.
+- Crash recovery: the panel, the dock, the notifications and Vicinae run as
+  systemd user units that restart (`session/systemd/`), written 2026-12-22.
+  Still open: a scope of its own for each app the dock starts, portals, a
+  polkit agent, lock and idle.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
   `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).
