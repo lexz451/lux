@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux mouse, touchpad and keyboard settings
+Description=Lux input settings, and apps that keep the screen on
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # Never in another desktop of the same user, which applies its own.

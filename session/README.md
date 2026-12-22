@@ -13,7 +13,8 @@ systemd user units and the Wayfire config.
   (`lux-notifications`) and Vicinae's server. See below.
   `lux-polkit` (mate-polkit) shows the password window when an app asks for
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
-  `lux-bridge` applies the mouse, touchpad and keyboard settings.
+  `lux-bridge` applies the mouse, touchpad and keyboard settings, and keeps
+  the screen on for apps that ask.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
@@ -95,8 +96,9 @@ screen-off=30
 
 After a change: `systemctl --user restart lux-idle`.
 
-Video players hold the lock off while they play, as does
-`systemd-inhibit --what=idle`. They also keep a locked screen
+Video players and web pages that ask for it hold the lock off, as does
+`systemd-inhibit --what=idle`; `systemd-inhibit --list` shows who does. Apps ask
+Wayfire, or `org.freedesktop.ScreenSaver` on D-Bus, which is `lux-bridge`. They also keep a locked screen
 from going dark.
 
 **If the locker crashes** the screen stays locked and a new one comes up

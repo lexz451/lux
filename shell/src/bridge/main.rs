@@ -3,9 +3,10 @@
 //! nor one of its own the panel.
 
 mod input;
+mod screensaver;
 
 use gtk::{gio, glib};
-use lux_shell::{layouts, own_settings};
+use lux_shell::{layouts, own_settings, real_session};
 
 const USAGE: &str = "usage: lux-bridge [switch-layout]";
 
@@ -33,6 +34,9 @@ fn main() -> glib::ExitCode {
 
     let main_loop = glib::MainLoop::new(None, false);
     glib::spawn_future_local(input::run());
+    if real_session() {
+        glib::spawn_future_local(screensaver::run());
+    }
     main_loop.run();
     glib::ExitCode::SUCCESS
 }

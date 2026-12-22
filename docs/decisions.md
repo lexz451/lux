@@ -794,3 +794,21 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** gnome-settings-daemon (its input part moved into Mutter);
   a Wayfire plugin that reads the settings (GSettings inside the compositor, for
   no gain); writing `wayfire.ini` (it is Lux's and gets replaced).
+
+## 2026-12-22 · Apps can keep the screen on through org.freedesktop.ScreenSaver
+
+- **Decision:** `lux-bridge` owns that name in the real session and holds a
+  logind idle inhibitor for each request, until the app lets go or leaves the
+  bus. swayidle already respects those. This closes the gap noted under
+  "Portals": Chromium's Wake Lock now holds the lock off (tried in a VM). The
+  stable side of 60/40: an old interface that every desktop offers.
+- **The gtk Inhibit portal is on**, for Flatpak apps: without GNOME's session
+  manager it asks `org.freedesktop.ScreenSaver`. It takes requests about the
+  idle screen only, and tells an app that also wants to hold off suspend or
+  logout that it failed. This replaces "No Inhibit" there.
+- **Never nested:** the toolbox shares the host's logind.
+- **Limits:** if `lux-bridge` crashes, requests are lost and apps don't ask
+  again. Only `Inhibit` and `UnInhibit` are answered, not whether the screen is
+  locked, so the portal always says it isn't.
+- **Alternatives:** in `lux-shell` (it would take the requests along when the
+  panel crashes); a request to Wayfire (needs a window).
