@@ -1305,3 +1305,22 @@ WirePlumber 0.5.19, and measured in a VM with stand-ins for sound cards.
   the start, and has no `force` values in files); GSettings and `lux-bridge` (one
   more process that must run for sound to be right); always a short buffer
   (battery); one fixed high rate (converts everything).
+
+## 2026-12-23 · Panes and tiles on Adwaita's corners: what the list left open
+
+- **Decision:** the panes, tiles, banners, dialogs and lux-capture's toolbar
+  follow L-03, L-04 and L-07 of `visual-changes.md`. Beyond that page:
+  - The fills are 8, 12 and 20% of the text color in both styles, not a pair
+    per style. That is the list's dark column; light comes out at 6.4, 9.6 and
+    16%. One rule each, and text stays at 4.5:1 or more in every state.
+  - What a tile opens keeps its title ("Wi-Fi Networks"). The one that is
+    chosen has a check and a bolder name; the others have no empty circle.
+  - Focus is a solid 2px ring of the accent color, not libadwaita's half
+    see-through one, which is hard to see on a tile. On a tile that is on, and
+    on a red button, it's white and 2px further in.
+  - lux-capture's toolbar and thumbnail are solid: Wayfire doesn't blur there.
+  - The brightness icons are pictures now. They were buttons that did nothing.
+- **Why:** one place for every value, and high contrast and Large Text follow
+  libadwaita's variables and `rem` without rules of their own.
+- **Known limit:** a pane opened again while it still fades out (150 ms) gets no
+  keyboard from Wayfire, so Escape does nothing until a click. Not new.

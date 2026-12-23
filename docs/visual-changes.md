@@ -5,7 +5,7 @@ and the login and lock screens, checked on 2026-12-23 against main (`caaec3b`)
 and the installed versions: GTK 4.24.2, libadwaita 1.10.0, Wayfire 0.11,
 gtklock 4.0.0, Vicinae 0.31.2, GNOME Settings 51.2.1. This page is the list as
 Lux would build it. Where the two differ, this page is the corrected one.
-Nothing here is built or decided yet.
+L-03, L-04 and L-07 are built; `decisions.md` has what was decided on the way.
 
 **How it was checked.** App rules: throwaway libadwaita windows in headless
 sessions of their own, with the rules in the user's `gtk.css`, where Lux's
@@ -140,7 +140,7 @@ several files; **L** a new data source, process or settings page.
 
 ### L-03 Panes and tiles on Adwaita's corners
 
-**Do, changed.** M. `surface.rs`, `style.rs`, `command_center/`,
+**Built** on 2026-12-23. **Do, changed.** M. `surface.rs`, `style.rs`, `command_center/`,
 `notifications/`.
 
 - Mostly values: corners 26 to 20, cards 17 to 12, pills to 9 or 12, padding 12
@@ -159,7 +159,7 @@ several files; **L** a new data source, process or settings page.
 
 ### L-04 One surface for the whole shell
 
-**Do, changed; the dock is decision 3.** S. `surface.rs`.
+**Built** on 2026-12-23. **Do, changed; the dock is decision 3.** S. `surface.rs`.
 
 The shared stylesheet exists and already covers panes, banners, OSD and
 dialogs. Change its values as in Tokens. The dock and the capture toolbar have
@@ -199,7 +199,7 @@ stylesheets of their own.
 
 ### L-07 Hover, pressed and focus in the shell
 
-**Do, changed.** S. `surface.rs`, `style.rs`, `notifications/style.rs`.
+**Built** on 2026-12-23. **Do, changed.** S. `surface.rs`, `style.rs`, `notifications/style.rs`.
 
 Most shapes follow already. New: accent tiles get darker on hover instead of
 lighter (white on it goes from 4.9 to 5.8; today 3.8 to 3.3), and one focus ring
