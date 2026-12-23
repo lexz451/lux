@@ -1615,3 +1615,39 @@ measurements, the tested rules and the state of each change.
   nested session has none.
 - **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
   file for the trash as a pinned app (one icon for full and empty, no menu).
+
+## 2026-12-23 · Flatpak programs don't get the compositor's own controls
+
+- **Decision:** Wayfire's `security-context-v1` plugin is on, with a longer
+  list than its own (`session/wayfire.ini`). Sandboxed programs no longer see
+  the protocols for taking pictures of the screen, reading the clipboard in the
+  background, typing and clicking for the user, reading all typing as an input
+  method does, listing windows, locking, drawing over everything and changing
+  the screens.
+- **Why:** without it any Flatpak program with Wayland access could take
+  pictures of the screen and never ask (seen from inside Chromium's sandbox).
+  Wayfire's own list has only the older protocols of each kind.
+- **Tried** with Chromium from Flathub, headless: starts, typing, copy and
+  paste both ways, and sharing the screen through the portal.
+- **Limits:** only what Flatpak marks as sandboxed. X11 programs still see each
+  other's windows. A Flatpak input method or clipboard history can't work.
+- **Not on the list:** lending a VR headset to a program (`wp_drm_lease`), which
+  games need and which shows nothing of the screen.
+
+## 2026-12-23 · One window can be captured, by a source in lux-capture's plugin
+
+- **Decision:** the plugin offers `ext-foreign-toplevel-image-capture-source`,
+  the one protocol Wayfire 0.11 lacks for sharing a window through
+  `xdg-desktop-portal-wlr` 0.9.0. Wayfire's `ext-toplevel` plugin, now on, lists
+  the windows for it. Cutting-edge side: the protocol is a staging one, and
+  wlroots calls its interface for it unstable.
+- **What is in it:** the window alone with its title bar and the pointer, also
+  under others, minimized or on another workspace. Not its shadow, its menus and
+  its dialogs, which are windows of their own to Wayfire. Closing it ends it.
+- **The size stays what it was at the start.** Another one would be more natural,
+  but the portal's backend sends nothing more after a change of size, for whole
+  screens too (tried, with PipeWire 1.6.12). A window that grows is scaled down.
+- **Cost**, headless with a graphics card: 11% of a core for a 4K window at 60
+  frames a second copied into memory, nothing while nobody captures.
+- **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
+  compositor); a patch for Wayfire (to keep up with each release).
