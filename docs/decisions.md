@@ -1761,3 +1761,23 @@ measurements, the tested rules and the state of each change.
   starts that didn't run for 10 seconds, and is dropped after two.
 - **Alternative:** only in memory of another process (gone at the next login, and one
   more process to keep running).
+
+## 2026-12-23 · Window previews are the dock's own, a picture a second
+
+- **Decision:** resting on an app's icon for 0.4 s shows its windows as small
+  pictures (`shell/src/dock/previews.rs`), also minimized ones and those of other
+  workspaces. A click goes to the window, the button on it closes it.
+- **How:** Wayfire's IPC lists the windows and tells which one a picture belongs to
+  (`lux-capture/identifier`), never the title: two windows may have the same one. The
+  dock copies one window after the other through ext-image-copy-capture and scales it
+  down while reading it, so there is one full-size copy at a time.
+- **A new picture each second, not a live one:** a capture that stays open makes Wayfire
+  copy the window at full size each time it draws.
+- **The picture never delays the card,** which opens with the app's icon and keeps it if
+  the window can't be captured.
+- **Cost**, headless with a graphics card and ten 4K windows: 19 ms for a picture; while
+  open 5% of a core for the dock and 8% for Wayfire, 4 MB and 30 MB of memory; nothing
+  when closed.
+- **Hiding them:** `previews=false` in `dock.ini`, or the dock's menu.
+- **Alternatives:** `lux-capture/view` (a full-size file for each picture); a Wayfire
+  plugin that draws them (live for free, but a pane, its text and buttons in C++).

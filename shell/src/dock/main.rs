@@ -8,6 +8,8 @@ mod item;
 mod layout;
 mod menu;
 mod model;
+mod picture;
+mod previews;
 mod style;
 mod trash;
 mod view;

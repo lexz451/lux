@@ -20,6 +20,7 @@ use crate::config::{Hide, SIZES};
 use crate::item::Item;
 use crate::layout::{self, Slot};
 use crate::model::{Drag, Model};
+use crate::previews::{self, Previews};
 use crate::{apps, menu, trash};
 
 /// Room above the largest icon for its name.
@@ -41,7 +42,7 @@ pub struct Dock {
     pub model: Rc<Model>,
     /// The name of the screen it's on.
     pub screen: String,
-    monitor: gdk::Monitor,
+    pub monitor: gdk::Monitor,
     window: gtk::Window,
     stage: gtk::Overlay,
     /// The background with the row of items over it.
@@ -67,6 +68,7 @@ pub struct Dock {
     last_frame: Cell<i64>,
 
     menu: RefCell<Option<gtk::PopoverMenu>>,
+    pub previews: Previews,
     away: Cell<bool>,
     /// Where the dock starts, and its width.
     place: Cell<(i32, i32)>,
@@ -160,6 +162,7 @@ impl Dock {
             settle: Cell::new(0),
             last_frame: Cell::new(0),
             menu: RefCell::default(),
+            previews: Previews::default(),
             away: Cell::new(false),
             place: Cell::new((0, 0)),
             input: Cell::new((-1, 0, 0, 0)),
@@ -207,6 +210,7 @@ impl Dock {
     /// Its screen is gone.
     pub fn close(&self) {
         self.model.forget_drag(&self.screen);
+        self.previews.close();
         if let Some(timer) = self.hide_timer.take() {
             timer.remove();
         }
@@ -219,7 +223,7 @@ impl Dock {
         self.window.destroy();
     }
 
-    fn item(&self, id: &str) -> Option<Rc<Item>> {
+    pub fn item(&self, id: &str) -> Option<Rc<Item>> {
         self.items
             .borrow()
             .iter()
@@ -308,6 +312,7 @@ impl Dock {
         }
         self.dock.set_visible(!items.is_empty());
         self.items.replace(items);
+        previews::changed(self);
         self.animate();
     }
 
@@ -465,6 +470,9 @@ impl Dock {
         motion.connect_enter(move |_, _, _| {
             let Some(this) = dock.upgrade() else { return };
             this.hovered.replace(hovered.upgrade());
+            if let Some(item) = hovered.upgrade() {
+                previews::entered(&this, &item);
+            }
             this.animate();
         });
         let (dock, left) = (Rc::downgrade(self), Rc::downgrade(item));
@@ -476,6 +484,7 @@ impl Dock {
                 *hovered = None;
             }
             drop(hovered);
+            previews::left(&this);
             this.animate();
         });
         item.widget.add_controller(motion);
@@ -501,6 +510,7 @@ impl Dock {
             let (Some(this), Some(item)) = (dock.upgrade(), weak.upgrade()) else {
                 return;
             };
+            this.previews.close();
             let control = click
                 .current_event_state()
                 .contains(gdk::ModifierType::CONTROL_MASK);
@@ -533,6 +543,7 @@ impl Dock {
         if self.menu.borrow().is_some() {
             return;
         }
+        self.previews.close();
         self.hovered.replace(None);
         // For the arrow keys and Escape; the rest of the time the dock never
         // takes the focus from the windows.
@@ -607,7 +618,7 @@ impl Dock {
     }
 
     /// The window's width, which is the screen's: also before it's laid out.
-    fn width(&self) -> i32 {
+    pub fn width(&self) -> i32 {
         match self.stage.width() {
             0 => self.monitor.geometry().width(),
             width => width,
@@ -642,12 +653,35 @@ impl Dock {
         self.set_input();
     }
 
+    pub fn scale_factor(&self) -> i32 {
+        self.window.scale_factor()
+    }
+
+    /// Where an item's middle is, and how far above the screen's edge it ends.
+    pub fn above(&self, item: &Item) -> Option<(f64, i32)> {
+        let bounds = item.widget.compute_bounds(&self.stage)?;
+        let center = f64::from(bounds.x() + bounds.width() / 2.0);
+        let top = layout::MARGIN + layout::bar_height(item.size());
+        Some((center, top))
+    }
+
+    /// Whether nothing else is going on that previews would be in the way of.
+    pub fn may_preview(&self) -> bool {
+        self.menu.borrow().is_none() && self.model.drag.borrow().is_none() && !self.away.get()
+    }
+
+    /// They opened or closed.
+    pub fn previews_changed(self: &Rc<Self>) {
+        self.update_away();
+        self.animate();
+    }
+
     /// The name of the item under the pointer, above it.
     fn place_label(&self) {
         let hovered = self.hovered.borrow();
-        let item = hovered.as_ref().filter(|_| {
-            !self.menu.borrow().is_some() && !self.away.get() && self.model.drag.borrow().is_none()
-        });
+        let item = hovered
+            .as_ref()
+            .filter(|_| self.may_preview() && !self.previews.is_open());
         let Some(item) = item else {
             self.bubble.set_visible(false);
             return;
@@ -726,8 +760,10 @@ impl Dock {
     }
 
     pub fn update_away(self: &Rc<Self>) {
-        let busy =
-            self.inside.get() || self.menu.borrow().is_some() || self.model.drag.borrow().is_some();
+        let busy = self.previews.is_open()
+            || self.inside.get()
+            || self.menu.borrow().is_some()
+            || self.model.drag.borrow().is_some();
         let away = !busy
             && match self.model.config.borrow().hide {
                 Hide::Never => false,
@@ -783,6 +819,7 @@ impl Dock {
             let half = this.model.config.borrow().icon_size / 2;
             source.set_icon(item.icon().as_ref(), half, half);
             item.set_class("dragged", true);
+            this.previews.close();
             this.model.drag.replace(Some(Drag {
                 id: item.id.clone(),
                 from: this.screen.clone(),

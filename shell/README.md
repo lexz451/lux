@@ -84,6 +84,10 @@ process. What the programs share is in `src/lib.rs`: the open windows
   windows, its own actions, pinning, and the dock's settings.
 - Drag an app to move or pin it, or off the dock to unpin it. Drop files on
   an app to open them, or a desktop file on the dock to pin it.
+- Rest on an app to see its windows (`previews.rs`), also minimized ones and those of
+  other workspaces. Click one to go to it, or close it with its button. The pictures
+  (`picture.rs`) need Lux's `lux-capture` plugin and Wayfire's `ext-toplevel`: without
+  them, the app's icon stands in.
 - The trash is at its end (`trash.rs`), for the trash of every drive. Click: open it
   in Files. Its menu empties it, after Files has asked, and files dropped on it go
   there. It needs GVfs: without it, as in the toolbox, the dock has no trash.
@@ -96,8 +100,9 @@ process. What the programs share is in `src/lib.rs`: the open windows
   signal (`badges.rs`), which browsers and chat apps send.
 - It stays on screen and windows stop above it. Its menu can make it slide
   away for windows or always (the bottom edge brings it back), change its
-  size, turn on magnification, and hide the trash. The settings are in `~/.config/lux/dock.ini`:
-  `pinned`, `hide` (`never`, `dodge`, `always`), `icon-size`, `magnify`, `trash`.
+  size, turn on magnification, and hide the previews and the trash. The settings are in
+  `~/.config/lux/dock.ini`: `pinned`, `hide` (`never`, `dodge`, `always`), `icon-size`,
+  `magnify`, `previews`, `trash`.
 
 ## lux-notifications
 

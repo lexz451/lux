@@ -197,6 +197,13 @@ impl Model {
             .clone()
     }
 
+    /// The ID of the entry that windows with this app ID belong to.
+    pub fn id_for_window(&self, app_id: &str) -> String {
+        self.app_for_window(app_id)
+            .and_then(|app| app.id())
+            .map_or_else(|| format!("window:{app_id}"), |id| id.to_string())
+    }
+
     pub fn app(&self, id: &str) -> Option<DesktopAppInfo> {
         self.found
             .borrow_mut()
@@ -222,10 +229,7 @@ impl Model {
         self.pinned_count.set(entries.len());
         for window in self.windows.borrow().iter() {
             let app = self.app_for_window(&window.app_id);
-            let id = app
-                .as_ref()
-                .and_then(|app| app.id())
-                .map_or_else(|| format!("window:{}", window.app_id), |id| id.to_string());
+            let id = self.id_for_window(&window.app_id);
             match entries.iter_mut().find(|entry| entry.id == id) {
                 Some(entry) => entry.windows.push(window.clone()),
                 None => entries.push(Entry {
