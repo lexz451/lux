@@ -1707,3 +1707,20 @@ measurements, the tested rules and the state of each change.
   a slow folder holds up nothing.
 - **Alternatives:** at the top, where the sliders and tiles would jump; in the
   notification pane, as GNOME has it (further from the volume).
+
+## 2026-12-23 · Shortcuts page
+
+- **A page of our own,** opened from GNOME's Keyboard page. GNOME's has GNOME Shell's
+  shortcuts, which nothing on Lux reads.
+- **`shortcuts.ini` has only the changed ones,** and only keys. `wayfire.ini` is never
+  written: an update of Lux can change it. **Alternative:** writing `wayfire.ini`
+  (it's the user's or the system's, with comments and commands in it).
+- **Locking and leaving the session can't be changed** or lose their keys to another
+  shortcut, nor can the text consoles, and the volume, brightness, media and power
+  keys.
+- **`lux-shortcuts` takes one key** while a shortcut is recorded. **Alternatives:**
+  Wayfire's `shortcuts-inhibit` or turning its bindings off for that time: both stop
+  the lock's key too, and may stay on if Settings crashes.
+- **Settings applies its own changes** with the same code as `lux-bridge`. That one
+  only hears of a change seconds later when the system has no file watch left.
+- **No shortcuts for own commands** on the page so far.

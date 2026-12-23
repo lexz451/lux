@@ -7,6 +7,7 @@ mod animations;
 mod clock;
 mod input;
 mod screensaver;
+mod shortcuts;
 
 use gtk::{gio, glib};
 use lux_shell::{layouts, own_settings, real_session};
@@ -39,6 +40,7 @@ fn main() -> glib::ExitCode {
     glib::spawn_future_local(clock::run());
     glib::spawn_future_local(animations::run());
     glib::spawn_future_local(input::run());
+    glib::spawn_future_local(shortcuts::run());
     glib::spawn_future_local(accent::run());
     if real_session() {
         glib::spawn_future_local(screensaver::run());

@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 17:52:33 -0500
+Subject: [PATCH] Open Lux's shortcuts from Keyboard
+
+GNOME's page has the shortcuts of GNOME Shell. Lux's own, in settings/pages, has
+Wayfire's and Lux's.
+---
+ panels/keyboard/cc-keyboard-panel.blp | 2 +-
+ panels/keyboard/cc-keyboard-panel.c   | 6 ++++--
+ shell/lux-hidden.c                    | 3 +--
+ 3 files changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/panels/keyboard/cc-keyboard-panel.blp b/panels/keyboard/cc-keyboard-panel.blp
+index 5d63ece..de2adf3 100644
+--- a/panels/keyboard/cc-keyboard-panel.blp
++++ b/panels/keyboard/cc-keyboard-panel.blp
+@@ -11,7 +11,7 @@ template $CcKeyboardPanel: $CcPanel {
+     content: Adw.PreferencesPage {
+       Adw.PreferencesGroup {
+         title: _("Input Sources");
+-        description: _("When there are several, switch between them with Super+Shift+Space or the button in the panel");
++        description: _("When there are several, switch between them with a keyboard shortcut or the button in the panel");
+ 
+         $CcInputListBox input_list {
+           vexpand: false;
+diff --git a/panels/keyboard/cc-keyboard-panel.c b/panels/keyboard/cc-keyboard-panel.c
+index c66b7d0..e782059 100644
+--- a/panels/keyboard/cc-keyboard-panel.c
++++ b/panels/keyboard/cc-keyboard-panel.c
+@@ -29,12 +29,13 @@
+ #include "cc-input-list-box.h"
+ #include "cc-keyboard-panel.h"
+ #include "cc-keyboard-resources.h"
+-#include "cc-keyboard-shortcut-page.h"
+ #include "cc-list-row.h"
+ #include "cc-xkb-modifier-page.h"
+ 
+ #include "keyboard-shortcuts.h"
+ 
++extern GType cc_lux_shortcuts_page_get_type (void);
++
+ struct _CcKeyboardPanel {
+     CcPanel parent_instance;
+ 
+@@ -126,7 +127,8 @@ keyboard_shortcuts_activated (CcKeyboardPanel *self)
+ {
+     AdwNavigationPage *page;
+ 
+-    page = ADW_NAVIGATION_PAGE (cc_keyboard_shortcut_page_new ());
++    /* Lux: its own, for Wayfire's shortcuts (settings/pages). */
++    page = g_object_new (cc_lux_shortcuts_page_get_type (), NULL);
+     cc_panel_push_subpage (CC_PANEL (self), page);
+ }
+ 
+diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
+index 97ce462..9bebfca 100644
+--- a/shell/lux-hidden.c
++++ b/shell/lux-hidden.c
+@@ -61,9 +61,8 @@ static const struct {
+     /* Wayfire can only turn a touchpad off while a mouse is connected. */
+     { "mouse", "group:touchpad_toggle_row" },
+ 
+-    /* A layout per window is Mutter's. Wayfire's shortcuts are its own. */
++    /* A layout per window is Mutter's. */
+     { "keyboard", "input_switch_group" },
+-    { "keyboard", "group:common_shortcuts_row" },
+ 
+     { "about", "gnome_version_row" },
+ };

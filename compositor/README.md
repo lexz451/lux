@@ -94,6 +94,20 @@ plugged in, so nothing jumps.
 - The screen's resolution counts when it's plugged in: after changing the mode
   of a running screen, its scale stays until the next login.
 
+## lux-shortcuts
+
+Tells Settings which keys were pressed, to set a shortcut with them: Wayfire takes
+keys that are one already, so Settings can't see them. It adds
+`lux-shortcuts/record` to Wayfire's IPC.
+
+- The next key that isn't a modifier goes nowhere but to the program that asked. No
+  shortcut is turned off for it, so none can stay off.
+- Locking, leaving the session, Ctrl+Alt+F1 to F12, and the volume, brightness,
+  media and power keys aren't taken, and work meanwhile.
+- One recording at a time, for the program that has the keyboard. It ends with the
+  key, when the focus goes elsewhere (the lock screen takes it too), when the
+  program closes its connection or crashes, or after 10 seconds.
+
 ## lux-curtain
 
 From the login screen to the desktop without a gap. The login screen's picture,
