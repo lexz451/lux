@@ -96,7 +96,7 @@ fn update(objects: &mut Objects, news: Vec<Value>) -> bool {
             .iter()
             .any(|kind| is(&object, kind))
         {
-            objects.insert(id, object);
+            merge(objects, id, object);
             true
         } else {
             // Gone, which it says without the type, or something else.
@@ -104,6 +104,23 @@ fn update(objects: &mut Objects, news: Vec<Value>) -> bool {
         };
     }
     matters
+}
+
+/// A changed node or device is printed in full, but metadata only with the
+/// entries that changed: a new default input comes without the default output.
+fn merge(objects: &mut Objects, id: u64, mut object: Value) {
+    let old = objects.remove(&id).filter(|old| is(old, "Metadata"));
+    if let Some(Value::Array(mut entries)) = old.map(|mut old| old["metadata"].take())
+        && let Some(news) = object["metadata"].as_array_mut()
+    {
+        entries.retain(|old| {
+            !news
+                .iter()
+                .any(|new| new["subject"] == old["subject"] && new["key"] == old["key"])
+        });
+        news.append(&mut entries);
+    }
+    objects.insert(id, object);
 }
 
 fn is(object: &Value, kind: &str) -> bool {
@@ -331,6 +348,12 @@ mod tests {
         assert!(!update(&mut objects, vec![gone(9)]));
         assert!(update(&mut objects, vec![default("b")]));
         assert!(update(&mut objects, vec![gone(1)]));
+        // Another default input: the output stays the current one.
+        let mut input = default("");
+        input["metadata"] = json!([
+            { "subject": 0, "key": "default.audio.source", "value": { "name": "microphone" } },
+        ]);
+        assert!(update(&mut objects, vec![input]));
         let outputs = super::parse(&objects);
         assert_eq!(outputs.len(), 1);
         assert!(outputs[0].current);
