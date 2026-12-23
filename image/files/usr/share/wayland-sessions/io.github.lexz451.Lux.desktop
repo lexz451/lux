@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Lux
+Comment=Lux on Wayfire
+Exec=/usr/bin/lux-session
+Type=Application
+DesktopNames=Lux

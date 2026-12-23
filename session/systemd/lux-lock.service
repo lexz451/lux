@@ -13,7 +13,7 @@ StartLimitIntervalSec=0
 Type=notify
 NotifyAccess=all
 TimeoutStartSec=10
-ExecStart=%h/.local/bin/lux-lock --run
+ExecStart=/usr/bin/env lux-lock --run
 # If it crashes the compositor keeps the screen locked, and the next one takes
 # over. A clean exit is an unlock.
 Restart=on-failure

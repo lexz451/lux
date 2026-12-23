@@ -1,0 +1,19 @@
+# What image/Containerfile may copy: only what it builds from, no build output.
+*
+!apps/build-satty.sh
+!compositor/build.sh
+!compositor/plugins
+!image/files
+!image/packages
+!image/repos
+!image/stage
+!session
+!settings/build.sh
+!settings/pages
+!settings/patches
+!shell/Cargo.*
+!shell/assets
+!shell/src
+!theme/generate.py
+!theme/palette.toml
+settings/pages/target

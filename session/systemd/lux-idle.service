@@ -9,7 +9,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-ExecStart=%h/.local/bin/lux-lock --idle
+ExecStart=/usr/bin/env lux-lock --idle
 # Also after a clean exit: swayidle has one when it loses D-Bus.
 Restart=always
 RestartSec=1

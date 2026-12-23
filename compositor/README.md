@@ -7,6 +7,7 @@ Wayfire, built for Lux, and Lux's own Wayfire plugins.
   Fedora's wlroots. Never installs to `/usr`. The binaries find their
   libraries relative to themselves, so the prefix can be copied anywhere:
   `session/install-dev.sh` puts it in `luxdev`'s `~/.local/lib/lux-compositor`.
+  The image builds it for `/usr/lib/lux-compositor` (`LUX_COMPOSITOR_PREFIX`).
   `build.sh --clean` starts over (needed after changing the version).
 - `plugins/`: Lux's plugins, C++17 against Wayfire's plugin API, built with
   Meson. Rebuilt by `build.sh` and by `dev/reload.sh`; a running Wayfire

@@ -1123,7 +1123,61 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   (`session/brave-preferences.json`), so that its colors and window buttons are
   adw-gtk3's. Only the start of a profile: the user can change it, and existing
   profiles stay as they are.
-- **For the image:** the same file can be Brave's `initial_preferences`, next to
-  its program. Not tried yet.
+- **For the image:** the same file is Brave's `initial_preferences`, next to
+  its program. Tried on 2026-12-23: a new profile starts with it.
 - **Alternatives:** `XDG_CURRENT_DESKTOP=Lux:GNOME` for Brave (tried: it keeps
   its own look).
+
+## 2026-12-23 · The image: fedora-bootc plus packages
+
+- **Decision:** the image starts from `quay.io/fedora/fedora-bootc:45` and adds
+  the packages in `image/packages`. Wayfire, the shell, the theme, Satty and the
+  settings app are built in stages of the same Containerfile, so the image has
+  no build tools.
+- **Why:** nothing to remove. It's 1.07 GB to download, against 2.1 GB for
+  `base-atomic`, 2.3 for Sway Atomic and 2.5 to 2.7 for Silverblue, which bring
+  a desktop or its parts. GNOME Settings among them, whose files clash with
+  Lux's. It's Fedora's own image, for x86_64 and aarch64, and was rebuilt the
+  day it was chosen. The stable side of 60/40.
+- **Costs:** it's meant for servers as well: hardware support, fonts, codecs and
+  the like are ours to list, and what's missing shows only on real hardware. It
+  has parts a desktop doesn't need.
+- **One set of files:** `lux-session` and `lux-lock` work out where they're
+  installed, and units and key bindings find programs through `PATH`. Changes
+  "%h/.local/bin" and "$HOME/.local/bin" in them. Lux's settings stay in
+  `/usr/share/lux`; only a link (`gtk.css`) and one small file (Vicinae) are made
+  in a user's home, because those programs look nowhere else.
+- **Building:** rootless podman, and `bcvk` for the disk: it runs `bootc install`
+  in a VM of its own. The cutting-edge side. Changes "bootc-image-builder" in the
+  roadmap, which needs root on the host.
+- **Alternatives:** `base-atomic` (Fedora's desktop base; hardware support comes
+  with it, worth another look if ours falls short); Silverblue (remove GNOME at
+  each build); one image layer per package group (faster updates, not needed yet);
+  `/etc/skel` for the settings (copies that no update reaches).
+
+## 2026-12-23 · greetd and gtkgreet as the login screen, for now
+
+- **Decision:** greetd starts gtkgreet inside cage. Plain, not styled.
+- **Why:** GDM needs GNOME Shell, which needs GNOME Settings: its files clash with
+  those of Lux's settings app, and it's a second desktop to keep. greetd is only
+  the login itself. The screen is a program of its own, so a later one can be in
+  GTK4 with Lux's palette. Its PAM file already opens the keyring.
+- **Costs:** the user name is typed, no list of users, no fingerprint or keyboard
+  choice, and Automatic Login in Settings, which writes GDM's settings, does
+  nothing.
+- **Alternatives:** GDM (complete, see above); SDDM (lists users, but Qt with
+  themes of its own, and Plasma has moved off it); plasma-login-manager (KDE's).
+
+## 2026-12-23 · Brave Origin is in the image
+
+- **Decision (Alex):** the image includes Brave Origin, from Brave's own RPM
+  repository, for x86_64 and aarch64. The repository stays in the image, so
+  building the image again updates Brave. No second browser.
+- **Open, before the image is shared or published with anyone:** Brave's terms
+  don't say whether it may be preinstalled. The image is for personal use until
+  that is settled.
+- **Signing key:** a copy in `image/repos/`, so a changed key stops the build
+  rather than being trusted by itself.
+- **`/opt`:** Brave installs there. On `fedora-bootc` that is a normal folder of
+  the image, read-only while it runs, so it needs no change. Brave doesn't
+  write there.

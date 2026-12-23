@@ -110,8 +110,7 @@ pub fn lock_screen() {
         eprintln!("lux-shell: power: would lock the screen, but LUX_SESSION isn't 1");
         return;
     }
-    let locker = glib::home_dir().join(".local/bin/lux-lock");
-    match gio::Subprocess::newv(&[locker.as_os_str()], gio::SubprocessFlags::NONE) {
+    match gio::Subprocess::newv(&["lux-lock".as_ref()], gio::SubprocessFlags::NONE) {
         // Reaped when it exits.
         Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
         Err(err) => eprintln!("lux-shell: power: lux-lock: {err}"),

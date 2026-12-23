@@ -1,9 +1,11 @@
 #!/bin/sh
 # Start a Lux session: Wayfire, then the systemd user units that run beside
 # it (lux-session.target: the panel, the dock, the notifications, Vicinae),
-# and stop them when Wayfire ends. Wayfire is the one compositor/build.sh built, installed in
-# ~/.local/lib/lux-compositor, with ~/.config/lux/wayfire.ini.
-# Installed per user in ~/.local/bin by session/install-dev.sh.
+# and stop them when Wayfire ends. Wayfire is the one compositor/build.sh built.
+#
+# Installed in ~/.local/bin by session/install-dev.sh, and in /usr/bin on the
+# image (image/). It finds the rest of Lux from where it is itself:
+# ../lib/lux-compositor and ../share/lux.
 #
 #   lux-session            the session, from the login screen
 #   lux-session --ready    from Wayfire's autostart: its displays are up
@@ -11,7 +13,7 @@
 # What the units, and apps started through systemd or D-Bus, need to know
 # about this session. In the user manager only while the session runs.
 session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
-    XDG_SESSION_TYPE XDG_DATA_DIRS LUX_SESSION LANG PATH"
+    XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS LUX_SESSION LANG PATH"
 
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
@@ -40,21 +42,44 @@ clean_up() {
 # The session .desktop file's DesktopNames sets this under GDM.
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 
+# Not every login screen sets these two. Files' search index runs only in a
+# session of the class "user".
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_CLASS="${XDG_SESSION_CLASS:-user}"
+
 # Tells lux-shell it runs in a real session, so its power menu may call
 # logind. Nested runs leave it unset and never touch the host's power.
 export LUX_SESSION=1
 
+# The units and Wayfire's key bindings find Lux's programs through PATH.
+prefix=$(dirname "$(dirname "$(readlink -f "$0")")")
 case ":$PATH:" in
-*":$HOME/.local/bin:"*) ;;
-*) export PATH="$HOME/.local/bin:$PATH" ;;
+*":$prefix/bin:"*) ;;
+*) export PATH="$prefix/bin:$PATH" ;;
 esac
+
+# What a user has of their own wins. Without it, as for a new user on the
+# image, Lux's own holds and is updated with it.
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+wayfire_ini=$config/lux/wayfire.ini
+[ -e "$wayfire_ini" ] || wayfire_ini=$prefix/share/lux/wayfire.ini
+# GTK and Vicinae look for these two only in the user's folder: a link to Lux's
+# style, and settings that import Lux's.
+if [ -e "$prefix/share/lux/gtk.css" ] && [ ! -e "$config/gtk-4.0/gtk.css" ]; then
+    mkdir -p "$config/gtk-4.0"
+    ln -sf "$prefix/share/lux/gtk.css" "$config/gtk-4.0/gtk.css"
+fi
+if [ -e "$prefix/share/lux/vicinae.json" ] && [ ! -e "$config/vicinae/settings.json" ]; then
+    mkdir -p "$config/vicinae"
+    printf '{\n  "imports": ["%s"]\n}\n' "$prefix/share/lux/vicinae.json" > "$config/vicinae/settings.json"
+fi
 
 # Units installed since the last login, and leftovers of a session that was
 # killed before it could clean up.
 systemctl --user daemon-reload
 clean_up
 
-compositor=$HOME/.local/lib/lux-compositor
+compositor=$prefix/lib/lux-compositor
 export WAYFIRE_PLUGIN_PATH="$compositor/lib64/wayfire"
 export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
 # Built in as a path in the build folder, which other users can't read.
@@ -67,7 +92,7 @@ gtk_theme=$(gsettings get org.gnome.desktop.interface gtk-theme)
 # the session) reaches Wayfire and still leaves time to clean up.
 # The shell starts background jobs with Ctrl+C and Ctrl+\ ignored, and all that
 # Wayfire starts would inherit it: env puts them back.
-env --default-signal=INT,QUIT "$compositor/bin/wayfire" -c "$HOME/.config/lux/wayfire.ini" &
+env --default-signal=INT,QUIT "$compositor/bin/wayfire" -c "$wayfire_ini" &
 wayfire=$!
 trap 'kill "$wayfire" 2>/dev/null' HUP INT TERM
 wait "$wayfire"

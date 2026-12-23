@@ -1,6 +1,6 @@
 #!/bin/sh
-# The lock screen (gtklock) and when it comes up (swayidle). Installed per
-# user in ~/.local/bin by session/install-dev.sh; see session/README.md.
+# The lock screen (gtklock) and when it comes up (swayidle). Installed beside
+# lux-session; see session/README.md.
 #
 #   lux-lock               lock the screen now (Super+L, the power menu)
 #   lux-lock --wait        the same, returning once it is locked
@@ -21,10 +21,13 @@ if [ "${LUX_SESSION:-}" != 1 ]; then
 fi
 
 unit=lux-lock.service
-shell=$HOME/.local/bin/lux-shell
 config=${XDG_CONFIG_HOME:-$HOME/.config}/lux/lock.ini
-data=${XDG_DATA_HOME:-$HOME/.local/share}/lux/lock
-accents=${XDG_DATA_HOME:-$HOME/.local/share}/lux/accents
+# lux-shell's copy of the user's wallpaper.
+picture_copy=${XDG_DATA_HOME:-$HOME/.local/share}/lux/lock/picture.jpg
+# Lux's own files, in share/ beside the bin/ this is in.
+me=$(readlink -f "$0")
+data=$(dirname "$(dirname "$me")")/share/lux/lock
+accents=${data%/lock}/accents
 
 # A number from lock.ini, or its default.
 setting() {
@@ -86,9 +89,9 @@ run() {
     [ -r "$accents/$accent/lock.css" ] || accent=blue
     printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
     # The user's wallpaper, which lux-shell keeps a copy of while there is one.
-    if [ -r "$data/picture.jpg" ]; then
+    if [ -r "$picture_copy" ]; then
         printf 'window { background-image: linear-gradient(%s, %s), url("%s"); }\n' \
-            "rgba(0, 0, 0, $scrim)" "rgba(0, 0, 0, $scrim)" "$data/picture.jpg" >> "$files/style.css"
+            "rgba(0, 0, 0, $scrim)" "rgba(0, 0, 0, $scrim)" "$picture_copy" >> "$files/style.css"
     fi
     picture=/var/lib/AccountsService/icons/$user
     if [ -r "$picture" ]; then
@@ -99,12 +102,11 @@ run() {
 }
 
 idle() {
-    me=$HOME/.local/bin/lux-lock
     battery=$(on_battery)
     mains=$(on_mains)
     off=$(screen_off)
     # In case the last one was stopped while the screen was off.
-    "$shell" screen on || true
+    lux-shell screen on || true
     # -w: the computer sleeps only once --wait has returned, so it's locked.
     set -- -w -C /dev/null before-sleep "$me --wait" lock "$me" unlock "$me --unlock"
     # The power may change while nobody is there: each time is checked
@@ -125,7 +127,7 @@ idle() {
 case "${1:-}" in
 "")
     # Also a way out if the screen should ever stay off.
-    "$shell" screen on || true
+    lux-shell screen on || true
     exec systemctl --user start --no-block "$unit"
     ;;
 --wait)
@@ -146,7 +148,7 @@ case "${1:-}" in
 --screen-off)
     # It runs until the next input, which turns the screen on; swayidle -w
     # mustn't wait for that.
-    if systemctl --user --quiet is-active "$unit"; then "$shell" screen off & fi
+    if systemctl --user --quiet is-active "$unit"; then lux-shell screen off & fi
     ;;
 *)
     sed -n '5,11s/^# \{0,1\}//p' "$0" >&2

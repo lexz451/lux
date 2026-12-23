@@ -34,6 +34,7 @@ toolbox run -c lux-settings sudo dnf install -y cargo rust rustfmt clippy git pa
 ```sh
 settings/build.sh             # into settings/build/prefix
 settings/build.sh --luxdev    # for luxdev; session/install-dev.sh copies it
+settings/build.sh --usr       # for /usr; image/Containerfile copies it
 settings/build.sh --source    # only fetch, patch and check the source
 settings/build.sh --clean     # start over
 ```

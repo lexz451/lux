@@ -1,0 +1,7 @@
+# The login screen: gtkgreet, alone on the screen in cage. Plain on purpose.
+[terminal]
+vt = 1
+
+[default_session]
+command = "cage -s -- gtkgreet"
+user = "greetd"
