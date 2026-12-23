@@ -92,6 +92,8 @@ case $mode in
 --vicinae)
     # Wayfire's autostart: Vicinae's server, noting its PID for the end.
     echo $$ > .dev-data/vicinae.pid
+    # As in session/systemd/lux-vicinae.service: follow the light or dark style.
+    export QT_QPA_PLATFORMTHEME=gnome
     exec vicinae server --replace
     ;;
 --panel)

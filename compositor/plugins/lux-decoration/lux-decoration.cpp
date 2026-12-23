@@ -145,6 +145,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
     bool shadowed = false;       // shadow and rounded corners: not tiled
     bool fullscreen = false;
     bool has_minimize = true;
+    bool resizable    = true; // one of a fixed size has no maximize button
     std::vector<button_t> buttons;
 
     struct
@@ -214,7 +215,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
                 return lux::glyph_t::close;
             }
 
-            if (name == "maximize")
+            if ((name == "maximize") && resizable)
             {
                 return shadowed ? lux::glyph_t::maximize : lux::glyph_t::restore;
             }
@@ -300,7 +301,14 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         fullscreen = state.fullscreen;
         shadowed   = !fullscreen && !state.tiled_edges;
         size = wf::dimensions(view->get_geometry());
+        resizable = can_resize(view);
         layout_buttons();
+    }
+
+    static bool can_resize(wayfire_toplevel_view view)
+    {
+        auto min = view->toplevel()->get_min_size(), max = view->toplevel()->get_max_size();
+        return (max.width <= 0) || (max.height <= 0) || (min != max);
     }
 
   public:
@@ -716,6 +724,11 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
 
     static void toggle_maximize(wayfire_toplevel_view view)
     {
+        if (!can_resize(view))
+        {
+            return;
+        }
+
         bool maximized = view->pending_tiled_edges() == wf::TILED_EDGES_ALL;
         wf::get_core().default_wm->tile_request(view, maximized ? 0 : wf::TILED_EDGES_ALL);
     }
@@ -741,6 +754,12 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
     // frame's.
     void handle_pointer_enter(wf::pointf_t point) override
     {
+        // Wayfire doesn't tell when an app changes its size limits.
+        if (auto view = view_ref.lock(); view && (can_resize(view) != resizable))
+        {
+            update();
+        }
+
         motion(point - offset());
     }
 

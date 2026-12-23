@@ -364,7 +364,7 @@ yellow = "{c("warning_bg")}"
 
 [colors.core]
 accent = "{accent}"
-accent_foreground = "{accent}"
+accent_foreground = "{ACCENT_FG}"
 background = "{c("window_bg")}"
 foreground = "{c("window_fg")}"
 secondary_background = "{c("sidebar_bg")}"

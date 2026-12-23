@@ -99,6 +99,14 @@ if [ ! -e "$home/.config/vicinae/settings.json" ]; then
     chown "$user:$user" "$home/.config/vicinae/settings.json"
 fi
 
+# Brave: GTK's colors and window buttons instead of its own, as the start of a
+# new profile. One that exists is luxdev's own: Settings > Appearance there.
+brave=$home/.config/BraveSoftware
+if [ ! -e "$brave/Brave-Origin" ]; then
+    as_user -d -m 700 "$brave" "$brave/Brave-Origin" "$brave/Brave-Origin/Default"
+    as_user -m 600 session/brave-preferences.json "$brave/Brave-Origin/Default/Preferences"
+fi
+
 # Desktop portals: which program answers what, and the screen sharing
 # question. Then the default apps.
 as_user -d "$home/.local/share/xdg-desktop-portal" "$home/.local/share/xdg-desktop-portal/portals" \

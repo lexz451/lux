@@ -63,7 +63,12 @@ impl Pane {
         content.append(&calendar);
 
         let this = Rc::new(Pane {
-            side: SidePane::new(app, "lux-notifications", "Notification Center", &content),
+            side: SidePane::new(
+                app,
+                "lux-notification-center",
+                "Notification Center",
+                &content,
+            ),
             list,
             clear,
             calendar,

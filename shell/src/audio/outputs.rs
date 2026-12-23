@@ -47,7 +47,9 @@ impl Watch {
             // It prints a list of everything, then one of what changed for
             // each change. Only their brackets start a line.
             let mut list = Vec::new();
-            while let Ok(line) = lines.read_line_future(glib::Priority::DEFAULT).await
+            // The first is thousands of lines, just as the command center opens:
+            // after drawing, or its animation stops until they're read.
+            while let Ok(line) = lines.read_line_future(glib::Priority::LOW).await
                 && let Some(line) = line
             {
                 list.extend_from_slice(&line);

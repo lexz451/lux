@@ -25,8 +25,8 @@ systemd user units and the Wayfire config.
   Alt+Tab to switch windows.
 - `portals/`: which program answers the desktop portals' requests
   (`lux-portals.conf`), `lux-bridge` as the one for the accent color
-  (`lux.portal` and its D-Bus service file), and the screen sharing settings.
-  See below.
+  and the light or dark style (`lux.portal` and its D-Bus service file), and
+  the screen sharing settings. See below.
 - `lux-mimeapps.list`: which app opens links, folders, PDFs and so on.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can
@@ -60,6 +60,10 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu.
+
+Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
+`brave-preferences.json` in place as the start of a new profile, and leaves an
+existing one alone (there: Settings > Appearance > Use GTK).
 
 ## Crash recovery
 

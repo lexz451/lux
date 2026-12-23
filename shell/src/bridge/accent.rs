@@ -1,25 +1,34 @@
 //! The accent color chosen in Settings (GNOME's `accent-color`), for what
 //! doesn't read that setting. Only the lock screen does (session/lux-lock).
+//! And the light or dark style, where the portal's answer isn't enough.
 //!
 //! - libadwaita apps, Lux's own programs too, take it from the settings portal
 //!   and nowhere else. `xdg-desktop-portal-gtk`, which has the other settings,
-//!   doesn't have this one, so this is a portal backend for it alone
+//!   doesn't have this one, so this is a portal backend for it
 //!   (session/portals/lux.portal). An app that finds no accent color when it
 //!   starts never looks again: D-Bus starts lux-bridge for the portal, or
 //!   waits for it, so that even the panel at login gets an answer.
 //! - Vicinae: its two Lux themes, replaced by the color's. It loads a theme
 //!   again when the file changes.
+//! - The style: GNOME's setting is "default" for light, which the GTK backend
+//!   passes on as "no preference", and Vicinae then goes dark. Lux's default is
+//!   light, so this backend says "light". The portal asks it before GTK's.
 //!
 //! What each color changes is generated: `accents/` in theme/generate.py.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
 const SCHEMA: &str = "org.gnome.desktop.interface";
 const KEY: &str = "accent-color";
+const STYLE_KEY: &str = "color-scheme";
+/// The GTK backend also announces a changed style, and the portal passes both
+/// on: ours has to be the last.
+const AFTER_GTK: Duration = Duration::from_millis(200);
 
 const NAME: &str = "org.freedesktop.impl.portal.desktop.lux";
 const PATH: &str = "/org/freedesktop/portal/desktop";
@@ -99,20 +108,21 @@ async fn serve(settings: &gio::Settings) -> Result<(), glib::Error> {
     let current = settings.clone();
     bus.register_object(PATH, &interface)
         .method_call(move |_, _, _, _, method, args, invocation| {
-            let color = color(&current);
             if method == "ReadAll" {
                 let (namespaces,): (Vec<String>,) = args.get().unwrap_or_default();
                 let mut all = HashMap::new();
-                if let Some(color) = color.filter(|_| wanted(&namespaces)) {
-                    all.insert(NAMESPACE, HashMap::from([(KEY, color.to_variant())]));
+                if wanted(&namespaces) {
+                    let ours = [KEY, STYLE_KEY].into_iter();
+                    let ours = ours.filter_map(|key| Some((key, value(&current, key)?)));
+                    all.insert(NAMESPACE, ours.collect::<HashMap<_, _>>());
                 }
                 invocation.return_value(Some(&(all,).to_variant()));
                 return;
             }
             let (namespace, key): (String, String) = args.get().unwrap_or_default();
-            match color.filter(|_| namespace == NAMESPACE && key == KEY) {
-                Some(color) => {
-                    let value = glib::Variant::from_variant(&color.to_variant());
+            match value(&current, &key).filter(|_| namespace == NAMESPACE) {
+                Some(value) => {
+                    let value = glib::Variant::from_variant(&value);
                     invocation.return_value(Some(&glib::Variant::tuple_from_iter([value])));
                 }
                 None => invocation.return_dbus_error(
@@ -130,16 +140,38 @@ async fn serve(settings: &gio::Settings) -> Result<(), glib::Error> {
         |_, _| {},
         |_, name| eprintln!("lux-bridge: another program owns {name}"),
     );
-    settings.connect_changed(Some(KEY), move |settings, _| {
-        let Some(color) = color(settings) else { return };
-        let value = glib::Variant::from_variant(&color.to_variant());
-        let change =
-            glib::Variant::tuple_from_iter([NAMESPACE.to_variant(), KEY.to_variant(), value]);
-        if let Err(err) = bus.emit_signal(None, PATH, INTERFACE, "SettingChanged", Some(&change)) {
-            eprintln!("lux-bridge: accent color: {err}");
-        }
+    let style_bus = bus.clone();
+    settings.connect_changed(Some(KEY), move |settings, _| announce(&bus, settings, KEY));
+    settings.connect_changed(Some(STYLE_KEY), move |settings, _| {
+        let (bus, settings) = (style_bus.clone(), settings.clone());
+        glib::timeout_add_local_once(AFTER_GTK, move || announce(&bus, &settings, STYLE_KEY));
     });
     std::future::pending().await
+}
+
+fn announce(bus: &gio::DBusConnection, settings: &gio::Settings, key: &str) {
+    let Some(value) = value(settings, key) else {
+        return;
+    };
+    let value = glib::Variant::from_variant(&value);
+    let change = glib::Variant::tuple_from_iter([NAMESPACE.to_variant(), key.to_variant(), value]);
+    if let Err(err) = bus.emit_signal(None, PATH, INTERFACE, "SettingChanged", Some(&change)) {
+        eprintln!("lux-bridge: {key}: {err}");
+    }
+}
+
+/// What the portal says for one of our keys.
+fn value(settings: &gio::Settings, key: &str) -> Option<glib::Variant> {
+    match key {
+        KEY => color(settings).map(|color| color.to_variant()),
+        STYLE_KEY => Some(style(&settings.string(STYLE_KEY)).to_variant()),
+        _ => None,
+    }
+}
+
+/// The portal's number for a style: 1 is dark, 2 is light.
+fn style(scheme: &str) -> u32 {
+    if scheme == "prefer-dark" { 1 } else { 2 }
 }
 
 /// None when the generated files aren't installed.
@@ -175,6 +207,13 @@ mod tests {
         assert_eq!(parse("ff0033"), None);
         assert_eq!(parse("#ff003"), None);
         assert_eq!(parse("#blue"), None);
+    }
+
+    #[test]
+    fn default_style_is_light() {
+        assert_eq!(style("default"), 2);
+        assert_eq!(style("prefer-light"), 2);
+        assert_eq!(style("prefer-dark"), 1);
     }
 
     #[test]

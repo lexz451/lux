@@ -1084,3 +1084,46 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   out Flatpak apps, and is meant for debugging); `xdg-desktop-portal-gnome` for
   the settings (most of it needs GNOME Shell); `lux-bridge` rewriting `gtk.css`
   (apps read it only when they start).
+
+## 2026-12-23 · The panes open and close as GNOME Shell's menus
+
+- **Decision:** the command center and the notification pane no longer slide in
+  from the right. They take GNOME Shell 51's numbers (`js/ui/boxpointer.js`):
+  150 ms, fading, from 96% of the size and 6 px higher. Banners still slide.
+- **Wayfire's own fade is off for them,** or two fades would add up. So the
+  notification pane has a layer-shell namespace of its own,
+  `lux-notification-center`: `lux-notifications` is the banners'.
+- **The list of sound outputs is read after drawing.** `pw-dump` prints
+  thousands of lines just as the command center opens, which held up its
+  drawing for about 100 ms. The longer slide had hidden that.
+
+## 2026-12-23 · Vicinae's first window, and title bars nobody asks for
+
+- **Decision:** `preferred_decoration_mode = server`. Apps that leave the title
+  bar to the compositor, as Qt before 6.11 does, get lux-decoration's instead
+  of drawing one of their own. GTK apps with a header bar and Brave still draw
+  theirs. Changes "client" in "Title bars from our own Wayfire plugin".
+- **No maximize button on windows of a fixed size,** as in GTK.
+- **Light or dark:** Vicinae was always dark. Qt asks for the style only on
+  desktops it knows, so Vicinae runs with `QT_QPA_PLATFORMTHEME=gnome`. And
+  GNOME's setting for light is "default", which the GTK portal backend passes
+  on as "no preference" and Vicinae takes for dark: `lux-bridge` answers
+  "light" for it. Title bars now follow a style chosen in Settings too, not only
+  the command center's tile.
+- **Text on Vicinae's accent buttons is white.** It had the accent color itself,
+  as in Vicinae's libadwaita theme, so the first window's button looked empty.
+- **Costs:** Qt apps opened from Vicinae inherit the variable, and so follow the
+  style; opened from the dock they don't yet. That belongs with the Qt theme.
+- **Alternatives:** the variable for the whole session (changes every Qt app,
+  untested); skipping Vicinae's first window (it teaches the shortcut).
+
+## 2026-12-23 · Brave starts with GTK's look
+
+- **Decision:** a new Brave profile starts with "Use GTK" on
+  (`session/brave-preferences.json`), so that its colors and window buttons are
+  adw-gtk3's. Only the start of a profile: the user can change it, and existing
+  profiles stay as they are.
+- **For the image:** the same file can be Brave's `initial_preferences`, next to
+  its program. Not tried yet.
+- **Alternatives:** `XDG_CURRENT_DESKTOP=Lux:GNOME` for Brave (tried: it keeps
+  its own look).
