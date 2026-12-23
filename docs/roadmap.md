@@ -40,8 +40,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   with a calendar that opens from the date. Still open: keeping them across
   restarts, sounds, replying from a banner.
 - Command center and notification pane: one look and one kind of window, done
-  2026-12-22. Still open: asking for a new Wi-Fi network's password, a card
-  for what's playing.
+  2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
+  playing: done 2026-12-23.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
   the editor, and a page in Settings. Still open: a recording that follows its
   window, one capture across several screens.
