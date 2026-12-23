@@ -78,7 +78,7 @@ impl Stream {
         queue.roundtrip(&mut state)?;
         queue.roundtrip(&mut state)?;
 
-        let name = wayfire::identifier(id)?;
+        let name = wayfire::capture_identifier(id)?;
         let window = state.windows.iter().find(|(_, window)| *window == name);
         let (window, _) = window.ok_or("the window is gone")?;
         let source = sources.create_source(window, &qh, ());
