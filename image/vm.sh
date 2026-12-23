@@ -18,12 +18,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-image=localhost/lux:latest
+image=${LUX_IMAGE:-localhost/lux:latest}
 dir=$PWD/.image-vm
 disk=$dir/disk.qcow2
 socket=$dir/monitor.sock
 pidfile=$dir/qemu.pid
-ssh_port=2223 # dev/vm.sh has 2222
+ssh_port=${LUX_VM_SSH_PORT:-2223} # dev/vm.sh has 2222
 memory=${LUX_VM_MEMORY:-6144}
 cpus=${LUX_VM_CPUS:-6}
 

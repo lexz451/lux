@@ -1,17 +1,16 @@
 //! Wayfire's IPC socket (`$WAYFIRE_SOCKET`, set for the programs Wayfire
-//! starts): a message is a 4-byte little-endian length, then JSON
-//! `{"method": ..., "data": ...}`; the reply has the same framing.
+//! starts): a message is `{"method": ..., "data": ...}`, framed as in
+//! `frames`; so is the reply.
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
+use gtk::gio;
 use gtk::prelude::*;
-use gtk::{gio, glib};
 use serde_json::{Value, json};
 
-/// Longest message we accept.
-const MAX_LEN: usize = 1 << 22;
+use crate::frames;
 
 /// Set config options, e.g. `("lux-decoration/color_scheme", "dark")`.
 /// Wayfire locks them, so a reload of its config file doesn't undo them.
@@ -140,21 +139,17 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
         "view-workspace-changed", "view-set-output", "wset-workspace-changed",
     ]}});
     let list = json!({"method": "window-rules/list-views", "data": {}});
-    send(&output, &watch).await?;
+    frames::send(&output, &watch).await?;
 
     // Events only say that something changed; the list is asked for again,
     // one request at a time, so a moving window can't pile them up.
     let (mut waiting, mut changed) = (false, true);
     loop {
         if changed && !waiting {
-            send(&output, &list).await?;
+            frames::send(&output, &list).await?;
             (waiting, changed) = (true, false);
         }
-        let len = read(&input, 4).await?;
-        let len = u32::from_le_bytes([len[0], len[1], len[2], len[3]]) as usize;
-        check_len(len)?;
-        let message = read(&input, len).await?;
-        match serde_json::from_slice(&message).map_err(io::Error::other)? {
+        match frames::receive(&input).await? {
             Value::Array(views) => {
                 waiting = false;
                 on_views(&views.iter().filter_map(parse_view).collect::<Vec<_>>());
@@ -169,28 +164,6 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
-async fn send(output: &gio::OutputStream, message: &Value) -> io::Result<()> {
-    match output
-        .write_all_future(frame(&message.to_string()), glib::Priority::DEFAULT)
-        .await
-    {
-        Ok((_, _, None)) => Ok(()),
-        Ok((_, _, Some(err))) | Err((_, err)) => Err(io::Error::other(err)),
-    }
-}
-
-async fn read(input: &gio::InputStream, len: usize) -> io::Result<Vec<u8>> {
-    let (buffer, count, err) = input
-        .read_all_future(vec![0u8; len], glib::Priority::DEFAULT)
-        .await
-        .map_err(|(_, err)| io::Error::other(err))?;
-    match err {
-        Some(err) => Err(io::Error::other(err)),
-        None if count < len => Err(io::ErrorKind::UnexpectedEof.into()),
-        None => Ok(buffer),
-    }
-}
-
 fn connect() -> io::Result<UnixStream> {
     let path = std::env::var_os("WAYFIRE_SOCKET")
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "WAYFIRE_SOCKET isn't set"))?;
@@ -202,38 +175,19 @@ fn connect() -> io::Result<UnixStream> {
 
 fn call(message: &Value) -> io::Result<Value> {
     let mut socket = connect()?;
-    socket.write_all(&frame(&message.to_string()))?;
+    socket.write_all(&frames::frame(&message.to_string()))?;
 
     let mut len = [0u8; 4];
     socket.read_exact(&mut len)?;
-    let len = u32::from_le_bytes(len) as usize;
-    check_len(len)?;
+    let len = frames::length(len)?;
     let mut body = vec![0u8; len];
     socket.read_exact(&mut body)?;
     serde_json::from_slice(&body).map_err(io::Error::other)
 }
 
-fn check_len(len: usize) -> io::Result<()> {
-    if len > MAX_LEN {
-        return Err(io::Error::other("message too long"));
-    }
-    Ok(())
-}
-
-fn frame(message: &str) -> Vec<u8> {
-    let mut out = (message.len() as u32).to_le_bytes().to_vec();
-    out.extend_from_slice(message.as_bytes());
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn frames_with_little_endian_length() {
-        assert_eq!(frame("{}"), vec![2, 0, 0, 0, b'{', b'}']);
-    }
 
     #[test]
     fn sorts_windows_by_focus() {

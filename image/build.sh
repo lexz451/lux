@@ -5,6 +5,8 @@
 #
 #   image/build.sh           # build it
 #   image/build.sh --pull    # with the newest base image and packages
+#
+# LUX_IMAGE is another name for it, to keep the one there is.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -19,4 +21,4 @@ esac
 cpus=$(($(nproc) / 2))
 [ "$cpus" -ge 1 ] || cpus=1
 exec taskset -c "0-$((cpus - 1))" nice \
-    podman build "$@" --jobs 3 --tag localhost/lux:latest --file image/Containerfile .
+    podman build "$@" --jobs 3 --tag "${LUX_IMAGE:-localhost/lux:latest}" --file image/Containerfile .

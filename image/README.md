@@ -12,10 +12,13 @@ image/vm.sh disk        # make the disk again, after building a new image
 ```
 
 Log in as `test`, with the password in `.image-vm/password`: `vm.sh` makes one
-up, or put your own there before making the disk. Type the name too, the login
-screen doesn't list users. Your own desktop keeps Super: Ctrl+Alt+G in the
+up, or put your own there before making the disk. Your own desktop keeps Super: Ctrl+Alt+G in the
 window gives the VM the whole keyboard, and takes it back. `image/vm.sh` explains its other commands: without a
-window, a shell over SSH, screenshots.
+window, a shell over SSH, screenshots. If making the disk ends with "Too many open
+files", the desktop has used up its 128 inotify instances: close some apps and
+try again. `LUX_IMAGE` (another name for the image)
+and `LUX_VM_SSH_PORT` keep a second one, from another checkout, apart from the
+first.
 
 It all runs as your own user. Needed on the host: podman, QEMU with KVM and
 `virtiofsd`. Space: about 6 GB in `.image-vm/`, and what podman keeps for
@@ -31,8 +34,9 @@ building, which `podman system df` shows.
 - `stage/lux-image-install`: where the shell, the theme and the session's files
   go. The counterpart of `session/install-dev.sh`: a new file needs a line in
   both.
-- `files/`: copied as is: the login screen's settings, the language and the
-  session file.
+- `files/`: copied as is: the login and startup screens' settings, the language
+  and the session file.
+- `stage/lux-image-plymouth`: the startup screen's pictures.
 - `repos/`: the repositories that aren't Fedora's (Brave's, and Vicinae's
   COPR), with their signing keys. If a key changes, the build stops until the
   new one is put here.
@@ -53,6 +57,40 @@ if they're missing:
 `~/.config/lux/wayfire.ini` replaces Lux's `wayfire.ini` as a whole. Who makes
 one doesn't get later changes to Lux's.
 
+## The login screen
+
+greetd does the login and starts `lux-login` (`files/usr/libexec/`) when nobody
+is logged in. That runs `lux-greeter` (`shell/src/greeter/`) in a Wayfire of its
+own, with the few settings in `files/usr/share/lux/greeter.ini`, as the user
+`greetd`. It looks like the lock screen because it loads the same generated CSS.
+
+- **Who** is listed comes from AccountsService. Up and down in the password field,
+  or a click, choose someone. Last time's person and their desktop are kept in
+  `/var/lib/greetd/.local/share/lux-greeter.ini`.
+- **Desktops** are the files in `/usr/share/wayland-sessions`. The choice shows
+  only when there are several, and so does the keyboard layout's button
+  (Super+Shift+Space works too). The layouts are the system's (`localectl`).
+- **If it fails:** after three crashes, or when nothing shows for 40 seconds twice,
+  gtkgreet comes up; if that fails too, a login on the text console.
+  Ctrl+Alt+F3 always gives a text login. An expired password can only be
+  changed there.
+
+```sh
+journalctl -b -t lux-greeter         # the login screen, its Wayfire, lux-login
+journalctl -b -u greetd              # the login itself
+journalctl -b -t lux-login-session   # what the session prints
+```
+
+## The startup screen
+
+Plymouth's theme `lux` (`files/usr/share/plymouth/themes/lux`), at startup,
+shutdown and restart. Escape shows the messages. It asks for the password of an
+encrypted disk. The theme is in the initramfs, so a change needs a new image.
+To start once without it: F4 in the first second for the boot menu (pressing it
+several times is fine; Escape twice ends at GRUB's prompt), E, and remove
+`rhgb quiet`. A wrong disk password only empties the field, and after three the
+startup stops there: that is Plymouth's and systemd's doing.
+
 ## The base system
 
 - The system in `/usr` and `/opt` can't be changed while it runs. Updates come
@@ -70,16 +108,18 @@ one doesn't get later changes to Lux's.
 
 aarch64 (nothing names an architecture, and `vm.sh` has settings for it), real
 hardware, real graphics (the VM draws in software), hearing sound (the VM's
-sound card shows up), Wi-Fi, Bluetooth, suspend, printing, and updating an installed system to a newer image.
+sound card shows up), Wi-Fi, Bluetooth, printing, and
+updating an installed system to a newer image. Suspend starts, but the VM doesn't
+wake up, with or without the login screen. The disk password was tried with a
+second encrypted disk, not with an encrypted system: with GRUB's files on that
+same partition, as `bcvk` makes it, one wouldn't start.
 
 ## For the next steps
 
-- **Login screen:** gtkgreet is a program of its own that talks to greetd over a
-  small protocol, so one of ours can replace it. Its title bar, the typed user
-  name and the command (`lux-session`) in place of a name are what's plain
-  about it. Users > Automatic Login in Settings writes GDM's settings, so it
-  does nothing here.
-- **Startup:** the base has no Plymouth. The kernel's text shows for a moment.
+- **Login screen:** Users > Automatic Login in Settings writes GDM's settings, so
+  it does nothing here; greetd has `initial_session` for that. PAM's questions
+  and messages are shown as they come, so a fingerprint reader works once its PAM
+  module is in, but only after Enter: the login begins there.
 - **Installer or first start:** the image has no user, UTC as its time zone, and
   English only (`glibc-langpack-en`, `files/etc/locale.conf`).
 - **Fonts:** none yet for Chinese, Japanese and Korean.

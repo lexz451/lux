@@ -48,8 +48,11 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   Settings, and libadwaita gets it from the settings portal (`lux-bridge`).
   CSS rules there only for what variables can't
   set (header bar height and button size). Don't patch libadwaita.
-- **Image:** `fedora-bootc` plus packages, with greetd and gtkgreet as the login
-  screen. The same session scripts and units serve `luxdev`'s home and `/usr`:
+- **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
+  in a Wayfire of its own, only on the image; gtkgreet and a text login when it
+  fails (`image/files/usr/libexec/lux-login`). Plymouth's `two-step` engine
+  shows Lux's name. No drawn logo and none of Fedora's.
+- **Image:** `fedora-bootc` plus packages, with greetd for logging in. The same session scripts and units serve `luxdev`'s home and `/usr`:
   never write either path into them.
 - **Window decorations:** every window looks like a libadwaita one. Apps that
   draw their own title bars do (libadwaita header bars from the palette);
@@ -67,7 +70,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Repo layout
 
-- `shell/`: panel, OSD, dock, notifications and screen capture (GTK4)
+- `shell/`: panel, OSD, dock, notifications, screen capture and the image's
+  login screen (GTK4)
 - `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
   package (Satty, the screenshot editor)
@@ -126,7 +130,7 @@ toolbox run -c lux-dev sudo dnf copr enable -y quadratech188/vicinae
 toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-layer-shell-devel \
   cargo rust gtk4-devel libadwaita-devel rustfmt clippy \
   gnome-text-editor foot xorg-x11-server-Xwayland dbus-daemon \
-  network-manager-applet ShellCheck wlrctl grim wl-clipboard wf-recorder \
+  network-manager-applet ShellCheck wlrctl wtype grim wl-clipboard wf-recorder \
   git meson gcc-c++ wlroots-devel wayland-devel wayland-protocols-devel \
   libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \

@@ -11,7 +11,7 @@ theme=theme/build
 
 put() { install -D -m 644 -t "$@"; }
 
-for program in shell dock notifications capture bridge; do
+for program in shell dock notifications capture bridge greeter; do
     install -D -m 755 "shell/target/release/lux-$program" "$out/usr/bin/lux-$program"
 done
 install -m 755 session/lux-session session/lux-lock "$out/usr/bin/"

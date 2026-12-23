@@ -1,0 +1,93 @@
+#!/bin/sh
+# What greetd runs when nobody is logged in (etc/greetd/config.toml): Lux's
+# login screen, lux-greeter, in a Wayfire of its own. If that doesn't come up
+# or keeps crashing, gtkgreet, and if that doesn't work either, a login on the
+# text console. There must always be a way in.
+#
+#   lux-login            from greetd
+#   lux-login --inside   from that Wayfire (share/lux/greeter.ini)
+#
+# What they print is in the journal: journalctl -t lux-greeter
+set -u
+
+me=$(readlink -f "$0")
+prefix=$(dirname "$(dirname "$me")")
+state=$XDG_RUNTIME_DIR/lux-login
+# How long the login screen may take to come up, in seconds. Slow computers
+# without graphics drivers take a few.
+patience=${LUX_LOGIN_PATIENCE:-40}
+
+if [ "${1:-}" = --inside ]; then
+    run=$(cat "$state/run")
+    # A crash of lux-greeter alone: Wayfire is still fine, so only that again.
+    for _ in 1 2 3; do
+        if lux-greeter; then
+            touch "$state/done"
+            exec wayland-logout
+        fi
+        sleep 0.5
+        # Wayfire is what ended, and the next one may be there already.
+        [ "$(cat "$state/run")" = "$run" ] || exit 1
+        echo "lux-login: lux-greeter ended without a login" >&2
+    done
+    touch "$state/crashed"
+    exec wayland-logout
+fi
+
+# In the background, or a signal would wait until it has ended.
+start() {
+    systemd-cat -t lux-greeter "$@" &
+    child=$!
+    wait "$child"
+}
+
+# True when a user has logged in: greetd starts their session once this script
+# has ended.
+greeter() {
+    rm -f "$state/ready" "$state/done" "$state/crashed"
+    echo "$1" > "$state/run"
+    systemd-cat -t lux-greeter "$compositor/bin/wayfire" -c "$prefix/share/lux/greeter.ini" &
+    child=$!
+    (
+        sleep "$patience"
+        [ -e "$state/ready" ] || kill -KILL "$child"
+    ) 2>/dev/null &
+    watch=$!
+    wait "$child"
+    echo ended > "$state/run"
+    pkill -P "$watch"
+    kill "$watch" 2>/dev/null
+    [ -e "$state/done" ]
+}
+
+say() { echo "lux-login: $*" | systemd-cat -t lux-greeter -p warning; }
+
+# greetd ends this when the computer shuts down: no other login screen then.
+child=
+trap '[ -z "$child" ] || kill "$child" 2>/dev/null; exit 0' HUP INT TERM
+
+mkdir -p "$state"
+compositor=$prefix/lib/lux-compositor
+export PATH="$prefix/bin:$PATH" LUX_LOGIN="$me" LUX_GREETER_READY="$state/ready"
+export WAYFIRE_PLUGIN_PATH="$compositor/lib64/wayfire"
+export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
+export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-config-backend.so"
+# Its power buttons may call logind (lux_shell::real_session).
+export LUX_SESSION=1
+# No settings, portals or network folders: nobody has logged in, and starting
+# them only takes time.
+export GSETTINGS_BACKEND=memory ADW_DISABLE_PORTAL=1 GDK_DEBUG=no-portals GIO_USE_VFS=local
+
+greeter 1 && exit 0
+# When Wayfire itself ended: once more. Not after crashes of lux-greeter, which
+# has had its three times.
+if [ ! -e "$state/crashed" ]; then
+    say "the login screen's Wayfire ended or didn't come up; once more"
+    greeter 2 && exit 0
+fi
+
+say "Lux's login screen doesn't work; starting gtkgreet"
+start cage -s -- gtkgreet -c lux-session && exit 0
+
+say "gtkgreet doesn't work either; starting a text login"
+exec agreety --cmd lux-session

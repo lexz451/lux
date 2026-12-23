@@ -1,10 +1,14 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
-//! `lux-notifications` (notifications/), `lux-capture` (capture/) and
-//! `lux-bridge` (bridge/).
+//! `lux-notifications` (notifications/), `lux-capture` (capture/),
+//! `lux-bridge` (bridge/) and `lux-greeter` (greeter/).
 
+pub mod dbus;
+pub mod frames;
 pub mod ini;
 pub mod layouts;
+pub mod logind;
 pub mod monitors;
+pub mod shared;
 pub mod shift;
 pub mod side_pane;
 pub mod surface;
@@ -31,7 +35,7 @@ pub const RECORDING_ACTION: &str = "recording";
 pub const PANEL_HEIGHT: i32 = 26;
 
 /// True in a real Lux session, where `session/lux-session` sets
-/// `LUX_SESSION=1`. Nested runs share the host's system services, so actions
+/// `LUX_SESSION=1`, and on the image's login screen, where `lux-login` does. Nested runs share the host's system services, so actions
 /// that must not touch the host check this first.
 pub fn real_session() -> bool {
     std::env::var("LUX_SESSION").as_deref() == Ok("1")

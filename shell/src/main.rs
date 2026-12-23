@@ -5,7 +5,6 @@ mod battery;
 mod battery_warning;
 mod clock;
 mod command_center;
-mod dbus;
 mod dialog;
 mod layout;
 mod menus;
@@ -16,7 +15,6 @@ mod panel;
 mod power;
 mod recording;
 mod screen;
-mod shared;
 mod style;
 mod tray;
 
@@ -27,7 +25,7 @@ use adw::prelude::*;
 use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
 use lux_shell::monitors::PerMonitor;
-use lux_shell::{APP_ID, own_settings, real_session};
+use lux_shell::{APP_ID, dbus, own_settings, real_session, shared};
 
 use crate::panel::{Screen, Services};
 
