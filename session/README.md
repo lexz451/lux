@@ -74,14 +74,16 @@ existing one alone (there: Settings > Appearance > Use GTK).
 
 ## Vicinae's first window
 
-On a user's first login Vicinae opens a short setup. In light style its theme
-menu says "Lux Dark" while everything is light. That's a fault in Vicinae
-(0.31.2): the menu shows the theme from before the settings portal answered,
-which is always the dark one, and never updates. When the portal starts makes no
-difference, so Lux can't order it away. Clicking through the setup saves no
-theme. Picking one does, for the style in use: "Lux Dark" picked in light style
-keeps the launcher dark there, until `theme` is removed from
-`~/.config/vicinae/settings.json`.
+Vicinae has a short setup of its own at a user's first login. New Lux users
+don't see it: `lux-session` marks it as done
+(`~/.local/state/vicinae/onboarding.json`) when that file isn't there yet, and
+never changes one that is. The setup asks for what Lux has set already, and
+teaches the shortcut, which Lux's own first-start setup will have to do
+(`docs/roadmap.md`).
+
+Its theme menu also has a fault (0.31.2): in light style it says "Lux Dark",
+and picking that keeps the launcher dark in light style. For who did that in an
+earlier Lux: remove `theme` from `~/.config/vicinae/settings.json`.
 
 ## Crash recovery
 
@@ -187,6 +189,16 @@ If the screen should ever stay dark, Super+L turns it on.
 To try the lock screen with a monitor that drops off and comes back, as many do
 on waking, unplug and replug its cable while locked: the password field must
 still be there and take what you type.
+
+## Time format and animations
+
+- `org.gnome.desktop.interface clock-format` (Settings > System > Date & Time)
+  sets 12 or 24 hours for the top bar, the launcher and, without AM or PM, the
+  lock screen. Lux's default is 12 hours (`20_lux.gschema.override`).
+  `install-dev.sh` gives `luxdev` its own copy of the schema for that: run it
+  again after an update of `gsettings-desktop-schemas`.
+- `org.gnome.desktop.interface enable-animations` turns off Wayfire's
+  animations too, not only those of apps.
 
 ## Mouse, touchpad and keyboard
 
