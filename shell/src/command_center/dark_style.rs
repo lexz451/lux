@@ -3,9 +3,9 @@
 //! Wayfire draws (lux-decoration, for apps that don't draw their own). This
 //! works in a real Lux session and in `dev/nested.sh`'s, which has settings of
 //! its own (`crate::own_settings`). GTK3 apps don't know `color-scheme`, so
-//! `gtk-theme` is kept on the light or dark adw-gtk3 to match, whoever changes
-//! the style. Run any other way it only prints what it
-//! would do: the setting is the host user's.
+//! `gtk-theme` is kept on the light or dark adw-gtk3 to match. All of it
+//! follows the setting, so a style chosen in Settings does the same. Run any
+//! other way it only prints what it would do: the setting is the host user's.
 
 use std::rc::Rc;
 
@@ -29,16 +29,12 @@ pub fn tile() -> (Tile, Refresh) {
         }
     });
 
-    // Title bars start in the config file's style; match the setting.
-    if crate::own_settings() {
-        set_title_bars(is_dark());
-    }
-    let gtk3 = follow_with_gtk3();
+    let settings = follow();
 
     let after = Rc::clone(&refresh);
     tile.connect_clicked(move || {
         // Keeps the settings object, and with it the signal, alive.
-        let _ = &gtk3;
+        let _ = &settings;
         set_dark(!is_dark());
         after();
     });
@@ -66,37 +62,40 @@ fn set_dark(dark: bool) {
     {
         eprintln!("lux-shell: dark style: {err}");
     }
-    set_title_bars(dark);
-    // The shell follows right away, without waiting for the settings portal.
-    adw::StyleManager::default().set_color_scheme(if dark {
-        adw::ColorScheme::ForceDark
-    } else {
-        adw::ColorScheme::ForceLight
-    });
 }
 
-/// Set the GTK3 theme now and whenever `color-scheme` changes. A theme that
-/// isn't Lux's or GTK3's default is the user's choice and stays.
-fn follow_with_gtk3() -> Option<gio::Settings> {
-    if !crate::own_settings() || !std::path::Path::new("/usr/share/themes/adw-gtk3").exists() {
-        return None;
-    }
-    let settings = interface_settings()?;
-    let follow = |settings: &gio::Settings| {
-        let current = settings.string("gtk-theme");
-        let Some(theme) = gtk3_theme(&current, settings.string("color-scheme") == "prefer-dark")
-        else {
-            return;
-        };
-        if current != theme
-            && let Err(err) = settings.set_string("gtk-theme", theme)
-        {
-            eprintln!("lux-shell: dark style: GTK3 theme: {err}");
-        }
-    };
-    follow(&settings);
-    settings.connect_changed(Some("color-scheme"), move |settings, _| follow(settings));
+/// Match the setting now and whenever it changes.
+fn follow() -> Option<gio::Settings> {
+    let settings = interface_settings().filter(|_| crate::own_settings())?;
+    // Title bars start in the config file's style.
+    set_title_bars(is_dark());
+    set_gtk3_theme(&settings);
+    settings.connect_changed(Some("color-scheme"), |settings, _| {
+        let dark = is_dark();
+        set_title_bars(dark);
+        set_gtk3_theme(settings);
+        // The shell follows right away, without waiting for the settings portal.
+        adw::StyleManager::default().set_color_scheme(if dark {
+            adw::ColorScheme::ForceDark
+        } else {
+            adw::ColorScheme::ForceLight
+        });
+    });
     Some(settings)
+}
+
+/// A theme that isn't Lux's or GTK3's default is the user's choice and stays.
+fn set_gtk3_theme(settings: &gio::Settings) {
+    if !std::path::Path::new("/usr/share/themes/adw-gtk3").exists() {
+        return;
+    }
+    let current = settings.string("gtk-theme");
+    if let Some(theme) = gtk3_theme(&current, is_dark())
+        && current != theme
+        && let Err(err) = settings.set_string("gtk-theme", theme)
+    {
+        eprintln!("lux-shell: dark style: GTK3 theme: {err}");
+    }
 }
 
 /// The GTK3 theme for a style, or None to leave `current` alone.

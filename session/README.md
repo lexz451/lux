@@ -25,8 +25,8 @@ systemd user units and the Wayfire config.
   Alt+Tab to switch windows.
 - `portals/`: which program answers the desktop portals' requests
   (`lux-portals.conf`), `lux-bridge` as the one for the accent color
-  (`lux.portal` and its D-Bus service file), and the screen sharing settings.
-  See below.
+  and the light or dark style (`lux.portal` and its D-Bus service file), and
+  the screen sharing settings. See below.
 - `lux-mimeapps.list`: which app opens links, folders, PDFs and so on.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can

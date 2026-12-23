@@ -1096,3 +1096,23 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **The list of sound outputs is read after drawing.** `pw-dump` prints
   thousands of lines just as the command center opens, which held up its
   drawing for about 100 ms. The longer slide had hidden that.
+
+## 2026-12-23 · Vicinae's first window, and title bars nobody asks for
+
+- **Decision:** `preferred_decoration_mode = server`. Apps that leave the title
+  bar to the compositor, as Qt before 6.11 does, get lux-decoration's instead
+  of drawing one of their own. GTK apps with a header bar and Brave still draw
+  theirs. Changes "client" in "Title bars from our own Wayfire plugin".
+- **No maximize button on windows of a fixed size,** as in GTK.
+- **Light or dark:** Vicinae was always dark. Qt asks for the style only on
+  desktops it knows, so Vicinae runs with `QT_QPA_PLATFORMTHEME=gnome`. And
+  GNOME's setting for light is "default", which the GTK portal backend passes
+  on as "no preference" and Vicinae takes for dark: `lux-bridge` answers
+  "light" for it. Title bars now follow a style chosen in Settings too, not only
+  the command center's tile.
+- **Text on Vicinae's accent buttons is white.** It had the accent color itself,
+  as in Vicinae's libadwaita theme, so the first window's button looked empty.
+- **Costs:** Qt apps opened from Vicinae inherit the variable, and so follow the
+  style; opened from the dock they don't yet. That belongs with the Qt theme.
+- **Alternatives:** the variable for the whole session (changes every Qt app,
+  untested); skipping Vicinae's first window (it teaches the shortcut).
