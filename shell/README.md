@@ -125,6 +125,10 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   `~/.local/state/lux/notifications.json`, which only the user can read. Not
   stored: transient ones, and pictures. Actions stay only while the program that
   sent it is on the bus. No file when there are no notifications.
+
+- A sound only when the app asks for one (`sound.rs`), from the freedesktop sound
+  theme or a file, through `pw-play`. None in Do Not Disturb or with GNOME's
+  `event-sounds` off, one at a time, five seconds at most.
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.
