@@ -95,6 +95,8 @@ default-fonts-core-serif
 default-fonts-core-mono
 default-fonts-core-emoji
 default-fonts-core-math
+# Chinese, Japanese and Korean: without it their text is empty boxes.
+google-noto-sans-cjk-vf-fonts
 glibc-langpack-en
 
 # Apps: the ones session/lux-mimeapps.list and the dock name.
