@@ -987,11 +987,13 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 ## 2026-12-22 · More runtime packages allowed on the host
 
 - **Decision:** the allowed host changes now also cover these programs the
-  `luxdev` session uses: `mate-polkit`, `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`,
+  `luxdev` session uses: `dbus-tools`, `mate-polkit`, `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`,
   `wl-clipboard`, `wf-recorder` and `xdg-desktop-portal-wlr` from Fedora, and
   `vicinae` from its COPR.
 - **Why:** without them the real session can't ask for a password, lock, take
   screenshots, share the screen or open the launcher, so those can't be tested.
+  Without `dbus-tools` it can't start its units at all: Fedora 45 doesn't
+  always have it, and a first login showed only a gray screen.
 - **Costs:** a third-party repository (the COPR) on the host. Build
   dependencies still stay in the toolbox.
 

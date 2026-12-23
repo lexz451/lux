@@ -92,8 +92,8 @@ apply the same on every machine.
 - Real-session tests run as the separate Linux user `luxdev`.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
-  `yyjson`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`, `mate-polkit`,
-  `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
+  `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
+  `mate-polkit`, `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
   `wf-recorder` and `xdg-desktop-portal-wlr` from Fedora, and `vicinae` from
   its COPR (`quadratech188/vicinae`); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
@@ -269,7 +269,7 @@ step run by Alex since sudo needs a password:
 
 ```sh
 sudo dnf copr enable quadratech188/vicinae
-sudo dnf install wlroots yyjson wayland-logout ptyxis gtk4-layer-shell \
+sudo dnf install wlroots yyjson dbus-tools wayland-logout ptyxis gtk4-layer-shell \
   mate-polkit adw-gtk3-theme gtklock swayidle grim wl-clipboard wf-recorder \
   xdg-desktop-portal-wlr vicinae
 sudo useradd -m luxdev && sudo passwd luxdev
