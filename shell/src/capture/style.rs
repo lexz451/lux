@@ -56,7 +56,7 @@ pub fn load() {
         return;
     };
     let provider = gtk::CssProvider::new();
-    provider.load_from_data(CSS);
+    provider.load_from_string(CSS);
     gtk::style_context_add_provider_for_display(
         &display,
         &provider,
