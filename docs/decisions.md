@@ -1116,3 +1116,14 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   style; opened from the dock they don't yet. That belongs with the Qt theme.
 - **Alternatives:** the variable for the whole session (changes every Qt app,
   untested); skipping Vicinae's first window (it teaches the shortcut).
+
+## 2026-12-23 · Brave starts with GTK's look
+
+- **Decision:** a new Brave profile starts with "Use GTK" on
+  (`session/brave-preferences.json`), so that its colors and window buttons are
+  adw-gtk3's. Only the start of a profile: the user can change it, and existing
+  profiles stay as they are.
+- **For the image:** the same file can be Brave's `initial_preferences`, next to
+  its program. Not tried yet.
+- **Alternatives:** `XDG_CURRENT_DESKTOP=Lux:GNOME` for Brave (tried: it keeps
+  its own look).

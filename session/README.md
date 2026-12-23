@@ -61,6 +61,10 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu.
 
+Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
+`brave-preferences.json` in place as the start of a new profile, and leaves an
+existing one alone (there: Settings > Appearance > Use GTK).
+
 ## Crash recovery
 
 The panel, the dock, the notifications and Vicinae's server are systemd user
