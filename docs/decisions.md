@@ -1748,3 +1748,16 @@ measurements, the tested rules and the state of each change.
 - **Night light** would take a program for Wayfire's gamma control protocol
   (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
   settings. Not built.
+
+## 2026-12-23 · Notifications are kept across restarts and logins
+
+- **Decision:** `lux-notifications` stores them in
+  `~/.local/state/lux/notifications.json` (mode 0600), as JSON with the
+  `serde_json` that's there already. Transient ones and pictures are never stored, and
+  clearing the last one deletes the file.
+- **Actions** come back only if the program that sent the notification is still on
+  the same session bus; the others are history.
+- **A notification that makes it crash** must not do so forever: the file counts the
+  starts that didn't run for 10 seconds, and is dropped after two.
+- **Alternative:** only in memory of another process (gone at the next login, and one
+  more process to keep running).
