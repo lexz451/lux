@@ -144,14 +144,25 @@ pub fn invoked(connection: &gio::DBusConnection, id: u32, key: &str, token: Opti
     emit(connection, "ActionInvoked", (id, key));
 }
 
-/// The answer to a message (reply.rs).
-pub fn replied(connection: &gio::DBusConnection, id: u32, text: &str) {
-    emit(connection, "NotificationReplied", (id, text));
+/// The answer to a message (reply.rs). Only to the program that sent it
+/// (`to`): others on the bus have no business reading what the user typed.
+pub fn replied(connection: &gio::DBusConnection, to: &str, id: u32, text: &str) {
+    emit_to(connection, Some(to), "NotificationReplied", (id, text));
 }
 
 fn emit(connection: &gio::DBusConnection, signal: &str, parameters: impl ToVariant) {
+    emit_to(connection, None, signal, parameters);
+}
+
+/// `to`: a name on the bus, or None for everyone.
+fn emit_to(
+    connection: &gio::DBusConnection,
+    to: Option<&str>,
+    signal: &str,
+    parameters: impl ToVariant,
+) {
     let parameters = parameters.to_variant();
-    if let Err(err) = connection.emit_signal(None, PATH, NAME, signal, Some(&parameters)) {
+    if let Err(err) = connection.emit_signal(to, PATH, NAME, signal, Some(&parameters)) {
         eprintln!("lux-notifications: {signal}: {err}");
     }
 }

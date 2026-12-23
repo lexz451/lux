@@ -261,7 +261,7 @@ impl Center {
             return;
         };
         if item.live {
-            server::replied(&self.connection, id, text);
+            server::replied(&self.connection, &item.sender, id, text);
         }
         if item.resident {
             self.drafts.borrow_mut().remove(&id);

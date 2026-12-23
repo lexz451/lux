@@ -1774,5 +1774,7 @@ measurements, the tested rules and the state of each change.
   puts a one-line field in the buttons' place.
 - **The keyboard** goes to the banners only when Reply is pressed, and a click
   elsewhere gives it away again. A banner with an open field stays.
+- **The answer** goes only to the program that sent the notification, not to everyone
+  on the session bus.
 - **What is typed** outlives a new version of the notification, if that can be
   answered too. It's never in the file with the kept notifications.
