@@ -1619,6 +1619,27 @@ measurements, the tested rules and the state of each change.
 - **Not on the list:** lending a VR headset to a program (`wp_drm_lease`), which
   games need and which shows nothing of the screen.
 
+## 2026-12-23 · A systemd scope for each app the dock and Vicinae start
+
+- **Decision:** the dock asks systemd for a scope (`shell/src/scope.rs`) as soon as
+  GIO has started an app, named `app-lux-<app ID>-<number>.scope` as systemd
+  recommends. Vicinae starts apps through `systemd-run --scope`, its own setting for
+  this (`launchPrefix`). Apps that D-Bus starts, most of GNOME's, had a unit already.
+- **Why:** they belonged to `lux-dock.service` and `lux-vicinae.service`, so
+  systemd-oomd would have ended all of them for the one that ate the memory.
+- **`OOMPolicy=continue`:** when the kernel ends one process, such as a browser's
+  tab, the rest of the app stays. systemd's default would end the whole app.
+- **Costs:** what an app starts before systemd answers stays in the dock's
+  unit, which is why that keeps `KillMode=process`. Vicinae's scopes have a number
+  for a name, and its commands and scripts get none.
+- **Not nested:** the user's systemd is the host's there.
+- **Checked in the image's VM:** apps stay when the dock or Vicinae is killed, and what
+  is left in a scope ends with the session. For an app D-Bus starts, GIO reports the
+  process 0, which systemd takes for the program that asks: skipped.
+- **Alternatives:** `systemd-run` from the dock too (GIO builds the command line, and
+  the focus token goes with it); a wrapper script for Vicinae's names (it isn't told
+  the app's ID).
+
 ## 2026-12-23 · Displays page
 
 - **GNOME's page, asking `lux-bridge`** for what it asks Mutter for, on D-Bus under
@@ -1631,8 +1652,13 @@ measurements, the tested rules and the state of each change.
   Keep.
 - **`displays.ini` stays the only place.** Only Keep writes it, and only what was
   changed, so the rest stays automatic.
-- **Not offered:** mirroring, a primary display, night light, quarter turns
-  (reasons in `settings/README.md`).
+- **Not offered:** mirroring, a primary display, night light (reasons in
+  `settings/README.md`).
+- **No sideways rotation, and no patch for Wayfire:** Wayfire 0.11 draws nothing
+  blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
+  release with the fix. **Alternative:** a patch of a few lines in
+  `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
+  and have to keep up with each release.
 - **Night light** would take a program for Wayfire's gamma control protocol
   (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
   settings. Not built.

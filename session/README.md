@@ -100,6 +100,15 @@ systemctl --user reset-failed lux-shell  # after a crash loop, then:
 systemctl --user start lux-shell
 ```
 
+Apps opened from the dock or Vicinae each get a systemd scope of their own, so
+nothing that happens to the program that opened them, or to another app,
+takes them along:
+
+```sh
+systemctl --user list-units --type=scope 'app-lux-*' 'run-*'   # the dock's, Vicinae's
+systemd-cgtop --user-unit=app.slice                            # what each one uses
+```
+
 **Adding a process:** copy `systemd/lux-dock.service` to
 `systemd/lux-<name>.service`, change its description and `ExecStart=`, and add
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs

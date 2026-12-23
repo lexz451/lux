@@ -52,7 +52,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
-  Still open: a scope of its own for each app the dock starts.
+  Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
@@ -62,8 +62,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   screen sharing, default apps. Still open: sharing one window, showing that the
   screen is being shared, and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
-  in `displays.ini`. A Displays page: done 2026-12-23. Still open: quarter
-  turns ("Known bugs"), mirroring, night light.
+  in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
+  screen sideways ("Known bugs"), mirroring, night light.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
   (`settings-trial.md`).
@@ -116,21 +116,52 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 ## Known bugs
 
-### Nothing with blur shows on a screen turned by a quarter
+### Nothing with blur shows on a screen turned sideways
 
-Found 2026-12-23 with Wayfire 0.11.0.
+Found 2026-12-23 with Wayfire 0.11.0. We wait for Wayfire (`decisions.md`,
+"Displays page").
 
-- **What is seen:** on a screen turned by 90 or 270 degrees the dock is gone. The
-  notifications, command center, OSD, dialogs and launcher have the same blur, so
-  they should be too; only the dock was tried. The panel and the wallpaper are
-  there. 180 degrees works.
+- **What is seen:** on a screen turned by 90 or 270 degrees, everything blurred is
+  gone. Seen with the dock. The notifications, command center, OSD, dialogs and
+  launcher have the same blur, so they should be gone too. The panel and the
+  wallpaper are there, and 180 degrees works.
 - **Cause:** `render_target_aligned_orthographic_projection` in Wayfire's
-  `src/core/opengl.cpp` takes the buffer's width and height as they are before the
-  turn, so the blur plugin draws outside the screen.
-- **Fix:** swap the two for a quarter turn. A few lines, tried: the dock is there
-  again. Lux doesn't carry patches for Wayfire so far.
-- **Until then** the Displays page, `lux-bridge` and `displays.ini` take no quarter
-  turns. `transform` in `wayfire.ini` still does.
+  `src/core/opengl.cpp` takes the size before the rotation, so the blur plugin
+  draws outside the screen.
+- **Fix:** not in Wayfire yet. Tried on 0.11.0, the dock is there again at 90
+  degrees:
+
+  ```diff
+  --- a/src/core/opengl.cpp
+  +++ b/src/core/opengl.cpp
+  @@ -366,8 +366,15 @@ glm::mat4 wf::gles::render_target_orthographic_projection(const wf::render_targe
+ 
+   glm::mat4 wf::gles::render_target_aligned_orthographic_projection(const wf::render_target_t& target)
+   {
+  +    // The size before the output's transform, which gl_to_framebuffer applies.
+  +    auto size = target.get_size();
+  +    if (target.wl_transform & WL_OUTPUT_TRANSFORM_90)
+  +    {
+  +        std::swap(size.width, size.height);
+  +    }
+  +
+       return render_target_gl_to_framebuffer(target) *
+  -           glm::ortho(0.0f, (float)target.get_size().width, (float)target.get_size().height, 0.0f) *
+  +           glm::ortho(0.0f, (float)size.width, (float)size.height, 0.0f) *
+              glm::scale(glm::mat4(1.0), glm::vec3(target.scale, target.scale, 1.0)) *
+              glm::translate(glm::mat4(1.0), glm::vec3(-target.geometry.x, -target.geometry.y, 1.0));
+   }
+  ```
+
+- **Is it in a new Wayfire?** Look at that function under the release's tag: it has
+  to swap width and height for a sideways `wl_transform`. Then try it: `transform = 90`
+  in an `[output:NAME]` section of `wayfire.ini`, which Lux doesn't refuse. The dock
+  is there.
+- **Once it is,** take out the refusals: `is_transform` in
+  `compositor/plugins/lux-displays/settings.cpp`, `quarter` in
+  `shell/src/bridge/displays.rs`, and the shorter list of rotations in
+  `settings/patches/0009-Set-up-displays-through-Lux.patch`, with their tests and
+  the lines in `session/README.md` and `settings/README.md`.
 
 ### X11 programs get no file window from the portal
 
