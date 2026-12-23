@@ -1,0 +1,329 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 17:39:08 -0500
+Subject: [PATCH] Set up displays through Lux
+
+The Displays page asks lux-bridge instead of Mutter, under Lux's own name on
+D-Bus. After Apply it asks whether to keep the settings; Lux's compositor goes
+back by itself without an answer. Night light, the primary display and mirroring
+do nothing on Lux, so they're hidden.
+---
+ panels/display/cc-display-arrangement.c    |   3 +-
+ panels/display/cc-display-config-manager.c |  15 +--
+ panels/display/cc-display-config.c         |   5 +-
+ panels/display/cc-display-panel.c          |  11 +-
+ panels/display/cc-display-settings.c       |   5 +-
+ panels/display/lux-keep-display.c          | 114 +++++++++++++++++++++
+ panels/display/lux-keep-display.h          |  11 ++
+ panels/display/meson.build                 |   1 +
+ shell/lux-hidden.c                         |  12 ++-
+ 9 files changed, 159 insertions(+), 18 deletions(-)
+ create mode 100644 panels/display/lux-keep-display.c
+ create mode 100644 panels/display/lux-keep-display.h
+
+diff --git a/panels/display/cc-display-arrangement.c b/panels/display/cc-display-arrangement.c
+index 2be0eae..7e64733 100644
+--- a/panels/display/cc-display-arrangement.c
++++ b/panels/display/cc-display-arrangement.c
+@@ -492,8 +492,7 @@ cc_display_arrangement_draw (GtkDrawingArea *drawing_area, cairo_t *cr, gint wid
+             state |= GTK_STATE_FLAG_PRELIGHT;
+ 
+         gtk_style_context_set_state (context, state);
+-        if (cc_display_monitor_is_primary (output) || cc_display_config_is_cloning (self->config))
+-            gtk_style_context_add_class (context, "primary");
++        /* Lux: no bar at the top of the primary one. Lux's is on every screen. */
+ 
+         /* Set in cc-display-panel.c */
+         num = cc_display_monitor_get_ui_number (output);
+diff --git a/panels/display/cc-display-config-manager.c b/panels/display/cc-display-config-manager.c
+index 6cff2b8..baa9baf 100644
+--- a/panels/display/cc-display-config-manager.c
++++ b/panels/display/cc-display-config-manager.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "cc-display-config-manager.h"
++#include "lux-keep-display.h"
+ 
+ #include <gio/gio.h>
+ 
+@@ -71,8 +72,8 @@ got_current_state (GObject *object, GAsyncResult *result, gpointer data)
+ static void
+ get_current_state (CcDisplayConfigManager *self)
+ {
+-    g_dbus_connection_call (self->connection, "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+-                            "org.gnome.Mutter.DisplayConfig", "GetCurrentState", NULL, NULL,
++    g_dbus_connection_call (self->connection, LUX_DISPLAYS_NAME, LUX_DISPLAYS_PATH,
++                            LUX_DISPLAYS_NAME, "GetCurrentState", NULL, NULL,
+                             G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, self->cancellable, got_current_state, self);
+ }
+ 
+@@ -106,13 +107,13 @@ bus_gotten (GObject *object, GAsyncResult *result, gpointer data)
+     self = CC_DISPLAY_CONFIG_MANAGER (data);
+     self->connection = connection;
+     self->monitors_changed_id = g_dbus_connection_signal_subscribe (
+-        self->connection, "org.gnome.Mutter.DisplayConfig", "org.gnome.Mutter.DisplayConfig", "MonitorsChanged",
+-        "/org/gnome/Mutter/DisplayConfig", NULL, G_DBUS_SIGNAL_FLAGS_NONE, monitors_changed, self, NULL);
++        self->connection, LUX_DISPLAYS_NAME, LUX_DISPLAYS_NAME, "MonitorsChanged",
++        LUX_DISPLAYS_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, monitors_changed, self, NULL);
+ 
+-    proxy = g_dbus_proxy_new_sync (self->connection, G_DBUS_PROXY_FLAGS_NONE, NULL, "org.gnome.Mutter.DisplayConfig",
+-                                   "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig", NULL, &error);
++    proxy = g_dbus_proxy_new_sync (self->connection, G_DBUS_PROXY_FLAGS_NONE, NULL, LUX_DISPLAYS_NAME,
++                                   LUX_DISPLAYS_PATH, LUX_DISPLAYS_NAME, NULL, &error);
+     if (!proxy) {
+-        g_warning ("Failed to create D-Bus proxy to \"org.gnome.Mutter.DisplayConfig\": %s", error->message);
++        g_warning ("Failed to create D-Bus proxy to \"" LUX_DISPLAYS_NAME "\": %s", error->message);
+         return;
+     }
+ 
+diff --git a/panels/display/cc-display-config.c b/panels/display/cc-display-config.c
+index 88df162..6bcfcac 100644
+--- a/panels/display/cc-display-config.c
++++ b/panels/display/cc-display-config.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "cc-display-config.h"
++#include "lux-keep-display.h"
+ #include <gio/gio.h>
+ #include <math.h>
+ 
+@@ -1443,8 +1444,8 @@ cc_display_config_constructed (GObject *object)
+     filter_out_invalid_scaled_modes (self);
+ 
+     self->proxy =
+-        g_dbus_proxy_new_sync (self->connection, G_DBUS_PROXY_FLAGS_NONE, NULL, "org.gnome.Mutter.DisplayConfig",
+-                               "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig", NULL, &error);
++        g_dbus_proxy_new_sync (self->connection, G_DBUS_PROXY_FLAGS_NONE, NULL, LUX_DISPLAYS_NAME,
++                               LUX_DISPLAYS_PATH, LUX_DISPLAYS_NAME, NULL, &error);
+     if (error)
+         g_warning ("Could not create DisplayConfig proxy: %s", error->message);
+ 
+diff --git a/panels/display/cc-display-panel.c b/panels/display/cc-display-panel.c
+index eb2ddb3..bd59c5e 100644
+--- a/panels/display/cc-display-panel.c
++++ b/panels/display/cc-display-panel.c
+@@ -37,6 +37,7 @@
+ #include "cc-display-settings.h"
+ #include "cc-list-row.h"
+ #include "cc-night-light-page.h"
++#include "lux-keep-display.h"
+ 
+ #define PANEL_PADDING 32
+ #define SECTION_PADDING 32
+@@ -878,12 +879,16 @@ apply_current_configuration (CcDisplayPanel *self)
+     /* re-read the configuration */
+     on_screen_changed (self);
+ 
+-    if (error)
+-        g_warning ("Error applying configuration: %s", error->message);
+-
+     window = cc_panel_get_toplevel (CC_PANEL (self));
+     navigation = cc_window_get_navigation_view (window);
+     adw_navigation_view_pop (navigation);
++
++    if (error) {
++        g_warning ("Error applying configuration: %s", error->message);
++        lux_keep_display_refused (GTK_WIDGET (window));
++    } else {
++        lux_keep_display_ask (GTK_WIDGET (window));
++    }
+ }
+ 
+ static void
+diff --git a/panels/display/cc-display-settings.c b/panels/display/cc-display-settings.c
+index f63732b..2ad6c70 100644
+--- a/panels/display/cc-display-settings.c
++++ b/panels/display/cc-display-settings.c
+@@ -408,8 +408,9 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
+ 
+     if (should_show_rotation (self)) {
+         guint i;
+-        CcDisplayRotation rotations[] = { CC_DISPLAY_ROTATION_NONE, CC_DISPLAY_ROTATION_90, CC_DISPLAY_ROTATION_270,
+-                                          CC_DISPLAY_ROTATION_180 };
++        /* Lux: no quarter turns. Wayfire 0.11 draws nothing that has blur on
++         * a screen turned like that, such as the dock and dialogs. */
++        CcDisplayRotation rotations[] = { CC_DISPLAY_ROTATION_NONE, CC_DISPLAY_ROTATION_180 };
+         CcDisplayRatio ratio;
+ 
+         if (width > height) {
+diff --git a/panels/display/lux-keep-display.c b/panels/display/lux-keep-display.c
+new file mode 100644
+index 0000000..b4459d1
+--- /dev/null
++++ b/panels/display/lux-keep-display.c
+@@ -0,0 +1,114 @@
++/* Lux: whether to keep the new display settings, which GNOME Shell asks on
++ * GNOME. Lux's compositor goes back to the old ones by itself after some
++ * seconds, also if this program ends, so this only counts them down.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "config.h"
++
++#include <adwaita.h>
++#include <glib/gi18n.h>
++
++#include "lux-keep-display.h"
++
++typedef struct {
++    GDBusProxy *proxy;
++    AdwAlertDialog *dialog; /* weak */
++    gint64 end;
++} Question;
++
++static void
++question_free (gpointer data)
++{
++    Question *question = data;
++
++    g_clear_weak_pointer (&question->dialog);
++    g_clear_object (&question->proxy);
++    g_free (question);
++}
++
++static gboolean
++count_down (gpointer data)
++{
++    Question *question = data;
++    g_autofree char *body = NULL;
++    int left;
++
++    if (!question->dialog)
++        return G_SOURCE_REMOVE;
++
++    left = (question->end - g_get_monotonic_time () + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC;
++    if (left <= 0) {
++        adw_dialog_force_close (ADW_DIALOG (question->dialog));
++        return G_SOURCE_REMOVE;
++    }
++
++    body = g_strdup_printf (
++        ngettext ("The old ones come back in %d second.", "The old ones come back in %d seconds.", left), left);
++    adw_alert_dialog_set_body (question->dialog, body);
++    return G_SOURCE_CONTINUE;
++}
++
++static void
++answered (GObject *proxy, GAsyncResult *result, gpointer data)
++{
++    g_autoptr(GVariant) reply = NULL;
++    g_autoptr(GError) error = NULL;
++
++    reply = g_dbus_proxy_call_finish (G_DBUS_PROXY (proxy), result, &error);
++    if (!reply)
++        g_warning ("Lux: display settings: %s", error->message);
++}
++
++static void
++on_response (AdwAlertDialog *dialog, const char *response, GDBusProxy *proxy)
++{
++    g_dbus_proxy_call (proxy, g_str_equal (response, "keep") ? "Keep" : "Revert", NULL, G_DBUS_CALL_FLAGS_NONE, -1,
++                       NULL, answered, NULL);
++}
++
++void
++lux_keep_display_ask (GtkWidget *parent)
++{
++    g_autoptr(GDBusProxy) proxy = NULL;
++    g_autoptr(GVariant) seconds = NULL;
++    g_autoptr(GError) error = NULL;
++    AdwDialog *dialog;
++    Question *question;
++
++    proxy = g_dbus_proxy_new_for_bus_sync (G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_NONE, NULL, LUX_DISPLAYS_NAME,
++                                           LUX_DISPLAYS_PATH, LUX_DISPLAYS_NAME, NULL, &error);
++    seconds = proxy ? g_dbus_proxy_get_cached_property (proxy, "SecondsToKeep") : NULL;
++    if (!seconds) {
++        g_warning ("Lux: can't ask to keep the display settings: %s", error ? error->message : "no answer");
++        return;
++    }
++
++    dialog = adw_alert_dialog_new (_("Keep These Display Settings?"), NULL);
++    adw_alert_dialog_add_responses (ADW_ALERT_DIALOG (dialog), "revert", _("_Revert"), "keep", _("_Keep"), NULL);
++    adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG (dialog), "keep", ADW_RESPONSE_SUGGESTED);
++    /* Not Keep on Return: this may be on a screen that can't be read. */
++    adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG (dialog), "revert");
++    adw_alert_dialog_set_close_response (ADW_ALERT_DIALOG (dialog), "revert");
++    g_signal_connect_object (dialog, "response", G_CALLBACK (on_response), proxy, G_CONNECT_DEFAULT);
++
++    question = g_new0 (Question, 1);
++    question->proxy = g_object_ref (proxy);
++    question->end = g_get_monotonic_time () + g_variant_get_uint32 (seconds) * G_USEC_PER_SEC;
++    g_set_weak_pointer (&question->dialog, ADW_ALERT_DIALOG (dialog));
++    count_down (question);
++    g_timeout_add_full (G_PRIORITY_DEFAULT, 250, count_down, question, question_free);
++    adw_dialog_present (dialog, parent);
++}
++
++void
++lux_keep_display_refused (GtkWidget *parent)
++{
++    AdwDialog *dialog;
++
++    dialog = adw_alert_dialog_new (_("Display Settings Not Changed"),
++                                   _("A screen didn’t accept the new settings. The old ones are still in use."));
++    adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
++    adw_dialog_present (dialog, parent);
++}
+diff --git a/panels/display/lux-keep-display.h b/panels/display/lux-keep-display.h
+new file mode 100644
+index 0000000..0ffeb25
+--- /dev/null
++++ b/panels/display/lux-keep-display.h
+@@ -0,0 +1,11 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++
++#pragma once
++
++#include <gtk/gtk.h>
++
++#define LUX_DISPLAYS_NAME "io.github.lexz451.Lux.Displays"
++#define LUX_DISPLAYS_PATH "/io/github/lexz451/Lux/Displays"
++
++void lux_keep_display_ask (GtkWidget *parent);
++void lux_keep_display_refused (GtkWidget *parent);
+diff --git a/panels/display/meson.build b/panels/display/meson.build
+index 39d0ee8..6a2ae52 100644
+--- a/panels/display/meson.build
++++ b/panels/display/meson.build
+@@ -34,6 +34,7 @@ sources = files(
+   'cc-display-config-manager.c',
+   'cc-display-settings.c',
+   'cc-night-light-page.c',
++  'lux-keep-display.c',
+ )
+ 
+ sources += gnome.compile_resources(
+diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
+index 97ce462..5571a4f 100644
+--- a/shell/lux-hidden.c
++++ b/shell/lux-hidden.c
+@@ -14,8 +14,8 @@
+ 
+ #include "lux-hidden.h"
+ 
+-/* Every option in these is for Mutter, GNOME Shell or gnome-settings-daemon. */
+-static const char *const hidden_pages[] = { "display", "notifications" };
++/* Every option in it is for GNOME Shell. */
++static const char *const hidden_pages[] = { "notifications" };
+ 
+ /* Page, then the widget's name in the page's .blp. "group:" hides the whole
+  * group the widget is in, for groups that have no name. */
+@@ -30,6 +30,14 @@ static const struct {
+     { "power", "suspend_on_ac_group" },
+     { "power", "suspend_notice_group" },
+ 
++    /* Nothing on Lux makes the screen warmer yet. */
++    { "display", "group:night_light_row" },
++    /* Lux's panel and dock are on every screen, and none is the first. */
++    { "display", "primary_display_row" },
++    /* Wayfire stretches a mirrored picture, and can't turn that screen off
++     * when locked. */
++    { "display", "group:config_type_switcher_row" },
++
+     /* Nothing plays alert sounds: Wayfire has no system bell. */
+     { "sound", "alert_sound_row" },
+ 

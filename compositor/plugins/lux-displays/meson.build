@@ -1,8 +1,8 @@
-scale = static_library('lux-displays-scale', 'scale.cpp',
+parts = static_library('lux-displays-parts', 'scale.cpp', 'settings.cpp',
     override_options: ['b_staticpic=true'])
 
 shared_module('lux-displays', 'lux-displays.cpp',
-    link_with: scale,
+    link_with: parts,
     dependencies: wayfire,
     install: true,
     install_dir: get_option('libdir') / 'wayfire')
@@ -10,4 +10,4 @@ shared_module('lux-displays', 'lux-displays.cpp',
 install_data('lux-displays.xml',
     install_dir: get_option('datadir') / 'wayfire' / 'metadata')
 
-test('lux-displays-scale', executable('lux-displays-test', 'test.cpp', link_with: scale))
+test('lux-displays', executable('lux-displays-test', 'test.cpp', link_with: parts))

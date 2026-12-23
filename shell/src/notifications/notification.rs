@@ -9,6 +9,7 @@ use gtk::prelude::*;
 
 use crate::image::Picture;
 use crate::markup;
+use crate::reply::{self, Reply};
 
 /// How long a banner stays when the app leaves it to us.
 const BANNER: Duration = Duration::from_secs(5);
@@ -32,6 +33,8 @@ pub enum Timeout {
 pub struct Notification {
     /// Set by the store.
     pub id: u32,
+    /// Its program's own name on the bus.
+    pub sender: String,
     pub app: App,
     pub icon: Option<Picture>,
     /// A picture of its own (an album cover, who wrote), next to the text.
@@ -41,6 +44,8 @@ pub struct Notification {
     pub body: String,
     /// Key and label, without the default action.
     pub actions: Vec<(String, String)>,
+    /// Can be answered with a text.
+    pub reply: Option<Reply>,
     /// Has a `default` action: what a click runs.
     pub has_default: bool,
     pub critical: bool,
@@ -68,7 +73,11 @@ pub struct App {
 impl Notification {
     /// From the parameters of `Notify`, `(susssasa{sv}i)`, with the ID it
     /// replaces (0: none). Hints of the wrong type are ignored.
-    pub fn parse(parameters: &glib::Variant, time: i64) -> Option<(Notification, u32)> {
+    pub fn parse(
+        parameters: &glib::Variant,
+        sender: &str,
+        time: i64,
+    ) -> Option<(Notification, u32)> {
         type Parameters = (
             String,
             u32,
@@ -122,9 +131,21 @@ impl Notification {
             .filter(|[key, _]| key.len() <= MAX_KEY)
             .map(|[key, label]| (key.clone(), markup::cut(&markup::one_line(label), 60)))
             .collect();
+        let reply = actions.iter().find(|(key, _)| key == reply::ACTION);
+        let reply = reply.map(|(_, label)| {
+            let placeholder = text("x-kde-reply-placeholder-text").unwrap_or_default();
+            let placeholder = markup::cut(&markup::one_line(&placeholder), 60);
+            let or =
+                |text: &str, other: &str| if text.is_empty() { other } else { text }.to_owned();
+            Reply {
+                label: or(label, "Reply"),
+                placeholder: or(&placeholder, "Reply"),
+            }
+        });
         let title = markup::cut(&markup::one_line(&summary), MAX_TITLE);
         let notification = Notification {
             id: 0,
+            sender: sender.to_owned(),
             title: if title.trim().is_empty() {
                 app.name.clone()
             } else {
@@ -134,10 +155,11 @@ impl Notification {
             icon,
             image,
             body: markup::clean(&body),
+            reply,
             has_default: actions.iter().any(|(key, _)| key == "default"),
             actions: actions
                 .into_iter()
-                .filter(|(key, _)| key != "default")
+                .filter(|(key, _)| key != "default" && key != reply::ACTION)
                 .take(MAX_ACTIONS)
                 .collect(),
             critical: hints.get("urgency").and_then(number) == Some(2),
@@ -243,9 +265,22 @@ pub mod tests {
         let actions: Vec<String> = actions.iter().map(|a| a.to_string()).collect();
         let parameters = (app, 7u32, "", "Title", "Body", actions, hints, timeout).to_variant();
         assert_eq!(parameters.type_().as_str(), "(susssasa{sv}i)");
-        let (notification, replaces) = Notification::parse(&parameters, 0).unwrap();
+        let (notification, replaces) = Notification::parse(&parameters, ":1.1", 0).unwrap();
         assert_eq!(replaces, 7);
         notification
+    }
+
+    #[test]
+    fn reads_the_reply() {
+        let hint = ("x-kde-reply-placeholder-text", "Write\nback".to_variant());
+        let n = notify("x", &["inline-reply", "", "a", "Later"], vec![hint], -1);
+        let reply = Reply {
+            label: "Reply".into(),
+            placeholder: "Write back".into(),
+        };
+        assert_eq!(n.reply, Some(reply));
+        assert_eq!(n.actions, [("a".to_owned(), "Later".to_owned())]);
+        assert_eq!(notify("x", &["a", "Later"], vec![], -1).reply, None);
     }
 
     #[test]
