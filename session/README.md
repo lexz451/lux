@@ -193,11 +193,34 @@ is `loginctl terminate-session <id>`, which ends the session and its apps.
 Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 `loginctl unlock-session <id>` does unlock.
 
-If the screen should ever stay dark, Super+L turns it on.
+If the screen should ever stay dark, Super+L turns it on. After a sleep it comes
+on by itself.
+
+Before a sleep, logind waits for the lock: 5 seconds at most, 10 on the image
+(`image/files/usr/lib/systemd/logind.conf.d/50-lux.conf`). It takes about half a
+second.
 
 To try the lock screen with a monitor that drops off and comes back, as many do
 on waking, unplug and replug its cable while locked: the password field must
 still be there and take what you type.
+
+## What stays for the user's other desktops
+
+- The style: `~/.config/gtk-4.0/gtk.css` holds for GTK 4 apps everywhere. Lux
+  adds it only where there is none; delete it to be rid of it.
+- What Lux's settings app and command center change in GNOME's settings: light or
+  dark, accent color, mouse, keyboard. GNOME reads the same ones.
+- `gtk-theme` is given back when the session ends. After a crash or a power cut
+  Lux's stays, until the next Lux session has ended:
+  `~/.local/state/lux/gtk-theme` has the original until then.
+- Flatpak apps don't get `QT_QPA_PLATFORMTHEME`
+  (`~/.local/share/flatpak/overrides/global`).
+- Vicinae's settings, themes and its first window marked as seen, for who uses it
+  there too.
+- Sample rate and buffer size from Settings > Sound.
+
+`~/.config/lux` and Lux's folders in `~/.local/share` and `~/.local/state` are read
+by nothing else.
 
 ## Time format and animations
 

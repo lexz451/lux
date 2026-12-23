@@ -292,9 +292,12 @@ image/vm.sh
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull
-request in a Fedora container: format, clippy, tests, the theme generator,
-`shellcheck --severity=warning` on the dev, session and image scripts, and the
-compositor build with its tests.
+request in a Fedora 45 container: format, clippy and tests of the shell and the
+settings pages, the theme generator, `shellcheck --severity=warning` on the
+scripts, the patches for GNOME Settings, and the compositor build with its
+tests. It doesn't build the image; `image/check-copies.sh` checks that
+`image/Containerfile` copies all that the shell, the settings pages and
+`lux-image-install` need.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
