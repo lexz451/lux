@@ -9,6 +9,7 @@
 mod banners;
 mod card;
 mod center;
+mod history;
 mod image;
 mod markup;
 mod notification;

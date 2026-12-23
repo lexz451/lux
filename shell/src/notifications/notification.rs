@@ -32,6 +32,8 @@ pub enum Timeout {
 pub struct Notification {
     /// Set by the store.
     pub id: u32,
+    /// Its program's own name on the bus.
+    pub sender: String,
     pub app: App,
     pub icon: Option<Picture>,
     /// A picture of its own (an album cover, who wrote), next to the text.
@@ -68,7 +70,11 @@ pub struct App {
 impl Notification {
     /// From the parameters of `Notify`, `(susssasa{sv}i)`, with the ID it
     /// replaces (0: none). Hints of the wrong type are ignored.
-    pub fn parse(parameters: &glib::Variant, time: i64) -> Option<(Notification, u32)> {
+    pub fn parse(
+        parameters: &glib::Variant,
+        sender: &str,
+        time: i64,
+    ) -> Option<(Notification, u32)> {
         type Parameters = (
             String,
             u32,
@@ -125,6 +131,7 @@ impl Notification {
         let title = markup::cut(&markup::one_line(&summary), MAX_TITLE);
         let notification = Notification {
             id: 0,
+            sender: sender.to_owned(),
             title: if title.trim().is_empty() {
                 app.name.clone()
             } else {
@@ -243,7 +250,7 @@ pub mod tests {
         let actions: Vec<String> = actions.iter().map(|a| a.to_string()).collect();
         let parameters = (app, 7u32, "", "Title", "Body", actions, hints, timeout).to_variant();
         assert_eq!(parameters.type_().as_str(), "(susssasa{sv}i)");
-        let (notification, replaces) = Notification::parse(&parameters, 0).unwrap();
+        let (notification, replaces) = Notification::parse(&parameters, ":1.1", 0).unwrap();
         assert_eq!(replaces, 7);
         notification
     }
