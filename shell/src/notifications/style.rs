@@ -92,9 +92,6 @@ const CSS: &str = "
 .lux-calendar > header button:active {
   background-color: var(--lux-fill-active);
 }
-.lux-calendar > grid {
-  padding: 0;
-}
 .lux-calendar > grid > label.day-name {
   min-height: 24px;
   margin: 0;
@@ -104,8 +101,9 @@ const CSS: &str = "
   min-width: 0;
   min-height: 28px;
   padding: 0;
-  /* What makes it as wide as high: a seventh of the pane is 52 or 53. */
-  margin: 0 12px;
+  /* As wide as high: 12px, of a seventh of the pane, which is 52 or 53. Less
+     with Large Text, or the calendar would widen the pane. */
+  margin: 0 calc(26px - 0.955rem);
   border-radius: var(--lux-button-radius);
 }
 .lux-calendar > grid > label.day-name,
@@ -124,14 +122,21 @@ const CSS: &str = "
   font-weight: bold;
   box-shadow: none;
 }
+/* On the day the arrow keys are at, or on all of them before that. It would
+   also stay there while a button above has the focus. */
+.lux-calendar > grid {
+  padding: 0;
+  border-radius: var(--lux-button-radius);
+}
 .lux-calendar > grid > label:focus {
   outline-width: 0;
 }
-.lux-calendar:focus-visible > grid > label:focus {
+.lux-calendar:focus-visible > header:not(:focus-within) ~ grid,
+.lux-calendar:focus > header:not(:focus-within) ~ grid > label:focus {
   outline: 2px solid var(--accent-color);
 }
-.lux-calendar:focus-visible > grid > label.today:focus {
-  outline-color: var(--accent-fg-color);
+.lux-calendar:focus > header:not(:focus-within) ~ grid > label.today:focus {
+  outline-offset: 2px;
 }
 ";
 

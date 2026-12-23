@@ -41,6 +41,8 @@ impl Pane {
         scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
         scroll.set_propagate_natural_height(true);
         scroll.set_vexpand(true);
+        // Not a stop of its own for Tab when nothing in it is.
+        scroll.set_focusable(false);
         scroll.set_child(Some(&list));
 
         let clear = button("Clear All");

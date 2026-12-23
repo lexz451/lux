@@ -122,6 +122,7 @@ window.lux-panel popover {
   min-height: 48px;
   padding: 0;
   background-color: var(--lux-fill);
+  border-radius: 0;
   color: inherit;
   font-size: 0.955rem;
   font-weight: 600;
@@ -141,8 +142,12 @@ window.lux-panel popover {
 .lux-tile.on > button:active {
   background-color: var(--lux-shade-active);
 }
-.lux-tile.on > button:focus:focus-visible {
-  outline-color: var(--accent-fg-color);
+/* White, with the color still around it: at the edge it's lost on a light
+   pane. */
+.lux-tile.on > button:focus:focus-visible,
+.lux-dialog .destructive-action:focus:focus-visible {
+  outline-color: white;
+  outline-offset: -4px;
 }
 .lux-tile.on .lux-dim {
   opacity: 1;
@@ -204,9 +209,6 @@ window.lux-panel popover {
 .lux-dialog .destructive-action {
   background-color: var(--destructive-bg-color);
   color: var(--destructive-fg-color);
-}
-.lux-dialog .destructive-action:focus:focus-visible {
-  outline-color: var(--destructive-fg-color);
 }
 .lux-dialog .destructive-action:hover {
   background-image: image(var(--lux-shade-hover));

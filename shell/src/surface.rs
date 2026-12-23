@@ -80,7 +80,6 @@ window.lux-pane {
   background-color: var(--lux-fill);
   color: inherit;
   border-radius: var(--lux-button-radius);
-  box-shadow: none;
 }
 .lux-button.icon {
   min-width: 36px;
@@ -115,6 +114,7 @@ window.lux-pane {
   min-height: 40px;
   padding: 0 9px 0 10px;
   background: none;
+  box-shadow: none;
   border-radius: var(--lux-button-radius);
   font-size: 0.886rem;
   font-weight: normal;

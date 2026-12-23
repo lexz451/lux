@@ -425,6 +425,8 @@ fn details_list() -> (gtk::ScrolledWindow, gtk::Box) {
     scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
     scroll.set_propagate_natural_height(true);
     scroll.set_max_content_height(240);
+    // Not a stop of its own for Tab when nothing in it is.
+    scroll.set_focusable(false);
     scroll.set_child(Some(&list));
     (scroll, list)
 }

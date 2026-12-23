@@ -15,7 +15,7 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     the watcher too when the session has none, and dbusmenu menus.
   - the system status button: network (`src/network.rs`) and battery
     (`src/battery.rs`) icons, which open the command center
-    (`src/command_center/`): round buttons for a screenshot, the settings,
+    (`src/command_center/`): buttons for a screenshot, the settings,
     locking and power, each only there when its program is; volume, with an
     arrow to choose the output when there are several (`src/audio/outputs.rs`,
     needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
