@@ -221,6 +221,22 @@ window.lux-panel popover {
   background-color: var(--lux-line);
 }
 
+/* What's playing (command_center/media.rs). */
+.lux-media {
+  padding: 8px;
+}
+.lux-media .title {
+  font-size: 0.955rem;
+  font-weight: 600;
+}
+.lux-cover {
+  border-radius: var(--lux-button-radius);
+}
+.lux-media .lux-button.flat {
+  min-width: 32px;
+  min-height: 32px;
+}
+
 /* dialog.rs */
 .lux-dialog {
   min-width: 340px;

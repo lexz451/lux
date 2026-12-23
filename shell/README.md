@@ -19,7 +19,8 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     locking and power, each only there when its program is; volume, with an
     arrow to choose the output when there are several (`src/audio/outputs.rs`,
     needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
-    style, airplane mode and do not disturb (a switch of `lux-notifications`).
+    style, airplane mode and do not disturb (a switch of `lux-notifications`);
+    and, while something plays, a card for it (`src/command_center/media.rs`).
     The power page (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
     through `wayland-logout`. When a program blocks one (an inhibitor), its

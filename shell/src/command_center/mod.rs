@@ -9,7 +9,8 @@
 //! keyboard backlight sliders; and
 //! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
 //! mode, do not disturb). Each row is followed by the details of what's
-//! expanded in it.
+//! expanded in it. Last, while there is something, what's playing: there
+//! nothing else moves when it comes and goes.
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
@@ -23,6 +24,7 @@ mod brightness;
 mod dark_style;
 mod do_not_disturb;
 mod keyboard;
+mod media;
 mod power_mode;
 mod tile;
 mod volume;
@@ -158,6 +160,8 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
             do_not_disturb::tile(notifications),
         ],
     );
+
+    content.append(&media::card());
 
     // One pane at a time.
     let open_on = Shared::new(None);
