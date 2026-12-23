@@ -47,6 +47,12 @@ impl Conversation {
                 Some(password) => Next::Send(Request::Answer(Some(password))),
                 None => Next::Ask { secret, text },
             },
+            // greetd 0.10 can't ask for the new password; a text login can.
+            Reply::Error { text, .. } if text.contains("NEW_AUTHTOK_REQD") => Next::Failed(
+                "This password has expired. To set a new one, press Ctrl+Alt+F3 \
+                 and log in there, then come back with Ctrl+Alt+F1."
+                    .into(),
+            ),
             // PAM's own words say more than "wrong": the account is locked,
             // the new password is too short.
             Reply::Error { wrong: true, .. } => Next::Failed(match self.messages() {
@@ -150,6 +156,19 @@ mod tests {
         assert_eq!(login.messages(), "Your password has expired.");
         login.answer("new");
         assert_eq!(login.messages(), "");
+    }
+
+    #[test]
+    fn an_expired_password_says_where_to_change_it() {
+        let (mut login, _) = Conversation::begin("me", "old");
+        let expired = Reply::Error {
+            wrong: true,
+            text: "authentication error: pam_acct_mgmt: NEW_AUTHTOK_REQD".into(),
+        };
+        let Next::Failed(told) = login.on_reply(expired) else {
+            panic!("not a failure");
+        };
+        assert!(told.contains("Ctrl+Alt+F3"));
     }
 
     #[test]

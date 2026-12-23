@@ -32,6 +32,9 @@ pub const CSS: &str = "
 .lux-people {
   margin-bottom: 10px;
 }
+.lux-said {
+  min-height: 56px;
+}
 #avatar {
   -gtk-icon-size: 32px;
 }
@@ -116,7 +119,10 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
         }
     ));
     window.add_controller(keys);
-    gtk::prelude::GtkWindowExt::set_focus(&window, Some(&entry));
+    // What was typed on another screen is in the field already: go on after it,
+    // instead of replacing it with the next key.
+    entry.grab_focus_without_selecting();
+    entry.set_position(-1);
     window.present();
     window
 }
@@ -176,7 +182,6 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
 
     let (field, entry) = field(login);
     body.append(&field);
-    body.append(&caps_lock(&entry));
 
     let notice = gtk::Label::new(None);
     notice.set_widget_name("error-label");
@@ -187,6 +192,7 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     notice.set_lines(6);
     notice.set_ellipsize(pango::EllipsizeMode::End);
     login.state.show_on(&notice, |notice, state| {
+        notice.set_visible(!state.notice.is_empty());
         if notice.label() != state.notice {
             notice.set_label(&state.notice);
             if !state.notice.is_empty() {
@@ -194,7 +200,12 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
             }
         }
     });
-    body.append(&notice);
+    // Room for both, so that the field stays where it is when they show.
+    let said = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    said.add_css_class("lux-said");
+    said.append(&notice);
+    said.append(&caps_lock(&entry));
+    body.append(&said);
 
     if !login.people.is_empty() {
         let switch = gtk::Button::new();
@@ -363,7 +374,7 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
 
 /// A warning while Caps Lock is on.
 fn caps_lock(entry: &gtk::Entry) -> gtk::Label {
-    let label = gtk::Label::new(None);
+    let label = gtk::Label::new(Some("Caps Lock is on"));
     label.set_widget_name("warning-label");
     let update = glib::clone!(
         #[weak]
@@ -372,7 +383,7 @@ fn caps_lock(entry: &gtk::Entry) -> gtk::Label {
             let seat = gdk::Display::default().and_then(|display| display.default_seat());
             let keyboard = seat.and_then(|seat| seat.keyboard());
             let on = keyboard.is_some_and(|keyboard| keyboard.is_caps_locked());
-            label.set_label(if on { "Caps Lock is on" } else { "" });
+            label.set_visible(on);
         }
     );
     update();

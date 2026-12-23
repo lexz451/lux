@@ -430,7 +430,7 @@ window {{
 #warning-label,
 #layout-label {{
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 1px 5px rgba(0, 0, 0, 0.65);
 }}
 
 /* gtklock shrinks both on the screen with the password field. */

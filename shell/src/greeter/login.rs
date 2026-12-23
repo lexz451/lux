@@ -20,6 +20,10 @@ use crate::sessions::Session;
 /// expires in 3 days").
 const READING: Duration = Duration::from_secs(3);
 
+/// A longer question than this doesn't fit in the text field, and is shown
+/// below it too.
+const FITS: usize = 22;
+
 #[derive(Clone, PartialEq)]
 pub enum Who {
     /// One of the list.
@@ -224,8 +228,11 @@ impl Login {
                     Next::Send(next) => request = next,
                     Next::Ask { secret, text } => {
                         this.change(|state| {
-                            state.field = Field::Question { secret, text };
                             state.notice = conversation.messages();
+                            if text.chars().count() > FITS {
+                                state.notice = format!("{}\n{text}", state.notice).trim().into();
+                            }
+                            state.field = Field::Question { secret, text };
                         });
                         this.conversation.replace(Some(conversation));
                         return;
