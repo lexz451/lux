@@ -1,5 +1,6 @@
 /*
- * A picture of one window by itself, for the lux-capture program. Wayfire 0.11
+ * Pictures of one window by itself: for sharing and recording it
+ * (window-source.hpp), and here for the lux-capture program. Wayfire 0.11
  * can only be asked for pictures of the screen, where other windows may cover
  * this one and the wallpaper shows at its rounded corners.
  *
@@ -32,6 +33,8 @@
 #include <wayfire/render.hpp>
 #include <wayfire/scene.hpp>
 #include <wayfire/toplevel-view.hpp>
+
+#include "window-source.hpp"
 
 namespace
 {
@@ -68,6 +71,7 @@ bool write_new_file(const std::string& path, const std::vector<char>& data)
 class lux_capture_t : public wf::plugin_interface_t
 {
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
+    std::unique_ptr<lux::window_sources_t> windows;
 
     wf::ipc::method_callback capture = [=] (const wf::json_t& data) -> wf::json_t
     {
@@ -120,11 +124,18 @@ class lux_capture_t : public wf::plugin_interface_t
     void init() override
     {
         ipc->register_method("lux-capture/view", capture);
+        windows = std::make_unique<lux::window_sources_t>();
     }
 
     void fini() override
     {
         ipc->unregister_method("lux-capture/view");
+    }
+
+    // Programs may still use the protocol it offers.
+    bool is_unloadable() override
+    {
+        return false;
     }
 };
 
