@@ -61,7 +61,8 @@ screens. No options.
 
 It also offers `ext-foreign-toplevel-image-capture-source-v1`, for sharing and
 recording one window (`window-source.hpp` says what is in the picture). Wayfire's
-`ext-toplevel` plugin has to be on: it lists the windows.
+`ext-toplevel` plugin has to be on: it lists the windows. `lux-capture/identifier`
+gives a window's name in that list by its `id` in Wayfire's IPC.
 
 ## lux-move
 

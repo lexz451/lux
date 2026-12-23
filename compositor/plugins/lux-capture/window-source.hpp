@@ -14,6 +14,7 @@
 
 #include <map>
 #include <memory>
+#include <string>
 
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/nonstd/wlroots-full.hpp>
@@ -36,4 +37,11 @@ class window_sources_t
     wf::wl_listener_wrapper on_request;
     wf::signal::connection_t<wf::view_unmapped_signal> on_unmapped;
 };
+
+/**
+ * What `ext-foreign-toplevel-list` calls a window, or nothing. Wayfire's plugin
+ * for that list keeps it to itself, so it's read from the programs that hold the
+ * list: empty when none does.
+ */
+std::string window_identifier(wf::view_interface_t *view);
 }

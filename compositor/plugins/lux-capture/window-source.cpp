@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <sys/stat.h>
 
@@ -58,7 +59,7 @@ class window_source_t
 
         on_set_output = [=] (auto)
         {
-            if (started && this->view->get_output())
+            if (started)
             {
                 watch();
             }
@@ -127,9 +128,18 @@ class window_source_t
         }
     }
 
-    /** Draw it from now on, all of it first. */
+    /**
+     * Draw it from now on, all of it first. Without a screen there's nothing to
+     * draw it for: it begins again when the window gets one.
+     */
     void watch()
     {
+        instances.reset();
+        if (!view->get_output())
+        {
+            return;
+        }
+
         auto everything = wf::regionf_t{wf::geometry_t{-1e6, -1e6, 2e6, 2e6}};
         instances = std::make_unique<wf::scene::render_instance_manager_t>(
             std::vector<wf::scene::node_ptr>{view->get_surface_root_node()},
@@ -170,13 +180,10 @@ class window_source_t
      */
     void set_size()
     {
-        if (view->get_output())
-        {
-            auto box    = view->get_geometry();
-            float scale = view->get_output()->handle->scale;
-            base.source.width  = std::max(1.0, std::ceil(box.width * scale));
-            base.source.height = std::max(1.0, std::ceil(box.height * scale));
-        }
+        auto box    = view->get_geometry();
+        float scale = view->get_output() ? view->get_output()->handle->scale : 1.0;
+        base.source.width  = std::max(1.0, std::ceil(box.width * scale));
+        base.source.height = std::max(1.0, std::ceil(box.height * scale));
     }
 
     /** All of the window in the middle of the picture, scaled down if it has grown. */
@@ -416,4 +423,36 @@ window_sources_t::window_sources_t()
 }
 
 window_sources_t::~window_sources_t() = default;
+
+static wl_iterator_result find_handle(wl_resource *resource, void *data)
+{
+    auto& [view, identifier] = *static_cast<std::pair<wf::view_interface_t*, std::string>*>(data);
+    if (!strcmp(wl_resource_get_class(resource), "ext_foreign_toplevel_handle_v1"))
+    {
+        auto handle = wlr_ext_foreign_toplevel_handle_v1_from_resource(resource);
+        if (handle && (handle->data == view))
+        {
+            identifier = handle->identifier;
+            return WL_ITERATOR_STOP;
+        }
+    }
+
+    return WL_ITERATOR_CONTINUE;
+}
+
+std::string window_identifier(wf::view_interface_t *view)
+{
+    std::pair<wf::view_interface_t*, std::string> found{view, ""};
+    wl_client *client;
+    wl_client_for_each(client, wl_display_get_client_list(wf::get_core().display))
+    {
+        wl_client_for_each_resource(client, find_handle, &found);
+        if (!found.second.empty())
+        {
+            break;
+        }
+    }
+
+    return found.second;
+}
 }
