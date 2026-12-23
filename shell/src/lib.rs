@@ -10,6 +10,7 @@ pub mod layouts;
 pub mod logind;
 pub mod luminance;
 pub mod monitors;
+pub mod pictures;
 pub mod scope;
 pub mod shared;
 pub mod shift;

@@ -30,7 +30,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
+- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
+  window previews.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
@@ -39,8 +40,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   with a calendar that opens from the date. Still open: keeping them across
   restarts, sounds, replying from a banner.
 - Command center and notification pane: one look and one kind of window, done
-  2026-12-22. Still open: asking for a new Wi-Fi network's password, a card
-  for what's playing.
+  2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
+  playing: done 2026-12-23.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
   the editor, and a page in Settings. Still open: a recording that follows its
   window, one capture across several screens.
@@ -57,16 +58,17 @@ Built nested in the host's desktop session, in `lux-dev`.
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
 - Apps that open at login (XDG autostart) and the low battery warning: done
-  2026-12-22. Still open: a page in Settings to list and switch the apps.
+  2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
-  screen sharing, default apps. Still open: sharing one window, showing that the
-  screen is being shared, and the file picker for X11 programs ("Known bugs").
+  screen sharing, default apps. Sharing one window works, and the panel shows
+  every capture (2026-12-23). Still open: a better list of windows to pick from,
+  and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
   screen sideways ("Known bugs"), mirroring, night light.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
-  2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
-  (`settings-trial.md`).
+  2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
+  goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
   open: a page for shortcuts, input methods.
 - Real-session tests as the separate `luxdev` user, never the main account.

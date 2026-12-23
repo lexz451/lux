@@ -59,6 +59,14 @@ BGRA pixels, premultiplied; the reply has their size and where the window
 itself is, without the shadow. Wayfire 0.11 offers other programs only whole
 screens. No options.
 
+It also offers `ext-foreign-toplevel-image-capture-source-v1`, for sharing and
+recording one window (`window-source.hpp` says what is in the picture). Wayfire's
+`ext-toplevel` plugin has to be on: it lists the windows. `lux-capture/identifier`
+gives a window's name in that list by its `id` in Wayfire's IPC.
+
+`lux-capture/watch` and `lux-capture/end` are for the sign in the panel: which
+programs capture, over any protocol, and ending one (`capture-watch.hpp`).
+
 ## lux-move
 
 Keeps windows below the panel while they're dragged: their top edge stops at

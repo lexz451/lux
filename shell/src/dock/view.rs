@@ -20,7 +20,7 @@ use crate::config::{Hide, SIZES};
 use crate::item::Item;
 use crate::layout::{self, Slot};
 use crate::model::{Drag, Model};
-use crate::{apps, menu};
+use crate::{apps, menu, trash};
 
 /// Room above the largest icon for its name.
 const LABEL_ROOM: i32 = 48;
@@ -49,6 +49,7 @@ pub struct Dock {
     bar: gtk::Box,
     row: gtk::Box,
     separator: gtk::Box,
+    trash_separator: gtk::Box,
     label: gtk::Label,
     /// The label with the arrow under it.
     bubble: gtk::Box,
@@ -88,10 +89,13 @@ impl Dock {
         row.set_valign(gtk::Align::End);
         row.set_margin_start(layout::BAR_PADDING);
         row.set_margin_end(layout::BAR_PADDING);
-        let separator = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        separator.add_css_class("lux-dock-separator");
-        separator.set_valign(gtk::Align::End);
-        row.append(&separator);
+        let [separator, trash_separator] = std::array::from_fn(|_| {
+            let separator = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            separator.add_css_class("lux-dock-separator");
+            separator.set_valign(gtk::Align::End);
+            row.append(&separator);
+            separator
+        });
 
         let dock = gtk::Overlay::new();
         dock.add_css_class("lux-dock");
@@ -144,6 +148,7 @@ impl Dock {
             bar,
             row,
             separator,
+            trash_separator,
             label,
             bubble,
             items: RefCell::default(),
@@ -240,6 +245,10 @@ impl Dock {
     pub fn sync(self: &Rc<Self>) {
         let pinned_count = self.model.pinned_count.get();
         let mut old = self.items.take();
+        let old_trash = old
+            .iter()
+            .position(|item| item.is_trash() && self.model.trash().is_some())
+            .map(|position| old.remove(position));
         let mut items = Vec::new();
         let mut previous: Option<gtk::Widget> = None;
         let icon_size = self.model.config.borrow().icon_size;
@@ -277,18 +286,36 @@ impl Dock {
         }
         self.separator
             .set_visible(pinned_count > 0 && items.len() > pinned_count);
+        self.trash_separator.set_visible(!items.is_empty());
+        if let Some(full) = self.model.trash() {
+            let item = match old_trash {
+                Some(item) => item,
+                None => {
+                    let item = Rc::new(Item::new(trash::ID, None, "Trash", icon_size));
+                    self.row.append(&item.widget);
+                    self.follow_item(&item);
+                    item
+                }
+            };
+            item.set_full(full, icon_size);
+            self.row
+                .reorder_child_after(&self.trash_separator, previous.as_ref());
+            self.row
+                .reorder_child_after(&item.widget, Some(&self.trash_separator));
+            items.push(item);
+        } else {
+            self.trash_separator.set_visible(false);
+        }
         self.dock.set_visible(!items.is_empty());
         self.items.replace(items);
         self.animate();
     }
 
     fn slots(&self) -> Vec<Slot> {
-        let (pinned, all) = (self.model.pinned_count.get(), self.items.borrow().len());
-        let mut slots = vec![Slot::Item; all];
-        if pinned > 0 && all > pinned {
-            slots.insert(pinned, Slot::Separator);
-        }
-        slots
+        let items = self.items.borrow();
+        let trash = items.last().is_some_and(|item| item.is_trash());
+        let apps = items.len() - usize::from(trash);
+        layout::slots(self.model.pinned_count.get(), apps, trash)
     }
 
     // ---------------------------------------------------------- actions
@@ -296,6 +323,9 @@ impl Dock {
     /// A click: start the app, or bring up its window, minimize it if it was
     /// already in front, or go to its next window if it has several.
     fn activate(self: &Rc<Self>, item: &Rc<Item>) {
+        if item.is_trash() {
+            return trash::open(apps::context().as_ref());
+        }
         let windows = item.windows.borrow().clone();
         let active = windows.iter().position(Window::is_active);
         match (windows.as_slice(), active) {
@@ -308,10 +338,10 @@ impl Dock {
         }
     }
 
-    /// The nth item, from 1.
+    /// The nth app, from 1.
     pub fn activate_number(self: &Rc<Self>, number: usize) {
         let item = self.items.borrow().get(number - 1).cloned();
-        if let Some(item) = item {
+        if let Some(item) = item.filter(|item| !item.is_trash()) {
             self.activate(&item);
         }
     }
@@ -348,7 +378,9 @@ impl Dock {
         let config = self.model.config.borrow().clone();
         let height = layout::bar_height(config.icon_size);
         self.bar.set_height_request(height);
-        self.separator.set_height_request(config.icon_size - 8);
+        for separator in [&self.separator, &self.trash_separator] {
+            separator.set_height_request(config.icon_size - 8);
+        }
         self.stage.set_height_request(
             layout::MARGIN + height + layout::growth(config.icon_size) + LABEL_ROOM,
         );
@@ -820,23 +852,30 @@ impl Dock {
         }
     }
 
-    /// Take our own items, and files: onto an app to open them with it, or a
-    /// desktop file anywhere to pin it.
+    /// Take our own items, and files: onto an app to open them with it, onto
+    /// the trash, or a desktop file anywhere else to pin it.
     fn accept_drops(self: &Rc<Self>) {
+        let offered = |target: &gtk::DropTarget| {
+            target
+                .current_drop()
+                .map_or(gdk::DragAction::empty(), |drop| drop.actions())
+        };
         let target = gtk::DropTarget::new(
             glib::Type::INVALID,
             gdk::DragAction::COPY | gdk::DragAction::MOVE,
         );
         target.set_types(&[DraggedItem::static_type(), gdk::FileList::static_type()]);
         let dock = Rc::downgrade(self);
-        target.connect_enter(move |_, x, _| {
-            dock.upgrade()
-                .map_or(gdk::DragAction::empty(), |this| this.drop_at(x))
+        target.connect_enter(move |target, x, _| {
+            dock.upgrade().map_or(gdk::DragAction::empty(), |this| {
+                this.drop_at(x, offered(target))
+            })
         });
         let dock = Rc::downgrade(self);
-        target.connect_motion(move |_, x, _| {
-            dock.upgrade()
-                .map_or(gdk::DragAction::empty(), |this| this.drop_at(x))
+        target.connect_motion(move |target, x, _| {
+            dock.upgrade().map_or(gdk::DragAction::empty(), |this| {
+                this.drop_at(x, offered(target))
+            })
         });
         let dock = Rc::downgrade(self);
         target.connect_leave(move |_| {
@@ -863,7 +902,7 @@ impl Dock {
         self.stage.add_controller(target);
     }
 
-    fn drop_at(self: &Rc<Self>, x: f64) -> gdk::DragAction {
+    fn drop_at(self: &Rc<Self>, x: f64, offered: gdk::DragAction) -> gdk::DragAction {
         self.inside.set(true);
         self.pointer.set(x);
         self.update_away();
@@ -874,8 +913,14 @@ impl Dock {
             self.drag_to(x);
             return gdk::DragAction::MOVE;
         }
-        self.mark_drop(self.item_at(x));
-        gdk::DragAction::COPY
+        let item = self.item_at(x);
+        let trash = item.as_ref().is_some_and(|item| item.is_trash());
+        self.mark_drop(item);
+        // What only lets itself be copied can go to the trash too.
+        match trash && offered.contains(gdk::DragAction::MOVE) {
+            true => gdk::DragAction::MOVE,
+            false => gdk::DragAction::COPY,
+        }
     }
 
     fn mark_drop(&self, on: Option<Rc<Item>>) {
@@ -900,6 +945,10 @@ impl Dock {
     }
 
     fn drop_files(self: &Rc<Self>, files: &[gio::File], x: f64) -> bool {
+        if self.item_at(x).is_some_and(|item| item.is_trash()) {
+            trash::take(files);
+            return true;
+        }
         // Desktop files the system knows by their name.
         let ids: Vec<String> = files
             .iter()

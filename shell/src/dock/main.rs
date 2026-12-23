@@ -9,6 +9,7 @@ mod layout;
 mod menu;
 mod model;
 mod style;
+mod trash;
 mod view;
 
 use std::cell::OnceCell;

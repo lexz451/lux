@@ -71,7 +71,7 @@ pub fn launch_action(app: &DesktopAppInfo, action: &str) {
 
 /// Lets the started app take the focus (xdg-activation), and puts it in a scope
 /// of its own.
-fn context() -> Option<gtk::gdk::AppLaunchContext> {
+pub fn context() -> Option<gtk::gdk::AppLaunchContext> {
     let context = gtk::gdk::Display::default()?.app_launch_context();
     lux_shell::scope::follow(context.upcast_ref());
     Some(context)
