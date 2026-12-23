@@ -1,5 +1,6 @@
-//! A pane that slides in at the right edge of the screen, under the panel:
-//! the notifications' and the command center.
+//! A pane at the right edge of the screen, under the panel: the
+//! notifications' and the command center. It opens and closes like the menus
+//! of GNOME Shell's panel.
 //!
 //! Its window covers the screen under the panel, invisible, to catch the
 //! click outside that closes it. A popover can't do that: on Wayfire it gets
@@ -14,11 +15,12 @@ use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::shift::Shift;
-use crate::surface::{GAP, SLIDE, WIDTH};
+use crate::surface::{GAP, REVEAL, WIDTH};
 use crate::{PANEL_HEIGHT, monitors};
 
-/// Off the screen, its shadow too.
-const AWAY: f64 = (WIDTH + 3 * GAP) as f64;
+/// The width of the window while it's beside the screen: the pane and its
+/// shadow.
+const ASIDE: i32 = WIDTH + 3 * GAP;
 /// How long after the start a pane is drawn for the first time, out of sight.
 const PREPARE_AFTER: Duration = Duration::from_secs(2);
 
@@ -28,7 +30,7 @@ pub enum Change {
     /// About to show: time to fill it.
     Opening,
     Opened,
-    /// Starting to slide away.
+    /// Starting to fade away.
     Closing,
     /// Gone from the screen.
     Closed,
@@ -71,7 +73,7 @@ impl SidePane {
         let shift = Shift::new(&surface);
         shift.set_halign(gtk::Align::End);
         shift.set_valign(gtk::Align::Start);
-        shift.set_offset(AWAY);
+        shift.set_hidden(1.0);
 
         let window = gtk::Window::new();
         window.set_application(Some(app));
@@ -148,7 +150,7 @@ impl SidePane {
         self.window.set_keyboard_mode(KeyboardMode::OnDemand);
         self.window.present();
         self.window.set_focus_visible(false);
-        self.shift.slide(0.0, SLIDE, || {});
+        self.shift.reveal(true, REVEAL, || {});
         self.tell(Change::Opened);
     }
 
@@ -160,7 +162,7 @@ impl SidePane {
         self.set_input(false);
         self.window.set_keyboard_mode(KeyboardMode::None);
         let weak = Rc::downgrade(self);
-        self.shift.slide(AWAY, SLIDE, move || {
+        self.shift.reveal(false, REVEAL, move || {
             if let Some(this) = weak.upgrade()
                 && !this.is_open()
             {
@@ -172,7 +174,7 @@ impl SidePane {
         self.tell(Change::Closing);
     }
 
-    /// Go to a screen, closed. From another one at once, without the slide.
+    /// Go to a screen, closed. From another one at once, without the animation.
     fn move_to(self: &Rc<Self>, monitor: gdk::Monitor, name: &str) {
         let same = |(old, _, _): &Screen| *old == monitor;
         if self.screen.borrow().as_ref().is_some_and(same) {
@@ -191,7 +193,7 @@ impl SidePane {
 
     fn leave_screen(self: &Rc<Self>) {
         self.close();
-        // Ends the slide too.
+        // Ends the animation too.
         self.window.set_visible(false);
         if let Some((monitor, _, gone)) = self.screen.take() {
             monitor.disconnect(gone);
@@ -202,14 +204,14 @@ impl SidePane {
     /// Close it, and run `f` once it's off the screen.
     pub fn close_then(self: &Rc<Self>, f: impl FnOnce() + 'static) {
         self.close();
-        glib::timeout_add_local_once(Duration::from_millis(u64::from(SLIDE) + 60), f);
+        glib::timeout_add_local_once(Duration::from_millis(u64::from(REVEAL) + 60), f);
     }
 
-    /// Slide the pane in and out once while nothing else happens, beside the
+    /// Open and close the pane once while nothing else happens, beside the
     /// screen, so that the first opening doesn't have to load icons and fonts
     /// and compile shaders, which holds it up for a fifth of a second. It has
-    /// to be the real thing: drawn see-through or without the slide, GTK
-    /// compiles other shaders.
+    /// to be the real thing: drawn see-through or without the animation,
+    /// GTK compiles other shaders.
     pub fn prepare(self: &Rc<Self>) {
         let this = Rc::clone(self);
         glib::timeout_add_local_once(PREPARE_AFTER, move || {
@@ -230,13 +232,13 @@ impl SidePane {
         self.set_input(false);
         self.window.set_visible(true);
         let weak = Rc::downgrade(self);
-        self.shift.slide(0.0, SLIDE, move || {
-            // Opened by the user meanwhile, that slide goes on instead.
+        self.shift.reveal(true, REVEAL, move || {
+            // Opened by the user meanwhile, that goes on instead.
             let Some(this) = weak.upgrade().filter(|this| !this.is_open()) else {
                 return;
             };
             let weak = Rc::downgrade(&this);
-            this.shift.slide(AWAY, SLIDE, move || {
+            this.shift.reveal(false, REVEAL, move || {
                 if let Some(this) = weak.upgrade()
                     && !this.is_open()
                 {
@@ -255,8 +257,8 @@ impl SidePane {
     fn set_aside(&self, aside: bool) {
         self.window.set_anchor(Edge::Left, !aside);
         self.window
-            .set_default_width(if aside { AWAY as i32 } else { -1 });
-        let by = if aside { 1 - AWAY as i32 } else { 0 };
+            .set_default_width(if aside { ASIDE } else { -1 });
+        let by = if aside { 1 - ASIDE } else { 0 };
         self.window.set_margin(Edge::Right, by);
     }
 

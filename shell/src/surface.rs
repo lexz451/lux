@@ -10,8 +10,10 @@ pub const WIDTH: i32 = 384;
 pub const PADDING: i32 = 12;
 /// From the panel, the screen's edges and one banner to the next.
 pub const GAP: i32 = 8;
-/// How long a pane slides, in milliseconds.
+/// How long a banner slides in, in milliseconds.
 pub const SLIDE: u32 = 300;
+/// How long a pane takes to open or close: as GNOME Shell's menus.
+pub const REVEAL: u32 = 150;
 
 const CSS: &str = "
 :root {

@@ -1084,3 +1084,15 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   out Flatpak apps, and is meant for debugging); `xdg-desktop-portal-gnome` for
   the settings (most of it needs GNOME Shell); `lux-bridge` rewriting `gtk.css`
   (apps read it only when they start).
+
+## 2026-12-23 · The panes open and close as GNOME Shell's menus
+
+- **Decision:** the command center and the notification pane no longer slide in
+  from the right. They take GNOME Shell 51's numbers (`js/ui/boxpointer.js`):
+  150 ms, fading, from 96% of the size and 6 px higher. Banners still slide.
+- **Wayfire's own fade is off for them,** or two fades would add up. So the
+  notification pane has a layer-shell namespace of its own,
+  `lux-notification-center`: `lux-notifications` is the banners'.
+- **The list of sound outputs is read after drawing.** `pw-dump` prints
+  thousands of lines just as the command center opens, which held up its
+  drawing for about 100 ms. The longer slide had hidden that.

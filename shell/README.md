@@ -42,7 +42,7 @@ the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 
 The command center and the notification pane are the same kind of window
 (`src/side_pane.rs`): Escape or a click anywhere else closes them, opening one
-closes the other, and each slides in once off the screen after the program
+closes the other, and each opens once off the screen after the program
 starts, so that the first opening is smooth. They share their look with the banners, the
 OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
 and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
