@@ -119,9 +119,10 @@ systemctl --user list-units --all 'app-*@autostart.service'
 ```
 
 Apps ask for it themselves, Flatpak ones through the Background portal, or put
-a copy of the app's `.desktop` file in `~/.config/autostart`. To turn one off,
-delete the file there; for one in `/etc/xdg/autostart`, put a file with the same
-name in `~/.config/autostart`:
+a copy of the app's `.desktop` file in `~/.config/autostart`. Settings > Startup
+Apps turns them on and off, the standard way: a file with the same name in
+`~/.config/autostart` that says `Hidden=true`, for the user's own as for those in
+`/etc/xdg/autostart`. By hand, this is enough:
 
 ```ini
 [Desktop Entry]
@@ -129,10 +130,9 @@ Type=Application
 Hidden=true
 ```
 
-A settings page can do the same: list both folders by file name, the user's
-file first, without those that have `NoDisplay=true` or that `OnlyShowIn=` or
-`NotShowIn=` keep off Lux, and switch them with `Hidden=`. Not with
-`X-GNOME-Autostart-enabled=`, which systemd ignores.
+The page leaves out what has `NoDisplay=true`, is kept off Lux by `OnlyShowIn=` or
+`NotShowIn=`, or that systemd skips. `X-GNOME-Autostart-enabled=` does nothing:
+systemd ignores it.
 
 ## Low battery
 

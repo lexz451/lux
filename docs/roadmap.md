@@ -57,15 +57,15 @@ Built nested in the host's desktop session, in `lux-dev`.
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
 - Apps that open at login (XDG autostart) and the low battery warning: done
-  2026-12-22. Still open: a page in Settings to list and switch the apps.
+  2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Still open: sharing one window, showing that the
   screen is being shared, and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. Still open: a Displays page.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
-  2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
-  (`settings-trial.md`).
+  2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
+  goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
   open: a page for shortcuts, input methods, key repeat in Settings.
 - Real-session tests as the separate `luxdev` user, never the main account.

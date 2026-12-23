@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Startup Apps
+Comment=Choose which apps open when you log in
+Exec=lux-settings startup
+Icon=io.github.lexz451.Lux.Settings-startup-symbolic
+Type=Application
+NoDisplay=true
+OnlyShowIn=Lux;
+Categories=Settings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+Keywords=Startup;Autostart;Login;Session;Open;Launch;

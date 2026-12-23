@@ -20,7 +20,7 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
 - `patches/0006`: the sidebar's rows are 36px high instead of 43.
 - `patches/0007`: the accent colors on the Appearance page as Lux shows them,
   capped in lightness (`theme/README.md`).
-- `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
+- `pages/`: the Dock, Lock Screen, Screen Capture and Startup Apps pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
@@ -86,6 +86,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
 | Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
+| Startup Apps | the apps that open at login, on and off, from the next login. Another desktop of the same user follows it too. Adding one: apps do that themselves | | |
 | Printers | add and remove (password), options, jobs, details, default printer | | |
 | System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |
 | Region & Language | language, for the account and for the login screen (password), from the next login | Formats: gnome-session applies them | |
