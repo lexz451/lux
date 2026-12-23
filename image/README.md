@@ -13,7 +13,8 @@ image/vm.sh disk        # make the disk again, after building a new image
 
 Log in as `test`, with the password in `.image-vm/password`: `vm.sh` makes one
 up, or put your own there before making the disk. Type the name too, the login
-screen doesn't list users. `image/vm.sh` explains its other commands: without a
+screen doesn't list users. Your own desktop keeps Super: Ctrl+Alt+G in the
+window gives the VM the whole keyboard, and takes it back. `image/vm.sh` explains its other commands: without a
 window, a shell over SSH, screenshots.
 
 It all runs as your own user. Needed on the host: podman, QEMU with KVM and
@@ -68,8 +69,8 @@ one doesn't get later changes to Lux's.
 ## Not tried
 
 aarch64 (nothing names an architecture, and `vm.sh` has settings for it), real
-hardware, real graphics (the VM draws in software), sound, Wi-Fi, Bluetooth,
-suspend, printing, and updating an installed system to a newer image.
+hardware, real graphics (the VM draws in software), hearing sound (the VM's
+sound card shows up), Wi-Fi, Bluetooth, suspend, printing, and updating an installed system to a newer image.
 
 ## For the next steps
 
