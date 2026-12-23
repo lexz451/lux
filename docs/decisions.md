@@ -1606,8 +1606,9 @@ measurements, the tested rules and the state of each change.
 - **Decision:** Wayfire's `security-context-v1` plugin is on, with a longer
   list than its own (`session/wayfire.ini`). Sandboxed programs no longer see
   the protocols for taking pictures of the screen, reading the clipboard in the
-  background, typing and clicking for the user, listing windows, locking,
-  drawing over everything and changing the screens.
+  background, typing and clicking for the user, reading all typing as an input
+  method does, listing windows, locking, drawing over everything and changing
+  the screens.
 - **Why:** without it any Flatpak program with Wayland access could take
   pictures of the screen and never ask (seen from inside Chromium's sandbox).
   Wayfire's own list has only the older protocols of each kind.
