@@ -1654,3 +1654,21 @@ measurements, the tested rules and the state of each change.
   nested session has none.
 - **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
   file for the trash as a pinned app (one icon for full and empty, no menu).
+
+## 2026-12-23 · One window can be captured, by a source in lux-capture's plugin
+
+- **Decision:** the plugin offers `ext-foreign-toplevel-image-capture-source`,
+  the one protocol Wayfire 0.11 lacks for sharing a window through
+  `xdg-desktop-portal-wlr` 0.9.0. Wayfire's `ext-toplevel` plugin, now on, lists
+  the windows for it. Cutting-edge side: the protocol is a staging one, and
+  wlroots calls its interface for it unstable.
+- **What is in it:** the window alone with its title bar and the pointer, also
+  under others, minimized or on another workspace. Not its shadow, its menus and
+  its dialogs, which are windows of their own to Wayfire. Closing it ends it.
+- **The size stays what it was at the start.** Another one would be more natural,
+  but the portal's backend sends nothing more after a change of size, for whole
+  screens too (tried, with PipeWire 1.6.12). A window that grows is scaled down.
+- **Cost**, headless with a graphics card: 11% of a core for a 4K window at 60
+  frames a second copied into memory, nothing while nobody captures.
+- **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
+  compositor); a patch for Wayfire (to keep up with each release).

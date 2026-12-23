@@ -1,5 +1,6 @@
 /*
- * A picture of one window by itself, for the lux-capture program. Wayfire 0.11
+ * Pictures of one window by itself: for sharing and recording it
+ * (window-source.hpp), and here for the lux-capture program. Wayfire 0.11
  * can only be asked for pictures of the screen, where other windows may cover
  * this one and the wallpaper shows at its rounded corners.
  *
@@ -13,6 +14,10 @@
  * `height`, and where the window without its shadow is in it, all in pixels:
  * `window`: {x, y, width, height}. Encoding it is left to the program, so the
  * compositor doesn't stop for it.
+ *
+ * `lux-capture/identifier`, {"id": <the window's>}, replies with the `identifier`
+ * it has in ext-foreign-toplevel-list, to capture it with. The caller must have
+ * that list open.
  */
 #include <cerrno>
 #include <cmath>
@@ -32,6 +37,8 @@
 #include <wayfire/render.hpp>
 #include <wayfire/scene.hpp>
 #include <wayfire/toplevel-view.hpp>
+
+#include "window-source.hpp"
 
 namespace
 {
@@ -68,6 +75,21 @@ bool write_new_file(const std::string& path, const std::vector<char>& data)
 class lux_capture_t : public wf::plugin_interface_t
 {
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
+    std::unique_ptr<lux::window_sources_t> windows;
+
+    wf::ipc::method_callback identify = [=] (const wf::json_t& data) -> wf::json_t
+    {
+        auto view = wf::ipc::json_find_view_or_throw(data);
+        auto identifier = lux::window_identifier(view.get());
+        if (identifier.empty())
+        {
+            return wf::ipc::json_error("not in the window list, or nobody has the list open");
+        }
+
+        auto reply = wf::ipc::json_ok();
+        reply["identifier"] = identifier;
+        return reply;
+    };
 
     wf::ipc::method_callback capture = [=] (const wf::json_t& data) -> wf::json_t
     {
@@ -120,11 +142,20 @@ class lux_capture_t : public wf::plugin_interface_t
     void init() override
     {
         ipc->register_method("lux-capture/view", capture);
+        ipc->register_method("lux-capture/identifier", identify);
+        windows = std::make_unique<lux::window_sources_t>();
     }
 
     void fini() override
     {
         ipc->unregister_method("lux-capture/view");
+        ipc->unregister_method("lux-capture/identifier");
+    }
+
+    // Programs may still use the protocol it offers.
+    bool is_unloadable() override
+    {
+        return false;
     }
 };
 
