@@ -1000,3 +1000,35 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** the page restarts `lux-idle` itself (misses edits by hand,
   and could reach the host's systemd from a nested session); `lux-bridge`
   watches the file (code for what systemd does).
+
+## 2026-12-22 · Every screen has a background, a panel and a dock
+
+- **Decision:** each of them exists once per screen, and what they show exists
+  once per program. `shell/src/monitors.rs` opens and closes the windows as
+  GTK's list of monitors changes. The panels' buttons and the docks follow one
+  set of services, so there is still one tray watcher, one low battery warning
+  and one owner of each D-Bus name.
+- **The dock on every screen, the same on each:** all pinned apps and all
+  windows, in the same order, so Super+1 to 9 mean the same everywhere. macOS
+  moves its one dock to the screen where the pointer pushes the bottom edge;
+  that needs a gesture people have to know, and windows would change size each
+  time, since ours reserves its space. Each dock hides only for windows on its
+  own screen.
+- **One command center and one notification pane,** opened on the screen whose
+  panel was clicked. The `pane` action of `lux-notifications` carries that
+  screen's name, and its state says where it's open, so that only that panel's
+  date is highlighted.
+- **The OSD, banners and dialogs name no screen:** Wayfire then takes the one in
+  use, the one last clicked or with the focused window.
+- **The panel turns solid per screen.** The screens a window is on come from
+  wlr-foreign-toplevel-management, not Wayfire's IPC.
+- **Why:** the simplest design that covers plugging and unplugging, and what
+  Windows and KDE's docks can do. The stable side of 60/40.
+- **Costs:** a screen adds its windows' memory. Banners already on screen don't
+  follow when another screen becomes the one in use; new ones do once they're
+  gone. A window that moved because its screen went doesn't move back: Wayfire
+  doesn't do that.
+- **Alternatives:** the panel and the dock on a main screen only (needs a
+  setting for which, and a rule for when it goes); one process per screen
+  (several tray hosts and D-Bus names); a dock with only its screen's windows
+  (Super+1 to 9 would depend on the screen).

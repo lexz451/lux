@@ -2,44 +2,61 @@
 //! protocol (Discord, Steam, Nextcloud...). The panel is the tray host: it
 //! asks the watcher (`watcher.rs`, ours or one already on the bus) for the
 //! registered items and shows each as a button (`item.rs`), left of the
-//! system status icons, as in macOS.
+//! system status icons, as in macOS. One host for all screens; each panel has
+//! an area with a button per item.
 
 mod item;
 mod menu;
 mod watcher;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-/// The tray area; it fills in once the session bus answers.
-pub fn area() -> gtk::Box {
-    let area = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    area.add_css_class("lux-tray");
-    glib::spawn_future_local(glib::clone!(
-        #[weak]
-        area,
-        async move {
-            if let Err(err) = host(area).await {
-                eprintln!("lux-shell: tray: {err}");
-            }
-        }
-    ));
-    area
-}
-
-struct Host {
-    area: gtk::Box,
-    items: RefCell<HashMap<String, Rc<item::Item>>>,
+#[derive(Default)]
+pub struct Tray {
+    areas: RefCell<Vec<glib::WeakRef<gtk::Box>>>,
+    /// In the order they came.
+    items: RefCell<Vec<(String, Rc<item::Item>)>>,
     /// Held for as long as the tray lives: dropping the proxy would stop its
     /// signals.
-    _watcher: gio::DBusProxy,
+    watcher: RefCell<Option<gio::DBusProxy>>,
 }
 
-async fn host(area: gtk::Box) -> Result<(), glib::Error> {
+impl Tray {
+    /// It fills in once the session bus answers.
+    pub fn new() -> Rc<Tray> {
+        let this = Rc::new(Tray::default());
+        let host = Rc::clone(&this);
+        glib::spawn_future_local(async move {
+            if let Err(err) = start(host).await {
+                eprintln!("lux-shell: tray: {err}");
+            }
+        });
+        this
+    }
+
+    /// The tray area of one panel.
+    pub fn area(&self) -> gtk::Box {
+        let area = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        area.add_css_class("lux-tray");
+        for (_, item) in self.items.borrow().iter() {
+            area.append(&item.button());
+        }
+        let mut areas = self.areas.borrow_mut();
+        areas.retain(|area| area.upgrade().is_some());
+        areas.push(area.downgrade());
+        area
+    }
+
+    fn has(&self, id: &str) -> bool {
+        self.items.borrow().iter().any(|(other, _)| other == id)
+    }
+}
+
+async fn start(host: Rc<Tray>) -> Result<(), glib::Error> {
     let conn = gio::bus_get_future(gio::BusType::Session).await?;
     let ours = watcher::start(&conn).await;
     eprintln!(
@@ -59,11 +76,7 @@ async fn host(area: gtk::Box) -> Result<(), glib::Error> {
     )
     .await?;
 
-    let host = Rc::new(Host {
-        area,
-        items: RefCell::default(),
-        _watcher: watcher.clone(),
-    });
+    host.watcher.replace(Some(watcher.clone()));
 
     watcher.connect_local(
         "g-signal",
@@ -98,8 +111,8 @@ async fn host(area: gtk::Box) -> Result<(), glib::Error> {
             let (watcher, host, host_name) = (watcher.clone(), Rc::clone(&host), host_name.clone());
             glib::spawn_future_local(async move {
                 if watcher.name_owner().is_none() {
-                    for id in host.items.borrow().keys().cloned().collect::<Vec<_>>() {
-                        remove(&host, &id);
+                    for (_, item) in host.items.take() {
+                        item.remove();
                     }
                     return;
                 }
@@ -145,8 +158,8 @@ async fn registered(watcher: &gio::DBusProxy) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn add(host: &Rc<Host>, id: String) {
-    if host.items.borrow().contains_key(&id) {
+fn add(host: &Rc<Tray>, id: String) {
+    if host.has(&id) {
         return;
     }
     let host = Rc::clone(host);
@@ -155,19 +168,24 @@ fn add(host: &Rc<Host>, id: String) {
         match item::new(bus, path).await {
             Ok(item) => {
                 // It may have been added meanwhile, by a signal and a sync.
-                if host.items.borrow().contains_key(&id) {
+                if host.has(&id) {
                     return;
                 }
-                host.area.append(&item.button);
-                host.items.borrow_mut().insert(id, item);
+                for area in host.areas.borrow().iter().filter_map(|area| area.upgrade()) {
+                    area.append(&item.button());
+                }
+                host.items.borrow_mut().push((id, item));
             }
             Err(err) => eprintln!("lux-shell: tray: {id}: {}", err.message()),
         }
     });
 }
 
-fn remove(host: &Host, id: &str) {
-    if let Some(item) = host.items.borrow_mut().remove(id) {
-        host.area.remove(&item.button);
+fn remove(host: &Tray, id: &str) {
+    let mut items = host.items.borrow_mut();
+    if let Some(at) = items.iter().position(|(other, _)| other == id) {
+        let (_, item) = items.remove(at);
+        drop(items);
+        item.remove();
     }
 }

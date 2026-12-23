@@ -60,7 +60,7 @@ fn add_item(dock: &Rc<Dock>, item: &Rc<Item>, menu: &gio::Menu, actions: &gio::S
                 .find(|w| Some(w.id()) == id)
                 .cloned();
             if let Some(window) = window {
-                dock.focus(&window);
+                dock.model.focus(&window);
             }
         }
     });
@@ -92,7 +92,7 @@ fn add_item(dock: &Rc<Dock>, item: &Rc<Item>, menu: &gio::Menu, actions: &gio::S
 
     let section = gio::Menu::new();
     if item.app.is_some() {
-        let pinned = dock.is_pinned(&item.id);
+        let pinned = dock.model.is_pinned(&item.id);
         let text = if pinned {
             "Unpin from Dock"
         } else {
@@ -101,7 +101,7 @@ fn add_item(dock: &Rc<Dock>, item: &Rc<Item>, menu: &gio::Menu, actions: &gio::S
         section.append(Some(text), Some("dock.pin"));
         on(actions, "pin", None, {
             let (dock, id) = (dock.clone(), item.id.clone());
-            move |_| dock.set_pinned(&id, !pinned)
+            move |_| dock.model.set_pinned(&id, !pinned)
         });
     }
     if !windows.is_empty() {
@@ -113,14 +113,14 @@ fn add_item(dock: &Rc<Dock>, item: &Rc<Item>, menu: &gio::Menu, actions: &gio::S
         section.append(Some(text), Some("dock.close"));
         on(actions, "close", None, {
             let (dock, item) = (dock.clone(), item.clone());
-            move |_| dock.close_windows(&item)
+            move |_| dock.model.close_windows(&item)
         });
     }
     menu.append_section(None, &section);
 }
 
 fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGroup) {
-    let config = dock.config();
+    let config = dock.model.config.borrow().clone();
 
     let hide = gio::Menu::new();
     for (text, value) in [
@@ -135,7 +135,7 @@ fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGr
         let dock = dock.clone();
         move |value| {
             if let Some(hide) = value.str().and_then(Hide::parse) {
-                dock.configure(|config| config.hide = hide);
+                dock.model.configure(|config| config.hide = hide);
             }
         }
     });
@@ -149,7 +149,7 @@ fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGr
         let dock = dock.clone();
         move |value| {
             if let Some(size) = value.get::<i32>() {
-                dock.configure(|config| config.icon_size = size);
+                dock.model.configure(|config| config.icon_size = size);
             }
         }
     });
@@ -160,7 +160,10 @@ fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGr
     let action = gio::SimpleAction::new_stateful("magnify", None, &config.magnify.to_variant());
     action.connect_activate({
         let dock = dock.clone();
-        move |_, _| dock.configure(|config| config.magnify = !config.magnify)
+        move |_, _| {
+            dock.model
+                .configure(|config| config.magnify = !config.magnify)
+        }
     });
     actions.add_action(&action);
 }

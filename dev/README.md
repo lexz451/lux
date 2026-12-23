@@ -98,3 +98,27 @@ dev/in-nested.sh nm-applet --indicator
 toolbox run -c lux-dev sh -c 'cd shell && cargo build --example tray-test'
 dev/in-nested.sh shell/target/debug/examples/tray-test
 ```
+
+## Several screens
+
+Wayfire's IPC adds a screen without a monitor to the running session, and takes
+it away again, as plugging one in does. `dev/in-nested.sh grim FILE.png` shows
+them all, `grim -o HEADLESS-1` only one. The new screen's name is in the reply:
+
+```sh
+dev/in-nested.sh python3 - <<'EOF'
+import json, os, socket, struct
+def call(method, **data):
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(os.environ["WAYFIRE_SOCKET"])
+    message = json.dumps({"method": method, "data": data}).encode()
+    s.sendall(struct.pack("<I", len(message)) + message)
+    with s.makefile("rb") as reply:
+        return json.loads(reply.read(struct.unpack("<I", reply.read(4))[0]))
+print(call("wayfire/create-headless-output", width=1920, height=1080))
+# call("wayfire/destroy-headless-output", output="HEADLESS-1")
+EOF
+```
+
+To take the session's own screen away too, add `[output:NAME]` with `mode = off`
+to `.dev-config/wayfire.ini`, and remove it to get the screen back.

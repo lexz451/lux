@@ -30,15 +30,12 @@ pub fn watch(menu: &gtk::PopoverMenu) {
     });
 }
 
-/// Close the open menu when this window is clicked.
-pub fn close_on_click(window: &impl IsA<gtk::Widget>) {
-    let click = gtk::GestureClick::new();
-    click.set_button(0);
-    click.connect_pressed(|_, _, _, _| {
-        let open = OPEN.with_borrow(|open| open.upgrade());
-        if let Some(menu) = open {
-            menu.popdown();
-        }
-    });
-    window.add_controller(click);
+/// Close the open menu, unless it's this window's own: GTK does that.
+pub fn close_others(window: &impl IsA<gtk::Root>) {
+    let open = OPEN.with_borrow(|open| open.upgrade());
+    if let Some(menu) = open
+        && menu.root().as_ref() != Some(window.upcast_ref())
+    {
+        menu.popdown();
+    }
 }

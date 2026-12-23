@@ -95,8 +95,9 @@ impl Pane {
         self.side.is_open()
     }
 
-    pub fn open(&self) {
-        self.side.open();
+    /// Open on the screen with this name, or close if that's where it is.
+    pub fn toggle(&self, screen: &str) {
+        self.side.toggle(screen);
     }
 
     pub fn close(&self) {
@@ -114,10 +115,10 @@ impl Pane {
             }
             Change::Opened => {
                 self.focus_card(0);
-                self.tell(true);
+                self.tell();
                 self.keep_times();
             }
-            Change::Closing => self.tell(false),
+            Change::Closing => self.tell(),
             Change::Closed => self.clear(),
         }
     }
@@ -148,9 +149,9 @@ impl Pane {
         });
     }
 
-    fn tell(&self, open: bool) {
+    fn tell(&self) {
         if let Some(center) = self.center.upgrade() {
-            center.pane_changed(open);
+            center.pane_changed(&self.side.open_on().unwrap_or_default());
         }
     }
 
