@@ -1600,3 +1600,16 @@ measurements, the tested rules and the state of each change.
   afterwards.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
+
+## 2026-12-23 · A card for what's playing in the command center
+
+- **Decision:** the last thing in the command center, under the tiles, only while a
+  player plays or is paused: picture, title, artist, previous, play or pause, next.
+  Through MPRIS with GIO, no new crate. Of several players, the one that played last.
+- **Why there:** nothing else moves when it comes and goes.
+- **Pictures** only from `file:` and `data:` addresses, up to 20 MB and 4096 pixels a
+  side. Lux gets nothing from the internet by itself, so for a player that names a
+  web address (Spotify) it's the app's icon. Read off the main thread, one at a time, so
+  a slow folder holds up nothing.
+- **Alternatives:** at the top, where the sliders and tiles would jump; in the
+  notification pane, as GNOME has it (further from the volume).
