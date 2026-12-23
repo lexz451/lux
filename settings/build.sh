@@ -59,7 +59,7 @@ if [ "$(cat "$src/.lux-stamp" 2>/dev/null)" != "$stamp" ]; then
 fi
 [ "$target" = --source ] && exit
 
-cargo build --quiet --release --manifest-path pages/Cargo.toml --target-dir build/pages
+cargo build --quiet --release --locked --manifest-path pages/Cargo.toml --target-dir build/pages
 # Where the third patch looks for it.
 install -D -m 644 build/pages/release/liblux_settings_pages.a "$src/lux-pages/liblux_settings_pages.a"
 
