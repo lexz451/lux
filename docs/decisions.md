@@ -1882,3 +1882,14 @@ measurements, the tested rules and the state of each change.
   dragged area would have to be drawn over all of them, wf-recorder takes one
   screen only, and with different scales one of them comes out blurred or too
   large. A screenshot of each screen does for the rare case.
+
+## 2026-12-23 · A font for Chinese, Japanese and Korean
+
+- **Decision:** `google-noto-sans-cjk-vf-fonts` is on the image (31 MiB). Without it,
+  web pages, titles and file names in these languages can't be read.
+- **Typing them comes later.** The plan, from Wayfire's source and the packages, not
+  tried: Wayfire's `input-method-v1` plugin with IBus (270 MiB), which GNOME Settings
+  already has a list for. Fcitx 5 with rime (106 MiB) if IBus doesn't work with it.
+- **A trial must show:** GTK 3 and 4, Qt, Brave and X11 programs; where the list of
+  candidates appears, also with scaling; that the lock screen's password never goes
+  through the input method; that Lux's shortcuts work while typing.

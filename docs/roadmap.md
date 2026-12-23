@@ -70,7 +70,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: input methods. Shortcuts page: done 2026-12-23.
+  open: typing Chinese, Japanese and Korean (`decisions.md`, "A font for Chinese,
+  Japanese and Korean"). Shortcuts page: done 2026-12-23.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).
@@ -90,6 +91,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - From the login screen to the desktop without a gap: done 2026-12-23, in a VM. To
   look at on real hardware: whether the screen flickers when the session's Wayfire
   takes it over, NVIDIA's driver, two graphics cards.
+- Later, in the notification pane: events in the calendar, once Lux has a calendar
+  app, and the weather for a city the user picks.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:
