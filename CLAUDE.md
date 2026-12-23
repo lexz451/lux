@@ -48,6 +48,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   Settings, and libadwaita gets it from the settings portal (`lux-bridge`).
   CSS rules there only for what variables can't
   set (header bar height and button size). Don't patch libadwaita.
+- **Image:** `fedora-bootc` plus packages, with greetd and gtkgreet as the login
+  screen. The same session scripts and units serve `luxdev`'s home and `/usr`:
+  never write either path into them.
 - **Window decorations:** every window looks like a libadwaita one. Apps that
   draw their own title bars do (libadwaita header bars from the palette);
   for apps that ask the compositor, the `lux-decoration` plugin draws the
@@ -72,7 +75,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units and
   Wayfire config
-- `image/`: Containerfile for the bootc spin
+- `image/`: Containerfile for the bootc spin, and scripts to build it and start
+  it in a VM (`image/README.md`)
 - `docs/`: decisions and notes
 - `dev/`: scripts for the nested dev session (`dev/README.md`)
 
@@ -105,7 +109,8 @@ apply the same on every machine.
   the host's `XDG_RUNTIME_DIR`, where its socket lives. Run it through
   `dev/bin/vicinae` (`dev/README.md`).
 - Distro-level work (greeter, Plymouth, bootc image, installer) happens only
-  in a VM: podman build → bootc-image-builder → a VM app (e.g. GNOME Boxes).
+  in a VM: `image/build.sh`, then `image/vm.sh`. Never push the image to a
+  registry: it contains Brave, whose terms on that are open.
 - Ask before running anything with `sudo` on the host.
 
 ## Commands
@@ -262,9 +267,17 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo test'
 toolbox run -c lux-dev meson test -C compositor/build/plugins
 ```
 
+Build the image and start it in a VM, without root and with nothing installed
+on the host (`image/README.md`):
+
+```sh
+image/build.sh
+image/vm.sh
+```
+
 CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull
 request in a Fedora container: format, clippy, tests, the theme generator,
-`shellcheck --severity=warning` on the dev and session scripts, and the
+`shellcheck --severity=warning` on the dev, session and image scripts, and the
 compositor build with its tests.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each

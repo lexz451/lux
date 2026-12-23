@@ -13,7 +13,7 @@
 # What the units, and apps started through systemd or D-Bus, need to know
 # about this session. In the user manager only while the session runs.
 session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
-    XDG_SESSION_TYPE XDG_DATA_DIRS LUX_SESSION LANG PATH"
+    XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS LUX_SESSION LANG PATH"
 
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
@@ -42,8 +42,10 @@ clean_up() {
 # The session .desktop file's DesktopNames sets this under GDM.
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 
-# Login screens other than GDM may leave it at "tty".
+# Not every login screen sets these two. Files' search index runs only in a
+# session of the class "user".
 export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_CLASS="${XDG_SESSION_CLASS:-user}"
 
 # Tells lux-shell it runs in a real session, so its power menu may call
 # logind. Nested runs leave it unset and never touch the host's power.

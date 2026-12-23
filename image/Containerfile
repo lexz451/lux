@@ -79,7 +79,7 @@ COPY --from=shell /requires /tmp/requires/shell
 COPY --from=settings /requires /tmp/requires/settings
 
 COPY image/packages /tmp/packages
-RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 \
+RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
     grep -hv '^#' /tmp/packages /tmp/requires/* | sort -u | grep . > /tmp/install && \
     xargs -d '\n' dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True < /tmp/install && \
     rm -r /tmp/packages /tmp/requires /tmp/install
@@ -90,7 +90,8 @@ COPY --from=shell /out/ /
 COPY image/files/etc /etc
 COPY image/files/usr/share /usr/share
 
-RUN glib-compile-schemas /usr/share/glib-2.0/schemas && \
+RUN --mount=type=tmpfs,target=/run \
+    glib-compile-schemas /usr/share/glib-2.0/schemas && \
     gtk-update-icon-cache -q -f /usr/share/icons/hicolor && \
     update-desktop-database -q && \
     systemctl enable greetd.service bluetooth.service && \
@@ -101,5 +102,5 @@ RUN glib-compile-schemas /usr/share/glib-2.0/schemas && \
     # Brave's own way to add its repository, which is there already.
     rm -f /etc/cron.daily/brave-origin && \
     # Nothing that belongs to a running system.
-    rm -rf /var/log/* /var/cache/* /var/lib/dnf /tmp/* /run/* && \
-    bootc container lint
+    rm -rf /var/log/* /var/cache/* /var/lib/dnf /var/lib/rpm-state /tmp/*
+RUN bootc container lint

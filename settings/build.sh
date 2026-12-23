@@ -38,7 +38,7 @@ fi
 
 # A fresh source whenever the release or a patch changes.
 src=build/src
-stamp=$(cat "$0" patches/*.patch | sha256sum)
+stamp=$(cat build.sh patches/*.patch | sha256sum)
 if [ "$(cat "$src/.lux-stamp" 2>/dev/null)" != "$stamp" ]; then
     rm -rf "$src"
     mkdir "$src"

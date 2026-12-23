@@ -76,15 +76,17 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 
 ## Phase 3 · bootc image on Fedora Atomic
 
-- `image/Containerfile` that bakes Wayfire, `lux-shell`, the theme and the
-  session into a Fedora Atomic bootc image.
-- Greeter and Plymouth work belongs here.
+- A first image: done 2026-12-23. `image/Containerfile` puts all of Lux on
+  `fedora-bootc`, and it starts in a VM to a login screen and a working session
+  (`image/README.md`). Still open: aarch64, real hardware, updating an
+  installed system.
+- The login screen (now plain gtkgreet) and the startup screen (Plymouth).
+- Before the image is shared with anyone: Brave's terms on preinstalling it.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`.
 - Sound for hi-fi listening and musicians' work. Its PipeWire settings can be
   tried in the `luxdev` session before there is an image. See `decisions.md`.
-- Build and test only in a VM: podman build → bootc-image-builder → GNOME
-  Boxes.
+- Build and test only in a VM: `image/build.sh`, then `image/vm.sh`.
 
 ## Phase 4 · Own repo and installer (only if people use the spin)
 

@@ -3,10 +3,12 @@
 The session `.desktop` file for the login screen, the startup script, the
 systemd user units and the Wayfire config.
 
-- `lux-session`: starts Wayfire (the copy of `compositor/build/prefix` in
-  `~/.local/lib/lux-compositor`) with `~/.config/lux/wayfire.ini`, and stops
-  the units and clears the session's variables when Wayfire ends. Installed
-  per user in `~/.local/bin`. Wayfire's autostart runs `lux-session --ready`,
+- `lux-session`: starts Wayfire (`lib/lux-compositor`, a copy of
+  `compositor/build/prefix`) with `~/.config/lux/wayfire.ini`, or Lux's own
+  without one, and stops the units and clears the session's variables when
+  Wayfire ends. It finds Lux's files from where it is itself: `~/.local` for
+  `luxdev`, `/usr` on the image (`image/README.md`). The units and key bindings
+  find programs through `PATH`. Wayfire's autostart runs `lux-session --ready`,
   which hands those variables to systemd and D-Bus, then starts the units.
 - `systemd/`: `lux-session.target` and a unit each for the panel
   (`lux-shell`), the dock (`lux-dock`), the notifications
@@ -81,7 +83,8 @@ systemctl --user start lux-shell
 **Adding a process:** copy `systemd/lux-dock.service` to
 `systemd/lux-<name>.service`, change its description and `ExecStart=`, and add
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
-every file in `systemd/`, but the binary needs its own line there. The nested
+every file in `systemd/`, but the binary needs its own line there and in
+`image/stage/lux-image-install`. The nested
 session needs its own line too, in `dev/reload.sh`.
 
 ## Apps that open at login

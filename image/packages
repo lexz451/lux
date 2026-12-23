@@ -12,6 +12,9 @@ xorg-x11-server-Xwayland
 dbus-tools
 wayland-logout
 vicinae
+# For Vicinae's extensions and its volume commands.
+nodejs
+pulseaudio-utils
 ptyxis
 
 # Password prompts, the lock screen (with its PAM file), screenshots.
@@ -46,6 +49,7 @@ pipewire-alsa
 pipewire-pulseaudio
 pipewire-gstreamer
 pipewire-utils
+pipewire-plugin-libcamera
 wireplumber
 rtkit
 alsa-ucm
@@ -89,6 +93,7 @@ papers
 decibels
 showtime
 flatpak
+gvfs-fuse
 gvfs-mtp
 gvfs-smb
 desktop-file-utils
