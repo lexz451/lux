@@ -622,6 +622,12 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   watches for input itself (the `wayland-protocols` crate, already a
   dependency of `wayland-protocols-wlr`): with swayidle's `resume`, the screen
   stayed dark if something began to hold off idle meanwhile.
+- **The password field shows on every screen,** from the start
+  (`reveal-child` in `lock.ui`). gtklock 4 shows it only on the screen it
+  picked. Many monitors drop off for a second when they wake; Wayfire stands in
+  a placeholder screen, gtklock moves the field there, and it was gone with
+  the placeholder. gtklock 5 fixes that, but Fedora has 4.0.0. With several
+  screens gtklock still hides the field on the ones it leaves.
 - **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
   before sleep has no setting.
 - **Wayfire's idle plugin** no longer starts its cube screensaver after an

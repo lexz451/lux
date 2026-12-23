@@ -152,6 +152,10 @@ Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 
 If the screen should ever stay dark, Super+L turns it on.
 
+To try the lock screen with a monitor that drops off and comes back, as many do
+on waking, unplug and replug its cable while locked: the password field must
+still be there and take what you type.
+
 ## Mouse, touchpad and keyboard
 
 `lux-bridge` passes GNOME's settings, which Lux's settings app writes, on to

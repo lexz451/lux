@@ -34,7 +34,10 @@
     <child>
       <object class="GtkRevealer" id="body-revealer">
         <property name="transition-type">none</property>
-        <property name="reveal-child">0</property>
+        <!-- Shown from the start, not only once gtklock picks this screen: when
+             the only monitor goes away and comes back, as many do on waking,
+             gtklock 4 picks none, and there'd be nowhere to type. -->
+        <property name="reveal-child">1</property>
         <property name="halign">center</property>
         <child>
           <object class="GtkBox" id="body-grid">
