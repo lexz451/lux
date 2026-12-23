@@ -62,7 +62,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   screen sharing, default apps. Still open: sharing one window, showing that the
   screen is being shared, and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
-  in `displays.ini`. Still open: a Displays page.
+  in `displays.ini`. A Displays page: done 2026-12-23. Still open: quarter
+  turns ("Known bugs"), mirroring, night light.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
   (`settings-trial.md`).
@@ -114,6 +115,22 @@ Built nested in the host's desktop session, in `lux-dev`.
   config paths and package names need migration code after that.
 
 ## Known bugs
+
+### Nothing with blur shows on a screen turned by a quarter
+
+Found 2026-12-23 with Wayfire 0.11.0.
+
+- **What is seen:** on a screen turned by 90 or 270 degrees the dock is gone. The
+  notifications, command center, OSD, dialogs and launcher have the same blur, so
+  they should be too; only the dock was tried. The panel and the wallpaper are
+  there. 180 degrees works.
+- **Cause:** `render_target_aligned_orthographic_projection` in Wayfire's
+  `src/core/opengl.cpp` takes the buffer's width and height as they are before the
+  turn, so the blur plugin draws outside the screen.
+- **Fix:** swap the two for a quarter turn. A few lines, tried: the dock is there
+  again. Lux doesn't carry patches for Wayfire so far.
+- **Until then** the Displays page, `lux-bridge` and `displays.ini` take no quarter
+  turns. `transform` in `wayfire.ini` still does.
 
 ### X11 programs get no file window from the portal
 

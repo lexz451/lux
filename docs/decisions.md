@@ -1618,3 +1618,21 @@ measurements, the tested rules and the state of each change.
   other's windows. A Flatpak input method or clipboard history can't work.
 - **Not on the list:** lending a VR headset to a program (`wp_drm_lease`), which
   games need and which shows nothing of the screen.
+
+## 2026-12-23 · Displays page
+
+- **GNOME's page, asking `lux-bridge`** for what it asks Mutter for, on D-Bus under
+  Lux's own name, so no program takes Lux for GNOME. **Alternatives:** a page of our
+  own (the arrangement of screens is most of the work, and it's there);
+  wlr-output-management, as wlr-randr uses (Wayfire puts its own options back at the
+  next change of any).
+- **The plugin applies, tries and goes back,** not Settings: a choice that can't be
+  seen must end without anyone's help. 20 seconds, as in GNOME. Return doesn't mean
+  Keep.
+- **`displays.ini` stays the only place.** Only Keep writes it, and only what was
+  changed, so the rest stays automatic.
+- **Not offered:** mirroring, a primary display, night light, quarter turns
+  (reasons in `settings/README.md`).
+- **Night light** would take a program for Wayfire's gamma control protocol
+  (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
+  settings. Not built.

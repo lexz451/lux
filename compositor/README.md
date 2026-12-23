@@ -71,9 +71,10 @@ options.
 
 ## lux-displays
 
-Gives every screen its scale: the user's from `~/.config/lux/displays.ini`
-(`session/README.md` explains the file), or one that suits its size and
-resolution. Without it, every screen would be at 1. It acts before the first
+Gives every screen the user's settings from `~/.config/lux/displays.ini`
+(`session/README.md` explains the file): scale, mode, place, turned or off. Without
+a scale there, it gets one that suits its size and resolution, where Wayfire's
+would be 1. It acts before the first
 frame at login and in the same step in which Wayfire adds a screen that's
 plugged in, so nothing jumps.
 
@@ -83,11 +84,14 @@ plugged in, so nothing jumps.
   believable size (projectors, some TVs, virtual ones) and for those with
   fewer than 1200 lines, such as 1080p. No Wayfire types in it; `test.cpp`
   tests it with real screens' sizes, as part of `meson test`.
-- Wayfire's log has a line for each screen it scales, with the monitor's name
-  and size.
+- `settings.cpp` reads the file, and holds the rules for all screens together:
+  one is always lit, and none are apart. Tested in the same way.
+- For the Displays page, by way of `lux-bridge`, it adds `lux-displays/list`, `try`,
+  `keep` and `reload` to Wayfire's IPC. The clock that brings the old settings back
+  is here, so they come back also if Settings or `lux-bridge` ends.
+- Wayfire's log has a line for each screen it changes, with its connector and
+  size.
 - A nested Wayfire's window has no physical size, so it stays at 1.
-- The screen's resolution counts when it's plugged in: after changing the mode
-  of a running screen, its scale stays until the next login.
 
 ## lux-curtain
 
