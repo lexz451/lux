@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use lux_shell::monitors::PerMonitor;
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::wayfire::{self, View};
@@ -84,6 +84,13 @@ impl Model {
             .get()
             .map(|docks| docks.list())
             .unwrap_or_default()
+    }
+
+    fn screens(&self) -> Vec<String> {
+        self.docks()
+            .iter()
+            .map(|dock| dock.screen.clone())
+            .collect()
     }
 
     fn update_away(&self) {
@@ -302,21 +309,34 @@ impl Model {
     // --------------------------------------------------------- dragging
 
     /// Nothing took what was dragged. True if that was off the docks, which
-    /// unpins it.
-    pub fn cancel_drag(&self) -> bool {
+    /// unpins it, unless the drag ended because a screen went.
+    pub fn cancel_drag(self: &Rc<Self>) -> bool {
         let Some(drag) = self.drag.take() else {
             return false;
         };
-        // Not from the reason GTK gives: Wayland has the same one for every
-        // drag that nothing took.
-        let off_the_dock = !drag.over;
         self.config.borrow_mut().pinned = drag.pinned;
-        if off_the_dock {
-            self.set_pinned(&drag.id, false);
-        } else {
+        if drag.over {
             self.sync();
+            return false;
         }
-        off_the_dock
+        // GTK's reason doesn't tell: Wayland has the same one for every drag
+        // that nothing took. When a screen goes, Wayfire cancels the drag
+        // first and then says so, both before it answers `sync`. Idle, because
+        // this runs while GTK handles Wayland's events.
+        let screens = self.screens();
+        let this = Rc::clone(self);
+        glib::idle_add_local_once(move || {
+            if let Some(display) = gdk::Display::default() {
+                display.sync();
+            }
+            let now = this.screens();
+            if screens.iter().all(|screen| now.contains(screen)) {
+                this.set_pinned(&drag.id, false);
+            } else {
+                this.sync();
+            }
+        });
+        true
     }
 
     pub fn end_drag(&self) {
