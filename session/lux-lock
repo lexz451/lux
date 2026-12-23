@@ -24,6 +24,8 @@ unit=lux-lock.service
 config=${XDG_CONFIG_HOME:-$HOME/.config}/lux/lock.ini
 # lux-shell's copy of the user's wallpaper.
 picture_copy=${XDG_DATA_HOME:-$HOME/.local/share}/lux/lock/picture.jpg
+# By how many percent it's darkened, as lux-shell measured it for the copy.
+picture_veil=${picture_copy%/*}/veil
 # Lux's own files, in share/ beside the bin/ this is in.
 me=$(readlink -f "$0")
 data=$(dirname "$(dirname "$me")")/share/lux/lock
@@ -52,6 +54,36 @@ discharging() {
 # Text for the layout file, which is XML.
 xml() { printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
+# The layout and the style with the user's name and pictures, in $files.
+dress() {
+    # The user's name, and their picture if they have one.
+    mkdir -p "$files"
+    user=$(id -un)
+    name=$(getent passwd "$user" | cut -d: -f5 | cut -d, -f1)
+    # How to change the keyboard layout, for who has several.
+    layouts=0
+    case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
+    *"'xkb'"*"'xkb'"*) layouts=1 ;;
+    esac
+    layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
+    printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
+    accent=$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")
+    [ -r "$accents/$accent/lock.css" ] || accent=blue
+    printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
+    # The user's wallpaper, which lux-shell keeps a copy of while there is one.
+    if [ -r "$picture_copy" ] && [ -r "$data/picture.css" ]; then
+        # Without a measured value, dark enough for any picture.
+        veil=
+        [ ! -f "$picture_veil" ] || veil=$(head -c 3 "$picture_veil" | grep -x '[2-5][0-9]') || veil=
+        css=$(sed "s/@VEIL@/0.${veil:-54}/g" "$data/picture.css")
+        printf '%s%s%s\n' "${css%%@PICTURE@*}" "$picture_copy" "${css#*@PICTURE@}" >> "$files/style.css"
+    fi
+    picture=/var/lib/AccountsService/icons/$user
+    if [ -r "$picture" ]; then
+        printf '#avatar { background-image: url("%s"); color: transparent; }\n' "$picture" >> "$files/style.css"
+    fi
+}
+
 run() {
     theme=adw-gtk3
     style=light
@@ -70,29 +102,15 @@ run() {
         exec gtklock "$@" --style /dev/null
     fi
 
-    # The user's name, and their picture if they have one.
+    # Lux's look, prepared apart: the screen must lock even if that goes wrong.
     files=$XDG_RUNTIME_DIR/lux-lock
-    mkdir -p "$files"
-    user=$(id -un)
-    name=$(getent passwd "$user" | cut -d: -f5 | cut -d, -f1)
-    # How to change the keyboard layout, for who has several.
-    layouts=0
-    case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
-    *"'xkb'"*"'xkb'"*) layouts=1 ;;
-    esac
-    layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
-    printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
-    accent=$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")
-    [ -r "$accents/$accent/lock.css" ] || accent=blue
-    printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
-    # The user's wallpaper, which lux-shell keeps a copy of while there is one.
-    if [ -r "$picture_copy" ] && [ -r "$data/picture.css" ]; then
-        css=$(cat "$data/picture.css")
-        printf '%s%s%s\n' "${css%%@PICTURE@*}" "$picture_copy" "${css#*@PICTURE@}" >> "$files/style.css"
-    fi
-    picture=/var/lib/AccountsService/icons/$user
-    if [ -r "$picture" ]; then
-        printf '#avatar { background-image: url("%s"); color: transparent; }\n' "$picture" >> "$files/style.css"
+    set +e
+    (set -e; dress)
+    dressed=$?
+    set -e
+    if [ "$dressed" != 0 ]; then
+        echo "lux-lock: Lux's look isn't complete; starting with the plain one" >&2
+        exec gtklock "$@" --style /dev/null
     fi
     # Without AM or PM: gtklock would show it as large as the time.
     clock=%H:%M

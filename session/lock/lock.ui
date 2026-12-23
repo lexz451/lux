@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- gtklock's layout (GTK3), after macOS's lock screen: the date and time at
-     the top, the user and the password at the bottom. gtklock finds the
-     widgets by their IDs. lux-lock fills in the markers below: the user's name,
-     and whether there are several keyboard layouts. Colors and sizes come from
-     theme/generate.py. -->
+<!-- gtklock's layout (GTK3): the date and time at the top, the user and the
+     password 61% down. gtklock finds the widgets by their IDs. lux-lock fills in
+     the markers below: the user's name, and whether there are several keyboard
+     layouts. Colors and sizes come from theme/generate.py.
+
+     The rows of the grid are equally high, 11 above the user and 7 for the rest.
+     It's laid over nothing, so it asks for no room: a lock screen that asks for
+     more than the screen has is ended by the compositor. Where the screen is too
+     small, the user moves up towards the time, and the field stays in sight.
+
+     Without the style it must still work: the widths of the user and the field
+     are here too. -->
 <interface>
-  <object class="GtkBox" id="window-box">
+  <object class="GtkOverlay" id="window-box">
     <property name="name">window-box</property>
-    <property name="halign">center</property>
-    <property name="orientation">vertical</property>
-    <child>
+    <child type="overlay">
       <object class="GtkBox" id="info-box">
         <property name="name">info-box</property>
+        <property name="halign">center</property>
+        <property name="valign">start</property>
         <property name="orientation">vertical</property>
         <child>
           <object class="GtkBox" id="time-box">
@@ -31,99 +38,47 @@
         </child>
       </object>
     </child>
-    <child>
-      <object class="GtkRevealer" id="body-revealer">
-        <property name="transition-type">none</property>
-        <!-- Shown from the start, not only once gtklock picks this screen: when
-             the only monitor goes away and comes back, as many do on waking,
-             gtklock 4 picks none, and there'd be nowhere to type. -->
-        <property name="reveal-child">1</property>
-        <property name="halign">center</property>
+    <child type="overlay">
+      <object class="GtkGrid">
+        <property name="row-homogeneous">1</property>
+        <property name="valign">end</property>
+        <!-- Would like to be higher than any screen, and so is as high as it. -->
         <child>
-          <object class="GtkBox" id="body-grid">
-            <property name="name">body</property>
-            <property name="orientation">vertical</property>
-            <child>
-              <object class="GtkImage" id="avatar">
-                <property name="name">avatar</property>
-                <property name="halign">center</property>
-                <property name="icon-name">avatar-default-symbolic</property>
-                <property name="pixel-size">32</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="user-label">
-                <property name="name">user-label</property>
-                <property name="label">@NAME@</property>
-                <property name="ellipsize">end</property>
-                <property name="max-width-chars">32</property>
-              </object>
-            </child>
+          <object class="GtkScrolledWindow">
+            <property name="can-focus">0</property>
+            <property name="vscrollbar-policy">external</property>
+            <property name="propagate-natural-height">1</property>
             <child>
               <object class="GtkBox">
-                <property name="name">password</property>
-                <property name="halign">center</property>
+                <property name="height-request">20000</property>
+              </object>
+            </child>
+          </object>
+          <packing>
+            <property name="left-attach">0</property>
+            <property name="top-attach">0</property>
+            <property name="height">18</property>
+          </packing>
+        </child>
+        <!-- What PAM says, above the user: below the field there may be no room. -->
+        <child>
+          <object class="GtkRevealer" id="message-revealer">
+            <property name="name">messages</property>
+            <property name="halign">center</property>
+            <property name="valign">end</property>
+            <property name="transition-type">none</property>
+            <property name="no-show-all">1</property>
+            <child>
+              <object class="GtkScrolledWindow" id="message-scrolled-window">
+                <property name="propagate-natural-width">1</property>
+                    <property name="max-content-width">900</property>
+                <property name="max-content-height">100</property>
+                <property name="propagate-natural-height">1</property>
                 <child>
-                  <object class="GtkEntry" id="input-field">
-                    <property name="name">input-field</property>
-                    <property name="width-chars">18</property>
-                    <property name="visibility">0</property>
-                    <property name="caps-lock-warning">0</property>
-                    <property name="input-purpose">password</property>
-                    <property name="placeholder-text">Enter Password</property>
-                    <signal name="activate" handler="window_pw_check"/>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton" id="unlock-button">
-                    <property name="name">unlock-button</property>
-                    <property name="valign">center</property>
-                    <property name="tooltip-text">Unlock</property>
-                    <signal name="clicked" handler="window_pw_check"/>
+                  <object class="GtkViewport">
                     <child>
-                      <object class="GtkImage">
-                        <property name="icon-name">go-next-symbolic</property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <!-- lux-lock shows it when there are several layouts. -->
-            <child>
-              <object class="GtkLabel" id="layout-label">
-                <property name="name">layout-label</property>
-                <property name="label">Super+Shift+Space changes the keyboard layout</property>
-                <property name="no-show-all">1</property>
-                <property name="visible">@LAYOUTS@</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="error-label">
-                <property name="name">error-label</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="warning-label">
-                <property name="name">warning-label</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkRevealer" id="message-revealer">
-                <property name="transition-type">none</property>
-                <property name="no-show-all">1</property>
-                <child>
-                  <object class="GtkScrolledWindow" id="message-scrolled-window">
-                    <property name="hscrollbar-policy">never</property>
-                    <property name="max-content-height">160</property>
-                    <property name="propagate-natural-height">1</property>
-                    <child>
-                      <object class="GtkViewport">
-                        <child>
-                          <object class="GtkBox" id="message-box">
-                            <property name="orientation">vertical</property>
-                          </object>
-                        </child>
+                      <object class="GtkBox" id="message-box">
+                        <property name="orientation">vertical</property>
                       </object>
                     </child>
                   </object>
@@ -131,11 +86,129 @@
               </object>
             </child>
           </object>
+          <packing>
+            <property name="left-attach">0</property>
+            <property name="top-attach">0</property>
+            <property name="height">11</property>
+          </packing>
+        </child>
+        <child>
+          <object class="GtkRevealer" id="body-revealer">
+            <property name="transition-type">none</property>
+            <!-- Shown from the start, not only once gtklock picks this screen: when
+                 the only monitor goes away and comes back, as many do on waking,
+                 gtklock 4 picks none, and there'd be nowhere to type. -->
+            <property name="reveal-child">1</property>
+            <property name="halign">center</property>
+            <property name="valign">start</property>
+            <child>
+              <object class="GtkBox" id="body-grid">
+                <property name="name">body</property>
+                <!-- Room for the shadows: the revealer cuts off what's outside it. -->
+                <property name="margin-start">24</property>
+                <property name="margin-end">24</property>
+                <property name="orientation">vertical</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="width-request">120</property>
+                    <property name="halign">center</property>
+                    <property name="orientation">vertical</property>
+                    <style>
+                      <class name="lux-account"/>
+                      <class name="lux-card"/>
+                    </style>
+                    <child>
+                      <object class="GtkImage" id="avatar">
+                        <property name="name">avatar</property>
+                        <property name="halign">center</property>
+                        <property name="icon-name">avatar-default-symbolic</property>
+                        <property name="pixel-size">32</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="user-label">
+                        <property name="name">user-label</property>
+                        <property name="label">@NAME@</property>
+                        <property name="ellipsize">end</property>
+                        <!-- As wide as the card, whatever the name. -->
+                        <property name="max-width-chars">1</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="name">password</property>
+                    <property name="width-request">240</property>
+                    <property name="halign">center</property>
+                    <child>
+                      <object class="GtkEntry" id="input-field">
+                        <property name="name">input-field</property>
+                        <property name="hexpand">1</property>
+                        <property name="width-chars">1</property>
+                        <property name="visibility">0</property>
+                        <property name="caps-lock-warning">0</property>
+                        <property name="input-purpose">password</property>
+                        <property name="placeholder-text">Enter password</property>
+                        <signal name="activate" handler="window_pw_check"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="unlock-button">
+                        <property name="name">unlock-button</property>
+                        <property name="valign">center</property>
+                        <property name="tooltip-text">Unlock</property>
+                        <signal name="clicked" handler="window_pw_check"/>
+                        <child>
+                          <object class="GtkImage">
+                            <property name="icon-name">go-next-symbolic</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="name">said</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel" id="error-label">
+                        <property name="name">error-label</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="warning-label">
+                        <property name="name">warning-label</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+          <packing>
+            <property name="left-attach">0</property>
+            <property name="top-attach">11</property>
+            <property name="height">7</property>
+          </packing>
+        </child>
+        <!-- lux-lock shows it when there are several layouts. -->
+        <child>
+          <object class="GtkLabel" id="layout-label">
+            <property name="name">layout-label</property>
+            <property name="label">Super+Shift+Space changes the keyboard layout</property>
+            <property name="halign">start</property>
+            <property name="valign">end</property>
+            <property name="no-show-all">1</property>
+            <property name="visible">@LAYOUTS@</property>
+          </object>
+          <packing>
+            <property name="left-attach">0</property>
+            <property name="top-attach">17</property>
+          </packing>
         </child>
       </object>
-      <packing>
-        <property name="pack-type">end</property>
-      </packing>
     </child>
   </object>
 </interface>
