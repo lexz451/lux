@@ -1762,6 +1762,67 @@ measurements, the tested rules and the state of each change.
 - **Alternative:** only in memory of another process (gone at the next login, and one
   more process to keep running).
 
+## 2026-12-23 · Window previews are the dock's own, a picture a second
+
+- **Decision:** resting on an app's icon for 0.4 s shows its windows as small
+  pictures (`shell/src/dock/previews.rs`), also minimized ones and those of other
+  workspaces. A click goes to the window, the button on it closes it.
+- **How:** Wayfire's IPC lists the windows and tells which one a picture belongs to
+  (`lux-capture/identifier`), never the title: two windows may have the same one. The
+  dock copies one window after the other through ext-image-copy-capture and scales it
+  down while reading it, so there is one full-size copy at a time.
+- **A new picture each second, not a live one:** a capture that stays open makes Wayfire
+  copy the window at full size each time it draws.
+- **The picture never delays the card,** which opens with the app's icon and keeps it if
+  the window can't be captured.
+- **Cost**, headless with a graphics card and ten 4K windows: 19 ms for a picture; while
+  open 5% of a core for the dock and 8% for Wayfire, 4 MB and 30 MB of memory; nothing
+  when closed.
+- **Hiding them:** `previews=false` in `dock.ini`, or the dock's menu.
+- **Alternatives:** `lux-capture/view` (a full-size file for each picture); a Wayfire
+  plugin that draws them (live for free, but a pane, its text and buttons in C++).
+
+## 2026-12-23 · `lux-capture source` asks what to share
+
+- **Decision:** the portal's backend asks `lux-capture source`, which lists the
+  screens and then the windows in Vicinae, and prints the choice. Before, the
+  backend's own lines went to Vicinae.
+- **Why:** those showed a window's identifier, 32 letters and digits, and a
+  program with a line break in its title could add a line of its own. Now titles
+  are cleaned and only shown: the choice comes back as a number, and the backend
+  gets the identifier.
+- **Costs:** the list has windows also for an app that asked for screens only.
+  The backend doesn't say what the app asked for to a chooser of this kind.
+- **Alternatives:** a script in `session/portals` (one more thing to install, and
+  it would need Python on the image or fragile shell for JSON).
+
+## 2026-12-23 · Sounds of notifications
+
+- **Decision:** a notification has a sound only when its program asks for one with
+  `sound-name` or `sound-file`, as in GNOME Shell. Never with `suppress-sound`, in Do
+  Not Disturb (critical ones too), or with GNOME's `event-sounds` setting off.
+- **How:** names from the freedesktop sound theme (`sound-theme-freedesktop`, on the
+  image already as a dependency, now named in `image/packages`). `pw-play` plays them,
+  started for each sound with the media role Notification. A file has to be an
+  ordinary local one.
+- **Limits:** one sound at a time with a second of quiet after it, and five seconds at
+  most.
+- **Alternatives:** GStreamer or libcanberra in the process (a new crate, and code
+  reading sound files where a crash takes the notifications along); a sound for every
+  notification (more than GNOME does, and programs that play their own would have two).
+
+## 2026-12-23 · Six more wallpaper pictures, beside the settings app
+
+- **Decision:** two pairs for light and dark (Dunes, Waves) and two single ones (Desert,
+  Valley), chosen by Alex from thirteen. They are files of the settings app
+  (`settings/pages/data/backgrounds/`, 6 MB), not built into the shell, which has
+  only the one it starts with.
+- **Why these:** CC0 photos, as the first one, with their sources recorded there.
+- **One per monitor: no.** The shell has one picture in memory for all screens and
+  measures the panel's text color from it, and GNOME's page and setting know only one.
+- **Alternatives:** the Unsplash of today (its license is its own, no longer CC0); GNOME's
+  own wallpapers (CC BY-SA, and GNOME's look).
+
 ## 2026-12-23 · Replying from a notification
 
 - **Decision:** `lux-notifications` offers `inline-reply`, which isn't in the

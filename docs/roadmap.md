@@ -25,20 +25,21 @@ Built nested in the host's desktop session, in `lux-dev`.
   draws libadwaita-style title bars for apps that don't draw their own (see
   `decisions.md`).
 - Panel: build out the top bar.
-- Wallpaper: one built-in image, and choosing your own or an accent color on
-  the Appearance page in Settings, done 2026-12-22. Still open: more built-in
-  wallpapers, one per monitor.
+- Wallpaper: five built-in ones, two of them with a dark version, and choosing your
+  own or an accent color on the Appearance page in Settings, done 2026-12-23. One per
+  monitor is left out: it needs a page of its own in Settings, a picture in memory for
+  each screen and the panel's text color measured for each, for something few would use.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
-  window previews.
+- Dock (`lux-dock`): done 2026-12-22, with a trash and previews of an app's windows since
+  2026-12-23.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Kept across restarts
-  and logins, and replying from a banner, since 2026-12-23. Still open: sounds.
+  and logins, sounds, and replying from a banner: done 2026-12-23.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
   playing: done 2026-12-23.
@@ -61,8 +62,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Sharing one window works, and the panel shows
-  every capture (2026-12-23). Still open: a better list of windows to pick from,
-  and the file picker for X11 programs ("Known bugs").
+  every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
   screen sideways ("Known bugs"), mirroring, night light.

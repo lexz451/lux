@@ -8,6 +8,7 @@ use gtk::{gio, glib};
 
 use crate::center::Center;
 use crate::notification::Notification;
+use crate::sound::Sound;
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -65,6 +66,7 @@ const CAPABILITIES: &[&str] = &[
     "icon-static",
     "inline-reply",
     "persistence",
+    "sound",
 ];
 
 /// Why a notification ended, as `NotificationClosed` says it.
@@ -94,6 +96,9 @@ pub fn start(connection: &gio::DBusConnection, center: &Rc<Center>) -> Result<()
                         Some((notification, replaces)) => {
                             let id = center.notify(notification, replaces);
                             invocation.return_value(Some(&(id,).to_variant()));
+                            if let Some(sound) = Sound::asked_for(&parameters) {
+                                center.play(sound);
+                            }
                         }
                         None => invocation.return_dbus_error(
                             "org.freedesktop.DBus.Error.InvalidArgs",

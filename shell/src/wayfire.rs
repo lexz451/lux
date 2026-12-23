@@ -78,6 +78,109 @@ pub fn windows() -> io::Result<Vec<Window>> {
     Ok(in_front_first(views))
 }
 
+/// What the portal can share.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shareable {
+    Screen(String),
+    Window {
+        id: i64,
+        title: String,
+        app_id: String,
+    },
+}
+
+/// The screens, then all windows, also minimized ones: the one used last first.
+pub fn shareable() -> io::Result<Vec<Shareable>> {
+    let list = |method: &str| {
+        let reply = call(&json!({"method": method, "data": {}}))?;
+        let list = reply.as_array().cloned();
+        list.ok_or_else(|| io::Error::other(reply.to_string()))
+    };
+    Ok(parse_shareable(
+        &list("window-rules/list-outputs")?,
+        list("window-rules/list-views")?,
+    ))
+}
+
+fn parse_shareable(outputs: &[Value], mut views: Vec<Value>) -> Vec<Shareable> {
+    views.retain(is_window);
+    let used = |view: &Value| view["last-focus-timestamp"].as_i64().unwrap_or(0);
+    views.sort_by_key(|view| std::cmp::Reverse(used(view)));
+    let screen = |output: &Value| Some(Shareable::Screen(output["name"].as_str()?.to_owned()));
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let window = |view: &Value| {
+        Some(Shareable::Window {
+            id: view["id"].as_i64()?,
+            title: text(&view["title"]),
+            app_id: text(&view["app-id"]),
+        })
+    };
+    let screens = outputs.iter().filter_map(screen);
+    screens.chain(views.iter().filter_map(window)).collect()
+}
+
+/// An app's window, wherever it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppWindow {
+    pub id: i64,
+    pub app_id: String,
+    pub title: String,
+    pub minimized: bool,
+}
+
+/// All windows but dialogs, also minimized ones and those of other workspaces, in
+/// the order they opened.
+pub fn app_windows() -> io::Result<Vec<AppWindow>> {
+    let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;
+    let views = reply
+        .as_array()
+        .ok_or_else(|| io::Error::other(reply.to_string()))?;
+    Ok(parse_app_windows(views))
+}
+
+fn parse_app_windows(views: &[Value]) -> Vec<AppWindow> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let mut windows: Vec<_> = views
+        .iter()
+        .filter(|view| is_window(view) && view["parent"].as_i64().is_none_or(|id| id < 0))
+        .filter_map(|view| {
+            Some(AppWindow {
+                id: view["id"].as_i64()?,
+                app_id: text(&view["app-id"]),
+                title: text(&view["title"]),
+                minimized: view["minimized"] == true,
+            })
+        })
+        .collect();
+    windows.sort_by_key(|window| window.id);
+    windows
+}
+
+/// Go to a window: also when it's minimized or on another workspace.
+pub fn focus_window(id: i64) -> io::Result<()> {
+    on_window("window-rules/focus-view", id).map(|_| ())
+}
+
+pub fn close_window(id: i64) -> io::Result<()> {
+    on_window("window-rules/close-view", id).map(|_| ())
+}
+
+/// The name a window has in ext-foreign-toplevel-list, to capture it with
+/// (compositor/plugins/lux-capture). Only while someone has that list open.
+pub fn capture_identifier(id: i64) -> io::Result<String> {
+    let reply = on_window("lux-capture/identifier", id)?;
+    let identifier = reply["identifier"].as_str().map(str::to_owned);
+    identifier.ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+fn on_window(method: &str, id: i64) -> io::Result<Value> {
+    let reply = call(&json!({"method": method, "data": {"id": id}}))?;
+    match reply["result"] == "ok" {
+        true => Ok(reply),
+        false => Err(io::Error::other(reply.to_string())),
+    }
+}
+
 /// Whether any app has a window open, also minimized or on another workspace.
 pub fn has_windows() -> io::Result<bool> {
     let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;
@@ -313,6 +416,17 @@ mod tests {
     }
 
     #[test]
+    fn lists_an_apps_windows() {
+        let view = |id: i64, parent: i64| {
+            json!({"id": id, "parent": parent, "role": "toplevel", "mapped": true,
+                "minimized": id == 2, "app-id": "foot", "title": "a"})
+        };
+        let windows = parse_app_windows(&[view(5, -1), view(2, -1), view(7, 5), json!({})]);
+        let ids: Vec<_> = windows.iter().map(|w| (w.id, w.minimized)).collect();
+        assert_eq!(ids, [(2, true), (5, false)]);
+    }
+
+    #[test]
     fn reads_a_picture() {
         let reply = json!({"result": "ok", "width": 80, "height": 60,
             "window": {"x": 5, "y": 6, "width": 70, "height": 48}});
@@ -352,5 +466,25 @@ mod tests {
             parse_capturers(&json!({"error": "No such method found!"})),
             None
         );
+    }
+
+    #[test]
+    fn lists_what_to_share() {
+        let window = |id: i64, used: i64| {
+            json!({"id": id, "title": "T", "app-id": "a", "role": "toplevel",
+                "mapped": true, "minimized": true, "last-focus-timestamp": used})
+        };
+        let views = vec![
+            window(1, 5),
+            json!({"id": 2, "role": "desktop-environment"}),
+            window(3, 9),
+        ];
+        let list = parse_shareable(&[json!({"name": "DP-1"})], views);
+        let entry = |id| Shareable::Window {
+            id,
+            title: "T".into(),
+            app_id: "a".into(),
+        };
+        assert_eq!(list, [Shareable::Screen("DP-1".into()), entry(3), entry(1)]);
     }
 }
