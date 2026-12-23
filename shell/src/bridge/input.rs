@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use lux_shell::layouts::{self, Source};
+use lux_shell::layouts;
 use lux_shell::wayfire;
 
 const MOUSE: &str = "org.gnome.desktop.peripherals.mouse";
@@ -108,7 +108,7 @@ impl Input {
     fn options(&self) -> Options {
         let (mouse, touchpad, keyboard) = (&self.mouse, &self.touchpad, &self.keyboard);
         let sources = layouts::all(&self.layouts);
-        let (layout, variant) = xkb(sources.get(layouts::active(&self.layouts)));
+        let (layout, variant) = layouts::xkb(sources.get(layouts::active(&self.layouts)));
         let xkb_options = self.layouts.strv("xkb-options");
         let flag = |settings: &gio::Settings, key: &str| settings.boolean(key).to_string();
         let number = |settings: &gio::Settings, key: &str| settings.double(key).to_string();
@@ -168,28 +168,10 @@ impl Input {
             ("input/xkb_variant", variant),
             (
                 "input/xkb_options",
-                without_switching(xkb_options.iter().map(|option| option.as_str())),
+                layouts::without_switching(xkb_options.iter().map(|option| option.as_str())),
             ),
         ])
     }
-}
-
-/// Wayfire gets the active layout alone, not the whole list: it goes back to
-/// the first one whenever any option changes, and each keyboard would have an
-/// active one of its own. US follows it, as in GNOME: apps look there for
-/// their Ctrl+C when the active layout has no Latin letters.
-fn xkb(active: Option<&Source>) -> (String, String) {
-    match active.map(layouts::parts) {
-        None | Some(("us", "")) => ("us".into(), String::new()),
-        Some((layout, variant)) => (format!("{layout},us"), format!("{variant},")),
-    }
-}
-
-/// XKB's own keys to change the layout (`grp:`) would switch to that US one,
-/// and the panel wouldn't know.
-fn without_switching<'a>(options: impl Iterator<Item = &'a str>) -> String {
-    let kept: Vec<_> = options.filter(|name| !name.starts_with("grp:")).collect();
-    kept.join(",")
 }
 
 fn click_method(gnome: &str) -> &'static str {
@@ -222,7 +204,7 @@ fn repeat_rate(repeat: bool, interval: u32) -> u32 {
 /// the installer set. Written to the settings, as GNOME does at a first login:
 /// the settings app shows only what is there.
 async fn use_system_layouts(settings: &gio::Settings) {
-    let system = match system_layouts().await {
+    let system = match layouts::system().await {
         Ok(system) => system,
         Err(err) => {
             // For this session only: Wayfire's default, US.
@@ -240,83 +222,9 @@ async fn use_system_layouts(settings: &gio::Settings) {
     }
 }
 
-async fn system_layouts() -> Result<(Vec<Source>, Vec<String>), glib::Error> {
-    const NAME: &str = "org.freedesktop.locale1";
-    let reply = gio::bus_get_future(gio::BusType::System)
-        .await?
-        .call_future(
-            Some(NAME),
-            "/org/freedesktop/locale1",
-            "org.freedesktop.DBus.Properties",
-            "GetAll",
-            Some(&(NAME,).to_variant()),
-            None,
-            gio::DBusCallFlags::NONE,
-            3000,
-        )
-        .await?;
-    let properties = glib::VariantDict::new(Some(&reply.child_value(0)));
-    let get = |name: &str| {
-        let value = properties.lookup::<String>(name);
-        value.ok().flatten().unwrap_or_default()
-    };
-    let options = get("X11Options");
-    Ok((
-        system_sources(&get("X11Layout"), &get("X11Variant")),
-        options
-            .split(',')
-            .filter(|option| !option.is_empty())
-            .map(str::to_owned)
-            .collect(),
-    ))
-}
-
-/// "us,es" and ",nodeadkeys" as sources.
-fn system_sources(layouts: &str, variants: &str) -> Vec<Source> {
-    let mut variants = variants.split(',');
-    let mut sources = Vec::new();
-    for layout in layouts.split(',').map(str::trim) {
-        let variant = variants.next().unwrap_or_default().trim();
-        if layout.is_empty() {
-            continue;
-        }
-        let name = match variant {
-            "" => layout.to_owned(),
-            variant => format!("{layout}+{variant}"),
-        };
-        sources.push(("xkb".to_owned(), name));
-    }
-    if sources.is_empty() {
-        sources.push(("xkb".to_owned(), "us".to_owned()));
-    }
-    sources
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn source(name: &str) -> Source {
-        ("xkb".to_owned(), name.to_owned())
-    }
-
-    #[test]
-    fn us_follows_the_active_layout() {
-        let pair = |layout: &str, variant: &str| (layout.to_owned(), variant.to_owned());
-        assert_eq!(xkb(None), pair("us", ""));
-        assert_eq!(xkb(Some(&source("us"))), pair("us", ""));
-        assert_eq!(xkb(Some(&source("us+dvorak"))), pair("us,us", "dvorak,"));
-        assert_eq!(xkb(Some(&source("ru"))), pair("ru,us", ","));
-    }
-
-    #[test]
-    fn leaves_out_xkb_keys_that_switch() {
-        let options = ["compose:ralt", "grp:alt_shift_toggle", "lv3:menu_switch"];
-        assert_eq!(
-            without_switching(options.into_iter()),
-            "compose:ralt,lv3:menu_switch"
-        );
-    }
 
     #[test]
     fn repeats_per_second() {
@@ -324,15 +232,5 @@ mod tests {
         assert_eq!(repeat_rate(true, 0), 1000);
         assert_eq!(repeat_rate(true, 5000), 1);
         assert_eq!(repeat_rate(false, 30), 0);
-    }
-
-    #[test]
-    fn reads_the_systems_layouts() {
-        assert_eq!(
-            system_sources("us,es", ",nodeadkeys"),
-            [source("us"), source("es+nodeadkeys")]
-        );
-        assert_eq!(system_sources("de", ""), [source("de")]);
-        assert_eq!(system_sources("", ""), [source("us")]);
     }
 }

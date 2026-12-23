@@ -5,12 +5,7 @@
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, pango};
 use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
-
-/// A reason, from another program: who, and why in its words.
-pub struct Reason {
-    pub who: String,
-    pub why: String,
-}
+use lux_shell::logind::Blocker;
 
 /// The button that goes ahead: its label, and what it does.
 pub type GoAhead<'a> = (&'a str, Box<dyn Fn()>);
@@ -19,7 +14,7 @@ pub type GoAhead<'a> = (&'a str, Box<dyn Fn()>);
 const MAX: usize = 4;
 
 /// Show the dialog. Without `go_ahead` there's only a button to close it.
-pub fn show(title: &str, text: &str, reasons: &[Reason], go_ahead: Option<GoAhead>) {
+pub fn show(title: &str, text: &str, reasons: &[Blocker], go_ahead: Option<GoAhead>) {
     let window = gtk::Window::new();
     if let Some(app) = gio::Application::default().and_downcast::<gtk::Application>() {
         window.set_application(Some(&app));
