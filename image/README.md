@@ -114,6 +114,13 @@ wpctl settings lux.buffer-size       # what Settings chose; 0 is automatic
 wpctl settings --save lux.buffer-size 128
 ```
 
+Two programs for musicians are in the image: Guitarix, a guitar amplifier, and
+qpwgraph, which shows what is connected to what. Guitarix starts without
+connections: in qpwgraph, drag from the interface's `capture` port to
+`gx_head_amp`'s `in_0`, and from `gx_head_fx`'s `out_0` and `out_1` to the
+`playback` ports. Guitarix remembers them. Closing qpwgraph's window leaves it in
+the panel's tray.
+
 In a VM PipeWire doesn't go below 1024 samples by itself, but a size chosen in
 Settings holds.
 

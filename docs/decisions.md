@@ -1300,7 +1300,7 @@ WirePlumber 0.5.19, and measured in a VM with stand-ins for sound cards.
 - **Known limit:** the Sound page's input meter keeps its card running, so an
   interface that both plays and records may stay at its rate until the page is
   closed. The output's meter no longer does (`patches/0005`).
-- **Programs for musicians:** none in the image yet; Alex chooses.
+- **Programs for musicians:** see the next entry.
 - **Alternatives:** a drop-in file written by Settings (PipeWire reads it only at
   the start, and has no `force` values in files); GSettings and `lux-bridge` (one
   more process that must run for sound to be right); always a short buffer
@@ -1354,3 +1354,22 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** the list as it was written; several of its rules didn't give
   the sizes it names. Leaving apps as libadwaita has them: nothing to recheck,
   but faint text and an accent that white can't be read on.
+
+## 2026-12-23 · qpwgraph and Guitarix in the image
+
+- **Decision:** both come with the image, from Fedora: qpwgraph shows and changes
+  the connections between programs and devices, Guitarix is a guitar amplifier
+  with effects. Chosen by Alex. Neither has weak dependencies.
+- **Size:** 68 MiB installed, 73 MB in the image. Guitarix is 38 MiB of it, and
+  brings GTK 2 (13 MiB) for a theme its package asks for but Lux doesn't use.
+- **Tried in a VM:** Guitarix runs on PipeWire's JACK at 256 samples and passes
+  sound from a stand-in guitar to an output. It starts without connections; they
+  are made once, in qpwgraph or its own menu, and it remembers them.
+- **How they look:** both get Lux's title bar and have sharp text at 167%.
+  Guitarix (GTK 3) keeps its own dark look, like a piece of equipment, in light
+  style too, and its drawn knobs are a little soft at 167%.
+- **Known faults, left as they are:** Guitarix shows a "banklist.js parse error"
+  at its first start, harmless and gone after. qpwgraph stays light in dark
+  style, because the session doesn't tell Qt programs where to find the style.
+- **Alternatives:** Carla (135 MiB) waits for the Wine step; Ardour (145 MiB) is
+  better installed by those who want it.

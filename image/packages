@@ -63,6 +63,10 @@ rtkit
 alsa-ucm
 alsa-sof-firmware
 
+# For musicians: connections between programs and devices, a guitar amplifier.
+qpwgraph
+guitarix
+
 # Network, Bluetooth, power, printers: the services behind the command center
 # and the settings app.
 NetworkManager-wifi
