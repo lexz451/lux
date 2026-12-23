@@ -58,7 +58,7 @@ const XML: &str = r#"
 </node>
 "#;
 
-const CAPABILITIES: [&str; 6] = [
+const CAPABILITIES: &[&str] = &[
     "actions",
     "body",
     "body-markup",
@@ -112,7 +112,7 @@ pub fn start(connection: &gio::DBusConnection, center: &Rc<Center>) -> Result<()
                     }
                 }
                 "GetCapabilities" => {
-                    invocation.return_value(Some(&(CAPABILITIES.as_slice(),).to_variant()));
+                    invocation.return_value(Some(&(CAPABILITIES,).to_variant()));
                 }
                 _ => invocation.return_value(Some(
                     &("lux-notifications", "Lux", env!("CARGO_PKG_VERSION"), "1.2").to_variant(),
