@@ -146,7 +146,7 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
-  adw-gtk3-theme
+  adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -160,7 +160,8 @@ check in `theme/README.md`.
 `dbus-daemon` gives the nested session its own session bus, and
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
 tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
-reads, and `pw-top`, which the Sound page reads. `adw-gtk3-theme` is what Lux's
+reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
+`pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
 GTK 3 theme stands on.
 
 ### Setting up another machine

@@ -56,8 +56,16 @@ pub async fn take(target: &Target, config: &Config) -> Result<PathBuf, String> {
     Ok(file)
 }
 
+/// What a recording begins with, in a PNG file.
+pub async fn first_picture(target: &Target, file: &Path) -> Result<(), String> {
+    match target {
+        Target::Window { id, .. } => window(*id, false, file).await,
+        _ => screen(target, false, file).await,
+    }
+}
+
 /// The screen as it is, in a PNG file.
-pub async fn screen(target: &Target, pointer: bool, file: &Path) -> Result<(), String> {
+async fn screen(target: &Target, pointer: bool, file: &Path) -> Result<(), String> {
     let mut args: Vec<OsString> = vec!["grim".into()];
     if pointer {
         args.push("-c".into());

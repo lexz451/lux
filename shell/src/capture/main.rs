@@ -19,6 +19,7 @@ mod shade;
 mod shot;
 mod sound;
 mod source;
+mod stream;
 mod style;
 mod thumbnail;
 
@@ -295,13 +296,18 @@ impl Capture {
         // Its first picture, for the thumbnail.
         let first = format!("lux-capture-{}.png", std::process::id());
         let first = glib::user_runtime_dir().join(first);
-        if let Err(err) = shot::screen(target, false, &first).await {
+        if let Err(err) = shot::first_picture(target, &first).await {
             eprintln!("lux-capture: {err}");
         }
         let device = sound::device(sound).await;
         let result = self
             .recorder
-            .record(target, device.as_deref(), config.frame_rate, &file)
+            .record(
+                target,
+                device.as_deref().map(|device| (sound, device)),
+                config.frame_rate,
+                &file,
+            )
             .await;
 
         let saved = std::fs::metadata(&file).is_ok_and(|data| data.len() > 0);
