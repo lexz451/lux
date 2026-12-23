@@ -3,6 +3,7 @@
 //! nor one of its own the panel.
 
 mod accent;
+mod animations;
 mod clock;
 mod input;
 mod screensaver;
@@ -36,6 +37,7 @@ fn main() -> glib::ExitCode {
 
     let main_loop = glib::MainLoop::new(None, false);
     glib::spawn_future_local(clock::run());
+    glib::spawn_future_local(animations::run());
     glib::spawn_future_local(input::run());
     glib::spawn_future_local(accent::run());
     if real_session() {
