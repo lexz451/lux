@@ -119,12 +119,66 @@ fn parse_shareable(outputs: &[Value], mut views: Vec<Value>) -> Vec<Shareable> {
     screens.chain(views.iter().filter_map(window)).collect()
 }
 
-/// A window's name in ext-foreign-toplevel-list, which some program must have
-/// open (compositor/plugins/lux-capture).
-pub fn identifier(id: i64) -> io::Result<String> {
-    let reply = call(&json!({"method": "lux-capture/identifier", "data": {"id": id}}))?;
-    let name = reply["identifier"].as_str().map(str::to_owned);
-    name.ok_or_else(|| io::Error::other(reply.to_string()))
+/// An app's window, wherever it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppWindow {
+    pub id: i64,
+    pub app_id: String,
+    pub title: String,
+    pub minimized: bool,
+}
+
+/// All windows but dialogs, also minimized ones and those of other workspaces, in
+/// the order they opened.
+pub fn app_windows() -> io::Result<Vec<AppWindow>> {
+    let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;
+    let views = reply
+        .as_array()
+        .ok_or_else(|| io::Error::other(reply.to_string()))?;
+    Ok(parse_app_windows(views))
+}
+
+fn parse_app_windows(views: &[Value]) -> Vec<AppWindow> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let mut windows: Vec<_> = views
+        .iter()
+        .filter(|view| is_window(view) && view["parent"].as_i64().is_none_or(|id| id < 0))
+        .filter_map(|view| {
+            Some(AppWindow {
+                id: view["id"].as_i64()?,
+                app_id: text(&view["app-id"]),
+                title: text(&view["title"]),
+                minimized: view["minimized"] == true,
+            })
+        })
+        .collect();
+    windows.sort_by_key(|window| window.id);
+    windows
+}
+
+/// Go to a window: also when it's minimized or on another workspace.
+pub fn focus_window(id: i64) -> io::Result<()> {
+    on_window("window-rules/focus-view", id).map(|_| ())
+}
+
+pub fn close_window(id: i64) -> io::Result<()> {
+    on_window("window-rules/close-view", id).map(|_| ())
+}
+
+/// The name a window has in ext-foreign-toplevel-list, to capture it with
+/// (compositor/plugins/lux-capture). Only while someone has that list open.
+pub fn capture_identifier(id: i64) -> io::Result<String> {
+    let reply = on_window("lux-capture/identifier", id)?;
+    let identifier = reply["identifier"].as_str().map(str::to_owned);
+    identifier.ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+fn on_window(method: &str, id: i64) -> io::Result<Value> {
+    let reply = call(&json!({"method": method, "data": {"id": id}}))?;
+    match reply["result"] == "ok" {
+        true => Ok(reply),
+        false => Err(io::Error::other(reply.to_string())),
+    }
 }
 
 /// Whether any app has a window open, also minimized or on another workspace.
@@ -235,6 +289,37 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
+/// Call `changed` whenever a screen comes, goes or gets other settings.
+/// Returns only when the connection ends.
+pub async fn watch_screens(changed: impl Fn()) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let watch = json!({"method": "window-rules/events/watch",
+        "data": {"events": ["output-layout-changed"]}});
+    frames::send(&connection.output_stream(), &watch).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message.get("error") {
+            return Err(io::Error::other(err.to_string()));
+        }
+        if message.get("event").is_some() {
+            changed();
+        }
+    }
+}
+
+/// Ask Lux's plugin for the screens, `lux-displays/<method>`
+/// (compositor/plugins/lux-displays). A screen can take seconds to change its
+/// mode, so not on the main thread.
+pub fn displays(method: &str, data: &Value) -> io::Result<Value> {
+    let message = json!({"method": format!("lux-displays/{method}"), "data": data});
+    let reply = call_within(&message, Duration::from_secs(15))?;
+    match reply["error"].as_str() {
+        Some(err) => Err(io::Error::other(err)),
+        None => Ok(reply),
+    }
+}
+
 /// A program that captures the screen or windows
 /// (compositor/plugins/lux-capture/capture-watch.hpp).
 #[derive(Clone, Debug, PartialEq)]
@@ -293,7 +378,12 @@ fn connect() -> io::Result<UnixStream> {
 }
 
 fn call(message: &Value) -> io::Result<Value> {
+    call_within(message, Duration::from_secs(1))
+}
+
+fn call_within(message: &Value, time: Duration) -> io::Result<Value> {
     let mut socket = connect()?;
+    socket.set_read_timeout(Some(time))?;
     socket.write_all(&frames::frame(&message.to_string()))?;
 
     let mut len = [0u8; 4];
@@ -323,6 +413,17 @@ mod tests {
         ];
         let ids: Vec<_> = in_front_first(&views).iter().map(|w| w.id).collect();
         assert_eq!(ids, [3, 2, 1]);
+    }
+
+    #[test]
+    fn lists_an_apps_windows() {
+        let view = |id: i64, parent: i64| {
+            json!({"id": id, "parent": parent, "role": "toplevel", "mapped": true,
+                "minimized": id == 2, "app-id": "foot", "title": "a"})
+        };
+        let windows = parse_app_windows(&[view(5, -1), view(2, -1), view(7, 5), json!({})]);
+        let ids: Vec<_> = windows.iter().map(|w| (w.id, w.minimized)).collect();
+        assert_eq!(ids, [(2, true), (5, false)]);
     }
 
     #[test]

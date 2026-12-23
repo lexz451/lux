@@ -9,7 +9,8 @@
 //! keyboard backlight sliders; and
 //! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
 //! mode, do not disturb). Each row is followed by the details of what's
-//! expanded in it.
+//! expanded in it. Last, while there is something, what's playing: there
+//! nothing else moves when it comes and goes.
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
@@ -23,10 +24,12 @@ mod brightness;
 mod dark_style;
 mod do_not_disturb;
 mod keyboard;
+mod media;
 mod power_mode;
 mod tile;
 mod volume;
 mod wifi;
+mod wifi_join;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -137,7 +140,10 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
         &content,
         &details,
         &refreshes,
-        [wifi::tile(&details), bluetooth::tile(&details)],
+        [
+            wifi::tile(&details, open_settings(&pane)),
+            bluetooth::tile(&details),
+        ],
     );
     add_tile_row(
         &content,
@@ -154,6 +160,8 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
             do_not_disturb::tile(notifications),
         ],
     );
+
+    content.append(&media::card());
 
     // One pane at a time.
     let open_on = Shared::new(None);
@@ -243,7 +251,7 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
         move |button| {
             pane.close();
             let context = button.display().app_launch_context();
-            if let Some(app) = DesktopAppInfo::new(SETTINGS)
+            if let Some(app) = settings_app()
                 && let Err(err) = app.launch(&[], Some(&context))
             {
                 eprintln!("lux-shell: settings: {err}");
@@ -279,11 +287,37 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
         capture.set_visible(
             capture_program().is_some() && glib::find_program_in_path("grim").is_some(),
         );
-        settings.set_visible(DesktopAppInfo::new(SETTINGS).is_some());
+        settings.set_visible(settings_app().is_some());
         lock.set_visible(power::can_lock());
         refresh_power();
     });
     (row, refresh)
+}
+
+fn settings_app() -> Option<DesktopAppInfo> {
+    DesktopAppInfo::new(SETTINGS)
+}
+
+/// Closes the command center and opens a page of Lux's settings.
+fn open_settings(pane: &Rc<SidePane>) -> Rc<dyn Fn(&str)> {
+    let pane = Rc::downgrade(pane);
+    Rc::new(move |page| {
+        let Some(pane) = pane.upgrade() else { return };
+        let context = WidgetExt::display(&pane.window).app_launch_context();
+        pane.close();
+        // Its desktop file has no way to name a page.
+        let opened = settings_app()
+            .and_then(|app| app.executable())
+            .and_then(|program| {
+                let command = format!("{} {page}", glib::shell_quote(program).to_string_lossy());
+                let flags = gio::AppInfoCreateFlags::SUPPORTS_STARTUP_NOTIFICATION;
+                gio::AppInfo::create_from_commandline(command, Some("Settings"), flags).ok()
+            })
+            .map(|app| app.launch(&[], Some(&context)));
+        if let Some(Err(err)) = opened {
+            eprintln!("lux-shell: settings: {err}");
+        }
+    })
 }
 
 /// lux-capture, installed or built beside this program.
@@ -455,8 +489,8 @@ fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
 #[derive(Clone)]
 pub struct Row {
     pub button: gtk::Button,
-    content: gtk::Box,
     subtitle: gtk::Label,
+    end: gtk::Image,
 }
 
 impl Row {
@@ -480,13 +514,17 @@ impl Row {
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 11);
         content.append(&image);
         content.append(&text);
+        let end = gtk::Image::new();
+        end.set_pixel_size(14);
+        end.set_visible(false);
+        content.append(&end);
         let button = gtk::Button::new();
         button.add_css_class("lux-row");
         button.set_child(Some(&content));
         Row {
             button,
-            content,
             subtitle,
+            end,
         }
     }
 
@@ -495,16 +533,15 @@ impl Row {
         self.subtitle.set_visible(!text.is_empty());
     }
 
-    fn set_end_icon(&self, icon: &str) {
-        let image = gtk::Image::from_icon_name(icon);
-        image.set_pixel_size(14);
-        self.content.append(&image);
+    fn set_end_icon(&self, icon: Option<&str>) {
+        self.end.set_icon_name(icon);
+        self.end.set_visible(icon.is_some());
     }
 
     /// It's the one that is chosen or connected.
     fn set_current(&self) {
         self.button.add_css_class("current");
-        self.set_end_icon("object-select-symbolic");
+        self.set_end_icon(Some("object-select-symbolic"));
     }
 }
 

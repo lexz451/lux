@@ -28,7 +28,7 @@ pub fn choose() -> io::Result<()> {
     };
     match source {
         Shareable::Screen(name) => println!("Monitor: {name}"),
-        Shareable::Window { id, .. } => println!("Window: {}", wayfire::identifier(*id)?),
+        Shareable::Window { id, .. } => println!("Window: {}", wayfire::capture_identifier(*id)?),
     }
     Ok(())
 }
