@@ -61,6 +61,13 @@ case $mode in
     # As in session/lux-session: Qt programs follow the light or dark style.
     export QT_QPA_PLATFORMTHEME=gtk3
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
+    export XDG_STATE_HOME="$PWD/.dev-data/state"
+    # As session/lux-session does: no first window from Vicinae.
+    state=$XDG_STATE_HOME/vicinae
+    if [ ! -e "$state/onboarding.json" ]; then
+        mkdir -p "$state"
+        printf '{"version":1,"completedAt":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$state/onboarding.json"
+    fi
     # First Lux's GTK3 theme, which lux-bridge puts there.
     export XDG_DATA_DIRS="$PWD/.dev-data/lux/gtk3:$HOME/.local/share:$PWD/apps/build/prefix/share:$XDG_DATA_DIRS"
     # The accessibility bus can't start on this private bus (no systemd user

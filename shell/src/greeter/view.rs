@@ -15,62 +15,76 @@ use lux_shell::logind::{self, ACTIONS, Can};
 use crate::login::{Field, Login, Who};
 use crate::people::Person;
 
-/// What the lock screen's CSS doesn't have.
+/// What the lock screen's CSS doesn't have. What stands on the picture itself has
+/// white text and dark fills, in both styles, as the picture is darkened.
 pub const CSS: &str = "
-.lux-face {
+.lux-face:not(.lux-card),
+.lux-plain,
+.lux-corner > button,
+.lux-corner > dropdown > button {
+  --fill: rgb(34 34 38 / 40%);
+  --fill-active: rgb(34 34 38 / 60%);
   background: none;
   box-shadow: none;
-  padding: 10px 14px 0;
-  border-radius: 16px;
   color: #ffffff;
 }
-.lux-face:hover {
-  background: rgb(0 0 0 / 16%);
+.lux-plain {
+  background: var(--fill);
 }
-.lux-face.chosen {
-  background: rgb(0 0 0 / 34%);
+.lux-face:not(.lux-card):hover,
+.lux-corner > button:hover,
+.lux-corner > dropdown > button:hover {
+  background: var(--fill);
 }
-.lux-people {
-  margin-bottom: 10px;
+.lux-plain:hover,
+.lux-face:not(.lux-card):active,
+.lux-corner > button:active,
+.lux-corner > dropdown > button:active {
+  background: var(--fill-active);
 }
-.lux-said {
-  min-height: 56px;
+.lux-plain:active {
+  background: rgb(34 34 38 / 80%);
+}
+.lux-face:focus:focus-visible,
+.lux-plain:focus:focus-visible,
+.lux-corner > button:focus:focus-visible,
+.lux-corner > dropdown > button:focus:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.lux-face.lux-card:focus:focus-visible {
+  outline-color: var(--accent-color);
 }
 #avatar {
   -gtk-icon-size: 32px;
 }
-.lux-corner {
-  margin: 20px;
-}
-/* On the wallpaper, as the text around them. */
 .lux-plain,
 .lux-corner > button,
 .lux-corner > dropdown > button {
-  background: rgb(0 0 0 / 28%);
-  color: #ffffff;
-  border-radius: 999px;
-  box-shadow: none;
-  font-weight: normal;
-  font-size: 13px;
+  font-size: 0.955rem;
+  font-weight: 600;
+  text-shadow: 0 0 2px rgb(0 0 0 / 35%), 0 1px 5px rgb(0 0 0 / 65%);
+  -gtk-icon-shadow: 0 0 2px rgb(0 0 0 / 35%), 0 1px 5px rgb(0 0 0 / 65%);
 }
-.lux-plain:hover,
-.lux-corner > button:hover,
-.lux-corner > dropdown > button:hover {
-  background: rgb(0 0 0 / 42%);
+.lux-plain {
+  min-height: 30px;
+  margin-top: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
 }
-.lux-corner > button.image-button {
+.lux-corner {
+  margin: 16px;
+}
+.lux-corner > button,
+.lux-corner > dropdown > button {
   min-width: 36px;
   min-height: 36px;
   padding: 0;
+  border-radius: 12px;
 }
 .lux-corner > button.text-button,
-.lux-corner > dropdown > button,
-.lux-plain {
-  min-height: 28px;
-  padding: 2px 14px;
-}
-.lux-plain {
-  margin-top: 6px;
+.lux-corner > dropdown > button {
+  padding: 0 12px;
 }
 #input-field > text > placeholder {
   color: inherit;
@@ -91,15 +105,27 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     window.set_exclusive_zone(-1);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
 
-    let main = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    main.set_widget_name("window-box");
-    main.set_halign(gtk::Align::Center);
-    main.append(&time());
-    let (body, entry) = body(login);
-    main.append(&body);
-
+    let (time, (body, entry)) = (time(), body(login));
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&main));
+    overlay.add_overlay(&time);
+    overlay.add_overlay(&body);
+    // The time at the top, and who and the password 11/18 down, as in
+    // session/lock/lock.ui, or higher where they wouldn't fit.
+    let body_place = body.clone();
+    overlay.connect_get_child_position(move |overlay, child| {
+        let down = if *child == body_place {
+            overlay.height() * 11 / 18
+        } else if *child == time {
+            0
+        } else {
+            return None;
+        };
+        let wide = child.preferred_size().1.width().min(overlay.width());
+        let high = child.measure(gtk::Orientation::Vertical, wide).1;
+        let x = (overlay.width() - wide) / 2;
+        let y = down.min(overlay.height() - high - 16).max(0);
+        Some(gdk::Rectangle::new(x, y, wide, high))
+    });
     overlay.add_overlay(&choices(login));
     overlay.add_overlay(&power(login));
     window.set_child(Some(&overlay));
@@ -166,12 +192,12 @@ fn time() -> gtk::Box {
 fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
     body.set_widget_name("body");
-    body.set_vexpand(true);
-    body.set_valign(gtk::Align::End);
     body.append(&people(login));
 
     // Someone who isn't in the list.
     let other = face(None);
+    other.add_css_class("lux-account");
+    other.add_css_class("lux-card");
     other.set_halign(gtk::Align::Center);
     login.state.show_on(&other, |other, state| {
         let name = match &state.who {
@@ -208,7 +234,7 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     });
     // Room for both, so that the field stays where it is when they show.
     let said = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    said.add_css_class("lux-said");
+    said.set_widget_name("said");
     said.append(&notice);
     said.append(&caps_lock(&entry));
     body.append(&said);
@@ -239,18 +265,22 @@ fn people(login: &Rc<Login>) -> gtk::ScrolledWindow {
     for (index, person) in login.people.iter().enumerate() {
         let face = face(Some(person));
         if login.people.len() == 1 {
+            face.add_css_class("lux-account");
+            face.add_css_class("lux-card");
             row.append(&face);
             continue;
         }
         let button = gtk::Button::new();
         button.add_css_class("lux-face");
+        button.add_css_class("lux-account");
         button.set_child(Some(&face));
         button.update_property(&[gtk::accessible::Property::Label(&person.name)]);
         login.state.show_on(&button, move |button, state| {
             if state.who == Who::Listed(index) {
-                button.add_css_class("chosen");
+                button.add_css_class("lux-card");
+                show_in_row(button);
             } else {
-                button.remove_css_class("chosen");
+                button.remove_css_class("lux-card");
             }
         });
         let login = Rc::clone(login);
@@ -258,17 +288,31 @@ fn people(login: &Rc<Login>) -> gtk::ScrolledWindow {
         row.append(&button);
     }
     let scrolled = gtk::ScrolledWindow::new();
-    scrolled.set_vscrollbar_policy(gtk::PolicyType::Never);
+    // It scrolls, without a scrollbar over the names.
+    scrolled.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
+    scrolled.set_focusable(false);
     scrolled.set_propagate_natural_width(true);
     scrolled.set_max_content_width(900);
     scrolled.set_child(Some(&row));
-    if login.people.len() > 1 {
-        scrolled.add_css_class("lux-people");
-    }
     login.state.show_on(&scrolled, |scrolled, state| {
         scrolled.set_visible(matches!(state.who, Who::Listed(_)));
     });
     scrolled
+}
+
+/// Scroll the row of accounts, where they don't all fit, to one of them.
+fn show_in_row(button: &gtk::Button) {
+    // Once they have their places.
+    let button = button.clone();
+    glib::idle_add_local_once(move || {
+        let view = button.ancestor(gtk::ScrolledWindow::static_type());
+        let view = view.and_downcast::<gtk::ScrolledWindow>();
+        let bounds = button.parent().and_then(|row| button.compute_bounds(&row));
+        if let (Some(view), Some(bounds)) = (view, bounds) {
+            let (start, wide) = (f64::from(bounds.x()), f64::from(bounds.width()));
+            view.hadjustment().clamp_page(start, start + wide);
+        }
+    });
 }
 
 /// A picture over a name.
@@ -300,7 +344,8 @@ fn face(person: Option<&Person>) -> gtk::Box {
     let label = gtk::Label::new(person.map(|person| person.name.as_str()));
     label.set_widget_name("user-label");
     label.set_ellipsize(pango::EllipsizeMode::End);
-    label.set_max_width_chars(24);
+    // As wide as the account, whatever the name.
+    label.set_max_width_chars(1);
     face.append(&label);
     face
 }
@@ -312,7 +357,8 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
 
     let entry = gtk::Entry::with_buffer(&login.typed);
     entry.set_widget_name("input-field");
-    entry.set_width_chars(18);
+    entry.set_hexpand(true);
+    entry.set_width_chars(1);
     // greetd takes about 10 KB at once.
     entry.set_max_length(1000);
     entry.connect_activate(glib::clone!(
@@ -349,7 +395,7 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     login.state.show_on(&entry, |entry, state| {
         let (label, shown) = match &state.field {
             Field::Name => ("User Name", true),
-            Field::Password => ("Enter Password", false),
+            Field::Password => ("Enter password", false),
             Field::Question { secret, text } => (text.trim().trim_end_matches(':'), !secret),
             Field::Busy => ("Logging In…", true),
         };

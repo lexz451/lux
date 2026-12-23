@@ -156,6 +156,15 @@ copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jp
 so that the lock comes up at once whatever the original is. Without it, it's
 Lux's own.
 
+The text is always white, on a picture darkened for it. How much, in percent,
+`lux-shell` measures when it makes the copy and writes to `veil` beside it
+(`shell/src/veil.rs`). Locking never waits for that: without the file, or with
+nonsense in it, it's 54%, enough for a white picture.
+
+Whatever is wrong with these files, there's a field to type the password in. A
+broken style leaves GTK's look; when the layout can't be prepared, `lux-lock`
+starts gtklock with its plain look at once.
+
 `~/.config/lux/lock.ini`, in seconds, 0 for never. The defaults hold for
 what is missing:
 

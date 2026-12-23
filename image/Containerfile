@@ -40,6 +40,8 @@ RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
 COPY theme theme
 RUN python3 theme/generate.py
 COPY shell shell
+# lux-bridge has the speed of its animations built in.
+COPY session/wayfire.ini session/
 RUN --mount=type=cache,target=/root/.cargo/registry \
     cargo build --release --locked --manifest-path shell/Cargo.toml
 COPY image/stage /usr/local/bin

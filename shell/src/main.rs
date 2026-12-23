@@ -18,6 +18,7 @@ mod recording;
 mod screen;
 mod style;
 mod tray;
+mod veil;
 
 use std::cell::OnceCell;
 use std::rc::Rc;

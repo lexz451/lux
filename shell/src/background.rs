@@ -33,6 +33,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::luminance::Picture;
 
 use crate::shared::Shared;
+use crate::veil;
 
 static WALLPAPER: &[u8] = include_bytes!("../assets/wallpaper.jpg");
 
@@ -569,15 +570,13 @@ fn scaled(width: i32, height: i32) -> Option<(i32, i32)> {
 
 /// The lock screen (session/lux-lock) shows the same picture, from a copy: it
 /// has to come up at once, whatever the file's size and format, and also when
-/// the file is gone. None: Lux's own, which it has.
+/// the file is gone. Beside it is how much to darken it (veil.rs). None: Lux's
+/// own, which it has.
 fn copy_for_lock_screen(picture: Option<(&Path, &Pixbuf)>) -> Result<(), String> {
     let folder = glib::user_data_dir().join("lux/lock");
-    let copy = folder.join("picture.jpg");
+    let (copy, veil) = (folder.join("picture.jpg"), folder.join("veil"));
     let Some((path, pixbuf)) = picture else {
-        return match std::fs::remove_file(copy) {
-            Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
-            _ => Ok(()),
-        };
+        return remove(&copy).and_then(|()| remove(&veil));
     };
     // The copy itself was chosen: writing it would look like a change.
     if same_file(path, &copy) {
@@ -589,7 +588,30 @@ fn copy_for_lock_screen(picture: Option<(&Path, &Pixbuf)>) -> Result<(), String>
     pixbuf
         .savev(&new, "jpeg", &[("quality", "92")])
         .map_err(|err| err.to_string())?;
-    std::fs::rename(new, copy).map_err(|err| err.to_string())
+    // Without the value, the lock screen darkens it enough for any picture. So
+    // an old one must be gone before the picture changes, whatever happens then.
+    remove(&veil)?;
+    std::fs::rename(new, copy).map_err(|err| err.to_string())?;
+    let bytes = pixbuf.read_pixel_bytes();
+    let picture = Picture {
+        width: pixbuf.width() as usize,
+        height: pixbuf.height() as usize,
+        stride: pixbuf.rowstride() as usize,
+        alpha: pixbuf.has_alpha(),
+        bytes: &bytes,
+    };
+    match veil::percent(&picture) {
+        Some(percent) => std::fs::write(veil, percent.to_string()).map_err(|err| err.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Remove a file that may not be there.
+fn remove(file: &Path) -> Result<(), String> {
+    match std::fs::remove_file(file) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
+        _ => Ok(()),
+    }
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
