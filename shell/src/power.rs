@@ -21,7 +21,7 @@ use crate::dialog;
 
 /// The power page's rows. `close` closes the command center.
 pub fn page(close: Rc<dyn Fn()>) -> (gtk::Box, Refresh) {
-    let page = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let mut refreshes: Vec<Refresh> = Vec::new();
     for action in &ACTIONS {
         let row = Row::new(action.icon, action.label);
@@ -54,6 +54,7 @@ pub fn page(close: Rc<dyn Fn()>) -> (gtk::Box, Refresh) {
             eprintln!("lux-shell: power: wayland-logout: {err}");
         }
     });
+    page.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     page.append(&log_out.button);
     let refresh = move || refreshes.iter().for_each(|refresh| refresh());
     (page, Rc::new(refresh))

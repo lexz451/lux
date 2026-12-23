@@ -65,6 +65,7 @@ impl Thumbnail {
         picture.set_alternative_text(Some(what));
 
         let card = gtk::Overlay::new();
+        card.add_css_class("lux-surface");
         card.add_css_class("lux-thumbnail-card");
         card.set_child(Some(&picture));
         card.set_tooltip_text(Some(what));
@@ -77,7 +78,7 @@ impl Thumbnail {
             card.add_overlay(&play);
         }
         let close = gtk::Button::from_icon_name("window-close-symbolic");
-        for class in ["close", "circular", "osd"] {
+        for class in ["close", "osd"] {
             close.add_css_class(class);
         }
         close.set_halign(gtk::Align::End);

@@ -98,7 +98,7 @@ pub fn show(title: &str, text: &str, reasons: &[Blocker], go_ahead: Option<GoAhe
 
 fn button(text: &str) -> gtk::Button {
     let button = gtk::Button::with_label(text);
-    button.add_css_class("lux-pill");
+    button.add_css_class("lux-button");
     button
 }
 

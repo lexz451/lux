@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::{Latest, Refresh, slider_row};
+use super::{Latest, Refresh, slider_icon, slider_row};
 use crate::dbus;
 
 const UPOWER: &str = "org.freedesktop.UPower";
@@ -16,7 +16,8 @@ const KBD_PATH: &str = "/org/freedesktop/UPower/KbdBacklight";
 const KBD_IFACE: &str = "org.freedesktop.UPower.KbdBacklight";
 
 pub fn row() -> (gtk::Box, Refresh) {
-    let (row, _, scale) = slider_row("keyboard-brightness-symbolic", "Keyboard Backlight");
+    let name = "Keyboard Backlight";
+    let (row, scale) = slider_row(&slider_icon("keyboard-brightness-symbolic", name), name);
     row.set_visible(false);
     let updating = Rc::new(Cell::new(false));
     let max = Rc::new(Cell::new(0i32));

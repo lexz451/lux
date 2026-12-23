@@ -15,15 +15,12 @@ pub fn tile(notifications: &Rc<Notifications>) -> (Tile, Refresh) {
     let refresh: Refresh = Rc::new({
         let tile = tile.clone();
         let notifications = Rc::clone(notifications);
-        move || {
-            let on = notifications.do_not_disturb();
-            tile.set_sensitive(on.is_some());
-            tile.set_active(on == Some(true));
-            tile.set_subtitle(match on {
-                Some(true) => "On",
-                Some(false) => "Off",
-                None => "Unavailable",
-            });
+        move || match notifications.do_not_disturb() {
+            Some(on) => {
+                tile.set_active(on);
+                tile.set_subtitle(if on { "On" } else { "Off" });
+            }
+            None => tile.set_unavailable(),
         }
     });
 
