@@ -84,7 +84,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
 | Appearance | light or dark style; accent color; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | | the accent color, for apps and Vicinae |
-| Dock | icon size, magnification, hiding | | |
+| Dock | icon size, magnification, the trash, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
 | Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |

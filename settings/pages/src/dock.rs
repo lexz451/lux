@@ -37,6 +37,7 @@ mod imp {
     pub struct DockPanel {
         size: adw::ToggleGroup,
         magnify: adw::SwitchRow,
+        trash: adw::SwitchRow,
         hiding: OnceCell<Vec<gtk::CheckButton>>,
         monitor: OnceCell<gio::FileMonitor>,
         /// While the file's values are put in the widgets.
@@ -99,9 +100,19 @@ mod imp {
                 }
             });
 
+            self.trash.set_title("Trash");
+            self.trash.set_subtitle("At the end of the dock");
+            let weak = self.downgrade();
+            self.trash.connect_active_notify(move |row| {
+                if let Some(this) = weak.upgrade() {
+                    this.save(|config| config.trash = row.is_active());
+                }
+            });
+
             let icons = adw::PreferencesGroup::new();
             icons.add(&size);
             icons.add(&self.magnify);
+            icons.add(&self.trash);
 
             let hiding = adw::PreferencesGroup::builder().title("Hiding").build();
             let mut buttons: Vec<gtk::CheckButton> = Vec::new();
@@ -139,6 +150,7 @@ mod imp {
             self.size
                 .set_active_name(size.map(|(_, size)| size.to_string()).as_deref());
             self.magnify.set_active(config.magnify);
+            self.trash.set_active(config.trash);
             for ((hide, ..), button) in HIDING.iter().zip(self.hiding.get().into_iter().flatten()) {
                 if *hide == config.hide {
                     button.set_active(true);
