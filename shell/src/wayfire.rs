@@ -186,6 +186,54 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
+/// A program that captures the screen or windows
+/// (compositor/plugins/lux-capture/capture-watch.hpp).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Capturer {
+    pub id: i64,
+    pub pid: i64,
+    pub name: String,
+    /// Not only windows.
+    pub screen: bool,
+    pub can_end: bool,
+}
+
+fn parse_capturers(message: &Value) -> Option<Vec<Capturer>> {
+    let programs = message["programs"].as_array()?;
+    let parse = |program: &Value| Capturer {
+        id: program["id"].as_i64().unwrap_or(0),
+        pid: program["pid"].as_i64().unwrap_or(0),
+        name: program["name"].as_str().unwrap_or_default().to_owned(),
+        screen: program["screen"] != false,
+        can_end: program["can-end"] == true,
+    };
+    Some(programs.iter().map(parse).collect())
+}
+
+/// Call `on_change` with the programs that capture, now and at every change.
+/// Returns only when the connection ends.
+pub async fn watch_captures(on_change: impl Fn(Vec<Capturer>)) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let (input, output) = (connection.input_stream(), connection.output_stream());
+    frames::send(&output, &json!({"method": "lux-capture/watch", "data": {}})).await?;
+    loop {
+        let message = frames::receive(&input).await?;
+        let programs = parse_capturers(&message);
+        on_change(programs.ok_or_else(|| io::Error::other(message.to_string()))?);
+    }
+}
+
+/// End what a program captures.
+pub fn end_capture(id: i64) -> io::Result<()> {
+    let reply = call(&json!({"method": "lux-capture/end", "data": {"id": id}}))?;
+    if reply["result"] == "ok" {
+        Ok(())
+    } else {
+        Err(io::Error::other(reply.to_string()))
+    }
+}
+
 fn connect() -> io::Result<UnixStream> {
     let path = std::env::var_os("WAYFIRE_SOCKET")
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "WAYFIRE_SOCKET isn't set"))?;
@@ -253,5 +301,20 @@ mod tests {
         view["role"] = json!("desktop-environment");
         assert_eq!(parse_view(&view), None);
         assert_eq!(parse_view(&json!({})), None);
+    }
+
+    #[test]
+    fn reads_who_captures() {
+        let message = json!({"event": "lux-capture", "programs": [
+            {"id": 3, "pid": 4711, "name": "wf-recorder", "screen": true, "can-end": false},
+            {"id": 4}]});
+        let programs = parse_capturers(&message).unwrap();
+        assert_eq!((programs[0].pid, programs[0].can_end), (4711, false));
+        // Rather shown than missed.
+        assert!(programs[1].screen);
+        assert_eq!(
+            parse_capturers(&json!({"error": "No such method found!"})),
+            None
+        );
     }
 }

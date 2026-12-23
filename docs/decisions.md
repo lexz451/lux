@@ -1672,3 +1672,21 @@ measurements, the tested rules and the state of each change.
   frames a second copied into memory, nothing while nobody captures.
 - **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
   compositor); a patch for Wayfire (to keep up with each release).
+
+## 2026-12-23 · The panel shows every capture, seen in the compositor
+
+- **Decision:** lux-capture's plugin sees every request for a picture where
+  Wayfire hands them out, and the panel shows a red button while a program
+  captures. A click ends what goes through `ext-image-copy-capture`, so all of
+  the portal's, and the app is told. The older protocols can't tell a program to
+  stop: the button then names the program to quit.
+- **Why there:** the portal knows only its own sharing, PipeWire only what is
+  sent through it. Both would miss a program like wf-recorder.
+- **A single screenshot isn't shown:** a program counts from its second picture,
+  or after 3 seconds with a capture open.
+- **Left out:** lux-dock's captures of windows, and lux-capture's recording while
+  its own button is there. Both are known by their file next to `lux-shell`'s
+  (`is_ours` in `shell/src/sharing.rs`).
+- **Not seen:** X11 programs reading other X11 windows, a program started anew for
+  each picture, and pictures over Wayfire's IPC, which only programs outside a
+  sandbox reach. A fullscreen window covers the panel, and the sign with it.

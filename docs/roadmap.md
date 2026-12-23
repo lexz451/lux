@@ -60,8 +60,9 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
-  screen sharing, default apps. Still open: sharing one window, showing that the
-  screen is being shared, and the file picker for X11 programs ("Known bugs").
+  screen sharing, default apps. Sharing one window works, and the panel shows
+  every capture (2026-12-23). Still open: a better list of windows to pick from,
+  and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. Still open: a Displays page.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written

@@ -16,6 +16,7 @@ mod panel;
 mod power;
 mod recording;
 mod screen;
+mod sharing;
 mod style;
 mod tray;
 mod veil;
