@@ -21,6 +21,8 @@
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/util.hpp>
 
+struct wlr_ext_image_capture_source_v1;
+
 namespace lux
 {
 class window_source_t;
@@ -37,6 +39,9 @@ class window_sources_t
     wf::wl_listener_wrapper on_request;
     wf::signal::connection_t<wf::view_unmapped_signal> on_unmapped;
 };
+
+/** Whether it's one of these, not a screen. */
+bool is_window_source(const wlr_ext_image_capture_source_v1 *source);
 
 /**
  * What `ext-foreign-toplevel-list` calls a window, or nothing. Wayfire's plugin

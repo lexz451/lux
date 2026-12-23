@@ -8,6 +8,7 @@ use gtk::{gio, glib};
 
 use crate::center::Center;
 use crate::notification::Notification;
+use crate::sound::Sound;
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -54,12 +55,13 @@ const XML: &str = r#"
 </node>
 "#;
 
-const CAPABILITIES: [&str; 5] = [
+const CAPABILITIES: &[&str] = &[
     "actions",
     "body",
     "body-markup",
     "icon-static",
     "persistence",
+    "sound",
 ];
 
 /// Why a notification ended, as `NotificationClosed` says it.
@@ -82,13 +84,16 @@ pub fn start(connection: &gio::DBusConnection, center: &Rc<Center>) -> Result<()
     connection
         .register_object(PATH, &interface)
         .method_call(
-            move |_, _, _, _, method, parameters, invocation| match method {
+            move |_, sender, _, _, method, parameters, invocation| match method {
                 "Notify" => {
                     let now = glib::real_time() / 1_000_000;
-                    match Notification::parse(&parameters, now) {
+                    match Notification::parse(&parameters, sender.unwrap_or_default(), now) {
                         Some((notification, replaces)) => {
                             let id = center.notify(notification, replaces);
                             invocation.return_value(Some(&(id,).to_variant()));
+                            if let Some(sound) = Sound::asked_for(&parameters) {
+                                center.play(sound);
+                            }
                         }
                         None => invocation.return_dbus_error(
                             "org.freedesktop.DBus.Error.InvalidArgs",
@@ -107,7 +112,7 @@ pub fn start(connection: &gio::DBusConnection, center: &Rc<Center>) -> Result<()
                     }
                 }
                 "GetCapabilities" => {
-                    invocation.return_value(Some(&(CAPABILITIES.as_slice(),).to_variant()));
+                    invocation.return_value(Some(&(CAPABILITIES,).to_variant()));
                 }
                 _ => invocation.return_value(Some(
                     &("lux-notifications", "Lux", env!("CARGO_PKG_VERSION"), "1.2").to_variant(),

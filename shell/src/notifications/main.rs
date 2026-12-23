@@ -9,11 +9,13 @@
 mod banners;
 mod card;
 mod center;
+mod history;
 mod image;
 mod markup;
 mod notification;
 mod pane;
 mod server;
+mod sound;
 mod store;
 mod style;
 mod timers;

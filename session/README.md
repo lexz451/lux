@@ -273,7 +273,9 @@ layouts (`localectl`).
 ## Displays
 
 Every screen gets a scale that suits its size and resolution, at login and
-when it's plugged in. To choose another, `~/.config/lux/displays.ini`:
+when it's plugged in. Settings > Displays changes that, the resolution, the
+places and more, and keeps it in `~/.config/lux/displays.ini`, which can be
+edited too:
 
 ```ini
 # A monitor, by maker, model and serial number, wherever it's plugged in.
@@ -283,16 +285,26 @@ scale = 1.5
 # Or whatever is plugged in there.
 [HDMI-A-1]
 scale = 1.6667
+mode = 3840x2160@59.997
+position = 2560,0
+transform = 180
+off = false
 ```
 
-- Applies as soon as the file is saved. Without a line, the scale is automatic
+- Applies as soon as the file is saved. Without a line, that setting is automatic
   again. `install-dev.sh` leaves the file alone.
 - From 0.5 to 4. Sharpest are the scales that divide the resolution into whole
   numbers; on 3840x2160: 1, 1.25, 1.3333, 1.5, 1.6667, 2, 2.5 and 3.
-- The names are in Wayfire's log, for each screen that isn't at 1:
-  `journalctl -b | grep lux-displays:`. A part the monitor doesn't tell is
-  `Unknown`.
-- `scale` in an `[output:HDMI-A-1]` section of `wayfire.ini` holds too, but
+- `position` is the top left corner, in pixels after scaling. Places that overlap
+  or leave a gap count for nothing: the screens are then side by side.
+  `transform` is `normal`, `180`, `flipped` or `180_flipped`; no quarter turns
+  (`docs/roadmap.md`, "Known bugs").
+- One screen always stays on. One with `off = true` comes back when the last
+  other one is unplugged or its lid closes.
+- A monitor's name is what Settings writes there when something is changed. A part
+  the monitor doesn't tell is `Unknown`. The file has serial numbers in it, so
+  Settings makes it readable for its user only.
+- The same lines in an `[output:HDMI-A-1]` section of `wayfire.ini` hold too, but
   `install-dev.sh` overwrites that file. `displays.ini` goes first.
 
 X11 apps (Xwayland) have the right size but look soft at a scale other than 1:

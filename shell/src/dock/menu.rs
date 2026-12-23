@@ -186,6 +186,13 @@ fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGr
         dock,
         &section,
         actions,
+        ("Window Previews", "previews", config.previews),
+        |config| config.previews = !config.previews,
+    );
+    switch(
+        dock,
+        &section,
+        actions,
         ("Trash", "trash", config.trash),
         |config| config.trash = !config.trash,
     );
