@@ -14,6 +14,9 @@ Outputs (under --out, default theme/build/):
                              imported by the user's settings.json
   gtklock/light.css, dark.css
                              the lock screen's styles (session/lux-lock)
+  accents/<name>/            what each accent color changes outside libadwaita:
+                             the two Vicinae themes, the lock screen's colors,
+                             and the color itself
 
 Python standard library only (tomllib needs Python 3.11+).
 """
@@ -51,9 +54,27 @@ CIRCLE_ALPHA = 0.10   # $button_color: currentColor 10%
 CIRCLE_HOVER_ALPHA = 0.15  # $button_hover_color: currentColor 15%
 BACKDROP_OPACITY = 0.5  # headerbar:backdrop > windowhandle { filter: opacity(0.5) }
 
+# libadwaita's accent colors (AdwAccentColor), by their name in GNOME's
+# `accent-color` setting. The user picks one in Settings. Apps, the panel, the
+# dock and the notifications get it from libadwaita, so gtk.css must not set it.
+# lux-bridge and the lock screen need the same values (accents/). Text on them is white.
+ACCENTS = {
+    "blue": "#3584e4",
+    "teal": "#2190a4",
+    "green": "#3a944a",
+    "yellow": "#c88800",
+    "orange": "#ed5b00",
+    "red": "#e62d42",
+    "pink": "#d56199",
+    "purple": "#9141ac",
+    "slate": "#6f8396",
+}
+DEFAULT_ACCENT = "blue"  # the setting's own default
+ACCENT_FG = "#ffffff"
+
 # Palette keys libadwaita knows. Each maps to `--<key with dashes>-color`.
+# Not the accent: see ACCENTS.
 KNOWN_COLORS = {
-    "accent_bg", "accent_fg",
     "destructive_bg", "destructive_fg",
     "success_bg", "success_fg",
     "warning_bg", "warning_fg",
@@ -309,9 +330,9 @@ def flatten(fg, bg):
     return tuple(round(f * a + b * (1 - a)) for f, b in zip(fg[:3], bg[:3])) + (1.0,)
 
 
-def vicinae_theme(name, colors):
-    """A Vicinae theme on top of its bundled libadwaita one, with the
-    palette's colors where the palette has them. Text colors for errors and
+def vicinae_theme(name, colors, accent):
+    """A Vicinae theme on top of its bundled libadwaita one, with the accent
+    color and the palette's colors where the palette has them. Text colors for errors and
     success stay libadwaita's: the palette only has their background
     colors."""
     bg = colors["window_bg"]
@@ -335,15 +356,15 @@ variant = "{name}"
 inherits = "libadwaita-{name}"
 
 [colors.accents]
-blue = "{c("accent_bg")}"
+blue = "{accent}"
 green = "{c("success_bg")}"
 red = "{c("destructive_bg")}"
 orange = "{c("warning_bg")}"
 yellow = "{c("warning_bg")}"
 
 [colors.core]
-accent = "{c("accent_bg")}"
-accent_foreground = "{c("accent_bg")}"
+accent = "{accent}"
+accent_foreground = "{accent}"
 background = "{c("window_bg")}"
 foreground = "{c("window_fg")}"
 secondary_background = "{c("sidebar_bg")}"
@@ -352,7 +373,7 @@ secondary_background = "{c("sidebar_bg")}"
 default = "colors.core.foreground"
 muted = "{dim("window_fg", 0.55)}"
 placeholder = "{dim("window_fg", 0.5)}"
-selection = {{ background = "colors.core.accent", foreground = "{c("accent_fg", colors["accent_bg"])}" }}
+selection = {{ background = "colors.core.accent", foreground = "{ACCENT_FG}" }}
 """
 
 
@@ -381,8 +402,9 @@ def rgba(c, alpha):
 def gtklock_css(colors, scrim):
     """The lock screen (gtklock, GTK3), for the layout in session/lock/lock.ui.
     Text on the wallpaper is white in both styles, as in macOS; the password
-    field takes the palette's colors. `scrim` darkens the picture."""
-    for key in ("popover_bg", "popover_fg", "accent_bg", "accent_fg"):
+    field takes the palette's colors. `scrim` darkens Lux's wallpaper. lux-lock
+    adds the accent color (gtklock_accent_css) and the user's own picture."""
+    for key in ("popover_bg", "popover_fg"):
         if key not in colors:
             raise PaletteError(f"{key}: needed for the lock screen")
     fg = colors["popover_fg"]
@@ -455,12 +477,12 @@ window.focused:not(.hidden) #clock-label {{
   box-shadow: none;
   background: none;
   color: {rgba(fg, 1)};
-  caret-color: {to_hex(colors["accent_bg"])};
+  caret-color: @accent_bg;
 }}
 
 #input-field selection {{
-  background-color: {to_hex(colors["accent_bg"])};
-  color: {to_hex(colors["accent_fg"])};
+  background-color: @accent_bg;
+  color: @accent_fg;
 }}
 
 #unlock-button {{
@@ -498,6 +520,10 @@ window.focused:not(.hidden) #clock-label {{
 """
 
 
+def gtklock_accent_css(accent):
+    return f"@define-color accent_bg {accent};\n@define-color accent_fg {ACCENT_FG};\n"
+
+
 # ---------------------------------------------------------------- main
 
 def write(path, text):
@@ -529,8 +555,14 @@ def main(argv=None):
     write(out / "wayfire" / "lux-decoration.ini", ini)
     for name in ("light", "dark"):
         write(out / "vicinae" / "themes" / f"lux-{name}.toml",
-              vicinae_theme(name, variants[name]))
+              vicinae_theme(name, variants[name], ACCENTS[DEFAULT_ACCENT]))
         write(out / "gtklock" / f"{name}.css", lock[name])
+        for accent, color in ACCENTS.items():
+            write(out / "accents" / accent / f"lux-{name}.toml",
+                  vicinae_theme(name, variants[name], color))
+    for accent, color in ACCENTS.items():
+        write(out / "accents" / accent / "lock.css", gtklock_accent_css(color))
+        write(out / "accents" / accent / "color", color + "\n")
     write(out / "vicinae" / "lux.json", json.dumps(VICINAE_SETTINGS, indent=2) + "\n")
     print(f"wrote theme files to {out}")
     return 0

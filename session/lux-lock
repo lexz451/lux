@@ -24,6 +24,7 @@ unit=lux-lock.service
 shell=$HOME/.local/bin/lux-shell
 config=${XDG_CONFIG_HOME:-$HOME/.config}/lux/lock.ini
 data=${XDG_DATA_HOME:-$HOME/.local/share}/lux/lock
+accents=${XDG_DATA_HOME:-$HOME/.local/share}/lux/accents
 
 # A number from lock.ini, or its default.
 setting() {
@@ -51,9 +52,12 @@ xml() { printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/&/\&amp;/g; s/</\&lt;/g; s
 run() {
     theme=adw-gtk3
     style=light
+    # Over the user's own picture. Lux's wallpaper needs less in light style.
+    scrim=0.25
     if [ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" = "'prefer-dark'" ]; then
         theme=adw-gtk3-dark
         style=dark
+        scrim=0.4
     fi
     # lock-command runs once the compositor says the screen is locked: only
     # then has the unit started, which is what --wait waits for.
@@ -78,7 +82,14 @@ run() {
     esac
     layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
     printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
-    printf '@import url("%s");\n' "$data/$style.css" > "$files/style.css"
+    accent=$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")
+    [ -r "$accents/$accent/lock.css" ] || accent=blue
+    printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
+    # The user's wallpaper, which lux-shell keeps a copy of while there is one.
+    if [ -r "$data/picture.jpg" ]; then
+        printf 'window { background-image: linear-gradient(%s, %s), url("%s"); }\n' \
+            "rgba(0, 0, 0, $scrim)" "rgba(0, 0, 0, $scrim)" "$data/picture.jpg" >> "$files/style.css"
+    fi
     picture=/var/lib/AccountsService/icons/$user
     if [ -r "$picture" ]; then
         printf '#avatar { background-image: url("%s"); color: transparent; }\n' "$picture" >> "$files/style.css"

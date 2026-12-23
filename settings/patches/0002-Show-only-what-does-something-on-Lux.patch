@@ -16,10 +16,10 @@ release has little to conflict with.
  panels/system/region/cc-region-page.blp |   4 -
  shell/cc-panel-loader.c                 |  22 ++--
  shell/cc-panel.c                        |  10 +-
- shell/lux-hidden.c                      | 134 ++++++++++++++++++++++++
+ shell/lux-hidden.c                      | 130 ++++++++++++++++++++++++
  shell/lux-hidden.h                      |  16 +++
  shell/meson.build                       |   1 +
- 11 files changed, 184 insertions(+), 33 deletions(-)
+ 11 files changed, 180 insertions(+), 33 deletions(-)
  create mode 100644 shell/lux-hidden.c
  create mode 100644 shell/lux-hidden.h
 
@@ -250,10 +250,10 @@ index 2373111..9733b19 100644
  GPtrArray *
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
 new file mode 100644
-index 0000000..2f45a73
+index 0000000..226c69d
 --- /dev/null
 +++ b/shell/lux-hidden.c
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,130 @@
 +/* Lux: what GNOME Settings offers and nothing on Lux applies.
 + *
 + * Kept as lists here instead of edits in each page, so a new GNOME release
@@ -278,10 +278,6 @@ index 0000000..2f45a73
 +static const struct {
 +    const char *page, *name;
 +} hidden_options[] = {
-+    /* Lux's gtk.css sets the accent color; the shell draws its own wallpaper. */
-+    { "background", "group:accent_box" },
-+    { "background", "group:background_chooser" },
-+
 +    /* gnome-settings-daemon acts on these; the panel has no percentage. */
 +    { "power", "general_section" },
 +    { "power", "power_saving_group" },

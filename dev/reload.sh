@@ -26,6 +26,8 @@ build() {
     mkdir -p .dev-config .dev-data
     cp -r theme/build/gtk-4.0 .dev-config/
     install_vicinae .dev-config .dev-data
+    mkdir -p .dev-data/lux
+    cp -r theme/build/accents .dev-data/lux/
     install_portals .dev-config .dev-data
     scheme=$(cat .dev-config/color-scheme 2>/dev/null || echo light)
     {
@@ -66,8 +68,15 @@ install_vicinae() {
 # Desktop portals and default apps, as session/install-dev.sh installs them.
 # The portals read them when a nested session starts.
 install_portals() {
-    mkdir -p "$1/xdg-desktop-portal-wlr" "$2/xdg-desktop-portal" "$2/applications"
+    mkdir -p "$1/xdg-desktop-portal-wlr" "$2/xdg-desktop-portal/portals" "$2/applications"
     cp session/portals/lux-portals.conf "$2/xdg-desktop-portal/"
+    cp session/portals/lux.portal "$2/xdg-desktop-portal/portals/"
+    # dev/nested.sh starts lux-bridge, not systemd: with a command that only
+    # succeeds, D-Bus waits for it.
+    mkdir -p "$2/dbus-1/services"
+    sed -e 's|^Exec=.*|Exec=/usr/bin/true|' -e '/^SystemdService=/d' \
+        session/portals/org.freedesktop.impl.portal.desktop.lux.service \
+        > "$2/dbus-1/services/org.freedesktop.impl.portal.desktop.lux.service"
     cp session/portals/xdg-desktop-portal-wlr.ini "$1/xdg-desktop-portal-wlr/Lux"
     cp session/lux-mimeapps.list "$2/applications/"
 }
