@@ -1,0 +1,95 @@
+# What the Lux image installs besides fedora-bootc, one name a line. Libraries
+# aren't listed: they come from what Lux's programs link to
+# (stage/lux-image-requires).
+
+# The login screen. gtkgreet runs in cage.
+greetd
+gtkgreet
+cage
+
+# The session: Wayfire's X11 apps, session/lux-session, launcher, terminal.
+xorg-x11-server-Xwayland
+dbus-tools
+wayland-logout
+vicinae
+ptyxis
+
+# Password prompts, the lock screen (with its PAM file), screenshots.
+mate-polkit
+gtklock
+swayidle
+grim
+wl-clipboard
+wf-recorder
+
+# Portals (session/portals/lux-portals.conf) and saved passwords.
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gnome
+gnome-keyring
+gnome-keyring-pam
+xdg-user-dirs
+
+# Graphics, video and pictures.
+mesa-dri-drivers
+mesa-vulkan-drivers
+mesa-va-drivers
+gstreamer1-plugins-good
+gstreamer1-plugin-libav
+glycin-loaders
+glycin-thumbnailer
+
+# Sound. pipewire-utils has pw-dump, for the list of outputs.
+pipewire
+pipewire-alsa
+pipewire-pulseaudio
+pipewire-gstreamer
+pipewire-utils
+wireplumber
+rtkit
+alsa-ucm
+alsa-sof-firmware
+
+# Network, Bluetooth, power, printers: the services behind the command center
+# and the settings app.
+NetworkManager-wifi
+NetworkManager-bluetooth
+wireless-regdb
+firewalld
+bluez
+gnome-settings-daemon
+upower
+power-profiles-daemon
+accountsservice
+cups
+cups-filters
+cups-pk-helper
+tecla
+
+# Looks.
+adw-gtk3-theme
+adwaita-icon-theme
+adwaita-sans-fonts
+adwaita-mono-fonts
+default-fonts-core-sans
+default-fonts-core-serif
+default-fonts-core-mono
+default-fonts-core-emoji
+default-fonts-core-math
+glibc-langpack-en
+
+# Apps: the ones session/lux-mimeapps.list and the dock name.
+brave-origin
+nautilus
+gnome-text-editor
+gnome-calculator
+loupe
+papers
+decibels
+showtime
+flatpak
+gvfs-mtp
+gvfs-smb
+desktop-file-utils
+gtk-update-icon-cache

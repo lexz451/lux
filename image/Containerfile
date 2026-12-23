@@ -1,0 +1,105 @@
+# Lux on Fedora, as a bootc image: a login screen and the Lux session. Build it
+# from the repo root with image/build.sh. See image/README.md.
+#
+# Everything Lux builds itself is built in stages of their own, by the same
+# scripts as in the toolboxes, so no build tool ends up in the image. Nothing
+# here names an architecture. Only x86_64 was tried.
+
+ARG FEDORA=45
+
+# The stages are built side by side, so each has a dnf cache of its own: they
+# would replace each other's downloads in a shared one. Cargo locks its own.
+
+# --- Wayfire and Lux's plugins -----------------------------------------------
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS compositor
+RUN --mount=type=cache,id=lux-dnf-compositor,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
+    git meson gcc-c++ pkgconf rpm-build wlroots-devel wayland-devel \
+    wayland-protocols-devel libinput-devel libevdev-devel libxml2-devel \
+    cairo-devel pango-devel libdrm-devel mesa-libEGL-devel mesa-libGLES-devel \
+    pixman-devel libxkbcommon-devel systemd-devel libjpeg-turbo-devel \
+    libpng-devel libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel
+WORKDIR /lux
+COPY compositor compositor
+ENV CI=1 LUX_COMPOSITOR_PREFIX=/usr/lib/lux-compositor
+RUN compositor/build.sh
+# Only for building plugins.
+RUN cd "$LUX_COMPOSITOR_PREFIX" && rm -r include lib64/pkgconfig
+COPY image/stage /usr/local/bin
+RUN lux-image-requires /usr/lib/lux-compositor > /requires
+
+# --- The shell, the theme and Satty -------------------------------------------
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS shell
+RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
+    git cargo rust rpm-build python3 gtk4-devel libadwaita-devel gtk4-layer-shell-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps apps
+RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
+COPY theme theme
+RUN python3 theme/generate.py
+COPY shell shell
+RUN --mount=type=cache,target=/root/.cargo/registry \
+    cargo build --release --locked --manifest-path shell/Cargo.toml
+COPY image/stage /usr/local/bin
+COPY session session
+# Where everything goes, in /out.
+RUN lux-image-install /out && lux-image-requires /out > /requires
+
+# --- The settings app ----------------------------------------------------------
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS settings
+RUN --mount=type=cache,id=lux-dnf-settings,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=keepcache=True dnf5-plugins && \
+    dnf builddep -y --setopt=install_weak_deps=False --setopt=keepcache=True gnome-control-center && \
+    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True cargo rust patch rpm-build xz
+WORKDIR /lux
+ENV CI=1
+COPY settings settings
+COPY shell shell
+RUN --mount=type=cache,target=/root/.cargo/registry settings/build.sh --usr
+# The image makes these two itself, for all of its schemas and icons.
+RUN rm -f settings/build/usr/usr/share/glib-2.0/schemas/gschemas.compiled \
+    settings/build/usr/usr/share/icons/hicolor/icon-theme.cache
+COPY image/stage /usr/local/bin
+RUN lux-image-requires settings/build/usr > /requires
+
+# --- The image -----------------------------------------------------------------
+FROM quay.io/fedora/fedora-bootc:${FEDORA}
+
+# Two repositories that aren't Fedora's, each with its signing key from here:
+# Brave's, and the COPR Vicinae's docs name. They stay in the image, so building
+# it again brings their updates.
+COPY image/repos/*.repo /etc/yum.repos.d/
+COPY image/repos/RPM-GPG-KEY-* /etc/pki/rpm-gpg/
+
+# Libraries of what was built above, as RPM names them.
+COPY --from=compositor /requires /tmp/requires/compositor
+COPY --from=shell /requires /tmp/requires/shell
+COPY --from=settings /requires /tmp/requires/settings
+
+COPY image/packages /tmp/packages
+RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 \
+    grep -hv '^#' /tmp/packages /tmp/requires/* | sort -u | grep . > /tmp/install && \
+    xargs -d '\n' dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True < /tmp/install && \
+    rm -r /tmp/packages /tmp/requires /tmp/install
+
+COPY --from=compositor /usr/lib/lux-compositor /usr/lib/lux-compositor
+COPY --from=settings /lux/settings/build/usr/usr /usr
+COPY --from=shell /out/ /
+COPY image/files/etc /etc
+COPY image/files/usr/share /usr/share
+
+RUN glib-compile-schemas /usr/share/glib-2.0/schemas && \
+    gtk-update-icon-cache -q -f /usr/share/icons/hicolor && \
+    update-desktop-database -q && \
+    systemctl enable greetd.service bluetooth.service && \
+    # No remote login unless it's asked for, as on Fedora Workstation. And no
+    # restart by itself when there is an update.
+    systemctl disable sshd.service bootc-fetch-apply-updates.timer && \
+    systemctl set-default graphical.target && \
+    # Brave's own way to add its repository, which is there already.
+    rm -f /etc/cron.daily/brave-origin && \
+    # Nothing that belongs to a running system.
+    rm -rf /var/log/* /var/cache/* /var/lib/dnf /tmp/* /run/* && \
+    bootc container lint

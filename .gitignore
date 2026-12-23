@@ -16,3 +16,6 @@ apps/build/
 # Lux's settings app, built by settings/build.sh
 settings/build/
 settings/pages/target/
+
+# VM disks and downloads of image/vm.sh
+.image-vm/

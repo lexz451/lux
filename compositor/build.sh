@@ -19,7 +19,8 @@ fi
 
 [ "${1:-}" = --clean ] && rm -rf build
 mkdir -p build
-prefix=$PWD/build/prefix
+# The image (image/Containerfile) builds for /usr/lib/lux-compositor.
+prefix=${LUX_COMPOSITOR_PREFIX:-$PWD/build/prefix}
 
 src=build/src/wayfire
 if [ ! -d "$src" ]; then

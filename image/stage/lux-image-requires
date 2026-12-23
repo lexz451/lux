@@ -1,0 +1,10 @@
+#!/bin/sh
+# Print what the programs and libraries under the given folder link to, as RPM
+# names it (libgtk-4.so.1()(64bit)), for dnf to install in the image. Runs in
+# image/Containerfile's build stages, with the rpm-build package.
+set -eu
+files=$(find "$1" -type f \( -perm /111 -o -name '*.so*' \))
+printf '%s\n' "$files" | /usr/lib/rpm/find-provides | sort -u > /tmp/provides
+# Without what is in there itself.
+printf '%s\n' "$files" | /usr/lib/rpm/find-requires | sort -u |
+    grep 'lib.*\.so' | grep -vxF -f /tmp/provides

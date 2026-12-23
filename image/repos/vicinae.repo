@@ -1,0 +1,6 @@
+[vicinae]
+name=Vicinae (COPR quadratech188/vicinae)
+baseurl=https://download.copr.fedorainfracloud.org/results/quadratech188/vicinae/fedora-$releasever-$basearch/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-vicinae

@@ -6,6 +6,7 @@
 #
 #   settings/build.sh             # into settings/build/prefix
 #   settings/build.sh --luxdev    # for the luxdev user, into settings/build/luxdev
+#   settings/build.sh --usr       # for /usr on the image, into settings/build/usr
 #   settings/build.sh --source    # only fetch, patch and check the source
 #   settings/build.sh --clean     # start over
 set -eu
@@ -21,8 +22,8 @@ fi
 
 target=${1:-}
 case "$target" in
-"" | --luxdev | --source | --clean) ;;
-*) echo "usage: settings/build.sh [--luxdev | --source | --clean]" >&2; exit 2 ;;
+"" | --luxdev | --usr | --source | --clean) ;;
+*) echo "usage: settings/build.sh [--luxdev | --usr | --source | --clean]" >&2; exit 2 ;;
 esac
 [ "$target" = --clean ] && rm -rf build
 mkdir -p build
@@ -62,10 +63,15 @@ cargo build --quiet --release --manifest-path pages/Cargo.toml --target-dir buil
 # Where the third patch looks for it.
 install -D -m 644 build/pages/release/liblux_settings_pages.a "$src/lux-pages/liblux_settings_pages.a"
 
-# The prefix is compiled in, so luxdev's copy is a build of its own.
+# The prefix is compiled in, so luxdev's copy and the image's are builds of
+# their own.
 if [ "$target" = --luxdev ]; then
     build=build/meson-luxdev prefix=/home/luxdev/.local
     export DESTDIR="$PWD/build/luxdev"
+    rm -rf "$DESTDIR"
+elif [ "$target" = --usr ]; then
+    build=build/meson-usr prefix=/usr
+    export DESTDIR="$PWD/build/usr"
     rm -rf "$DESTDIR"
 else
     build=build/meson prefix=$PWD/build/prefix

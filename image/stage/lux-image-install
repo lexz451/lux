@@ -1,0 +1,40 @@
+#!/bin/sh
+# Lay out the shell, the theme, the session and Satty for the image, as
+# session/install-dev.sh does for luxdev, but for everyone, under /usr. Runs in
+# image/Containerfile's shell stage, from the repo's root:
+#
+#   lux-image-install FOLDER
+set -eu
+out=$1
+share=$out/usr/share
+theme=theme/build
+
+put() { install -D -m 644 -t "$@"; }
+
+for program in shell dock notifications capture bridge; do
+    install -D -m 755 "shell/target/release/lux-$program" "$out/usr/bin/lux-$program"
+done
+install -m 755 session/lux-session session/lux-lock "$out/usr/bin/"
+
+mkdir -p "$share/lux"
+cp -r "$theme/accents" "$share/lux/"
+put "$share/lux/lock" session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg
+{ cat session/wayfire.ini; echo; cat "$theme/wayfire/lux-decoration.ini"; } > "$share/lux/wayfire.ini"
+# lux-session links and imports these two for each user.
+put "$share/lux" "$theme/gtk-4.0/gtk.css"
+cp "$theme/vicinae/lux.json" "$share/lux/vicinae.json"
+put "$share/vicinae/themes" "$theme"/vicinae/themes/*.toml
+
+put "$out/usr/lib/systemd/user" session/systemd/lux-*
+put "$out/usr/lib/systemd/user/app-@autostart.service.d" session/systemd/app-@autostart.service.d/lux.conf
+
+put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
+put "$share/xdg-desktop-portal/portals" session/portals/lux.portal
+put "$share/dbus-1/services" session/portals/org.freedesktop.impl.portal.desktop.lux.service
+install -D -m 644 session/portals/xdg-desktop-portal-wlr.ini "$out/etc/xdg/xdg-desktop-portal-wlr/Lux"
+put "$share/applications" session/lux-mimeapps.list
+
+# What a new Brave profile starts from.
+install -D -m 644 session/brave-preferences.json "$out/opt/brave.com/brave-origin/initial_preferences"
+
+cp -r apps/build/prefix/. "$out/usr/"
