@@ -1600,3 +1600,21 @@ measurements, the tested rules and the state of each change.
   afterwards.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
+
+## 2026-12-23 · Flatpak programs don't get the compositor's own controls
+
+- **Decision:** Wayfire's `security-context-v1` plugin is on, with a longer
+  list than its own (`session/wayfire.ini`). Sandboxed programs no longer see
+  the protocols for taking pictures of the screen, reading the clipboard in the
+  background, typing and clicking for the user, reading all typing as an input
+  method does, listing windows, locking, drawing over everything and changing
+  the screens.
+- **Why:** without it any Flatpak program with Wayland access could take
+  pictures of the screen and never ask (seen from inside Chromium's sandbox).
+  Wayfire's own list has only the older protocols of each kind.
+- **Tried** with Chromium from Flathub, headless: starts, typing, copy and
+  paste both ways, and sharing the screen through the portal.
+- **Limits:** only what Flatpak marks as sandboxed. X11 programs still see each
+  other's windows. A Flatpak input method or clipboard history can't work.
+- **Not on the list:** lending a VR headset to a program (`wp_drm_lease`), which
+  games need and which shows nothing of the screen.
