@@ -1398,6 +1398,31 @@ measurements, the tested rules and the state of each change.
 - **Known limit:** a pane opened again while it still fades out (150 ms) gets no
   keyboard from Wayfire, so Escape does nothing until a click. Not new.
 
+## 2026-12-23 · Top bar text that follows the picture: how it's measured
+
+- **Decision:** L-06 and L-15 of `visual-changes.md`. Beyond that page:
+  - `lux-shell` measures, not the process that decodes the picture, as the page
+    said first. The width of the text and the screens change without a new
+    picture; that process would read the file again each time, up to 2 seconds
+    for a large photo, and couldn't once its disk is gone. `lux-shell` has the
+    pixels anyway, shared with the background's texture. The strips behind the
+    text of a 5K picture take 0.5 ms at most.
+  - It measures 24px beside the text too, and again only when the text outgrows
+    that or gets much shorter: the clock and the battery can't change the color
+    back and forth.
+  - Below a contrast of 7, a button's fill is the opposite of the text's color.
+    A fill of the text's color would bring the text under 4.5.
+  - Solid also with high contrast, and where a picture is see-through.
+  - The Apps icon is drawn by GTK's own `GtkSvg` (4.22), from the binary.
+- **Result:** at 1280x800, 17 of the 64 pictures that Fedora Workstation 45
+  installs give the solid bar. Lux's own gives white text, on every shape of
+  screen; a test checks it, so nothing is measured for it.
+- **Panes:** one opened again while it fades out asks for the keyboard
+  exclusively until it's there: Wayfire gives it for nothing less to a window
+  that is already up. This ends the known limit of the entry before.
+- **Known limit:** tray icons that bring their own colors keep them, on any
+  picture.
+
 ## 2026-12-23 · 12 or 24 hours, and animations off
 
 - **Decision:** Lux's default, 12 hours, is a default of GNOME's setting

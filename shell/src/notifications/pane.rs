@@ -116,7 +116,7 @@ impl Pane {
                 self.expanded.borrow_mut().clear();
                 self.build();
                 if let Ok(today) = glib::DateTime::now_local() {
-                    self.calendar.set_date(Some(&today));
+                    self.calendar.set_date(&today);
                 }
             }
             Change::Opened => {
