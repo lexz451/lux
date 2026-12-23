@@ -27,7 +27,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
-  window, which applies the input settings and keeps the screen on for apps. Each one restarts on its own:
+  window, which applies the input settings, passes on the accent color and keeps
+  the screen on for apps. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
 - **Password prompts and lock screen:** mate-polkit (`lux-polkit`), gtklock
@@ -43,7 +44,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   `docs/decisions.md`. Ask before adding a crate that brings its own async
   runtime or UI framework, and before any Python package.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
-  palette file in `theme/`. CSS rules there only for what variables can't
+  palette file in `theme/`. Not the accent color: the user picks it in
+  Settings, and libadwaita gets it from the settings portal (`lux-bridge`).
+  CSS rules there only for what variables can't
   set (header bar height and button size). Don't patch libadwaita.
 - **Window decorations:** every window looks like a libadwaita one. Apps that
   draw their own title bars do (libadwaita header bars from the palette);

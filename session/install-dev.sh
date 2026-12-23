@@ -28,7 +28,7 @@ if ! id "$user" >/dev/null 2>&1; then
     exit 1
 fi
 for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
-    "$theme/vicinae/lux.json" "$theme/gtklock/light.css" \
+    "$theme/vicinae/lux.json" "$theme/gtklock/light.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
         echo "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)" >&2
@@ -65,6 +65,14 @@ as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
 as_user -d "$home/.local/share/lux" "$home/.local/share/lux/lock"
 as_user -m 644 session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg \
     "$home/.local/share/lux/lock/"
+# What each accent color changes: Vicinae's themes, which lux-bridge puts in
+# place, and the lock screen's colors.
+as_user -d "$home/.local/share/lux/accents"
+for folder in "$theme"/accents/*/; do
+    accent=$home/.local/share/lux/accents/$(basename "$folder")
+    as_user -d "$accent"
+    as_user -m 644 "$folder"* "$accent/"
+done
 # The systemd user units lux-session starts. Not in ~/.config/systemd/user,
 # which stays luxdev's own, to override them.
 as_user -d "$home/.local/share/systemd" "$home/.local/share/systemd/user"
@@ -93,9 +101,13 @@ fi
 
 # Desktop portals: which program answers what, and the screen sharing
 # question. Then the default apps.
-as_user -d "$home/.local/share/xdg-desktop-portal" \
+as_user -d "$home/.local/share/xdg-desktop-portal" "$home/.local/share/xdg-desktop-portal/portals" \
     "$home/.config/xdg-desktop-portal-wlr" "$home/.local/share/applications"
 as_user -m 644 session/portals/lux-portals.conf "$home/.local/share/xdg-desktop-portal/"
+as_user -d "$home/.local/share/dbus-1" "$home/.local/share/dbus-1/services"
+as_user -m 644 session/portals/org.freedesktop.impl.portal.desktop.lux.service \
+    "$home/.local/share/dbus-1/services/"
+as_user -m 644 session/portals/lux.portal "$home/.local/share/xdg-desktop-portal/portals/"
 as_user -m 644 session/portals/xdg-desktop-portal-wlr.ini "$home/.config/xdg-desktop-portal-wlr/Lux"
 as_user -m 644 session/lux-mimeapps.list "$home/.local/share/applications/"
 

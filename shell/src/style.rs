@@ -12,9 +12,15 @@ window.lux-background {
   );
 }
 
-/* Transparent panel over the background. Behind it is always the
-   wallpaper's dark sky (windows never go under the panel, it reserves its
-   space), so the text and icons are white with a faint shadow. */
+/* Under the panel, when the user's picture is bright there. */
+.lux-shade {
+  min-height: 72px;
+  background-image: linear-gradient(to bottom, rgb(0 0 0 / 55%), rgb(0 0 0 / 40%) 26px, transparent);
+}
+
+/* Transparent panel over the background. Behind it is always the wallpaper
+   (windows never go under the panel, it reserves its space), dark there or
+   under .lux-shade, so the text and icons are white with a faint shadow. */
 window.lux-panel {
   background: none;
   color: white;

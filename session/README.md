@@ -13,8 +13,8 @@ systemd user units and the Wayfire config.
   (`lux-notifications`) and Vicinae's server. See below.
   `lux-polkit` (mate-polkit) shows the password window when an app asks for
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
-  `lux-bridge` applies the mouse, touchpad and keyboard settings, and keeps
-  the screen on for apps that ask.
+  `lux-bridge` applies the mouse, touchpad and keyboard settings, passes the
+  accent color to apps and Vicinae, and keeps the screen on for apps that ask.
   `lux-tray` holds back the apps that open at login until the tray is up.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
@@ -24,7 +24,9 @@ systemd user units and the Wayfire config.
   cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
   Alt+Tab to switch windows.
 - `portals/`: which program answers the desktop portals' requests
-  (`lux-portals.conf`), and the screen sharing settings. See below.
+  (`lux-portals.conf`), `lux-bridge` as the one for the accent color
+  (`lux.portal` and its D-Bus service file), and the screen sharing settings.
+  See below.
 - `lux-mimeapps.list`: which app opens links, folders, PDFs and so on.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can
@@ -124,6 +126,10 @@ Super+L, the command center's lock button and `loginctl lock-session` lock the s
 It also locks when idle and always before the computer sleeps. The locker is
 gtklock, styled by `theme/generate.py` for light and dark, with
 `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
+It has the accent color and the wallpaper chosen in Settings. The picture is a
+copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jpg`,
+so that the lock comes up at once whatever the original is. Without it, it's
+Lux's own.
 
 `~/.config/lux/lock.ini`, in seconds, 0 for never. The defaults hold for
 what is missing:
@@ -221,6 +227,15 @@ that don't scale themselves are tiny.
 Browsers and Flatpak apps open files, share the screen, take screenshots and
 read the light or dark style through `xdg-desktop-portal`. D-Bus starts it on
 the first request, and it ends with the session.
+
+Every libadwaita app, Lux's own included, takes the accent color from there and
+nowhere else. `lux-bridge` answers for it, as the GTK backend doesn't have it.
+To see what apps get:
+
+```sh
+gdbus call --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop \
+  -m org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance accent-color
+```
 
 They need `xdg-desktop-portal`, `xdg-desktop-portal-gtk` and
 `xdg-desktop-portal-wlr`; `xdg-desktop-portal-gnome` and `nautilus` for the

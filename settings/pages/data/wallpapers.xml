@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<!-- Lux's own wallpaper on the Appearance page. build.sh fills in its folder.
+     No colors: the page would look for them too to tell what is chosen. -->
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Lux</name>
+    <filename>@FOLDER@/wallpaper.jpg</filename>
+    <filename-dark>@FOLDER@/wallpaper.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>

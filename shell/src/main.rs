@@ -32,6 +32,9 @@ use lux_shell::{APP_ID, own_settings, real_session};
 use crate::panel::{Screen, Services};
 
 fn main() -> glib::ExitCode {
+    if let Some(code) = background::decoder() {
+        return code;
+    }
     // `lux-shell screen on|off` (session/lux-lock) talks to the compositor
     // itself, so it works without a running shell.
     let args = words(std::env::args());
