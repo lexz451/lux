@@ -79,8 +79,10 @@ case $mode in
     # them; the starting style is set there first.
     scheme=default
     [ "$2" = light ] || scheme=prefer-dark
+    # setpriv drops what unshare --keep-caps gave for the mount above: with it,
+    # bubblewrap refuses to start, and GTK decodes most pictures in it.
     # shellcheck disable=SC2016
-    LUX_NESTED=1 dbus-run-session -- sh -c '
+    LUX_NESTED=1 setpriv --ambient-caps=-all --inh-caps=-all dbus-run-session -- sh -c '
         echo "$DBUS_SESSION_BUS_ADDRESS" > .dev-data/bus-address
         gsettings set org.gnome.desktop.interface color-scheme "$1"
         exec compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini"

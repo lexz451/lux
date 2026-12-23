@@ -1032,3 +1032,42 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   setting for which, and a rule for when it goes); one process per screen
   (several tray hosts and D-Bus names); a dock with only its screen's windows
   (Super+1 to 9 would depend on the screen).
+
+## 2026-12-22 · Wallpaper and accent color follow GNOME's settings
+
+- **Decision:** the Appearance page of GNOME Settings is shown whole, and Lux
+  follows what it writes: `picture-uri` and `picture-uri-dark`, and
+  `accent-color`. No page of our own. Changes the wallpaper built into
+  `lux-shell` from the only one to the default.
+- **Wallpaper:** `lux-shell` decodes the picture once for all monitors, scaled
+  down to cover a 5K screen at most, in a process of its own (`lux-shell
+  decode-wallpaper`). GTK's image loader never returns for some files, nor does
+  a network folder that stopped answering: a process can be ended, with its
+  loader and its memory, a thread can't. It has 15 seconds, and ends when
+  another picture is chosen. Pictures over 250 megapixels aren't decoded: the
+  largest camera sensors have 200, and 576 took 1.8 GB. A picture that is
+  missing, unreadable, too large, too slow or not on this computer gives way to Lux's own, also when
+  it's deleted later, and comes back with its file. Only a value the user set
+  counts: the setting's default is GNOME's wallpaper. A patch makes the page
+  start from Lux's too (`settings/patches/0004`).
+- **Panel text stays white:** a shade is drawn under the panel when the picture
+  is bright there.
+- **Accent color:** libadwaita takes it from the settings portal and nowhere
+  else, and `xdg-desktop-portal-gtk` 1.15.3 doesn't have it. `lux-bridge` is a
+  portal backend for that one value. An app that gets no answer when it starts
+  never follows it, so D-Bus starts `lux-bridge` for the portal.
+- **`gtk.css` no longer sets the accent:** it would win over the user's. So the
+  accent left the palette. It's one of libadwaita's nine, kept in
+  `theme/generate.py` for Vicinae and the lock screen. Vicinae loads a theme
+  again when its file changes, so `lux-bridge` replaces its two Lux themes.
+- **Lock screen:** the same picture and accent color. `lux-shell` keeps a scaled
+  JPEG copy of the picture for it, so a huge or slow file can't delay the lock.
+- **Costs:** all pictures fill the screen, whatever `picture-options` says (the
+  page has no choice for it), and GNOME's pictures that change with the time of
+  day (XML) aren't supported. A palette with an accent of its own isn't possible
+  while users pick one.
+- **Alternatives:** a page of our own (rebuilds what works);
+  `ADW_DISABLE_PORTAL=1`, with which libadwaita reads the setting itself (leaves
+  out Flatpak apps, and is meant for debugging); `xdg-desktop-portal-gnome` for
+  the settings (most of it needs GNOME Shell); `lux-bridge` rewriting `gtk.css`
+  (apps read it only when they start).

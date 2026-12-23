@@ -5,6 +5,12 @@ else: the libadwaita header bar apps draw for themselves, and the same header
 bar Wayfire draws (the `lux-decoration` plugin, see `compositor/README.md`)
 for apps that ask the compositor for a title bar.
 
+The accent color isn't in the palette: the user picks one of libadwaita's nine
+on the Appearance page in Settings. libadwaita gives it to apps, the panel, the
+dock and the notifications, as long as `gtk.css` doesn't set one. For what isn't
+libadwaita, `generate.py` has the same nine colors (`ACCENTS`) and writes a
+folder for each.
+
 ```sh
 python3 theme/generate.py            # writes theme/build/
 python3 theme/generate.py --out DIR  # somewhere else
@@ -16,10 +22,11 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 
 | File | What it is |
 | --- | --- |
-| `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--accent-bg-color` and friends) for light and dark, plus the header bar height rules. Needs libadwaita 1.6+. |
-| `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the palette's accent, window, sidebar and text colors (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
+| `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--window-bg-color` and friends) for light and dark, plus the header bar height rules. Needs libadwaita 1.6+. |
+| `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the palette's window, sidebar and text colors and the default accent, blue (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
 | `build/vicinae/lux.json` | Vicinae settings: the two themes, no tray icon (the panel's Apps button and Super+Space open it), and no usage statistics sent (`telemetry.system_info`). The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/light.css`, `dark.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`. |
+| `build/accents/<name>/` | What an accent color changes: `lux-light.toml` and `lux-dark.toml`, which `lux-bridge` puts in place of Vicinae's; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
 | `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors of both schemes. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
 
 ## Header bar height

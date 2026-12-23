@@ -12,10 +12,12 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   Lux. What is hidden is one list, `shell/lux-hidden.c`: when something starts
   to work, delete its line.
 - `patches/0003`: links `pages/` and adds its pages to the sidebar.
+- `patches/0004`: Appearance starts from Lux's wallpaper, not GNOME's.
 - `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
+  `data/wallpapers.xml` lists Lux's wallpaper on the Appearance page.
 
 ## Build
 
@@ -71,7 +73,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
-| Appearance | light or dark style | Accent color: Lux's `gtk.css` sets it. Background: `lux-shell` draws its own | |
+| Appearance | light or dark style; accent color; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | | the accent color, for apps and Vicinae |
 | Dock | icon size, magnification, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
@@ -89,10 +91,12 @@ these were tried, and how, is in `docs/settings-trial.md`.
 
 `lux-bridge` passes the Mouse & Touchpad and Keyboard options on to Wayfire
 (`shell/src/bridge/input.rs`; what else it follows is in `session/README.md`).
+The accent color reaches apps through it too (`shell/src/bridge/accent.rs`).
+`lux-shell` reads the background itself (`shell/src/background.rs`).
 
 Left out of the build: Color, Multitasking, Online Accounts, Privacy, Search,
 Sharing, Accessibility, Wellbeing, Mobile Network and Wacom.
 
-Known gap: search matches GNOME's keywords for a whole page, so "wallpaper"
-still finds Appearance, "suspend" finds Power and "shortcut" finds Keyboard. Changing the keywords would
+Known gap: search matches GNOME's keywords for a whole page, so "suspend" still
+finds Power and "shortcut" finds Keyboard. Changing the keywords would
 lose their translations.

@@ -2,6 +2,7 @@
 //! no window. A process of its own, so a crash of the panel doesn't reach it,
 //! nor one of its own the panel.
 
+mod accent;
 mod input;
 mod screensaver;
 
@@ -34,6 +35,7 @@ fn main() -> glib::ExitCode {
 
     let main_loop = glib::MainLoop::new(None, false);
     glib::spawn_future_local(input::run());
+    glib::spawn_future_local(accent::run());
     if real_session() {
         glib::spawn_future_local(screensaver::run());
     }

@@ -1,0 +1,6 @@
+# The settings portal asks lux-bridge for the accent color, maybe before it is
+# up. Installed in ~/.local/share/dbus-1/services/.
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.lux
+Exec=/usr/bin/false
+SystemdService=lux-bridge.service

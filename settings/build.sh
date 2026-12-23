@@ -86,5 +86,10 @@ meson install -C "$build" --quiet --strip
 share=$DESTDIR$prefix/share
 install -m 644 pages/data/*.desktop "$share/lux-settings/pages/"
 install -m 644 pages/data/*.svg "$share/lux-settings/icons/hicolor/scalable/apps/"
+# Lux's wallpaper, for the Appearance page.
+install -D -m 644 ../shell/assets/wallpaper.jpg "$share/lux-settings/backgrounds/wallpaper.jpg"
+mkdir -p "$share/gnome-background-properties"
+sed "s|@FOLDER@|$prefix/share/lux-settings/backgrounds|" pages/data/wallpapers.xml \
+    > "$share/gnome-background-properties/lux.xml"
 glib-compile-schemas "$share/glib-2.0/schemas"
 echo "built: $DESTDIR$prefix/bin/lux-settings"

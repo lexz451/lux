@@ -38,8 +38,14 @@ How the nested session is kept apart from the host desktop:
 - GNOME settings are the session's own (`.dev-config/dconf`, written through
   its own D-Bus bus), so the dark style tile works without touching the host
   desktop's setting. `nested.sh` sets light or dark there at the start, and
-  `LUX_NESTED=1`, without which the tile only prints and `lux-bridge` (mouse,
-  touchpad and keyboard settings) does nothing.
+  `LUX_NESTED=1`, without which the tile only prints, `lux-bridge` (mouse,
+  touchpad and keyboard settings, accent color) does nothing and the panel's
+  process shows Lux's own wallpaper. To try others:
+  `dev/in-nested.sh gsettings set org.gnome.desktop.interface accent-color teal`,
+  or `org.gnome.desktop.background picture-uri file:///...`.
+- Apps started with `dev/in-nested.sh` can't ask the settings portal, as it
+  runs in the session's own user namespace: they stay light and blue. Lux's own
+  programs, and apps opened from the dock or Vicinae, follow the settings.
 - `LUX_SESSION` stays unset, so the power menu only prints what it would do,
   and do not disturb is only kept in memory.
 - The command center's other controls act on your machine for real, nested

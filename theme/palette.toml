@@ -8,6 +8,8 @@
 # faithful match. Change them here, never in the generated files.
 #
 # Colors are hex: #rrggbb, or #rrggbbaa for translucent ones.
+# The accent color isn't here: the user picks it in Settings (ACCENTS in
+# generate.py).
 # Each color key becomes a libadwaita variable: `headerbar_bg` -> `--headerbar-bg-color`.
 
 [window]
@@ -19,8 +21,6 @@ radius = 15
 titlebar_height = 38
 
 [light]
-accent_bg = "#3584e4"
-accent_fg = "#ffffff"
 destructive_bg = "#e01b24"
 destructive_fg = "#ffffff"
 success_bg = "#2ec27e"
@@ -62,8 +62,6 @@ popover_shade = "#00000612"
 shade = "#00000612"
 
 [dark]
-accent_bg = "#3584e4"
-accent_fg = "#ffffff"
 destructive_bg = "#c01c28"
 destructive_fg = "#ffffff"
 success_bg = "#26a269"
