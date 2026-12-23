@@ -39,8 +39,8 @@ dock = $PWD/dev/nested.sh --dock\\
 notifications = $PWD/dev/nested.sh --notifications\\
 bridge = $PWD/dev/nested.sh --bridge\\
 vicinae = $PWD/dev/nested.sh --vicinae|" \
-            -e "s|\$HOME/.local/bin/lux-lock|$PWD/session/lux-lock|" \
-            -e "s|\$HOME/.local/bin/lux-|$PWD/shell/target/debug/lux-|" \
+            -e "s|^\(command_[a-z0-9_]* = \)lux-lock|\1$PWD/session/lux-lock|" \
+            -e "s|^\(command_[a-z0-9_]* = \)lux-|\1$PWD/shell/target/debug/lux-|" \
             session/wayfire.ini
         echo
         sed -e "s/^color_scheme = .*/color_scheme = $scheme/" \

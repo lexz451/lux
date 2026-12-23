@@ -70,10 +70,17 @@ pub async fn run() {
     std::future::pending::<()>().await;
 }
 
-/// The chosen color's generated files.
+/// The chosen color's generated files: in the user's data folder
+/// (session/install-dev.sh) or the system's (the image).
 fn folder(settings: &gio::Settings) -> PathBuf {
-    let accents = glib::user_data_dir().join("lux/accents");
-    accents.join(settings.string(KEY))
+    let name = Path::new("lux/accents").join(settings.string(KEY));
+    let user = glib::user_data_dir().join(&name);
+    let system = glib::system_data_dirs().into_iter();
+    let mut system = system.map(|data| data.join(&name));
+    if user.is_dir() {
+        return user;
+    }
+    system.find(|folder| folder.is_dir()).unwrap_or(user)
 }
 
 fn theme_vicinae(settings: &gio::Settings) {
