@@ -15,7 +15,7 @@ use lux_shell::RECORDING_ACTION;
 
 use crate::config::Sound;
 use crate::shot::Target;
-use crate::stream::Stream;
+use crate::stream::{self, Stream};
 
 const SIGINT: i32 = 2;
 /// How long the recorder may take to finish the file.
@@ -192,8 +192,12 @@ async fn window_stream(id: i64, sound: bool) -> Result<Stream, String> {
             return Err(format!("GStreamer has no {plugin}"));
         }
     }
-    let stream = gio::spawn_blocking(move || Stream::open(id)).await;
+    // Its own limit is for the pictures: this one is for a connection that isn't
+    // answered at all.
+    let stream = gio::spawn_blocking(move || Stream::open(id));
+    let stream = glib::future_with_timeout(stream::PATIENCE * 2, stream).await;
     stream
+        .map_err(|_| "Wayfire doesn't answer".to_string())?
         .map_err(|_| "it crashed".to_string())?
         .map_err(|err| err.to_string())
 }

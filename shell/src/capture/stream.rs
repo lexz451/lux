@@ -13,11 +13,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use gtk::prelude::*;
+use gtk::{gio, glib};
 use lux_shell::wayfire;
+use wayland_client::backend::WaylandError;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{
-    wl_buffer::WlBuffer, wl_callback::WlCallback, wl_registry, wl_shm, wl_shm::WlShm,
-    wl_shm_pool::WlShmPool,
+    wl_buffer::WlBuffer, wl_registry, wl_shm, wl_shm::WlShm, wl_shm_pool::WlShmPool,
 };
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, delegate_noop, event_created_child,
@@ -38,14 +40,21 @@ use wayland_protocols::ext::image_copy_capture::v1::client::{
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
+/// How long the first picture may take, with all that comes before it.
+pub const PATIENCE: Duration = Duration::from_secs(3);
+/// How long to wait for Wayfire before looking whether it's over.
+const STEP: Duration = Duration::from_millis(100);
+/// Before asking again for a picture that failed.
+const PAUSE: Duration = Duration::from_millis(50);
+
 pub struct Stream {
-    conn: Connection,
     queue: EventQueue<State>,
     state: State,
     session: ExtImageCopyCaptureSessionV1,
     buffer: WlBuffer,
     /// What `buffer` shares with Wayfire.
     memory: File,
+    picture: Vec<u8>,
     pub width: u32,
     pub height: u32,
 }
@@ -63,8 +72,10 @@ struct State {
 }
 
 impl Stream {
-    /// The size is the window's now, and stays, whatever becomes of the window.
+    /// Ready to go, with the first picture taken: an error if Wayfire gives none
+    /// in time. The size is the window's now, and stays, whatever becomes of it.
     pub fn open(id: i64) -> Result<Stream, Error> {
+        let limit = Instant::now() + PATIENCE;
         let conn = Connection::connect_to_env()?;
         let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
         let qh = queue.handle();
@@ -84,7 +95,8 @@ impl Stream {
         let source = sources.create_source(window, &qh, ());
         let session = captures.create_session(&source, Options::PaintCursors, &qh, ());
         while !state.ready && !state.ended {
-            queue.blocking_dispatch(&mut state)?;
+            in_time(limit)?;
+            dispatch(&mut queue, &mut state)?;
         }
         let (width, height) = state.size.ok_or("the window has no picture")?;
 
@@ -96,33 +108,33 @@ impl Stream {
         let stride = size(width * 4)?;
         let buffer = pool.create_buffer(0, size(width)?, size(height)?, stride, format, &qh, ());
         pool.destroy();
-        Ok(Stream {
-            conn,
+        let mut stream = Stream {
             queue,
             state,
             session,
             buffer,
             memory,
+            picture: vec![0; bytes as usize],
             width,
             height,
-        })
+        };
+        while !stream.capture(|| Instant::now() > limit)? {
+            in_time(limit)?;
+            if stream.state.ended {
+                return Err("the window has closed".into());
+            }
+            std::thread::sleep(PAUSE);
+        }
+        Ok(stream)
     }
 
     /// Write `rate` pictures a second to `output`, the last one again while the
     /// window doesn't change. Returns when the window or `output` closes.
     pub fn write(mut self, rate: u32, mut output: impl Write + Send) -> Result<(), Error> {
         let time = Duration::from_secs(1) / rate;
-        let bytes = self.width as usize * self.height as usize * 4;
+        let bytes = self.picture.len();
         let over = AtomicBool::new(false);
-        let mut picture = vec![0; bytes];
-        while !self.capture(&mut picture, &over)? {
-            if self.state.ended {
-                return Ok(());
-            }
-        }
-
-        let latest = Mutex::new(picture.clone());
-        let (conn, qh) = (self.conn.clone(), self.queue.handle());
+        let latest = Mutex::new(self.picture.clone());
         std::thread::scope(|threads| {
             threads.spawn(|| {
                 let mut picture = vec![0; bytes];
@@ -138,20 +150,16 @@ impl Stream {
                     std::thread::sleep(next.saturating_duration_since(Instant::now()));
                 }
                 over.store(true, Ordering::Relaxed);
-                // The other thread may wait for a window that doesn't change:
-                // the answer to this wakes it.
-                conn.display().sync(&qh, ());
-                let _ = conn.flush();
             });
 
             let mut result = Ok(());
             while !over.load(Ordering::Relaxed) && !self.state.ended {
                 let started = Instant::now();
-                match self.capture(&mut picture, &over) {
+                match self.capture(|| over.load(Ordering::Relaxed)) {
                     Ok(true) => latest
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
-                        .copy_from_slice(&picture),
+                        .copy_from_slice(&self.picture),
                     Ok(false) => {}
                     Err(err) => {
                         result = Err(err);
@@ -165,31 +173,61 @@ impl Stream {
         })
     }
 
-    /// Wait for the next picture. False when there's none to come, or not this
-    /// time.
-    fn capture(&mut self, picture: &mut [u8], over: &AtomicBool) -> Result<bool, Error> {
+    /// Wait for the next picture, until `over`. False when there's none to come,
+    /// or not this time.
+    fn capture(&mut self, over: impl Fn() -> bool) -> Result<bool, Error> {
         let (width, height) = (self.width as i32, self.height as i32);
         self.state.frame = None;
         let frame = self.session.create_frame(&self.queue.handle(), ());
         frame.attach_buffer(&self.buffer);
         frame.damage_buffer(0, 0, width, height);
         frame.capture();
-        while self.state.frame.is_none() && !self.state.ended && !over.load(Ordering::Relaxed) {
-            self.queue.blocking_dispatch(&mut self.state)?;
+        while self.state.frame.is_none() && !self.state.ended && !over() {
+            dispatch(&mut self.queue, &mut self.state)?;
         }
         frame.destroy();
         let ready = self.state.frame == Some(true);
         if ready {
-            self.memory.read_exact_at(picture, 0)?;
+            self.memory.read_exact_at(&mut self.picture, 0)?;
         }
         Ok(ready)
     }
 }
 
+fn in_time(limit: Instant) -> Result<(), Error> {
+    match Instant::now() > limit {
+        true => Err("Wayfire gave no picture of the window in time".into()),
+        false => Ok(()),
+    }
+}
+
+/// Like `EventQueue::blocking_dispatch`, but for a `STEP` at most.
+fn dispatch(queue: &mut EventQueue<State>, state: &mut State) -> Result<(), Error> {
+    if queue.dispatch_pending(state)? > 0 {
+        return Ok(());
+    }
+    queue.flush()?;
+    if let Some(events) = queue.prepare_read() {
+        let socket = events.connection_fd().try_clone_to_owned()?;
+        let socket = gio::Socket::from_fd(socket)?;
+        let step = STEP.as_micros() as i64;
+        let wait = socket.condition_timed_wait(glib::IOCondition::IN, step, gio::Cancellable::NONE);
+        match wait {
+            Ok(()) => match events.read() {
+                Err(WaylandError::Io(err)) if err.kind() == io::ErrorKind::WouldBlock => {}
+                read => drop(read?),
+            },
+            Err(err) if err.matches(gio::IOErrorEnum::TimedOut) => return Ok(()),
+            Err(err) => return Err(err.into()),
+        }
+    }
+    queue.dispatch_pending(state)?;
+    Ok(())
+}
+
 /// A file in memory that no other program finds.
 fn memory(bytes: u64) -> io::Result<File> {
-    let path =
-        gtk::glib::user_runtime_dir().join(format!("lux-capture-{}.window", std::process::id()));
+    let path = glib::user_runtime_dir().join(format!("lux-capture-{}.window", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let file = File::options()
         .read(true)
@@ -291,7 +329,6 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
 
 delegate_noop!(State: ignore WlShm);
 delegate_noop!(State: ignore WlBuffer);
-delegate_noop!(State: ignore WlCallback);
 delegate_noop!(State: WlShmPool);
 delegate_noop!(State: ExtForeignToplevelImageCaptureSourceManagerV1);
 delegate_noop!(State: ExtImageCaptureSourceV1);
