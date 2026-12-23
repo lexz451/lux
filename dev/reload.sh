@@ -60,9 +60,17 @@ install_vicinae() {
     mkdir -p "$1/vicinae" "$2/vicinae"
     cp -r theme/build/vicinae/themes "$2/vicinae/"
     cp theme/build/vicinae/lux.json "$1/vicinae/"
+    # No scopes for the apps it starts either: the user's systemd is the host's.
     # The clock's format: lux.json looks for it in ~/.config, not in here.
-    printf '{\n  "imports": ["./lux-clock.json"],\n  "providers": {\n    "power": { "enabled": false }\n  }\n}\n' \
-        > "$1/vicinae/nested.json"
+    cat > "$1/vicinae/nested.json" << 'EOF'
+{
+  "imports": ["./lux-clock.json"],
+  "providers": {
+    "power": { "enabled": false },
+    "applications": { "preferences": { "launchPrefix": "" } }
+  }
+}
+EOF
     [ -e "$1/vicinae/settings.json" ] ||
         printf '{\n  "imports": ["./lux.json", "./nested.json"]\n}\n' > "$1/vicinae/settings.json"
 }

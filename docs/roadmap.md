@@ -30,7 +30,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
+- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
+  window previews.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
@@ -52,7 +53,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
-  Still open: a scope of its own for each app the dock starts.
+  Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
@@ -67,7 +68,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: a page for shortcuts, input methods, key repeat in Settings.
+  open: a page for shortcuts, input methods.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).

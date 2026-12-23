@@ -1600,3 +1600,57 @@ measurements, the tested rules and the state of each change.
   afterwards.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
+
+## 2026-12-23 · Flatpak programs don't get the compositor's own controls
+
+- **Decision:** Wayfire's `security-context-v1` plugin is on, with a longer
+  list than its own (`session/wayfire.ini`). Sandboxed programs no longer see
+  the protocols for taking pictures of the screen, reading the clipboard in the
+  background, typing and clicking for the user, reading all typing as an input
+  method does, listing windows, locking, drawing over everything and changing
+  the screens.
+- **Why:** without it any Flatpak program with Wayland access could take
+  pictures of the screen and never ask (seen from inside Chromium's sandbox).
+  Wayfire's own list has only the older protocols of each kind.
+- **Tried** with Chromium from Flathub, headless: starts, typing, copy and
+  paste both ways, and sharing the screen through the portal.
+- **Limits:** only what Flatpak marks as sandboxed. X11 programs still see each
+  other's windows. A Flatpak input method or clipboard history can't work.
+- **Not on the list:** lending a VR headset to a program (`wp_drm_lease`), which
+  games need and which shows nothing of the screen.
+
+## 2026-12-23 · A systemd scope for each app the dock and Vicinae start
+
+- **Decision:** the dock asks systemd for a scope (`shell/src/scope.rs`) as soon as
+  GIO has started an app, named `app-lux-<app ID>-<number>.scope` as systemd
+  recommends. Vicinae starts apps through `systemd-run --scope`, its own setting for
+  this (`launchPrefix`). Apps that D-Bus starts, most of GNOME's, had a unit already.
+- **Why:** they belonged to `lux-dock.service` and `lux-vicinae.service`, so
+  systemd-oomd would have ended all of them for the one that ate the memory.
+- **`OOMPolicy=continue`:** when the kernel ends one process, such as a browser's
+  tab, the rest of the app stays. systemd's default would end the whole app.
+- **Costs:** what an app starts before systemd answers stays in the dock's
+  unit, which is why that keeps `KillMode=process`. Vicinae's scopes have a number
+  for a name, and its commands and scripts get none.
+- **Not nested:** the user's systemd is the host's there.
+- **Checked in the image's VM:** apps stay when the dock or Vicinae is killed, and what
+  is left in a scope ends with the session. For an app D-Bus starts, GIO reports the
+  process 0, which systemd takes for the program that asks: skipped.
+- **Alternatives:** `systemd-run` from the dock too (GIO builds the command line, and
+  the focus token goes with it); a wrapper script for Vicinae's names (it isn't told
+  the app's ID).
+
+## 2026-12-23 · The dock's trash leaves the work to Files
+
+- **Decision:** the dock shows whether something is in the trash, from GVfs
+  (`trash:///`, every drive's). Files opens it, asks before emptying it, and moves
+  dropped files there, over its own D-Bus interface
+  (`org.gnome.Nautilus.FileOperations2`).
+- **Why:** Files already has the question, the progress, undo, and an answer for files
+  on a drive that has no trash. It's on the image, and the dock pins it.
+- **Hiding it:** `trash=false` in `dock.ini`, or the dock's menu. It isn't one of the
+  apps that Super+1 to 9 count.
+- **Costs:** without Files, only the icon works. Without GVfs there's no trash, so the
+  nested session has none.
+- **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
+  file for the trash as a pinned app (one icon for full and empty, no menu).
