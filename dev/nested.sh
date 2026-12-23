@@ -61,7 +61,8 @@ case $mode in
     # As in session/lux-session: Qt programs follow the light or dark style.
     export QT_QPA_PLATFORMTHEME=gtk3
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
-    export XDG_DATA_DIRS="$HOME/.local/share:$PWD/apps/build/prefix/share:$XDG_DATA_DIRS"
+    # First Lux's GTK3 theme, which lux-bridge puts there.
+    export XDG_DATA_DIRS="$PWD/.dev-data/lux/gtk3:$HOME/.local/share:$PWD/apps/build/prefix/share:$XDG_DATA_DIRS"
     # The accessibility bus can't start on this private bus (no systemd user
     # session behind it); without this GTK apps log errors every few seconds.
     export GTK_A11Y=none NO_AT_BRIDGE=1

@@ -3,7 +3,8 @@
 //! Wayfire draws (lux-decoration, for apps that don't draw their own). This
 //! works in a real Lux session and in `dev/nested.sh`'s, which has settings of
 //! its own (`crate::own_settings`). GTK3 apps don't know `color-scheme`, so
-//! `gtk-theme` is kept on the light or dark adw-gtk3 to match. All of it
+//! `gtk-theme` is kept on the light or dark adw-gtk3 to match (Lux's version of
+//! it, which lux-bridge puts in place: bridge/accent.rs). All of it
 //! follows the setting, so a style chosen in Settings does the same. Run any
 //! other way it only prints what it would do: the setting is the host user's.
 
@@ -103,6 +104,8 @@ fn gtk3_theme(current: &str, dark: bool) -> Option<&'static str> {
     matches!(
         current,
         "" | "Adwaita" | "Adwaita-dark" | "adw-gtk3" | "adw-gtk3-dark"
+            // lux-bridge's, for a moment.
+            | "lux-reload" | "lux-reload-dark"
     )
     .then_some(if dark { "adw-gtk3-dark" } else { "adw-gtk3" })
 }
@@ -129,6 +132,8 @@ mod tests {
     fn gtk3_follows_unless_the_user_chose_a_theme() {
         assert_eq!(gtk3_theme("Adwaita", false), Some("adw-gtk3"));
         assert_eq!(gtk3_theme("adw-gtk3", true), Some("adw-gtk3-dark"));
+        assert_eq!(gtk3_theme("lux-reload", true), Some("adw-gtk3-dark"));
         assert_eq!(gtk3_theme("Yaru", true), None);
+        assert_eq!(gtk3_theme("HighContrast", true), None);
     }
 }
