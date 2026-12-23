@@ -11,6 +11,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::dbus::{self, path_prop, prop};
+use crate::shared::Shared;
 
 const NM: &str = "org.freedesktop.NetworkManager";
 const NM_PATH: &str = "/org/freedesktop/NetworkManager";
@@ -18,19 +19,30 @@ const ACTIVE_IFACE: &str = "org.freedesktop.NetworkManager.Connection.Active";
 const AP_IFACE: &str = "org.freedesktop.NetworkManager.AccessPoint";
 const WIFI_TYPE: &str = "802-11-wireless";
 
-pub fn indicator() -> gtk::Image {
-    let image = gtk::Image::new();
-    image.set_visible(false);
-    glib::spawn_future_local(glib::clone!(
-        #[weak]
-        image,
-        async move {
-            match dbus::system_proxy(NM, NM_PATH, NM).await {
-                Ok(nm) => Watch::start(nm, &image),
-                Err(err) => eprintln!("lux-shell: network: {err}"),
-            }
+/// The icon to show, or None without a network to speak of.
+pub type State = Shared<Option<&'static str>>;
+
+/// Follow the network, for as long as the shell runs.
+pub fn watch() -> Rc<State> {
+    let icon = Shared::new(None);
+    let shown = Rc::clone(&icon);
+    glib::spawn_future_local(async move {
+        match dbus::system_proxy(NM, NM_PATH, NM).await {
+            Ok(nm) => Watch::start(nm, shown),
+            Err(err) => eprintln!("lux-shell: network: {err}"),
         }
-    ));
+    });
+    icon
+}
+
+pub fn indicator(state: &State) -> gtk::Image {
+    let image = gtk::Image::new();
+    state.show_on(&image, |image, icon| {
+        image.set_visible(icon.is_some());
+        if let Some(icon) = icon {
+            image.set_icon_name(Some(icon));
+        }
+    });
     image
 }
 
@@ -39,7 +51,7 @@ type Watched = Option<(gio::DBusProxy, glib::SignalHandlerId)>;
 
 struct Watch {
     nm: gio::DBusProxy,
-    image: glib::WeakRef<gtk::Image>,
+    icon: Rc<State>,
     /// Object path of the primary connection we last saw.
     primary: RefCell<String>,
     /// The primary connection while it is Wi-Fi, to follow access point changes.
@@ -49,17 +61,17 @@ struct Watch {
 }
 
 impl Watch {
-    fn start(nm: gio::DBusProxy, image: &gtk::Image) {
+    fn start(nm: gio::DBusProxy, icon: Rc<State>) {
         let watch = Rc::new(Watch {
             nm: nm.clone(),
-            image: image.downgrade(),
+            icon,
             primary: RefCell::default(),
             active: RefCell::default(),
             ap: RefCell::default(),
         });
         watch.refresh();
         // The handler keeps the watch alive for as long as NetworkManager's
-        // proxy lives, which is as long as the panel.
+        // proxy lives, which is as long as the shell.
         dbus::on_properties_changed(&nm, move |_| watch.refresh());
     }
 
@@ -79,24 +91,17 @@ impl Watch {
     }
 
     fn redraw(&self) {
-        let Some(image) = self.image.upgrade() else {
-            return;
-        };
         let strength = self
             .ap
             .borrow()
             .as_ref()
             .and_then(|(ap, _)| prop::<u8>(ap, "Strength"));
-        let icon = icon_name(
+        self.icon.set(icon_name(
             prop(&self.nm, "State").unwrap_or(0),
             prop(&self.nm, "Connectivity").unwrap_or(0),
             &prop::<String>(&self.nm, "PrimaryConnectionType").unwrap_or_default(),
             strength,
-        );
-        image.set_visible(icon.is_some());
-        if let Some(icon) = icon {
-            image.set_icon_name(Some(icon));
-        }
+        ));
     }
 
     /// Watch the Wi-Fi primary connection; its `SpecificObject` is the access

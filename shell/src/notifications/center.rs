@@ -57,8 +57,16 @@ impl Center {
                 }),
                 banners: OnceCell::new(),
                 pane: OnceCell::new(),
-                pane_open: toggle_action(PANE_ACTION),
-                do_not_disturb: toggle_action(DND_ACTION),
+                pane_open: gio::SimpleAction::new_stateful(
+                    PANE_ACTION,
+                    Some(glib::VariantTy::STRING),
+                    &"".to_variant(),
+                ),
+                do_not_disturb: gio::SimpleAction::new_stateful(
+                    DND_ACTION,
+                    None,
+                    &false.to_variant(),
+                ),
                 windows,
                 toplevels,
             }
@@ -69,12 +77,11 @@ impl Center {
         this.pane_open.connect_activate(glib::clone!(
             #[strong]
             this,
-            move |_, _| {
-                if this.pane().is_open() {
-                    this.pane().close();
-                } else {
+            move |_, screen| match screen.and_then(|screen| screen.str()) {
+                None | Some("") => this.pane().close(),
+                Some(screen) => {
                     this.banners().hide_all();
-                    this.pane().open();
+                    this.pane().toggle(screen);
                 }
             }
         ));
@@ -92,9 +99,9 @@ impl Center {
         self.pane.get().expect("set in new")
     }
 
-    /// Tell the panel, which highlights the date.
-    pub fn pane_changed(&self, open: bool) {
-        self.pane_open.set_state(&open.to_variant());
+    /// Tell the panel of the screen it's on, which highlights the date.
+    pub fn pane_changed(&self, screen: &str) {
+        self.pane_open.set_state(&screen.to_variant());
     }
 
     pub fn groups(&self) -> Vec<Group> {
@@ -223,10 +230,6 @@ impl Center {
             eprintln!("lux-notifications: starting {}: {err}", app.name());
         }
     }
-}
-
-fn toggle_action(name: &str) -> gio::SimpleAction {
-    gio::SimpleAction::new_stateful(name, None, &false.to_variant())
 }
 
 /// In a real session Do Not Disturb is GNOME's setting, as GNOME's own apps

@@ -1,12 +1,11 @@
-//! The dock itself: a layer-shell window along the bottom of the screen with
+//! One screen's dock: a layer-shell window along its bottom edge with
 //! the pinned and running apps, and everything the pointer does to it.
 //!
 //! The window is as wide as the screen and tall enough for enlarged icons
 //! and name labels, but only takes input where the dock is (`set_input`), so
 //! clicks around it reach what's underneath.
 
-use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::HashMap;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -14,13 +13,14 @@ use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-use lux_shell::toplevels::{Toplevels, Window};
-use lux_shell::wayfire::{self, View};
+use lux_shell::toplevels::Window;
 
-use crate::config::{self, Config, Hide, SIZES};
+use crate::badges::Update;
+use crate::config::{Hide, SIZES};
 use crate::item::Item;
 use crate::layout::{self, Slot};
-use crate::{apps, badges, menu};
+use crate::model::{Drag, Model};
+use crate::{apps, menu};
 
 /// Room above the largest icon for its name.
 const LABEL_ROOM: i32 = 48;
@@ -37,15 +37,11 @@ const EASE: f64 = 0.055;
 #[boxed_type(name = "LuxDockDrag")]
 struct DraggedItem;
 
-struct Drag {
-    id: String,
-    /// The pinned apps when it started, for a cancelled drag.
-    pinned: Vec<String>,
-    /// Whether the pointer is over the dock.
-    over: bool,
-}
-
 pub struct Dock {
+    pub model: Rc<Model>,
+    /// The name of the screen it's on.
+    pub screen: String,
+    monitor: gdk::Monitor,
     window: gtk::Window,
     stage: gtk::Overlay,
     /// The background with the row of items over it.
@@ -57,15 +53,7 @@ pub struct Dock {
     /// The label with the arrow under it.
     bubble: gtk::Box,
 
-    config: RefCell<Config>,
-    config_monitor: OnceCell<gio::FileMonitor>,
-    toplevels: OnceCell<Toplevels>,
-    windows: RefCell<Vec<Window>>,
     items: RefCell<Vec<Rc<Item>>>,
-    /// How many of `items` are pinned; they come first.
-    pinned_count: Cell<usize>,
-    /// Apps by window app ID, and by desktop file ID.
-    found: RefCell<HashMap<String, Option<DesktopAppInfo>>>,
 
     pointer: Cell<f64>,
     inside: Cell<bool>,
@@ -77,10 +65,7 @@ pub struct Dock {
     settle: Cell<u32>,
     last_frame: Cell<i64>,
 
-    menu_open: Cell<bool>,
-    drag: RefCell<Option<Drag>>,
-    /// The shown windows' places, or None without Wayfire's IPC.
-    views: RefCell<Option<Vec<View>>>,
+    menu: RefCell<Option<gtk::PopoverMenu>>,
     away: Cell<bool>,
     /// Where the dock starts, and its width.
     place: Cell<(i32, i32)>,
@@ -90,7 +75,12 @@ pub struct Dock {
 }
 
 impl Dock {
-    pub fn new(app: &adw::Application) -> Rc<Dock> {
+    pub fn new(
+        app: &adw::Application,
+        model: &Rc<Model>,
+        monitor: &gdk::Monitor,
+        screen: &str,
+    ) -> Rc<Dock> {
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         bar.add_css_class("lux-dock-bar");
         bar.set_valign(gtk::Align::End);
@@ -134,6 +124,7 @@ impl Dock {
         let window = gtk::Window::new();
         window.set_application(Some(app));
         window.init_layer_shell();
+        window.set_monitor(Some(monitor));
         window.set_namespace(Some("lux-dock"));
         window.add_css_class("lux-dock-window");
         window.set_layer(Layer::Top);
@@ -144,6 +135,9 @@ impl Dock {
         window.set_child(Some(&stage));
 
         let this = Rc::new(Dock {
+            model: model.clone(),
+            screen: screen.to_owned(),
+            monitor: monitor.clone(),
             window,
             stage,
             dock,
@@ -152,13 +146,7 @@ impl Dock {
             separator,
             label,
             bubble,
-            config: RefCell::new(Config::load()),
-            config_monitor: OnceCell::new(),
-            toplevels: OnceCell::new(),
-            windows: RefCell::default(),
             items: RefCell::default(),
-            pinned_count: Cell::new(0),
-            found: RefCell::default(),
             pointer: Cell::new(0.0),
             inside: Cell::new(false),
             hovered: RefCell::default(),
@@ -166,9 +154,7 @@ impl Dock {
             ticking: Cell::new(false),
             settle: Cell::new(0),
             last_frame: Cell::new(0),
-            menu_open: Cell::new(false),
-            drag: RefCell::default(),
-            views: RefCell::default(),
+            menu: RefCell::default(),
             away: Cell::new(false),
             place: Cell::new((0, 0)),
             input: Cell::new((-1, 0, 0, 0)),
@@ -177,94 +163,53 @@ impl Dock {
         this.apply_config();
         this.follow_pointer();
         this.accept_drops();
+        this.follow_window();
+        this.sync();
         this.window.present();
-        // The window's size is known only now, and changes with the screen's.
-        if let Some(surface) = this.window.surface() {
-            let weak = Rc::downgrade(&this);
-            surface.connect_layout(move |_, _, _| {
-                if let Some(this) = weak.upgrade() {
-                    this.animate();
-                    this.update_away();
-                }
-            });
-        }
-        this.follow_windows();
-        this.follow_apps(app);
-        this.follow_config();
         this
     }
 
-    // ------------------------------------------------- windows and apps
-
-    fn follow_windows(self: &Rc<Self>) {
-        let this = self.clone();
-        match Toplevels::watch(move |windows| {
-            this.windows
-                .replace(windows.iter().filter(|w| !w.is_child).cloned().collect());
-            this.sync();
-            this.update_away();
-        }) {
-            Ok(toplevels) => {
-                let _ = self.toplevels.set(toplevels);
+    fn follow_window(self: &Rc<Self>) {
+        // The window's size is known only once it's laid out, and changes with
+        // the screen's.
+        let weak = Rc::downgrade(self);
+        self.window.connect_realize(move |window| {
+            let weak = weak.clone();
+            if let Some(this) = weak.upgrade() {
+                // A new surface takes input everywhere.
+                this.input.set((-1, 0, 0, 0));
             }
-            Err(err) => eprintln!("lux-dock: windows: {err}"),
-        }
-
-        let this = self.clone();
-        glib::spawn_future_local(async move {
-            let result = wayfire::watch_views(|views| {
-                this.views.replace(Some(views.to_vec()));
-                this.update_away();
-            })
-            .await;
-            if let Err(err) = result {
-                eprintln!("lux-dock: window positions: {err}");
+            if let Some(surface) = window.surface() {
+                surface.connect_layout(move |_, _, _| {
+                    if let Some(this) = weak.upgrade() {
+                        this.animate();
+                        this.update_away();
+                    }
+                });
             }
-            this.views.replace(None);
-            this.update_away();
+        });
+        // Sharp icons on a screen with another scale.
+        let weak = Rc::downgrade(self);
+        self.window.connect_scale_factor_notify(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.load_icons();
+            }
         });
     }
 
-    fn follow_apps(self: &Rc<Self>, app: &adw::Application) {
-        // Apps installed, removed or changed.
-        let monitor = gio::AppInfoMonitor::get();
-        let this = self.clone();
-        monitor.connect_changed(move |_| {
-            this.found.borrow_mut().clear();
-            for item in this.items.take() {
-                this.row.remove(&item.widget);
-            }
-            this.hovered.replace(None);
-            this.sync();
-        });
-        // Kept for the dock's lifetime, or it would stop reporting.
-        std::mem::forget(monitor);
-
-        if let Some(connection) = app.dbus_connection() {
-            let this = self.clone();
-            badges::watch(&connection, move |id, update| {
-                if let Some(item) = this.item(id) {
-                    item.update(&update);
-                }
-            });
+    /// Its screen is gone.
+    pub fn close(&self) {
+        self.model.forget_drag(&self.screen);
+        if let Some(timer) = self.hide_timer.take() {
+            timer.remove();
         }
-    }
-
-    fn app_for_window(&self, app_id: &str) -> Option<DesktopAppInfo> {
-        let key = format!("window:{app_id}");
-        self.found
-            .borrow_mut()
-            .entry(key)
-            .or_insert_with(|| apps::find(app_id))
-            .clone()
-    }
-
-    fn app(&self, id: &str) -> Option<DesktopAppInfo> {
-        self.found
-            .borrow_mut()
-            .entry(id.to_owned())
-            .or_insert_with(|| apps::by_id(id))
-            .clone()
+        if let Some(menu) = self.menu.take() {
+            menu.unparent();
+        }
+        // The menu's actions hold the dock.
+        self.stage
+            .insert_action_group(menu::GROUP, None::<&gio::ActionGroup>);
+        self.window.destroy();
     }
 
     fn item(&self, id: &str) -> Option<Rc<Item>> {
@@ -275,48 +220,47 @@ impl Dock {
             .cloned()
     }
 
-    /// Make the items match the pinned apps and the open windows: pinned
-    /// ones first, then the other running apps in the order they opened.
-    fn sync(self: &Rc<Self>) {
-        let mut wanted: Vec<(String, Option<DesktopAppInfo>, String, Vec<Window>)> = Vec::new();
-        for id in &self.config.borrow().pinned {
-            if let Some(app) = self.app(id) {
-                wanted.push((id.clone(), Some(app), String::new(), Vec::new()));
-            }
+    pub fn update_badge(&self, id: &str, update: &Update) {
+        if let Some(item) = self.item(id) {
+            item.update(update);
         }
-        let pinned_count = wanted.len();
-        for window in self.windows.borrow().iter() {
-            let app = self.app_for_window(&window.app_id);
-            let id = app
-                .as_ref()
-                .and_then(|app| app.id())
-                .map_or_else(|| format!("window:{}", window.app_id), |id| id.to_string());
-            match wanted.iter_mut().find(|(other, ..)| *other == id) {
-                Some((.., windows)) => windows.push(window.clone()),
-                None => wanted.push((id, app, window.app_id.clone(), vec![window.clone()])),
-            }
-        }
+    }
 
+    /// Take all items out; `sync` makes new ones.
+    pub fn clear(&self) {
+        for item in self.items.take() {
+            self.row.remove(&item.widget);
+        }
+        self.hovered.replace(None);
+    }
+
+    /// Make the items match the model's entries.
+    pub fn sync(self: &Rc<Self>) {
+        let pinned_count = self.model.pinned_count.get();
         let mut old = self.items.take();
         let mut items = Vec::new();
         let mut previous: Option<gtk::Widget> = None;
-        let icon_size = self.config.borrow().icon_size;
-        for (index, (id, app, name, windows)) in wanted.into_iter().enumerate() {
+        let icon_size = self.model.config.borrow().icon_size;
+        for (index, entry) in self.model.entries.borrow().iter().enumerate() {
             if index == pinned_count {
                 self.row
                     .reorder_child_after(&self.separator, previous.as_ref());
                 previous = Some(self.separator.clone().upcast());
             }
-            let item = match old.iter().position(|item| item.id == id) {
+            let item = match old.iter().position(|item| item.id == entry.id) {
                 Some(position) => old.remove(position),
                 None => {
-                    let item = Rc::new(Item::new(&id, app, &name, icon_size));
+                    let (app, name) = (entry.app.clone(), &entry.window_name);
+                    let item = Rc::new(Item::new(&entry.id, app, name, icon_size));
+                    if let Some(badge) = self.model.badge(&entry.id) {
+                        item.update(&badge);
+                    }
                     self.row.append(&item.widget);
                     self.follow_item(&item);
                     item
                 }
             };
-            item.set_windows(windows);
+            item.set_windows(entry.windows.clone());
             self.row
                 .reorder_child_after(&item.widget, previous.as_ref());
             previous = Some(item.widget.clone().upcast());
@@ -332,13 +276,12 @@ impl Dock {
         self.separator
             .set_visible(pinned_count > 0 && items.len() > pinned_count);
         self.dock.set_visible(!items.is_empty());
-        self.pinned_count.set(pinned_count);
         self.items.replace(items);
         self.animate();
     }
 
     fn slots(&self) -> Vec<Slot> {
-        let (pinned, all) = (self.pinned_count.get(), self.items.borrow().len());
+        let (pinned, all) = (self.model.pinned_count.get(), self.items.borrow().len());
         let mut slots = vec![Slot::Item; all];
         if pinned > 0 && all > pinned {
             slots.insert(pinned, Slot::Separator);
@@ -355,18 +298,15 @@ impl Dock {
         let active = windows.iter().position(Window::is_active);
         match (windows.as_slice(), active) {
             ([], _) => self.start(item, |app| apps::launch(app, &[])),
-            ([window], Some(_)) => {
-                if let Some(toplevels) = self.toplevels.get() {
-                    toplevels.minimize(window);
-                }
-            }
+            ([window], Some(_)) => self.model.minimize(window),
             (windows, active) => {
-                self.focus(&windows[active.map_or(0, |active| (active + 1) % windows.len())]);
+                self.model
+                    .focus(&windows[active.map_or(0, |active| (active + 1) % windows.len())]);
             }
         }
     }
 
-    /// Super+1 to 9.
+    /// The nth item, from 1.
     pub fn activate_number(self: &Rc<Self>, number: usize) {
         let item = self.items.borrow().get(number - 1).cloned();
         if let Some(item) = item {
@@ -387,25 +327,11 @@ impl Dock {
             Some(active) if back => active - 1,
             Some(active) => (active + 1) % windows.len(),
         };
-        self.focus(&windows[next]);
-    }
-
-    pub fn focus(&self, window: &Window) {
-        if let Some(toplevels) = self.toplevels.get() {
-            toplevels.activate(window);
-        }
+        self.model.focus(&windows[next]);
     }
 
     pub fn new_window(self: &Rc<Self>, item: &Rc<Item>) {
         self.start(item, apps::new_window);
-    }
-
-    pub fn close_windows(&self, item: &Item) {
-        if let Some(toplevels) = self.toplevels.get() {
-            for window in item.windows.borrow().iter() {
-                toplevels.close(window);
-            }
-        }
     }
 
     fn start(&self, item: &Rc<Item>, launch: impl Fn(&DesktopAppInfo)) {
@@ -416,60 +342,8 @@ impl Dock {
         glib::timeout_add_local_once(START_TIMEOUT, move || item.start_ended(start));
     }
 
-    // --------------------------------------------------------- settings
-
-    pub fn config(&self) -> Config {
-        self.config.borrow().clone()
-    }
-
-    pub fn configure(self: &Rc<Self>, change: impl FnOnce(&mut Config)) {
-        change(&mut self.config.borrow_mut());
-        self.config.borrow().save();
-        self.config_changed();
-    }
-
-    /// Take up what another program (Lux's settings) wrote in the file. Not
-    /// during a drag, which saves its own order when it ends.
-    fn follow_config(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        let monitor = config::watch(move || {
-            let Some(this) = weak.upgrade() else { return };
-            let config = Config::load();
-            if this.drag.borrow().is_none() && config != *this.config.borrow() {
-                this.config.replace(config);
-                this.config_changed();
-            }
-        });
-        if let Some(monitor) = monitor {
-            let _ = self.config_monitor.set(monitor);
-        }
-    }
-
-    fn config_changed(self: &Rc<Self>) {
-        self.apply_config();
-        self.sync();
-        self.update_away();
-    }
-
-    pub fn is_pinned(&self, id: &str) -> bool {
-        self.config
-            .borrow()
-            .pinned
-            .iter()
-            .any(|pinned| pinned == id)
-    }
-
-    pub fn set_pinned(self: &Rc<Self>, id: &str, pinned: bool) {
-        self.configure(|config| {
-            config.pinned.retain(|other| other != id);
-            if pinned {
-                config.pinned.push(id.to_owned());
-            }
-        });
-    }
-
-    fn apply_config(&self) {
-        let config = self.config.borrow();
+    pub fn apply_config(&self) {
+        let config = self.model.config.borrow().clone();
         let height = layout::bar_height(config.icon_size);
         self.bar.set_height_request(height);
         self.separator.set_height_request(config.icon_size - 8);
@@ -487,8 +361,13 @@ impl Dock {
         }
         self.bar
             .add_css_class(&format!("size-{}", config.icon_size));
+        self.load_icons();
+    }
+
+    fn load_icons(&self) {
+        let icon_size = self.model.config.borrow().icon_size;
         for item in self.items.borrow().iter() {
-            item.load_icon(config.icon_size);
+            item.load_icon(icon_size);
         }
     }
 
@@ -496,13 +375,23 @@ impl Dock {
 
     fn follow_pointer(self: &Rc<Self>) {
         let motion = gtk::EventControllerMotion::new();
-        let this = self.clone();
-        motion.connect_enter(move |_, x, _| this.pointer_at(x));
-        let this = self.clone();
-        motion.connect_motion(move |_, x, _| this.pointer_at(x));
-        let this = self.clone();
+        let dock = Rc::downgrade(self);
+        motion.connect_enter(move |_, x, _| {
+            if let Some(this) = dock.upgrade() {
+                this.pointer_at(x);
+            }
+        });
+        let dock = Rc::downgrade(self);
+        motion.connect_motion(move |_, x, _| {
+            if let Some(this) = dock.upgrade() {
+                this.pointer_at(x);
+            }
+        });
+        let dock = Rc::downgrade(self);
         motion.connect_leave(move |_| {
-            if !this.menu_open.get() {
+            if let Some(this) = dock.upgrade()
+                && this.menu.borrow().is_none()
+            {
                 this.pointer_left();
             }
         });
@@ -511,8 +400,13 @@ impl Dock {
         // The dock's own menu, from the parts that aren't an item.
         let click = gtk::GestureClick::new();
         click.set_button(gdk::BUTTON_SECONDARY);
-        let this = self.clone();
-        click.connect_pressed(move |_, _, x, _| this.open_menu(None, x));
+        let dock = Rc::downgrade(self);
+        click.connect_pressed(move |_, _, x, _| {
+            if let Some(this) = dock.upgrade() {
+                // From the dock's own start to the window's.
+                this.open_menu(None, f64::from(this.place.get().0) + x);
+            }
+        });
         self.dock.add_controller(click);
     }
 
@@ -524,7 +418,7 @@ impl Dock {
         self.animate();
     }
 
-    fn pointer_left(self: &Rc<Self>) {
+    pub fn pointer_left(self: &Rc<Self>) {
         self.inside.set(false);
         self.hovered.replace(None);
         self.update_away();
@@ -533,13 +427,15 @@ impl Dock {
 
     fn follow_item(self: &Rc<Self>, item: &Rc<Item>) {
         let motion = gtk::EventControllerMotion::new();
-        let (this, hovered) = (self.clone(), Rc::downgrade(item));
+        let (dock, hovered) = (Rc::downgrade(self), Rc::downgrade(item));
         motion.connect_enter(move |_, _, _| {
+            let Some(this) = dock.upgrade() else { return };
             this.hovered.replace(hovered.upgrade());
             this.animate();
         });
-        let (this, left) = (self.clone(), Rc::downgrade(item));
+        let (dock, left) = (Rc::downgrade(self), Rc::downgrade(item));
         motion.connect_leave(move |_| {
+            let Some(this) = dock.upgrade() else { return };
             let left = left.upgrade().map(|item| item.id.clone());
             let mut hovered = this.hovered.borrow_mut();
             if hovered.as_ref().map(|item| item.id.clone()) == left {
@@ -552,9 +448,11 @@ impl Dock {
 
         let click = gtk::GestureClick::new();
         click.set_button(0);
-        let (this, weak) = (self.clone(), Rc::downgrade(item));
+        let (dock, weak) = (Rc::downgrade(self), Rc::downgrade(item));
         click.connect_pressed(move |click, _, _, _| {
-            let Some(item) = weak.upgrade() else { return };
+            let (Some(this), Some(item)) = (dock.upgrade(), weak.upgrade()) else {
+                return;
+            };
             if click.current_button() == gdk::BUTTON_SECONDARY {
                 click.set_state(gtk::EventSequenceState::Claimed);
                 let x = item
@@ -564,9 +462,11 @@ impl Dock {
                 this.open_menu(Some(&item), x);
             }
         });
-        let (this, weak) = (self.clone(), Rc::downgrade(item));
+        let (dock, weak) = (Rc::downgrade(self), Rc::downgrade(item));
         click.connect_released(move |click, _, _, _| {
-            let Some(item) = weak.upgrade() else { return };
+            let (Some(this), Some(item)) = (dock.upgrade(), weak.upgrade()) else {
+                return;
+            };
             let control = click
                 .current_event_state()
                 .contains(gdk::ModifierType::CONTROL_MASK);
@@ -581,9 +481,9 @@ impl Dock {
         let scroll = gtk::EventControllerScroll::new(
             gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
         );
-        let (this, weak) = (self.clone(), Rc::downgrade(item));
+        let (dock, weak) = (Rc::downgrade(self), Rc::downgrade(item));
         scroll.connect_scroll(move |_, _, dy| {
-            if let Some(item) = weak.upgrade()
+            if let (Some(this), Some(item)) = (dock.upgrade(), weak.upgrade())
                 && dy != 0.0
             {
                 this.cycle(&item, dy < 0.0);
@@ -596,7 +496,7 @@ impl Dock {
     }
 
     fn open_menu(self: &Rc<Self>, item: Option<&Rc<Item>>, x: f64) {
-        if self.menu_open.replace(true) {
+        if self.menu.borrow().is_some() {
             return;
         }
         self.hovered.replace(None);
@@ -609,18 +509,21 @@ impl Dock {
         // On the stage, not the item, which may go while the menu is open.
         popover.set_parent(&self.stage);
         popover.set_position(gtk::PositionType::Top);
-        let icon = item.map_or(self.config.borrow().icon_size, |item| item.size());
+        let icon = item.map_or(self.model.config.borrow().icon_size, |item| item.size());
         let top = self.stage.height() - layout::MARGIN - layout::BELOW_ICON - icon - 4;
         popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, top, 1, 1)));
-        let this = self.clone();
+        let weak = Rc::downgrade(self);
         popover.connect_closed(move |popover| {
-            this.menu_open.set(false);
-            this.window.set_keyboard_mode(KeyboardMode::None);
-            this.pointer_left();
+            if let Some(this) = weak.upgrade() {
+                this.menu.replace(None);
+                this.window.set_keyboard_mode(KeyboardMode::None);
+                this.pointer_left();
+            }
             // After the chosen entry's action has run.
             let popover = popover.clone();
             glib::idle_add_local_once(move || popover.unparent());
         });
+        self.menu.replace(Some(popover.clone()));
         popover.popup();
         self.animate();
     }
@@ -635,8 +538,11 @@ impl Dock {
             return;
         }
         self.last_frame.set(0);
-        let this = self.clone();
+        let dock = Rc::downgrade(self);
         self.stage.add_tick_callback(move |_, clock| {
+            let Some(this) = dock.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
             let now = clock.frame_time();
             let last = this.last_frame.replace(now);
             let seconds = if last == 0 {
@@ -644,8 +550,9 @@ impl Dock {
             } else {
                 (now - last) as f64 / 1e6
             };
-            let magnify =
-                this.config.borrow().magnify && this.inside.get() && this.drag.borrow().is_none();
+            let magnify = this.model.config.borrow().magnify
+                && this.inside.get()
+                && this.model.drag.borrow().is_none();
             let target = if magnify { 1.0 } else { 0.0 };
             let level = this.level.get();
             let next = target + (level - target) * (-seconds / EASE).exp();
@@ -666,12 +573,12 @@ impl Dock {
     }
 
     fn centers(&self) -> Vec<f64> {
-        let icon_size = self.config.borrow().icon_size;
+        let icon_size = self.model.config.borrow().icon_size;
         layout::centers(&self.slots(), icon_size, self.stage.width())
     }
 
     fn lay_out(&self) {
-        let icon_size = self.config.borrow().icon_size;
+        let icon_size = self.model.config.borrow().icon_size;
         let mut sizes = Vec::new();
         for (item, center) in self.items.borrow().iter().zip(self.centers()) {
             let distance = self.pointer.get() - center;
@@ -696,9 +603,9 @@ impl Dock {
     /// The name of the item under the pointer, above it.
     fn place_label(&self) {
         let hovered = self.hovered.borrow();
-        let item = hovered
-            .as_ref()
-            .filter(|_| !self.menu_open.get() && !self.away.get() && self.drag.borrow().is_none());
+        let item = hovered.as_ref().filter(|_| {
+            !self.menu.borrow().is_some() && !self.away.get() && self.model.drag.borrow().is_none()
+        });
         let Some(item) = item else {
             self.bubble.set_visible(false);
             return;
@@ -728,7 +635,7 @@ impl Dock {
             return;
         };
         let height = self.stage.height();
-        let config = self.config.borrow();
+        let config = self.model.config.borrow();
         let (start, width) = self.place.get();
         let mut tall = 2;
         if !self.away.get() {
@@ -754,21 +661,21 @@ impl Dock {
 
     /// Whether the dock is in a window's way.
     fn in_the_way(&self) -> bool {
-        let views = self.views.borrow();
+        let views = self.model.views.borrow();
         let Some(views) = views.as_ref() else {
             // No positions: at least make room for maximized windows.
-            return self.windows.borrow().iter().any(Window::covers_panel);
+            let windows = self.model.windows.borrow();
+            let here = |w: &&Window| w.screens.contains(&self.screen);
+            return windows.iter().filter(here).any(Window::covers_panel);
         };
-        let monitor = self
-            .window
-            .surface()
-            .and_then(|surface| self.stage.display().monitor_at_surface(&surface));
-        let Some(monitor) = monitor else { return false };
-        let icon_size = self.config.borrow().icon_size;
+        let icon_size = self.model.config.borrow().icon_size;
         layout::overlapped(
             views,
-            &monitor.connector().unwrap_or_default(),
-            (monitor.geometry().width(), monitor.geometry().height()),
+            &self.screen,
+            {
+                let area = self.monitor.geometry();
+                (area.width(), area.height())
+            },
             (
                 layout::bar_width(&self.slots(), icon_size),
                 layout::bar_height(icon_size),
@@ -776,10 +683,11 @@ impl Dock {
         )
     }
 
-    fn update_away(self: &Rc<Self>) {
-        let busy = self.inside.get() || self.menu_open.get() || self.drag.borrow().is_some();
+    pub fn update_away(self: &Rc<Self>) {
+        let busy =
+            self.inside.get() || self.menu.borrow().is_some() || self.model.drag.borrow().is_some();
         let away = !busy
-            && match self.config.borrow().hide {
+            && match self.model.config.borrow().hide {
                 Hide::Never => false,
                 Hide::Dodge => self.in_the_way(),
                 Hide::Always => true,
@@ -790,8 +698,9 @@ impl Dock {
             }
             self.set_away(false);
         } else if !self.away.get() && self.hide_timer.borrow().is_none() {
-            let this = self.clone();
+            let dock = Rc::downgrade(self);
             let timer = glib::timeout_add_local_once(HIDE_AFTER, move || {
+                let Some(this) = dock.upgrade() else { return };
                 this.hide_timer.take();
                 this.set_away(true);
             });
@@ -824,55 +733,51 @@ impl Dock {
         source.connect_prepare(|_, _, _| {
             Some(gdk::ContentProvider::for_value(&DraggedItem.to_value()))
         });
-        let (this, weak) = (self.clone(), Rc::downgrade(item));
+        let (dock, weak) = (Rc::downgrade(self), Rc::downgrade(item));
         source.connect_drag_begin(move |source, _| {
-            let Some(item) = weak.upgrade() else { return };
-            let half = this.config.borrow().icon_size / 2;
+            let (Some(this), Some(item)) = (dock.upgrade(), weak.upgrade()) else {
+                return;
+            };
+            let half = this.model.config.borrow().icon_size / 2;
             source.set_icon(item.icon().as_ref(), half, half);
             item.set_class("dragged", true);
-            this.drag.replace(Some(Drag {
+            this.model.drag.replace(Some(Drag {
                 id: item.id.clone(),
-                pinned: this.config.borrow().pinned.clone(),
+                from: this.screen.clone(),
+                pinned: this.model.config.borrow().pinned.clone(),
                 over: true,
             }));
             this.animate();
         });
-        let this = self.clone();
+        let dock = Rc::downgrade(self);
         source.connect_drag_cancel(move |_, _, _| {
-            let Some(drag) = this.drag.take() else {
-                return false;
-            };
-            // Not from the reason: Wayland gives the same one for every drag
-            // that nothing took.
-            let off_the_dock = !drag.over;
-            this.config.borrow_mut().pinned = drag.pinned;
-            if off_the_dock {
-                this.set_pinned(&drag.id, false);
-            } else {
-                this.sync();
-            }
             // True: no animation of it flying back.
-            off_the_dock
+            dock.upgrade().is_some_and(|this| this.model.cancel_drag())
         });
-        let (this, weak) = (self.clone(), Rc::downgrade(item));
+        let (dock, weak) = (Rc::downgrade(self), Rc::downgrade(item));
         source.connect_drag_end(move |_, _, _| {
             if let Some(item) = weak.upgrade() {
                 item.set_class("dragged", false);
             }
-            if this.drag.take().is_some() {
-                this.config.borrow().save();
+            if let Some(this) = dock.upgrade() {
+                this.model.end_drag();
             }
-            this.pointer_left();
         });
         item.widget.add_controller(source);
     }
 
     /// Move the dragged item to where the pointer is among the pinned ones.
     fn drag_to(self: &Rc<Self>, x: f64) {
-        let Some(id) = self.drag.borrow().as_ref().map(|drag| drag.id.clone()) else {
+        let Some(id) = self
+            .model
+            .drag
+            .borrow()
+            .as_ref()
+            .map(|drag| drag.id.clone())
+        else {
             return;
         };
-        let pinned = self.pinned_count.get();
+        let pinned = self.model.pinned_count.get();
         let others: Vec<(String, f64)> = self
             .items
             .borrow()
@@ -885,10 +790,10 @@ impl Dock {
         let centers: Vec<f64> = others.iter().map(|(_, center)| *center).collect();
         let index = layout::insert_index(&centers, x);
         // A running app past the last pinned one stays where it is.
-        if !self.is_pinned(&id) && index == others.len() {
+        if !self.model.is_pinned(&id) && index == others.len() {
             return;
         }
-        let mut order = self.config.borrow().pinned.clone();
+        let mut order = self.model.config.borrow().pinned.clone();
         order.retain(|other| *other != id);
         // Pinned apps that aren't installed have no item but keep their place.
         let place = match others.get(index) {
@@ -899,9 +804,9 @@ impl Dock {
                 .map(|last| last + 1),
         };
         order.insert(place.unwrap_or(order.len()), id);
-        if order != self.config.borrow().pinned {
-            self.config.borrow_mut().pinned = order;
-            self.sync();
+        if order != self.model.config.borrow().pinned {
+            self.model.config.borrow_mut().pinned = order;
+            self.model.sync();
         }
     }
 
@@ -913,26 +818,36 @@ impl Dock {
             gdk::DragAction::COPY | gdk::DragAction::MOVE,
         );
         target.set_types(&[DraggedItem::static_type(), gdk::FileList::static_type()]);
-        let this = self.clone();
-        target.connect_enter(move |_, x, _| this.drop_at(x));
-        let this = self.clone();
-        target.connect_motion(move |_, x, _| this.drop_at(x));
-        let this = self.clone();
+        let dock = Rc::downgrade(self);
+        target.connect_enter(move |_, x, _| {
+            dock.upgrade()
+                .map_or(gdk::DragAction::empty(), |this| this.drop_at(x))
+        });
+        let dock = Rc::downgrade(self);
+        target.connect_motion(move |_, x, _| {
+            dock.upgrade()
+                .map_or(gdk::DragAction::empty(), |this| this.drop_at(x))
+        });
+        let dock = Rc::downgrade(self);
         target.connect_leave(move |_| {
+            let Some(this) = dock.upgrade() else { return };
             this.mark_drop(None);
-            if let Some(drag) = this.drag.borrow_mut().as_mut() {
+            if let Some(drag) = this.model.drag.borrow_mut().as_mut() {
                 drag.over = false;
                 return;
             }
             this.pointer_left();
         });
-        let this = self.clone();
+        let dock = Rc::downgrade(self);
         target.connect_drop(move |_, value, x, _| {
+            let Some(this) = dock.upgrade() else {
+                return false;
+            };
             this.mark_drop(None);
             match value.get::<gdk::FileList>() {
                 Ok(files) => this.drop_files(&files.files(), x),
                 // Already moved while it was dragged; drag-end saves it.
-                Err(_) => this.drag.borrow().is_some(),
+                Err(_) => this.model.drag.borrow().is_some(),
             }
         });
         self.stage.add_controller(target);
@@ -942,8 +857,8 @@ impl Dock {
         self.inside.set(true);
         self.pointer.set(x);
         self.update_away();
-        if self.drag.borrow().is_some() {
-            if let Some(drag) = self.drag.borrow_mut().as_mut() {
+        if self.model.drag.borrow().is_some() {
+            if let Some(drag) = self.model.drag.borrow_mut().as_mut() {
                 drag.over = true;
             }
             self.drag_to(x);
@@ -979,11 +894,11 @@ impl Dock {
         let ids: Vec<String> = files
             .iter()
             .filter_map(|file| file.basename()?.to_str().map(String::from))
-            .filter(|name| name.ends_with(".desktop") && self.app(name).is_some())
+            .filter(|name| name.ends_with(".desktop") && self.model.app(name).is_some())
             .collect();
         if !files.is_empty() && ids.len() == files.len() {
-            for id in ids.iter().filter(|id| !self.is_pinned(id)) {
-                self.set_pinned(id, true);
+            for id in ids.iter().filter(|id| !self.model.is_pinned(id)) {
+                self.model.set_pinned(id, true);
             }
             return true;
         }

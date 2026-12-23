@@ -1,24 +1,31 @@
 //! The panel's side of lux-notifications: its two switches, `pane` (the
-//! notification pane is open) and `do-not-disturb`. They're GApplication
+//! screen the notification pane is open on) and `do-not-disturb`. They're GApplication
 //! actions of that process, which GIO carries over D-Bus. While it isn't
 //! running they have no state, and toggling them does nothing.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gtk::gio;
 use gtk::prelude::*;
-use lux_shell::NOTIFICATIONS_ID;
+use gtk::{gio, glib};
+use lux_shell::{DND_ACTION, NOTIFICATIONS_ID, PANE_ACTION};
 
-#[derive(Default)]
+use crate::shared::Shared;
+
 pub struct Notifications {
     actions: RefCell<Option<gio::DBusActionGroup>>,
     listeners: RefCell<Vec<Box<dyn Fn()>>>,
+    /// The name of the screen the pane is open on, or empty.
+    pub pane: Rc<Shared<String>>,
 }
 
 impl Notifications {
     pub fn new() -> Rc<Notifications> {
-        let this = Rc::new(Notifications::default());
+        let this = Rc::new(Notifications {
+            actions: RefCell::default(),
+            listeners: RefCell::default(),
+            pane: Shared::new(String::new()),
+        });
         let (appeared, vanished) = (Rc::clone(&this), Rc::clone(&this));
         let path = format!("/{}", NOTIFICATIONS_ID.replace('.', "/"));
         // Never undone: it lasts as long as the panel.
@@ -46,14 +53,30 @@ impl Notifications {
         this
     }
 
-    /// Whether a switch is on; None while lux-notifications isn't running.
-    pub fn is_on(&self, action: &str) -> Option<bool> {
-        self.actions.borrow().as_ref()?.action_state(action)?.get()
+    /// None while lux-notifications isn't running.
+    pub fn do_not_disturb(&self) -> Option<bool> {
+        let actions = self.actions.borrow();
+        actions.as_ref()?.action_state(DND_ACTION)?.get()
     }
 
-    pub fn toggle(&self, action: &str) {
+    pub fn toggle_do_not_disturb(&self) {
+        self.activate(DND_ACTION, None);
+    }
+
+    /// Open the pane on this screen, or close it if that's where it is.
+    pub fn toggle_pane(&self, screen: &str) {
+        self.activate(PANE_ACTION, Some(&screen.to_variant()));
+    }
+
+    pub fn close_pane(&self) {
+        if !self.pane.get().is_empty() {
+            self.toggle_pane("");
+        }
+    }
+
+    fn activate(&self, action: &str, parameter: Option<&glib::Variant>) {
         if let Some(actions) = &*self.actions.borrow() {
-            actions.activate_action(action, None);
+            actions.activate_action(action, parameter);
         }
     }
 
@@ -63,6 +86,10 @@ impl Notifications {
     }
 
     fn changed(&self) {
+        let actions = self.actions.borrow().clone();
+        let state = actions.and_then(|actions| actions.action_state(PANE_ACTION));
+        self.pane
+            .set(state.and_then(|s| s.get()).unwrap_or_default());
         for listener in self.listeners.borrow().iter() {
             listener();
         }

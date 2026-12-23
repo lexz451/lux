@@ -39,15 +39,17 @@ systemd user units and the Wayfire config.
   `CLAUDE.md`.
 
 The host needs these Fedora packages at run time: `wlroots` and `yyjson`
-(Wayfire links to both), `gtk4-layer-shell`, `wayland-logout` and `ptyxis`.
+(Wayfire links to both), `dbus-tools` (without it only a gray screen shows:
+`lux-session` can't start the panel and the rest), `gtk4-layer-shell`,
+`wayland-logout` and `ptyxis`.
 The install command is in the root `CLAUDE.md`. The password window needs
 `mate-polkit` and `adw-gtk3-theme`, the lock screen `gtklock` (which brings
 its PAM file, `/etc/pam.d/gtklock`) and `swayidle`; without them the session
 runs, but can't ask for a password or lock.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
-which aren't on the allowed list yet, and editing them needs Satty: run
-`apps/build-satty.sh` before `install-dev.sh`.
+and editing them needs Satty: run `apps/build-satty.sh` before
+`install-dev.sh`.
 
 | Keys | |
 | --- | --- |

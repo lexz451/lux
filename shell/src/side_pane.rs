@@ -13,9 +13,9 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
-use crate::PANEL_HEIGHT;
 use crate::shift::Shift;
 use crate::surface::{GAP, SLIDE, WIDTH};
+use crate::{PANEL_HEIGHT, monitors};
 
 /// Off the screen, its shadow too.
 const AWAY: f64 = (WIDTH + 3 * GAP) as f64;
@@ -36,11 +36,15 @@ pub enum Change {
 
 type Listener = Rc<dyn Fn(Change)>;
 
+/// The screen a pane is on, its name, and the handler for when it goes.
+type Screen = (gdk::Monitor, String, glib::SignalHandlerId);
+
 pub struct SidePane {
     pub window: gtk::Window,
     shift: Shift,
     surface: gtk::Box,
     open: Cell<bool>,
+    screen: RefCell<Option<Screen>>,
     /// Had the keyboard focus since it opened; losing it closes the pane.
     focused: Cell<bool>,
     listener: RefCell<Option<Listener>>,
@@ -90,6 +94,7 @@ impl SidePane {
             shift,
             surface,
             open: Cell::new(false),
+            screen: RefCell::default(),
             focused: Cell::new(false),
             listener: RefCell::default(),
         });
@@ -113,18 +118,28 @@ impl SidePane {
         self.open.get()
     }
 
-    pub fn toggle(self: &Rc<Self>) {
-        if self.is_open() {
+    /// The name of the screen it's open on.
+    pub fn open_on(&self) -> Option<String> {
+        let screen = self.screen.borrow();
+        let name = screen.as_ref().map(|(_, name, _)| name.clone());
+        name.filter(|_| self.is_open())
+    }
+
+    /// Open it on the screen with this name, or close it if that's where it is.
+    pub fn toggle(self: &Rc<Self>, screen: &str) {
+        if self.open_on().as_deref() == Some(screen) {
             self.close();
         } else {
-            self.open();
+            self.open(screen);
         }
     }
 
-    pub fn open(self: &Rc<Self>) {
-        if self.open.replace(true) {
+    fn open(self: &Rc<Self>, screen: &str) {
+        let Some(monitor) = monitors::named(screen) else {
             return;
-        }
+        };
+        self.move_to(monitor, screen);
+        self.open.set(true);
         self.focused.set(false);
         self.tell(Change::Opening);
         // In case it's still being prepared.
@@ -155,6 +170,33 @@ impl SidePane {
             }
         });
         self.tell(Change::Closing);
+    }
+
+    /// Go to a screen, closed. From another one at once, without the slide.
+    fn move_to(self: &Rc<Self>, monitor: gdk::Monitor, name: &str) {
+        let same = |(old, _, _): &Screen| *old == monitor;
+        if self.screen.borrow().as_ref().is_some_and(same) {
+            return;
+        }
+        self.leave_screen();
+        self.window.set_monitor(Some(&monitor));
+        let weak = Rc::downgrade(self);
+        let gone = monitor.connect_invalidate(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.leave_screen();
+            }
+        });
+        self.screen.replace(Some((monitor, name.to_owned(), gone)));
+    }
+
+    fn leave_screen(self: &Rc<Self>) {
+        self.close();
+        // Ends the slide too.
+        self.window.set_visible(false);
+        if let Some((monitor, _, gone)) = self.screen.take() {
+            monitor.disconnect(gone);
+        }
+        self.window.set_monitor(None);
     }
 
     /// Close it, and run `f` once it's off the screen.

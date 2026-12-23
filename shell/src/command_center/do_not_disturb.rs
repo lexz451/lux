@@ -5,8 +5,6 @@
 
 use std::rc::Rc;
 
-use lux_shell::DND_ACTION;
-
 use super::Refresh;
 use super::tile::Tile;
 use crate::notifications::Notifications;
@@ -18,7 +16,7 @@ pub fn tile(notifications: &Rc<Notifications>) -> (Tile, Refresh) {
         let tile = tile.clone();
         let notifications = Rc::clone(notifications);
         move || {
-            let on = notifications.is_on(DND_ACTION);
+            let on = notifications.do_not_disturb();
             tile.set_sensitive(on.is_some());
             tile.set_active(on == Some(true));
             tile.set_subtitle(match on {
@@ -32,7 +30,7 @@ pub fn tile(notifications: &Rc<Notifications>) -> (Tile, Refresh) {
     let changed = Rc::clone(&refresh);
     notifications.connect_changed(move || changed());
     let notifications = Rc::clone(notifications);
-    tile.connect_clicked(move || notifications.toggle(DND_ACTION));
+    tile.connect_clicked(move || notifications.toggle_do_not_disturb());
 
     (tile, refresh)
 }

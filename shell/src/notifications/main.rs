@@ -3,8 +3,8 @@
 //! bad notification can't take the panel down.
 //!
 //! The panel talks to it through two GApplication actions, which GIO puts on
-//! D-Bus: `pane` (is it open; activating it toggles it) and
-//! `do-not-disturb`. `src/notifications.rs` is the panel's side.
+//! D-Bus: `pane` (the screen it's open on; activating it with one toggles it
+//! there) and `do-not-disturb`. `src/notifications.rs` is the panel's side.
 
 mod banners;
 mod card;

@@ -12,21 +12,24 @@ mod menus;
 mod network;
 mod notifications;
 mod osd;
+mod panel;
 mod power;
 mod recording;
 mod screen;
+mod shared;
 mod style;
 mod tray;
 
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
-use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use lux_shell::side_pane::SidePane;
-use lux_shell::{APP_ID, PANE_ACTION, PANEL_HEIGHT, own_settings, real_session, toplevels};
+use lux_shell::monitors::PerMonitor;
+use lux_shell::{APP_ID, own_settings, real_session};
 
-use crate::notifications::Notifications;
+use crate::panel::{Screen, Services};
 
 fn main() -> glib::ExitCode {
     if let Some(code) = background::decoder() {
@@ -54,7 +57,22 @@ fn main() -> glib::ExitCode {
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
-    app.connect_activate(build_panel);
+    // `activate` runs again whenever something activates the running app.
+    // Held: without any screen there's no window either, but it's not the end.
+    let screens: OnceCell<(Rc<PerMonitor<Screen>>, ApplicationHoldGuard)> = OnceCell::new();
+    app.connect_activate(move |app| {
+        if screens.get().is_some() {
+            return;
+        }
+        if !gtk4_layer_shell::is_supported() {
+            eprintln!(
+                "lux-shell: this compositor has no layer-shell support (run it inside Wayfire)"
+            );
+            app.quit();
+            return;
+        }
+        let _ = screens.set((start(app), app.hold()));
+    });
     app.connect_command_line(command_line);
 
     let has_args = std::env::args().len() > 1;
@@ -111,135 +129,14 @@ fn command_line(
     glib::ExitCode::SUCCESS
 }
 
-fn build_panel(app: &adw::Application) {
-    // `activate` runs again whenever something activates the running app;
-    // keep the one panel instead of stacking another.
-    if !app.windows().is_empty() {
-        return;
-    }
-    if !gtk4_layer_shell::is_supported() {
-        eprintln!("lux-shell: this compositor has no layer-shell support (run it inside Wayfire)");
-        app.quit();
-        return;
-    }
-
+/// What the panels show and open, once for all screens.
+fn start(app: &adw::Application) -> Rc<PerMonitor<Screen>> {
     style::load();
-    let background = background::window(app);
-    background.present();
-    menus::close_on_click(&background);
     osd::install(app);
-
-    let window = gtk::ApplicationWindow::new(app);
-    window.init_layer_shell();
-    window.set_namespace(Some("lux-panel"));
-    window.add_css_class("lux-panel");
-    window.set_layer(Layer::Top);
-    for edge in [Edge::Top, Edge::Left, Edge::Right] {
-        window.set_anchor(edge, true);
-    }
-    // Reserve the panel's space so maximized windows don't cover it.
-    window.auto_exclusive_zone_enable();
-    window.set_height_request(PANEL_HEIGHT);
-
-    // The Apps button on the left; on the right the status icons, then
-    // the date and time at the far end, as in macOS. The center stays empty.
-    let bar = gtk::CenterBox::new();
-    bar.add_css_class("lux-bar");
-    bar.set_start_widget(Some(&apps_button()));
-    let notifications = notifications::Notifications::new();
-    let clock = clock::button(&notifications);
-    let (status, command_center) = command_center::new(app, &notifications);
-    bar.set_end_widget(Some(&end(&status, &clock)));
-    close_panes_on_click(&bar, &notifications, &clock, &command_center, &status);
-
-    window.set_child(Some(&bar));
-
-    // Transparent over the background, solid while a window is maximized.
-    toplevels::watch_maximized(glib::clone!(
-        #[weak]
-        window,
-        move |solid| {
-            if solid {
-                window.add_css_class("solid");
-            } else {
-                window.remove_css_class("solid");
-            }
-        }
-    ));
-    window.present();
-}
-
-/// A click on the rest of the panel closes the open pane, as one anywhere
-/// else does: the panes' windows don't cover the panel.
-fn close_panes_on_click(
-    bar: &gtk::CenterBox,
-    notifications: &Rc<Notifications>,
-    clock: &gtk::ToggleButton,
-    command_center: &Rc<SidePane>,
-    status: &gtk::ToggleButton,
-) {
-    let click = gtk::GestureClick::new();
-    click.set_button(0);
-    click.set_propagation_phase(gtk::PropagationPhase::Capture);
-    click.connect_pressed(glib::clone!(
-        #[weak]
-        bar,
-        #[strong]
-        notifications,
-        #[weak]
-        clock,
-        #[strong]
-        command_center,
-        #[weak]
-        status,
-        move |_, _, x, y| {
-            let clicked = bar.pick(x, y, gtk::PickFlags::DEFAULT);
-            let on = |button: &gtk::ToggleButton| {
-                clicked
-                    .as_ref()
-                    .is_some_and(|widget| widget == button || widget.is_ancestor(button))
-            };
-            if !on(&clock) && notifications.is_on(PANE_ACTION) == Some(true) {
-                notifications.toggle(PANE_ACTION);
-            }
-            if !on(&status) {
-                command_center.close();
-            }
-        }
-    ));
-    bar.add_controller(click);
-}
-
-/// Opens and closes Vicinae, the launcher, like Super+Space does
-/// (session/wayfire.ini).
-fn apps_button() -> gtk::Button {
-    let button = gtk::Button::with_label("Apps");
-    button.set_has_frame(false);
-    button.set_margin_start(10);
-    button.connect_clicked(|_| toggle_vicinae());
-    button
-}
-
-fn toggle_vicinae() {
-    match gio::Subprocess::newv(
-        &["vicinae".as_ref(), "toggle".as_ref()],
-        gio::SubprocessFlags::NONE,
-    ) {
-        // Reaped when it exits.
-        Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
-        Err(err) => eprintln!("lux-shell: vicinae toggle: {err}"),
-    }
-}
-
-/// The right end: the recording, while there is one, tray icons from apps, the keyboard layout, the system status button, which
-/// opens the command center, then the clock, which opens the notifications.
-fn end(status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
-    let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    end.set_margin_end(10);
-    end.append(&recording::button());
-    end.append(&tray::area());
-    end.append(&layout::button());
-    end.append(status);
-    end.append(clock);
-    end
+    let services = Rc::new(Services::new(app));
+    let app = app.clone();
+    PerMonitor::follow(
+        move |monitor, name| panel::open(&app, monitor, name, &services),
+        |screen| screen.close(),
+    )
 }
