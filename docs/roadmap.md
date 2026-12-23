@@ -67,7 +67,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
   (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: a page for shortcuts, input methods, key repeat in Settings.
+  open: a page for shortcuts, input methods.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).
