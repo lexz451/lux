@@ -7,6 +7,7 @@ pub mod frames;
 pub mod ini;
 pub mod layouts;
 pub mod logind;
+pub mod luminance;
 pub mod monitors;
 pub mod shared;
 pub mod shift;
@@ -32,7 +33,7 @@ pub const CAPTURE_ID: &str = "io.github.lexz451.Lux.Capture";
 pub const RECORDING_ACTION: &str = "recording";
 
 /// Panel height in pixels. Later this comes from the theme palette.
-pub const PANEL_HEIGHT: i32 = 26;
+pub const PANEL_HEIGHT: i32 = 30;
 
 /// True in a real Lux session, where `session/lux-session` sets
 /// `LUX_SESSION=1`, and on the image's login screen, where `lux-login` does. Nested runs share the host's system services, so actions

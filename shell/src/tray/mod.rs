@@ -40,7 +40,7 @@ impl Tray {
 
     /// The tray area of one panel.
     pub fn area(&self) -> gtk::Box {
-        let area = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let area = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         area.add_css_class("lux-tray");
         for (_, item) in self.items.borrow().iter() {
             area.append(&item.button());
