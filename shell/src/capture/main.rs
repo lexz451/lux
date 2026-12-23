@@ -29,7 +29,7 @@ use std::time::{Duration, SystemTime};
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
-use lux_shell::{CAPTURE_ID, wayfire};
+use lux_shell::{CAPTURE_ID, ini, wayfire};
 
 use crate::config::Config;
 use crate::picker::{Kind, Options, Picker};

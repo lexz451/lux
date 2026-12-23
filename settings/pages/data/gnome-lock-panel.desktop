@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Lock Screen
+Comment=Choose when the screen locks and turns off
+Exec=lux-settings lock
+Icon=io.github.lexz451.Lux.Settings-lock-symbolic
+Type=Application
+NoDisplay=true
+OnlyShowIn=Lux;
+Categories=Settings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+Keywords=Lock;Screen;Idle;Blank;Timeout;Password;Battery;Privacy;

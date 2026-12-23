@@ -1,11 +1,14 @@
-//! lux-capture's settings: `~/.config/lux/capture.ini`, read each time it
-//! starts. The toolbar writes `sound`; the rest is for the user, and later
-//! for a settings page. shell/README.md describes them.
+//! lux-capture's settings: `~/.config/lux/capture.ini`, read for each
+//! capture. The toolbar writes `sound`; the Screen Capture page in Lux's
+//! settings (`settings/pages`), which builds this same file, writes the rest.
+//! shell/README.md describes them.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gtk::glib;
+
+use crate::ini;
 
 const GROUP: &str = "capture";
 
@@ -38,9 +41,9 @@ impl Sound {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     /// None: Screenshots in the user's Pictures folder.
-    screenshot_folder: Option<PathBuf>,
+    pub screenshot_folder: Option<PathBuf>,
     /// None: Screencasts in the user's Videos folder.
-    recording_folder: Option<PathBuf>,
+    pub recording_folder: Option<PathBuf>,
     /// How long the thumbnail stays; zero for none.
     pub thumbnail: Duration,
     /// The pointer in screenshots. Recordings always have it.
@@ -102,6 +105,43 @@ impl Config {
         config
     }
 
+    /// Set the values that differ from `old`. The others may be missing from
+    /// the file, and follow the defaults.
+    fn write(&self, old: &Config, file: &glib::KeyFile) {
+        let folder = |key, new: &Option<PathBuf>, old| match new {
+            new if new == old => {}
+            Some(path) => file.set_string(GROUP, key, &folder_text(path, &glib::home_dir())),
+            None => {
+                let _ = file.remove_key(GROUP, key);
+            }
+        };
+        folder(
+            "screenshot-folder",
+            &self.screenshot_folder,
+            &old.screenshot_folder,
+        );
+        folder(
+            "recording-folder",
+            &self.recording_folder,
+            &old.recording_folder,
+        );
+        if self.thumbnail != old.thumbnail {
+            file.set_integer(GROUP, "thumbnail-seconds", self.thumbnail.as_secs() as i32);
+        }
+        if self.pointer != old.pointer {
+            file.set_boolean(GROUP, "pointer", self.pointer);
+        }
+        if self.window_shadow != old.window_shadow {
+            file.set_boolean(GROUP, "window-shadow", self.window_shadow);
+        }
+        if self.sound != old.sound {
+            file.set_string(GROUP, "sound", self.sound.name());
+        }
+        if self.frame_rate != old.frame_rate {
+            file.set_integer(GROUP, "frame-rate", self.frame_rate);
+        }
+    }
+
     pub fn screenshots(&self) -> PathBuf {
         self.screenshot_folder.clone().unwrap_or_else(|| {
             user_folder(glib::UserDirectory::Pictures, "Pictures").join("Screenshots")
@@ -115,24 +155,21 @@ impl Config {
     }
 }
 
-/// Keep the toolbar's choice of sound, and everything else in the file.
-pub fn save_sound(sound: Sound) {
+/// Change some settings, and keep everything else in the file. False if that
+/// failed.
+pub fn save(change: impl FnOnce(&mut Config)) -> bool {
     let path = path();
-    let file = glib::KeyFile::new();
-    let flags = glib::KeyFileFlags::KEEP_COMMENTS;
-    if path.exists()
-        && let Err(err) = file.load_from_file(&path, flags)
-    {
-        return eprintln!("lux-capture: {}: {err}", path.display());
+    let old = Config::load();
+    let mut new = old.clone();
+    change(&mut new);
+    if new == old {
+        return true;
     }
-    file.set_string(GROUP, "sound", sound.name());
-    let folder = path.parent().unwrap_or(Path::new("/"));
-    let result = std::fs::create_dir_all(folder)
-        .map_err(|err| err.to_string())
-        .and_then(|()| file.save_to_file(&path).map_err(|err| err.to_string()));
-    if let Err(err) = result {
+    let result = ini::edit(&path, |file| new.write(&old, file));
+    if let Err(err) = &result {
         eprintln!("lux-capture: saving {}: {err}", path.display());
     }
+    result.is_ok()
 }
 
 /// An absolute path, or one that starts with `~/`.
@@ -147,8 +184,16 @@ fn user_folder(which: glib::UserDirectory, fallback: &str) -> PathBuf {
     glib::user_special_dir(which).unwrap_or_else(|| glib::home_dir().join(fallback))
 }
 
-fn path() -> PathBuf {
-    glib::user_config_dir().join("lux").join("capture.ini")
+/// The path as `folder` reads it: `~/` for the home folder.
+pub fn folder_text(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
+pub fn path() -> PathBuf {
+    ini::path("capture.ini")
 }
 
 #[cfg(test)]
@@ -178,10 +223,33 @@ mod tests {
     }
 
     #[test]
+    fn writes_only_what_changed() {
+        let old = Config::parse("[capture]\nframe-rate=60\nrecording-folder=/srv/casts\n");
+        let new = Config {
+            screenshot_folder: Some(glib::home_dir().join("My; Shots")),
+            recording_folder: None,
+            thumbnail: Duration::ZERO,
+            pointer: true,
+            ..old.clone()
+        };
+        let file = glib::KeyFile::new();
+        file.set_string(GROUP, "recording-folder", "/srv/casts");
+        new.write(&old, &file);
+        let keys = file.keys(GROUP).unwrap();
+        let keys: Vec<String> = keys.iter().map(|key| key.to_string()).collect();
+        assert_eq!(keys, ["screenshot-folder", "thumbnail-seconds", "pointer"]);
+        file.set_integer(GROUP, "frame-rate", 60);
+        assert_eq!(Config::parse(&file.to_data()), new);
+    }
+
+    #[test]
     fn folders_can_start_at_home() {
         let home = Path::new("/home/x");
         assert_eq!(folder("~/Shots", home), Some(home.join("Shots")));
         assert_eq!(folder("Shots", home), None);
         assert_eq!(folder("", home), None);
+        assert_eq!(folder_text(&home.join("Shots"), home), "~/Shots");
+        assert_eq!(folder(&folder_text(home, home), home), Some(home.into()));
+        assert_eq!(folder_text(Path::new("/srv/x"), home), "/srv/x");
     }
 }

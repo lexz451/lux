@@ -983,3 +983,20 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   preinstalling it. Ask Brave, or have the user install it on first start.
 - **Alternatives:** Firefox (in Fedora, no extra repo); GNOME Web (looks
   libadwaita).
+
+## 2026-12-22 · Settings pages for the lock screen and screen capture
+
+- **Decision:** two more pages in `settings/pages`, over the files that were
+  already there (`lock.ini`, `capture.ini`). A page writes only the values that
+  change and keeps the rest of the file, comments too. What isn't in the file
+  follows Lux's defaults.
+- **`lux-idle` restarts on a change** through a systemd path unit
+  (`lux-idle-reload.path`), so an edit by hand counts too and the page needs
+  nothing from systemd. It clears `lux-idle`'s start limit first: restarts count
+  toward it, and the fifth change within a minute left the screen without its
+  automatic lock.
+- **The sound of recordings isn't on the page:** the capture toolbar asks for it
+  and remembers it.
+- **Alternatives:** the page restarts `lux-idle` itself (misses edits by hand,
+  and could reach the host's systemd from a nested session); `lux-bridge`
+  watches the file (code for what systemd does).

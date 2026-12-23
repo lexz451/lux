@@ -9,6 +9,7 @@ use gtk::prelude::*;
 
 use crate::cc_panel::CcPanel;
 use crate::dock_config::{self, Config, Hide, SIZES};
+use crate::widgets;
 
 /// The dock menu's names for them, and what they do.
 const HIDING: &[(Hide, &str, &str)] = &[
@@ -127,13 +128,7 @@ mod imp {
             }
             let _ = self.hiding.set(buttons);
 
-            let page = adw::PreferencesPage::new();
-            page.add(&icons);
-            page.add(&hiding);
-            let view = adw::ToolbarView::new();
-            view.add_top_bar(&adw::HeaderBar::new());
-            view.set_content(Some(&page));
-            self.obj().set_child(Some(&view));
+            widgets::set_groups(&*self.obj(), &[&icons, &hiding]);
         }
 
         fn load(&self) {

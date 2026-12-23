@@ -1,45 +1,53 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Lux <lux@localhost>
 Date: Tue, 22 Dec 2026 16:08:59 -0500
-Subject: [PATCH] Add Lux's Dock page
+Subject: [PATCH] Add Lux's own pages
 
-The page is in Rust, in settings/pages of the Lux repository; its library is
-linked in and its type listed like any other page's.
+They are in Rust, in settings/pages of the Lux repository: the Dock, Lock
+Screen and Screen Capture pages. Their library is linked in and their types
+listed like any other page's.
 ---
- shell/cc-panel-list.c   | 1 +
- shell/cc-panel-loader.c | 2 ++
+ shell/cc-panel-list.c   | 3 +++
+ shell/cc-panel-loader.c | 6 ++++++
  shell/meson.build       | 5 +++++
- 3 files changed, 8 insertions(+)
+ 3 files changed, 14 insertions(+)
 
 diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
-index f2d1e26..b013ced 100644
+index f2d1e26..ad4ccb1 100644
 --- a/shell/cc-panel-list.c
 +++ b/shell/cc-panel-list.c
-@@ -348,6 +348,7 @@ static const gchar *const panel_order[] = {
+@@ -348,6 +348,9 @@ static const gchar *const panel_order[] = {
      "power",
      "multitasking",
      "background",
 +    "dock",
++    "lock",
++    "capture",
  
      "separator",
  
 diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
-index 758fe85..b619400 100644
+index 758fe85..f5e9acf 100644
 --- a/shell/cc-panel-loader.c
 +++ b/shell/cc-panel-loader.c
-@@ -40,6 +40,7 @@ extern GType cc_bluetooth_panel_get_type (void);
+@@ -40,7 +40,10 @@ extern GType cc_bluetooth_panel_get_type (void);
  extern GType cc_color_panel_get_type (void);
  extern GType cc_date_time_panel_get_type (void);
  extern GType cc_display_panel_get_type (void);
 +extern GType cc_dock_panel_get_type (void);
  extern GType cc_keyboard_panel_get_type (void);
++extern GType cc_lux_capture_panel_get_type (void);
++extern GType cc_lux_lock_panel_get_type (void);
  extern GType cc_mouse_panel_get_type (void);
  extern GType cc_multitasking_panel_get_type (void);
-@@ -92,6 +93,7 @@ static CcPanelLoaderVtable default_panels[] = {
+ #ifdef BUILD_NETWORK
+@@ -92,6 +95,9 @@ static CcPanelLoaderVtable default_panels[] = {
      PANEL_TYPE ("bluetooth", cc_bluetooth_panel_get_type, NULL),
  #endif
      PANEL_TYPE ("display", cc_display_panel_get_type, NULL),
 +    PANEL_TYPE ("dock", cc_dock_panel_get_type, NULL),
++    PANEL_TYPE ("lock", cc_lux_lock_panel_get_type, NULL),
++    PANEL_TYPE ("capture", cc_lux_capture_panel_get_type, NULL),
      PANEL_TYPE ("keyboard", cc_keyboard_panel_get_type, NULL),
      PANEL_TYPE ("mouse", cc_mouse_panel_get_type, NULL),
  #ifdef BUILD_NETWORK

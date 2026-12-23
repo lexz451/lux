@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::ini;
 
 const USAGE: &str = "usage: lux-dock [activate <1-9>]";
 

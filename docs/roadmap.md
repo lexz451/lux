@@ -40,8 +40,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   2026-12-22. Still open: asking for a new Wi-Fi network's password, a card
   for what's playing.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
-  the editor. Still open: a recording that follows its window, one capture
-  across several screens, its page in Settings.
+  the editor, and a page in Settings. Still open: a recording that follows its
+  window, one capture across several screens.
 
 ## Phase 2 · Session components
 
@@ -52,7 +52,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
   Still open: a scope of its own for each app the dock starts.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
-  written 2026-12-22. Still open: an agent of our own with libadwaita.
+  written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
+  of our own with libadwaita.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22. Still open: a page in Settings to list and switch the apps.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
@@ -62,7 +63,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   in `displays.ini`. Still open: a Displays page, the panel and dock on every
   screen.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
-  2026-12-22, with a Dock page. It goes on (`settings-trial.md`).
+  2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
+  (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
   open: a page for shortcuts, input methods, key repeat in Settings.
 - Real-session tests as the separate `luxdev` user, never the main account.

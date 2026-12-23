@@ -478,7 +478,7 @@ fn sound_menu(picker: &std::rc::Weak<Picker>, current: Sound) -> gtk::DropDown {
                 let sound = sounds.get(menu.selected() as usize);
                 if let (Some(sound), Some(picker)) = (sound, picker.upgrade()) {
                     picker.sound.set(*sound);
-                    config::save_sound(*sound);
+                    config::save(|config| config.sound = *sound);
                 }
             });
         }

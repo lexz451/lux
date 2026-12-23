@@ -1,0 +1,10 @@
+# lux-idle reads its settings when it starts: start it again when they change,
+# from the Lock Screen page or by hand.
+[Unit]
+Description=Lux lock screen settings
+PartOf=lux-session.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+
+[Path]
+PathChanged=%E/lux/lock.ini

@@ -2,6 +2,7 @@
 //! `lux-notifications` (notifications/), `lux-capture` (capture/) and
 //! `lux-bridge` (bridge/).
 
+pub mod ini;
 pub mod layouts;
 pub mod shift;
 pub mod side_pane;

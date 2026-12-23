@@ -6,12 +6,31 @@ use adw::prelude::*;
 use gtk::glib;
 use gtk::glib::translate::IntoGlib;
 
+mod capture;
+#[path = "../../../shell/src/capture/config.rs"]
+mod capture_config;
 mod cc_panel;
 mod dock;
 #[path = "../../../shell/src/dock/config.rs"]
 mod dock_config;
+#[path = "../../../shell/src/ini.rs"]
+mod ini;
+mod lock;
+mod lock_config;
+mod widgets;
 
-/// The Dock page's type, for the list in `cc-panel-loader.c`.
+// The pages' types, for the list in `cc-panel-loader.c`.
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_capture_panel_get_type() -> glib::ffi::GType {
+    page_type::<capture::CapturePanel>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_lock_panel_get_type() -> glib::ffi::GType {
+    page_type::<lock::LockPanel>()
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
     page_type::<dock::DockPanel>()

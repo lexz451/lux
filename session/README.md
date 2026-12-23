@@ -135,7 +135,8 @@ on-mains=600
 screen-off=30
 ```
 
-After a change: `systemctl --user restart lux-idle`.
+The Lock Screen page in Settings writes this file. `lux-idle-reload.path`
+restarts `lux-idle` whenever it changes, whoever wrote it.
 
 Video players and web pages that ask for it hold the lock off, as does
 `systemd-inhibit --what=idle`; `systemd-inhibit --list` shows who does. Apps ask
