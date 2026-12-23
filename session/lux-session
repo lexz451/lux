@@ -13,7 +13,8 @@
 # What the units, and apps started through systemd or D-Bus, need to know
 # about this session. In the user manager only while the session runs.
 session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
-    XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS LUX_SESSION LANG PATH"
+    XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS QT_QPA_PLATFORMTHEME
+    LUX_SESSION LANG PATH"
 
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
@@ -47,6 +48,10 @@ export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Lux}"
 export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_CLASS="${XDG_SESSION_CLASS:-user}"
 
+# Qt programs take GTK3's colors, font and icons, and follow the light or dark
+# style while they run. On a desktop Qt doesn't know, it wouldn't look.
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-gtk3}"
+
 # Tells lux-shell it runs in a real session, so its power menu may call
 # logind. Nested runs leave it unset and never touch the host's power.
 export LUX_SESSION=1
@@ -72,6 +77,15 @@ fi
 if [ -e "$prefix/share/lux/vicinae.json" ] && [ ! -e "$config/vicinae/settings.json" ]; then
     mkdir -p "$config/vicinae"
     printf '{\n  "imports": ["%s"]\n}\n' "$prefix/share/lux/vicinae.json" > "$config/vicinae/settings.json"
+fi
+
+# Not in Flatpak's sandboxes: there GTK3's file window shows only the files the
+# app may see already, often none. Without the variable, Qt takes the portal's.
+# In the user's overrides, the only ones that hold for every app.
+if command -v flatpak > /dev/null &&
+    ! grep -qs '^unset-environment=.*QT_QPA_PLATFORMTHEME' \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides/global"; then
+    flatpak override --user --unset-env=QT_QPA_PLATFORMTHEME
 fi
 
 # Units installed since the last login, and leftovers of a session that was

@@ -58,6 +58,8 @@ case $mode in
     unset LUX_SESSION
     # Not the host's, which the toolbox passes on: it picks the portals.
     export XDG_CURRENT_DESKTOP=Lux
+    # As in session/lux-session: Qt programs follow the light or dark style.
+    export QT_QPA_PLATFORMTHEME=gtk3
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
     export XDG_DATA_DIRS="$HOME/.local/share:$PWD/apps/build/prefix/share:$XDG_DATA_DIRS"
     # The accessibility bus can't start on this private bus (no systemd user
@@ -92,8 +94,6 @@ case $mode in
 --vicinae)
     # Wayfire's autostart: Vicinae's server, noting its PID for the end.
     echo $$ > .dev-data/vicinae.pid
-    # As in session/systemd/lux-vicinae.service: follow the light or dark style.
-    export QT_QPA_PLATFORMTHEME=gnome
     exec vicinae server --replace
     ;;
 --panel)

@@ -90,8 +90,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
   (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
   and Bluetooth headset, and full processor speed by itself while a musician's
-  program runs. qpwgraph and Guitarix are in the image;
-  Qt programs don't follow the dark style yet. See `decisions.md`.
+  program runs. qpwgraph and Guitarix are in the image. See `decisions.md`.
 - Build and test only in a VM: `image/build.sh`, then `image/vm.sh`.
 
 ## Phase 4 · Own repo and installer (only if people use the spin)

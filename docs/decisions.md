@@ -1113,7 +1113,8 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Text on Vicinae's accent buttons is white.** It had the accent color itself,
   as in Vicinae's libadwaita theme, so the first window's button looked empty.
 - **Costs:** Qt apps opened from Vicinae inherit the variable, and so follow the
-  style; opened from the dock they don't yet. That belongs with the Qt theme.
+  style; opened from the dock they don't yet. Changed the same day: see "Qt
+  programs look like the GTK 3 ones".
 - **Alternatives:** the variable for the whole session (changes every Qt app,
   untested); skipping Vicinae's first window (it teaches the shortcut).
 
@@ -1368,9 +1369,9 @@ measurements, the tested rules and the state of each change.
 - **How they look:** both get Lux's title bar and have sharp text at 167%.
   Guitarix (GTK 3) keeps its own dark look, like a piece of equipment, in light
   style too, and its drawn knobs are a little soft at 167%.
-- **Known faults, left as they are:** Guitarix shows a "banklist.js parse error"
-  at its first start, harmless and gone after. qpwgraph stays light in dark
-  style, because the session doesn't tell Qt programs where to find the style.
+- **Guitarix's first start** showed a "banklist.js parse error": it makes that
+  file empty, then can't read it. New users on the image get one with an empty
+  list (`image/files/etc/skel`).
 - **Alternatives:** Carla (135 MiB) waits for the Wine step; Ardour (145 MiB) is
   better installed by those who want it.
 
@@ -1392,3 +1393,35 @@ measurements, the tested rules and the state of each change.
   libadwaita's variables and `rem` without rules of their own.
 - **Known limit:** a pane opened again while it still fades out (150 ms) gets no
   keyboard from Wayfire, so Escape does nothing until a click. Not new.
+
+## 2026-12-23 · Qt programs look like the GTK 3 ones
+
+- **Decision:** `QT_QPA_PLATFORMTHEME=gtk3` for the whole session, in
+  `session/lux-session` (nested in `dev/nested.sh`). Qt 5 and Qt 6 programs take
+  adw-gtk3's colors, its accent, Adwaita Sans and the Adwaita icons. The plugin
+  comes with Qt. A value the user's login already has wins.
+- **Why this one,** with Qt 6.12 and 5.15 in a VM:
+
+  | Value | Dark at the start | Follows a change | Font | File window |
+  | --- | --- | --- | --- | --- |
+  | none | no | no | Noto Sans 9 | Qt's |
+  | `gnome` | no | no | Noto Sans 9 | Qt's |
+  | `xdgdesktopportal` | Qt 6 only | no | Noto Sans 9 | Files' |
+  | `gtk3` | Qt 5 and 6 | Qt 5 and 6 | Adwaita Sans 11 | GTK 3's |
+
+- **Vicinae's own value is gone.** It draws its own colors, only asks for the
+  style, and looks and changes the same with `gtk3`. Programs opened from it, the
+  dock or a terminal now all get the same.
+- **Flatpak apps don't get the variable.** In a sandbox GTK 3's file window shows
+  only what the app may see already: empty, for most. Without it Qt takes the
+  portal's window there. `lux-session` has `flatpak override --user` keep it out,
+  once. That is in the user's own overrides
+  (`~/.local/share/flatpak/overrides/global`): the system's don't hold for apps a
+  user installed. It stays there on other desktops too.
+- **Costs:** a Qt program starts about 30 ms later and takes 22 MB more memory,
+  Vicinae too. Its file window is GTK 3's, not Files'. X11 programs stay light, as
+  GTK 3's do there. qpwgraph's canvas follows a change only at its next start.
+- **Alternatives:** `qt6ct` and `qt5ct` (settings of their own to keep in step);
+  Kvantum with a theme of ours (closer to libadwaita, but one more theme to
+  maintain); `XDG_CURRENT_DESKTOP=Lux:GNOME` (Qt then does all this by itself,
+  but every other program takes Lux for GNOME).
