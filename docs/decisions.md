@@ -1690,3 +1690,17 @@ measurements, the tested rules and the state of each change.
 - **Not seen:** X11 programs reading other X11 windows, a program started anew for
   each picture, and pictures over Wayfire's IPC, which only programs outside a
   sandbox reach. A fullscreen window covers the panel, and the sign with it.
+
+## 2026-12-23 · `lux-capture source` asks what to share
+
+- **Decision:** the portal's backend asks `lux-capture source`, which lists the
+  screens and then the windows in Vicinae, and prints the choice. Before, the
+  backend's own lines went to Vicinae.
+- **Why:** those showed a window's identifier, 32 letters and digits, and a
+  program with a line break in its title could add a line of its own. Now titles
+  are cleaned and only shown: the choice comes back as a number, and the backend
+  gets the identifier.
+- **Costs:** the list has windows also for an app that asked for screens only.
+  The backend doesn't say what the app asked for to a chooser of this kind.
+- **Alternatives:** a script in `session/portals` (one more thing to install, and
+  it would need Python on the image or fragile shell for JSON).

@@ -145,6 +145,8 @@ running: a key starts it, and it ends once there's nothing left to show.
   wf-recorder finishes the file and stops. A window's recording is of the
   place it was in: it doesn't follow the window.
 - With several screens, each capture is of one of them.
+- `lux-capture source` asks in Vicinae which screen or window to share, for the
+  portal (`source.rs`), and exits.
 - Settings, in `~/.config/lux/capture.ini` under `[capture]`. The Screen
   Capture page in Settings has all but `sound`:
 
