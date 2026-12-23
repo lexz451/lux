@@ -111,8 +111,8 @@ Found 2026-12-23 with Files 51.2.
   window, naming their own window as its parent. Seen with a plain portal call and
   with Qt 5 when set to use the portal. Not affected: Wayland programs, and
   programs with a file window of their own, as Qt and GTK 3 programs have on Lux.
-- **What they see:** nothing. No window opens, and the program is told that the
-  user canceled. Files crashes (`coredumpctl list nautilus`).
+- **What they see:** nothing. No window opens, and the portal answers with code 2, no files,
+  and no reason. Files crashes (`coredumpctl list nautilus`).
 - **Cause:** the portal passes file windows on to Files. At its start, Files asks
   `org.gnome.Mutter.ServiceChannel` on the session bus for a Wayland connection,
   and looks for the `mutter_x11_interop` protocol only after it got one. Without
