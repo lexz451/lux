@@ -52,7 +52,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
-  Still open: a scope of its own for each app the dock starts.
+  Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
