@@ -1007,9 +1007,14 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   follows what it writes: `picture-uri` and `picture-uri-dark`, and
   `accent-color`. No page of our own. Changes the wallpaper built into
   `lux-shell` from the only one to the default.
-- **Wallpaper:** `lux-shell` decodes the picture off the main thread, scaled down
-  to cover a 5K screen at most, once for all monitors. A picture that is
-  missing, unreadable or not on this computer gives way to Lux's own, also when
+- **Wallpaper:** `lux-shell` decodes the picture once for all monitors, scaled
+  down to cover a 5K screen at most, in a process of its own (`lux-shell
+  decode-wallpaper`). GTK's image loader never returns for some files, nor does
+  a network folder that stopped answering: a process can be ended, with its
+  loader and its memory, a thread can't. It has 15 seconds, and ends when
+  another picture is chosen. Pictures over 250 megapixels aren't decoded: the
+  largest camera sensors have 200, and 576 took 1.8 GB. A picture that is
+  missing, unreadable, too large, too slow or not on this computer gives way to Lux's own, also when
   it's deleted later, and comes back with its file. Only a value the user set
   counts: the setting's default is GNOME's wallpaper. A patch makes the page
   start from Lux's too (`settings/patches/0004`).
