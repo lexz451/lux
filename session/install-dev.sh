@@ -107,6 +107,19 @@ if [ ! -e "$brave/Brave-Origin" ]; then
     as_user -m 600 session/brave-preferences.json "$brave/Brave-Origin/Default/Preferences"
 fi
 
+# Sound: rates, the musicians' buffer, and what Settings > Sound chooses. Read
+# at luxdev's next login.
+pipewire=$home/.config/pipewire
+wireplumber=$home/.config/wireplumber
+as_user -d "$pipewire" "$pipewire/pipewire.conf.d" "$pipewire/jack.conf.d" \
+    "$wireplumber" "$wireplumber/wireplumber.conf.d" "$home/.local/share/wireplumber" \
+    "$home/.local/share/wireplumber/scripts" "$home/.local/share/wireplumber/scripts/lux"
+for folder in pipewire.conf.d jack.conf.d; do
+    as_user -m 644 "session/sound/$folder/50-lux.conf" "$pipewire/$folder/"
+done
+as_user -m 644 session/sound/wireplumber.conf.d/50-lux.conf "$wireplumber/wireplumber.conf.d/"
+as_user -m 644 session/sound/scripts/lux/clock.lua "$home/.local/share/wireplumber/scripts/lux/"
+
 # Desktop portals: which program answers what, and the screen sharing
 # question. Then the default apps.
 as_user -d "$home/.local/share/xdg-desktop-portal" "$home/.local/share/xdg-desktop-portal/portals" \
