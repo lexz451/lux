@@ -1,7 +1,7 @@
 #!/bin/sh
 # Start a Lux session: Wayfire, then the systemd user units that run beside
-# it (lux-session.target: the panel, the dock, the notifications, Vicinae),
-# and stop them when Wayfire ends. Wayfire is the one compositor/build.sh built.
+# it (all of them are in systemd/lux-session.target), and stop them when Wayfire
+# ends. Wayfire is the one compositor/build.sh built.
 #
 # Installed in ~/.local/bin by session/install-dev.sh, and in /usr/bin on the
 # image (image/). It finds the rest of Lux from where it is itself:
@@ -66,6 +66,8 @@ esac
 # What a user has of their own wins. Without it, as for a new user on the
 # image, Lux's own holds and is updated with it.
 config=${XDG_CONFIG_HOME:-$HOME/.config}
+# Lux's programs watch the files in it, also those that aren't there yet.
+mkdir -p "$config/lux"
 wayfire_ini=$config/lux/wayfire.ini
 [ -e "$wayfire_ini" ] || wayfire_ini=$prefix/share/lux/wayfire.ini
 # GTK and Vicinae look for these two only in the user's folder: a link to Lux's
@@ -110,8 +112,14 @@ export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
 # Built in as a path in the build folder, which other users can't read.
 export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-config-backend.so"
 
-# lux-shell sets the GTK3 theme on Lux; other desktops get theirs back.
-gtk_theme=$(gsettings get org.gnome.desktop.interface gtk-theme)
+# lux-shell sets the GTK3 theme on Lux; other desktops get theirs back at the
+# end. In a file, for the next session to do it when this one can't: a file that
+# is still there is from before that one, and what is set now is Lux's.
+gtk_theme=${XDG_STATE_HOME:-$HOME/.local/state}/lux/gtk-theme
+if [ ! -s "$gtk_theme" ]; then
+    mkdir -p "${gtk_theme%/*}"
+    gsettings get org.gnome.desktop.interface gtk-theme > "$gtk_theme"
+fi
 
 # In the background, so that a signal to this script (the login screen ending
 # the session) reaches Wayfire and still leaves time to clean up.
@@ -129,6 +137,10 @@ while kill -0 "$wayfire" 2>/dev/null; do
 done
 clean_up
 case $(gsettings get org.gnome.desktop.interface gtk-theme) in
-*adw-gtk3* | *lux-reload*) gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" ;;
+*adw-gtk3* | *lux-reload*)
+    [ ! -s "$gtk_theme" ] ||
+        gsettings set org.gnome.desktop.interface gtk-theme "$(cat "$gtk_theme")"
+    ;;
 esac
+rm -f "$gtk_theme"
 exit "$status"
