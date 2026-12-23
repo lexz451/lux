@@ -70,7 +70,7 @@ pub fn launch_action(app: &DesktopAppInfo, action: &str) {
 }
 
 /// Lets the started app take the focus (xdg-activation).
-fn context() -> Option<gtk::gdk::AppLaunchContext> {
+pub fn context() -> Option<gtk::gdk::AppLaunchContext> {
     gtk::gdk::Display::default().map(|display| display.app_launch_context())
 }
 

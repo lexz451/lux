@@ -1600,3 +1600,18 @@ measurements, the tested rules and the state of each change.
   afterwards.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
+
+## 2026-12-23 · The dock's trash leaves the work to Files
+
+- **Decision:** the dock shows whether something is in the trash, from GVfs
+  (`trash:///`, every drive's). Files opens it, asks before emptying it, and moves
+  dropped files there, over its own D-Bus interface
+  (`org.gnome.Nautilus.FileOperations2`).
+- **Why:** Files already has the question, the progress, undo, and an answer for files
+  on a drive that has no trash. It's on the image, and the dock pins it.
+- **Hiding it:** `trash=false` in `dock.ini`, or the dock's menu. It isn't one of the
+  apps that Super+1 to 9 count.
+- **Costs:** without Files, only the icon works. Without GVfs there's no trash, so the
+  nested session has none.
+- **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
+  file for the trash as a pinned app (one icon for full and empty, no menu).

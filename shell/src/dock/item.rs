@@ -7,16 +7,19 @@ use gtk::prelude::*;
 use lux_shell::toplevels::Window;
 
 use crate::badges::{Update, count_text};
-use crate::layout;
+use crate::{layout, trash};
 
 pub struct Item {
-    /// Its desktop file ID, or `window:<app ID>` for a window without one.
+    /// Its desktop file ID, `window:<app ID>` for a window without one, or
+    /// `trash::ID`.
     pub id: String,
     pub app: Option<DesktopAppInfo>,
     pub name: String,
     pub widget: gtk::Box,
     pub windows: RefCell<Vec<Window>>,
     image: gtk::Image,
+    /// For the trash: whether something is in it.
+    pub full: Cell<bool>,
     /// Shown while the app has windows.
     dot: gtk::Box,
     badge: gtk::Label,
@@ -84,6 +87,7 @@ impl Item {
             widget,
             windows: RefCell::default(),
             image,
+            full: Cell::new(false),
             dot,
             badge,
             progress,
@@ -108,7 +112,11 @@ impl Item {
                 gtk::IconLookupFlags::empty(),
             ),
             None => theme.lookup_icon(
-                "application-x-executable",
+                match self.id.as_str() {
+                    trash::ID if self.full.get() => "user-trash-full",
+                    trash::ID => "user-trash",
+                    _ => "application-x-executable",
+                },
                 &[],
                 size,
                 self.widget.scale_factor(),
@@ -118,6 +126,16 @@ impl Item {
         };
         self.image.set_paintable(Some(&paintable));
         self.set_size(icon_size);
+    }
+
+    pub fn is_trash(&self) -> bool {
+        self.id == trash::ID
+    }
+
+    pub fn set_full(&self, full: bool, icon_size: i32) {
+        if self.full.replace(full) != full {
+            self.load_icon(icon_size);
+        }
     }
 
     pub fn set_size(&self, size: i32) {

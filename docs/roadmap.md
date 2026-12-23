@@ -30,7 +30,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
+- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
+  window previews.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
