@@ -92,43 +92,106 @@ window.lux-panel popover {
   -gtk-icon-shadow: none;
 }
 
-/* Quick action tiles: pills, accent-colored when on (suggested-action). */
-.lux-tile > button {
-  min-height: 48px;
-  padding-top: 0;
-  padding-bottom: 0;
+/* A slider: its icon over the tiles', its arrow over theirs. */
+.lux-slider {
+  min-height: 32px;
+  padding: 0 3px 0 8px;
 }
-.lux-tile > button:not(.suggested-action) {
-  background-color: var(--lux-fill);
+.lux-slider > scale {
+  padding: 0 9px;
 }
-.lux-tile > button:not(.suggested-action):hover {
-  background-color: var(--lux-fill-hover);
+.lux-slider > scale > trough > slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: -7px;
 }
-.lux-tile > button:not(.suggested-action):active {
-  background-color: var(--lux-fill-active);
-}
-.lux-tile > button:first-child {
-  border-top-left-radius: 24px;
-  border-bottom-left-radius: 24px;
-  padding-left: 15px;
-}
-.lux-tile > button:first-child:not(:last-child) {
-  padding-right: 4px;
-}
-.lux-tile > button:last-child {
-  border-top-right-radius: 24px;
-  border-bottom-right-radius: 24px;
-}
-/* The arrow is a part of its own. */
-.lux-tile > button:last-child:not(:first-child) {
-  margin-left: 2px;
-  border-left: none;
+.lux-slider > scale:focus:focus-visible > trough > slider {
+  outline-color: var(--accent-color);
 }
 
-/* The expanded tile's details, under the tiles. */
+/* Quick action tiles, accent-colored when on. Then the color is behind both
+   parts, or a pale seam shows between them on a scaled screen. */
+.lux-tile {
+  border-radius: var(--lux-card-radius);
+}
+.lux-tile.on {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+.lux-tile > button {
+  min-height: 48px;
+  padding: 0;
+  background-color: var(--lux-fill);
+  border-radius: 0;
+  color: inherit;
+  font-size: 0.955rem;
+  font-weight: 600;
+}
+.lux-tile > button:hover {
+  background-color: var(--lux-fill-hover);
+}
+.lux-tile > button:active {
+  background-color: var(--lux-fill-active);
+}
+.lux-tile.on > button {
+  background-color: transparent;
+}
+.lux-tile.on > button:hover {
+  background-color: var(--lux-shade-hover);
+}
+.lux-tile.on > button:active {
+  background-color: var(--lux-shade-active);
+}
+/* White, with the color still around it: at the edge it's lost on a light
+   pane. */
+.lux-tile.on > button:focus:focus-visible,
+.lux-dialog .destructive-action:focus:focus-visible {
+  outline-color: white;
+  outline-offset: -4px;
+}
+.lux-tile.on .lux-dim {
+  opacity: 1;
+}
+.lux-tile > button:first-child {
+  padding: 0 4px 0 13px;
+  border-top-left-radius: var(--lux-card-radius);
+  border-bottom-left-radius: var(--lux-card-radius);
+}
+.lux-tile > button:last-child {
+  border-top-right-radius: var(--lux-card-radius);
+  border-bottom-right-radius: var(--lux-card-radius);
+}
+/* The arrow is a part of its own, with a line before it. */
+.lux-tile > .lux-arrow {
+  min-width: 32px;
+  background-image: image(var(--lux-line));
+  background-size: 1px 28px;
+  background-position: left center;
+  background-repeat: no-repeat;
+}
+.lux-tile.on > .lux-arrow {
+  background-image: image(rgb(255 255 255 / 35%));
+}
+
+/* Points down while what it opens is open. */
+.lux-arrow > image {
+  transition: -gtk-icon-transform 200ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.lux-arrow.open > image {
+  -gtk-icon-transform: rotate(90deg);
+}
+
+/* What a tile or button opens, under it. */
 .lux-details {
-  padding: 6px;
+  padding: 3px;
   margin-top: 8px;
+}
+.lux-details .heading {
+  font-size: 0.886rem;
+}
+.lux-details separator {
+  margin: 0 9px 0 10px;
+  background-color: var(--lux-line);
 }
 
 /* dialog.rs */
@@ -140,7 +203,7 @@ window.lux-panel popover {
 .lux-dialog > .lux-fill {
   padding: 9px 12px;
 }
-.lux-dialog .lux-pill {
+.lux-dialog .lux-button {
   min-height: 34px;
 }
 .lux-dialog .destructive-action {
@@ -148,10 +211,10 @@ window.lux-panel popover {
   color: var(--destructive-fg-color);
 }
 .lux-dialog .destructive-action:hover {
-  background-color: color-mix(in srgb, var(--destructive-bg-color) 85%, white);
+  background-image: image(var(--lux-shade-hover));
 }
 .lux-dialog .destructive-action:active {
-  background-color: color-mix(in srgb, var(--destructive-bg-color) 85%, black);
+  background-image: image(var(--lux-shade-active));
 }
 
 /* OSD (osd.rs): a pill of the shared surface over a transparent window. */

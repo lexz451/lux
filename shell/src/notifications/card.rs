@@ -1,5 +1,5 @@
 //! A notification as a card: who sent it and when, its title and a line of
-//! its text, and round buttons to expand and to close it. Expanded, it shows
+//! its text, and small buttons to expand and to close it. Expanded, it shows
 //! the whole text and its actions. Banners and the pane both use it.
 
 use std::cell::Cell;
@@ -17,6 +17,8 @@ use crate::notification::Notification;
 pub const WIDTH: i32 = PANE - 2 * PADDING;
 /// Between a card's edge and its text.
 const INSET: i32 = 12;
+/// Of the app's icon before its name.
+const ICON: i32 = 14;
 /// Of a picture next to the text.
 const PICTURE: i32 = 40;
 
@@ -43,19 +45,19 @@ pub struct Card {
 /// to the caller: it shows the others.
 pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 'static) -> Card {
     let main = gtk::Button::new();
-    let expand = round("pan-down-symbolic");
-    let close = round("window-close-symbolic");
+    let expand = small("pan-down-symbolic");
+    let close = small("window-close-symbolic");
     let time = label("", "lux-dim");
 
     let name = label(&item.app.name, "lux-dim");
     name.add_css_class("lux-app");
     name.set_ellipsize(pango::EllipsizeMode::End);
-    let first = gtk::Box::new(gtk::Orientation::Horizontal, 7);
+    let first = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     first.append(&icon(item));
     first.append(&name);
     first.append(&time);
-    // Room for the round buttons, which lie over the card.
-    first.set_margin_end(64);
+    // Room for the small buttons, which lie over the card.
+    first.set_margin_end(56);
 
     let title = label(&item.title, "heading");
     title.set_ellipsize(pango::EllipsizeMode::End);
@@ -119,6 +121,23 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
     }
     card.set_size_request(WIDTH, -1);
     card.append(&main);
+    // What the pointer does to the notification shows on the whole card.
+    main.connect_state_flags_changed(glib::clone!(
+        #[weak]
+        card,
+        move |main, _| {
+            for (flag, class) in [
+                (gtk::StateFlags::PRELIGHT, "hovered"),
+                (gtk::StateFlags::ACTIVE, "pressed"),
+            ] {
+                if main.state_flags().contains(flag) {
+                    card.add_css_class(class);
+                } else {
+                    card.remove_css_class(class);
+                }
+            }
+        }
+    ));
     let actions = actions(item, act).filter(|_| more == 0);
     if let Some(actions) = &actions {
         card.append(actions);
@@ -127,8 +146,8 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     buttons.set_halign(gtk::Align::End);
     buttons.set_valign(gtk::Align::Start);
-    buttons.set_margin_top(8);
-    buttons.set_margin_end(8);
+    buttons.set_margin_top(7);
+    buttons.set_margin_end(7);
     buttons.append(&expand);
     buttons.append(&close);
 
@@ -137,7 +156,13 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
         .accessible_role(gtk::AccessibleRole::Alert)
         .build();
     set_label(&root, &item.title);
-    root.set_child(Some(&card));
+    // Labels ask for room for all of their text: never more than the card's
+    // width, or a long one would widen it. They end in dots instead.
+    let clamp = adw::Clamp::new();
+    clamp.set_unit(adw::LengthUnit::Px);
+    clamp.set_maximum_size(WIDTH);
+    clamp.set_child(Some(&card));
+    root.set_child(Some(&clamp));
     root.add_overlay(&buttons);
 
     // One line, or all of it.
@@ -205,9 +230,9 @@ fn label(text: &str, class: &str) -> gtk::Label {
     label
 }
 
-fn round(icon: &str) -> gtk::Button {
+fn small(icon: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
-    button.add_css_class("lux-round");
+    button.add_css_class("lux-button");
     button.add_css_class("small");
     button
 }
@@ -218,14 +243,16 @@ pub fn set_label(widget: &impl IsA<gtk::Accessible>, text: &str) {
 
 /// The app's icon, small, before its name.
 fn icon(item: &Notification) -> gtk::Image {
-    match &item.icon {
-        Some(picture) => image(picture, 16),
-        None => gtk::Image::from_icon_name(if item.critical {
-            "dialog-warning-symbolic"
-        } else {
-            "preferences-system-notifications-symbolic"
-        }),
+    if let Some(picture) = &item.icon {
+        return image(picture, ICON);
     }
+    let icon = gtk::Image::from_icon_name(if item.critical {
+        "dialog-warning-symbolic"
+    } else {
+        "preferences-system-notifications-symbolic"
+    });
+    icon.set_pixel_size(ICON);
+    icon
 }
 
 fn image(picture: &Picture, size: i32) -> gtk::Image {
@@ -270,6 +297,7 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
         let label = gtk::Label::new(Some(text));
         label.set_ellipsize(pango::EllipsizeMode::End);
         let button = gtk::Button::new();
+        button.add_css_class("lux-button");
         button.set_child(Some(&label));
         let (act, key) = (Rc::clone(&act), key.clone());
         button.connect_clicked(move |_| act(&key));
@@ -279,14 +307,8 @@ fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Rev
         child.set_child(Some(&button));
         row.append(&child);
     }
-    // The row asks for room for its whole labels: never more than the card's
-    // width, or a long one would widen the card. They end in dots instead.
-    let clamp = adw::Clamp::new();
-    clamp.set_unit(adw::LengthUnit::Px);
-    clamp.set_maximum_size(WIDTH);
-    clamp.set_child(Some(&row));
     let revealer = gtk::Revealer::new();
-    revealer.set_child(Some(&clamp));
+    revealer.set_child(Some(&row));
     Some(revealer)
 }
 

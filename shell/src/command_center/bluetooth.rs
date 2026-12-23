@@ -8,7 +8,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::tile::Tile;
-use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
+use super::{Details, Refresh, Row, clear, details_list, details_note};
 use crate::dbus;
 
 const BLUEZ: &str = "org.bluez";
@@ -70,19 +70,15 @@ pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
             });
         }
     ));
-    let details = Rc::clone(details);
-    tile.connect_expand(move || details.toggle("bluetooth"));
+    tile.expands(details, "bluetooth");
 
     (tile, refresh)
 }
 
 fn update_tile(tile: &Tile, bluez: &Bluez) {
     let Some((_, powered)) = bluez.adapter else {
-        tile.set_sensitive(false);
-        tile.set_subtitle("Unavailable");
-        return;
+        return tile.set_unavailable();
     };
-    tile.set_sensitive(true);
     tile.set_active(powered);
     tile.set_icon(if powered {
         "bluetooth-active-symbolic"
@@ -139,7 +135,9 @@ async fn load_devices(list: gtk::Box, refresh: Refresh) {
         } else {
             "Not connected"
         });
-        row.set_end_icon(radio(device.connected));
+        if device.connected {
+            row.set_current();
+        }
         row.button.set_tooltip_text(Some(if device.connected {
             "Disconnect"
         } else {

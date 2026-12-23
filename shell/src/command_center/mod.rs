@@ -4,7 +4,7 @@
 //! menu of its own.
 //!
 //! It's a pane like the notifications' (`lux_shell::side_pane`). From the top:
-//! round buttons for a screenshot, the settings, locking the screen and the
+//! buttons for a screenshot, the settings, locking the screen and the
 //! power page; volume (with the list of sound outputs), screen brightness and
 //! keyboard backlight sliders; and
 //! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
@@ -39,7 +39,7 @@ use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::side_pane::{Change, SidePane};
-use lux_shell::surface::PADDING;
+use lux_shell::surface::{GAP, PADDING};
 
 use crate::notifications::Notifications;
 use crate::shared::Shared;
@@ -102,8 +102,10 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
         })
     };
 
+    // No spacing: a closed details area would still get it. Everything brings
+    // the gap above it instead, the first one with the padding's help.
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.set_margin_top(PADDING);
+    content.set_margin_top(PADDING - GAP);
     content.set_margin_bottom(PADDING);
     content.set_margin_start(PADDING);
     content.set_margin_end(PADDING);
@@ -120,38 +122,31 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
     content.append(&details.section());
     refreshes.borrow_mut().push(refresh);
 
-    let sliders = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    sliders.set_margin_top(6);
-    sliders.set_margin_bottom(6);
     let (volume, refresh, watch_sound) = volume::row(&details);
-    sliders.append(&volume);
-    sliders.append(&details.section());
+    content.append(&volume);
+    content.append(&details.section());
     refreshes.borrow_mut().push(refresh);
     for (row, refresh) in [brightness::row(), keyboard::row()] {
-        sliders.append(&row);
+        content.append(&row);
         refreshes.borrow_mut().push(refresh);
     }
-    content.append(&sliders);
 
     // Tiles two to a row, each row followed by the details of its tiles, so
     // an expanded tile's list opens right under it.
-    // No spacing here: a collapsed details area would still get it. The rows
-    // and details areas carry their own 8px gap above instead.
-    let tiles = gtk::Box::new(gtk::Orientation::Vertical, 0);
     add_tile_row(
-        &tiles,
+        &content,
         &details,
         &refreshes,
         [wifi::tile(&details), bluetooth::tile(&details)],
     );
     add_tile_row(
-        &tiles,
+        &content,
         &details,
         &refreshes,
         [power_mode::tile(&details), dark_style::tile()],
     );
     add_tile_row(
-        &tiles,
+        &content,
         &details,
         &refreshes,
         [
@@ -159,7 +154,6 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
             do_not_disturb::tile(notifications),
         ],
     );
-    content.append(&tiles);
 
     // One pane at a time.
     let open_on = Shared::new(None);
@@ -209,11 +203,9 @@ fn add_tile_row(
     refreshes: &RefCell<Vec<Refresh>>,
     tiles: [(tile::Tile, Refresh); 2],
 ) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
     row.set_homogeneous(true);
-    if column.first_child().is_some() {
-        row.set_margin_top(8);
-    }
+    row.set_margin_top(GAP);
     for (tile, refresh) in tiles {
         row.append(tile.widget());
         refreshes.borrow_mut().push(refresh);
@@ -222,21 +214,19 @@ fn add_tile_row(
     column.append(&details.section());
 }
 
-/// Round buttons, as in GNOME: a screenshot and the settings on the left,
+/// Large buttons, as in GNOME: a screenshot and the settings on the left,
 /// locking the screen and the power page on the right. Each is only there
 /// when it does something.
 fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let round = |icon: &str, name: &str| {
-        let button = gtk::Button::from_icon_name(icon);
-        button.add_css_class("lux-round");
-        button.set_tooltip_text(Some(name));
-        button.update_property(&[gtk::accessible::Property::Label(name)]);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
+    row.set_margin_top(GAP);
+    let add = |icon: &str, name: &str| {
+        let button = icon_button(icon, name, "icon");
         row.append(&button);
         button
     };
 
-    let capture = round("applets-screenshooter-symbolic", "Take a Screenshot");
+    let capture = add("applets-screenshooter-symbolic", "Take a Screenshot");
     capture.connect_clicked(glib::clone!(
         #[weak]
         pane,
@@ -246,7 +236,7 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
             }
         })
     ));
-    let settings = round("emblem-system-symbolic", "Settings");
+    let settings = add("emblem-system-symbolic", "Settings");
     settings.connect_clicked(glib::clone!(
         #[weak]
         pane,
@@ -263,7 +253,7 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
     let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     space.set_hexpand(true);
     row.append(&space);
-    let lock = round("system-lock-screen-symbolic", "Lock");
+    let lock = add("system-lock-screen-symbolic", "Lock");
     lock.connect_clicked(glib::clone!(
         #[weak]
         pane,
@@ -279,24 +269,9 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
             pane.close();
         }
     }));
-    let menu = round("system-shutdown-symbolic", "Power");
+    let menu = add("system-shutdown-symbolic", "Power");
     details.add("power", "Power", &page, Rc::clone(&refresh_power));
-    menu.connect_clicked(glib::clone!(
-        #[strong]
-        details,
-        move |_| details.toggle("power")
-    ));
-    details.connect_open(glib::clone!(
-        #[weak]
-        menu,
-        move |open| {
-            if open == Some("power") {
-                menu.add_css_class("open");
-            } else {
-                menu.remove_css_class("open");
-            }
-        }
-    ));
+    details.open_with("power", &menu);
 
     // What's installed may change while the shell runs. The power page also
     // reads its state each time it opens; this is so that it's right at once.
@@ -325,8 +300,6 @@ fn run(program: &std::path::Path) {
     }
 }
 
-type Listener = Box<dyn Fn(Option<&str>)>;
-
 /// The details areas: one under each row of tiles, with a page per
 /// expandable tile in that row. At most one page shows at a time.
 pub struct Details {
@@ -337,8 +310,8 @@ pub struct Details {
     /// Page name -> its section and what to run when it opens.
     pages: RefCell<HashMap<String, (usize, Refresh)>>,
     open: RefCell<Option<String>>,
-    /// Told which page is open whenever that changes.
-    listener: RefCell<Option<Listener>>,
+    /// The buttons that show their page's state, by its name.
+    buttons: RefCell<Vec<(String, gtk::Button)>>,
 }
 
 impl Details {
@@ -348,18 +321,34 @@ impl Details {
             pending: RefCell::default(),
             pages: RefCell::default(),
             open: RefCell::default(),
-            listener: RefCell::default(),
+            buttons: RefCell::default(),
         })
     }
 
-    fn connect_open(&self, f: impl Fn(Option<&str>) + 'static) {
-        self.listener.replace(Some(Box::new(f)));
+    /// The button opens and closes this page, and shows which it is.
+    pub fn open_with(self: &Rc<Self>, name: &str, button: &gtk::Button) {
+        button.update_state(&[gtk::accessible::State::Expanded(Some(false))]);
+        self.buttons
+            .borrow_mut()
+            .push((name.to_owned(), button.clone()));
+        let (details, name) = (Rc::downgrade(self), name.to_owned());
+        button.connect_clicked(move |_| {
+            if let Some(details) = details.upgrade() {
+                details.toggle(&name);
+            }
+        });
     }
 
     fn set_open(&self, name: Option<&str>) {
         self.open.replace(name.map(str::to_owned));
-        if let Some(listener) = &*self.listener.borrow() {
-            listener(name);
+        for (page, button) in self.buttons.borrow().iter() {
+            let open = name == Some(page);
+            if open {
+                button.add_css_class("open");
+            } else {
+                button.remove_css_class("open");
+            }
+            button.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
         }
     }
 
@@ -369,9 +358,10 @@ impl Details {
         let heading = gtk::Label::new(Some(title));
         heading.add_css_class("heading");
         heading.set_xalign(0.0);
-        heading.set_margin_start(6);
-        heading.set_margin_top(3);
-        let page = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        heading.set_margin_start(INSET);
+        heading.set_margin_top(7);
+        heading.set_margin_bottom(3);
+        let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         page.append(&heading);
         page.append(content);
         self.pending.borrow_mut().push((name.to_owned(), page));
@@ -430,11 +420,13 @@ impl Details {
 
 /// A list for a details page, scrolling past a few rows.
 fn details_list() -> (gtk::ScrolledWindow, gtk::Box) {
-    let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
     scroll.set_propagate_natural_height(true);
     scroll.set_max_content_height(240);
+    // Not a stop of its own for Tab when nothing in it is.
+    scroll.set_focusable(false);
     scroll.set_child(Some(&list));
     (scroll, list)
 }
@@ -445,13 +437,17 @@ fn clear(list: &gtk::Box) {
     }
 }
 
-/// At the end of a row that is one of several to choose from.
-fn radio(on: bool) -> &'static str {
-    if on {
-        "radio-checked-symbolic"
-    } else {
-        "radio-symbolic"
-    }
+/// From the edge of a details page's rows to their icons.
+const INSET: i32 = 10;
+
+/// A button with only an icon; `kind` is one of `.lux-button`'s in surface.rs.
+fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
+    let button = gtk::Button::from_icon_name(icon);
+    button.add_css_class("lux-button");
+    button.add_css_class(kind);
+    button.set_tooltip_text(Some(name));
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    button
 }
 
 /// A clickable row of a details page: an icon, a title over a dimmed second
@@ -466,8 +462,6 @@ pub struct Row {
 impl Row {
     pub fn new(icon: &str, title: &str) -> Row {
         let image = gtk::Image::from_icon_name(icon);
-        image.add_css_class("lux-row-icon");
-        image.set_valign(gtk::Align::Center);
         let label = |text: &str, class: &str| {
             let label = gtk::Label::new(Some(text));
             label.add_css_class(class);
@@ -483,7 +477,7 @@ impl Row {
         subtitle.set_visible(false);
         text.append(&subtitle);
 
-        let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 11);
         content.append(&image);
         content.append(&text);
         let button = gtk::Button::new();
@@ -502,7 +496,15 @@ impl Row {
     }
 
     fn set_end_icon(&self, icon: &str) {
-        self.content.append(&gtk::Image::from_icon_name(icon));
+        let image = gtk::Image::from_icon_name(icon);
+        image.set_pixel_size(14);
+        self.content.append(&image);
+    }
+
+    /// It's the one that is chosen or connected.
+    fn set_current(&self) {
+        self.button.add_css_class("current");
+        self.set_end_icon("object-select-symbolic");
     }
 }
 
@@ -512,9 +514,10 @@ fn details_note(text: &str) -> gtk::Label {
     label.add_css_class("lux-dim");
     label.set_wrap(true);
     label.set_xalign(0.0);
-    label.set_margin_start(6);
+    label.set_margin_start(INSET);
+    label.set_margin_end(INSET);
     label.set_margin_top(6);
-    label.set_margin_bottom(6);
+    label.set_margin_bottom(9);
     label
 }
 
@@ -557,19 +560,25 @@ impl<T: Copy + 'static> Latest<T> {
     }
 }
 
-/// A slider row: an icon (a button when `icon_action` is given) and a scale
-/// from 0 to 1.
-fn slider_row(icon: &str, tooltip: &str) -> (gtk::Box, gtk::Button, gtk::Scale) {
-    let icon_button = gtk::Button::from_icon_name(icon);
-    icon_button.add_css_class("flat");
-    icon_button.add_css_class("circular");
-    icon_button.set_tooltip_text(Some(tooltip));
+/// A slider row: an icon, which may be a button, and a scale from 0 to 1.
+fn slider_row(icon: &impl IsA<gtk::Widget>, name: &str) -> (gtk::Box, gtk::Scale) {
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.01);
     scale.set_hexpand(true);
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    row.set_margin_top(2);
-    row.set_margin_bottom(2);
-    row.append(&icon_button);
+    scale.update_property(&[gtk::accessible::Property::Label(name)]);
+    icon.set_valign(gtk::Align::Center);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    row.add_css_class("lux-slider");
+    row.set_margin_top(GAP);
+    row.append(icon);
     row.append(&scale);
-    (row, icon_button, scale)
+    (row, scale)
+}
+
+/// The icon of a slider that only names it.
+fn slider_icon(icon: &str, name: &str) -> gtk::Image {
+    let image = gtk::Image::from_icon_name(icon);
+    // As wide as the volume's button.
+    image.set_size_request(26, -1);
+    image.set_tooltip_text(Some(name));
+    image
 }

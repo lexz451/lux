@@ -337,12 +337,12 @@ fn toolbar(
     closed: &Rc<impl Fn() + 'static>,
 ) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    bar.add_css_class("lux-surface");
     bar.add_css_class("lux-capture-bar");
     bar.set_halign(gtk::Align::Center);
     bar.set_valign(gtk::Align::End);
 
     let close = gtk::Button::from_icon_name("window-close-symbolic");
-    close.add_css_class("circular");
     close.set_valign(gtk::Align::Center);
     close.set_tooltip_text(Some("Close"));
     let closed = Rc::clone(closed);

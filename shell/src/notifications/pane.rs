@@ -41,12 +41,13 @@ impl Pane {
         scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
         scroll.set_propagate_natural_height(true);
         scroll.set_vexpand(true);
+        // Not a stop of its own for Tab when nothing in it is.
+        scroll.set_focusable(false);
         scroll.set_child(Some(&list));
 
-        let clear = pill("Clear");
-        card::set_label(&clear, "Clear All");
-        clear.set_halign(gtk::Align::Start);
-        clear.set_margin_start(PADDING);
+        let clear = button("Clear All");
+        clear.set_halign(gtk::Align::End);
+        clear.set_margin_end(PADDING);
         clear.set_margin_top(GAP);
 
         let calendar = gtk::Calendar::new();
@@ -286,7 +287,7 @@ impl Pane {
     }
 
     fn add_open_group(self: &Rc<Self>, group: &Group) {
-        let less = pill("Show Less");
+        let less = button("Show Less");
         let weak = Rc::downgrade(self);
         let key = group.key.clone();
         less.connect_clicked(move |_| {
@@ -295,7 +296,7 @@ impl Pane {
                 this.rebuild();
             }
         });
-        let clear = pill("Clear");
+        let clear = button("Clear");
         let name = &group.items[0].app.name;
         card::set_label(&clear, &format!("Clear {name}"));
         self.on_click_close(&clear, ids(group));
@@ -362,9 +363,9 @@ fn ids(group: &Group) -> Vec<u32> {
     group.items.iter().map(|item| item.id).collect()
 }
 
-fn pill(text: &str) -> gtk::Button {
+fn button(text: &str) -> gtk::Button {
     let button = gtk::Button::with_label(text);
-    button.add_css_class("lux-pill");
+    button.add_css_class("lux-button");
     button
 }
 
@@ -376,10 +377,10 @@ fn header(title: &str, buttons: &[gtk::Button]) -> gtk::Box {
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
     label.add_css_class("heading");
-    label.set_margin_start(6);
+    label.set_margin_start(12);
     let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     space.set_hexpand(true);
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
     header.set_margin_top(GAP);
     header.append(&label);
     header.append(&space);

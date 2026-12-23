@@ -118,7 +118,7 @@ State: **built**.
 
 ### L-03 Panes and tiles on Adwaita's corners
 
-State: **decided**.
+State: **built**.
 
 **Do, changed.** M. `surface.rs`, `style.rs`, `command_center/`,
 `notifications/`.
@@ -139,7 +139,7 @@ State: **decided**.
 
 ### L-04 One surface for the whole shell
 
-State: **decided, without the dock**.
+State: **built, without the dock**.
 
 **Do, changed.** S. `surface.rs`.
 
@@ -185,7 +185,7 @@ State: **decided**.
 
 ### L-07 Hover, pressed and focus in the shell
 
-State: **decided, with the 2px ring**.
+State: **built, with the 2px ring**.
 
 **Do, changed.** S. `surface.rs`, `style.rs`, `notifications/style.rs`.
 

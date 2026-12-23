@@ -8,7 +8,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::tile::Tile;
-use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
+use super::{Details, Refresh, Row, clear, details_list, details_note};
 use crate::dbus::{self, prop};
 
 const PPD: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -28,16 +28,15 @@ pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
             let tile = tile.clone();
             glib::spawn_future_local(async move {
                 let Ok(ppd) = dbus::system_proxy(PPD, PPD_PATH, PPD).await else {
-                    return unavailable(&tile);
+                    return tile.set_unavailable();
                 };
                 match prop::<String>(&ppd, "ActiveProfile") {
                     Some(active) => {
-                        tile.set_sensitive(true);
                         tile.set_active(active != "balanced");
                         tile.set_icon(icon(&active));
                         tile.set_subtitle(label(&active));
                     }
-                    None => unavailable(&tile),
+                    None => tile.set_unavailable(),
                 }
             });
         }
@@ -56,15 +55,9 @@ pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
 
     let open = Rc::clone(details);
     tile.connect_clicked(move || open.toggle("power-mode"));
-    let open = Rc::clone(details);
-    tile.connect_expand(move || open.toggle("power-mode"));
+    tile.expands(details, "power-mode");
 
     (tile, refresh)
-}
-
-fn unavailable(tile: &Tile) {
-    tile.set_sensitive(false);
-    tile.set_subtitle("Unavailable");
 }
 
 async fn load_profiles(list: gtk::Box, refresh: Refresh) {
@@ -96,7 +89,9 @@ async fn load_profiles(list: gtk::Box, refresh: Refresh) {
         .filter(|p| available.iter().any(|a| a == p))
     {
         let row = Row::new(icon(profile), label(profile));
-        row.set_end_icon(radio(profile == active));
+        if profile == active {
+            row.set_current();
+        }
         let ppd = ppd.clone();
         let refresh = Rc::clone(&refresh);
         let list_for_reload = list.clone();

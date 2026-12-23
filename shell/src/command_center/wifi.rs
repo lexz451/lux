@@ -11,7 +11,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use super::tile::Tile;
-use super::{Details, Refresh, Row, clear, details_list, details_note, radio};
+use super::{Details, Refresh, Row, clear, details_list, details_note};
 use crate::dbus::{self, object_path, path_prop, prop};
 
 const NM: &str = "org.freedesktop.NetworkManager";
@@ -84,8 +84,7 @@ pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
             });
         }
     ));
-    let details = Rc::clone(details);
-    tile.connect_expand(move || details.toggle("wifi"));
+    tile.expands(details, "wifi");
 
     (tile, refresh)
 }
@@ -99,11 +98,8 @@ async fn update_tile(tile: Tile, state: Rc<RefCell<State>>) {
         (state.nm.clone(), state.device.clone())
     };
     let (Some(nm), Some((_, wireless))) = (nm, device) else {
-        tile.set_sensitive(false);
-        tile.set_subtitle("Unavailable");
-        return;
+        return tile.set_unavailable();
     };
-    tile.set_sensitive(true);
     let enabled = prop::<bool>(&nm, "WirelessEnabled").unwrap_or(false);
     tile.set_active(enabled);
     if !enabled {
@@ -215,11 +211,11 @@ async fn load_networks(state: Rc<RefCell<State>>, list: gtk::Box, refresh: Refre
             let why = "Needs a password; Lux can't ask for one yet";
             row.button.set_tooltip_text(Some(why));
         }
-        row.set_end_icon(if locked {
-            "network-wireless-encrypted-symbolic"
-        } else {
-            radio(is_active)
-        });
+        if locked {
+            row.set_end_icon("network-wireless-encrypted-symbolic");
+        } else if is_active {
+            row.set_current();
+        }
         let device_path = device_path.clone();
         let refresh = Rc::clone(&refresh);
         let list_for_reload = list.clone();

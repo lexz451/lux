@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::{Details, Latest, Refresh, Row, clear, details_list, radio, slider_row};
+use super::{Details, Latest, Refresh, Row, clear, details_list, icon_button, slider_row};
 use crate::audio;
 use crate::audio::outputs::{self, Output, Watch};
 
@@ -21,7 +21,8 @@ const SETTLE: Duration = Duration::from_millis(600);
 
 /// The row, what reads its state, and what starts and stops following changes.
 pub fn row(details: &Rc<Details>) -> (gtk::Box, Refresh, impl Fn(bool) + use<>) {
-    let (row, mute, scale) = slider_row("audio-volume-high-symbolic", "Mute");
+    let mute = icon_button("audio-volume-high-symbolic", "Mute", "flat");
+    let (row, scale) = slider_row(&mute, "Volume");
     // Set while we move the slider ourselves, so that isn't sent back.
     let updating = Rc::new(Cell::new(false));
 
@@ -106,19 +107,13 @@ pub fn row(details: &Rc<Details>) -> (gtk::Box, Refresh, impl Fn(bool) + use<>) 
 /// The arrow at the end of the row and the page it opens, and what updates
 /// both.
 fn outputs_list(row: &gtk::Box, details: &Rc<Details>) -> impl Fn(Vec<Output>) + use<> {
-    let arrow = gtk::Button::from_icon_name("pan-end-symbolic");
-    arrow.add_css_class("flat");
-    arrow.add_css_class("circular");
     let label = "Sound Output";
-    arrow.set_tooltip_text(Some(label));
-    arrow.update_property(&[gtk::accessible::Property::Label(label)]);
+    let arrow = icon_button("pan-end-symbolic", label, "flat");
+    arrow.add_css_class("lux-arrow");
+    arrow.set_valign(gtk::Align::Center);
     arrow.set_visible(false);
     row.append(&arrow);
-    arrow.connect_clicked(glib::clone!(
-        #[weak]
-        details,
-        move |_| details.toggle(PAGE)
-    ));
+    details.open_with(PAGE, &arrow);
 
     let (scroll, list) = details_list();
     // Always up to date while the command center is open.
@@ -148,7 +143,9 @@ fn fill(list: &gtk::Box, outputs: &[Output]) {
     for output in outputs {
         let row = Row::new(output.icon, &output.name);
         row.set_subtitle(&output.device);
-        row.set_end_icon(radio(output.current));
+        if output.current {
+            row.set_current();
+        }
         let chosen = output.clone();
         // PipeWire then reports the change, which updates the list.
         row.button.connect_clicked(move |_| {

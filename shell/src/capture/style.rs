@@ -1,10 +1,12 @@
-//! The picker's and the thumbnail's own CSS, on top of libadwaita's and the
-//! generated gtk.css.
+//! The picker's and the thumbnail's own CSS, on top of what Lux's surfaces
+//! share (`lux_shell::surface`).
 
 const CSS: &str = "
 window.lux-capture,
 window.lux-thumbnail {
   background: none;
+  /* Nothing is blurred behind these. */
+  --lux-surface: var(--window-bg-color);
 }
 
 /* What the shade draws its border with. */
@@ -16,50 +18,38 @@ window.lux-thumbnail {
 }
 
 .lux-capture-bar {
-  background-color: var(--popover-bg-color);
-  color: var(--popover-fg-color);
-  border-radius: 18px;
-  padding: 10px 12px;
+  /* With the buttons' corner it makes the bar's. */
+  padding: 11px;
   /* Where the dock is, under the shade. */
   margin-bottom: 96px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%), 0 0 0 1px rgb(0 0 0 / 6%);
 }
 
 /* The picture in a thin frame. The margin is room for the shadow. */
 .lux-thumbnail-card {
   margin: 18px;
-  padding: 4px;
-  border-radius: 12px;
-  background-color: var(--popover-bg-color);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 35%), 0 0 0 1px rgb(0 0 0 / 10%);
+  padding: 3px;
+  border-radius: var(--lux-card-radius);
 }
 .lux-thumbnail-card picture {
-  border-radius: 8px;
+  border-radius: var(--lux-button-radius);
 }
 .lux-thumbnail-card .play {
   background-color: rgb(0 0 0 / 60%);
   color: white;
-  border-radius: 999px;
+  border-radius: var(--lux-round);
   padding: 10px;
 }
 .lux-thumbnail-card .close {
-  min-width: 22px;
-  min-height: 22px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
-  margin: 4px;
-  -gtk-icon-size: 12px;
+  margin: 3px;
+  border-radius: var(--lux-small-radius);
+  -gtk-icon-size: 14px;
 }
 ";
 
 pub fn load() {
-    let Some(display) = gtk::gdk::Display::default() else {
-        return;
-    };
-    let provider = gtk::CssProvider::new();
-    provider.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+    lux_shell::surface::load();
+    lux_shell::surface::add_css(CSS);
 }

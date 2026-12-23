@@ -1,8 +1,12 @@
-//! A quick action tile: a pill with an icon, a title and a subtitle, that
+//! A quick action tile: a card with an icon, a title and a subtitle, that
 //! turns accent-colored when on. Expandable tiles have an arrow button on
 //! the right that opens their details.
 
+use std::rc::Rc;
+
 use gtk::prelude::*;
+
+use super::Details;
 
 #[derive(Clone)]
 pub struct Tile {
@@ -28,7 +32,7 @@ impl Tile {
         text.set_valign(gtk::Align::Center);
         text.append(&title);
         text.append(&subtitle);
-        let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 11);
         content.append(&image);
         content.append(&text);
 
@@ -38,11 +42,11 @@ impl Tile {
 
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         root.add_css_class("lux-tile");
-        root.add_css_class("linked");
         root.append(&main);
 
         let arrow = expandable.then(|| {
             let arrow = gtk::Button::from_icon_name("pan-end-symbolic");
+            arrow.add_css_class("lux-arrow");
             arrow.set_tooltip_text(Some("Show more"));
             root.append(&arrow);
             arrow
@@ -62,13 +66,19 @@ impl Tile {
     }
 
     pub fn set_active(&self, active: bool) {
-        for button in std::iter::once(&self.main).chain(&self.arrow) {
-            if active {
-                button.add_css_class("suggested-action");
-            } else {
-                button.remove_css_class("suggested-action");
-            }
+        self.root.set_sensitive(true);
+        if active {
+            self.root.add_css_class("on");
+        } else {
+            self.root.remove_css_class("on");
         }
+    }
+
+    /// Nothing to turn on: no hardware, or its service doesn't answer.
+    pub fn set_unavailable(&self) {
+        self.set_active(false);
+        self.root.set_sensitive(false);
+        self.set_subtitle("Unavailable");
     }
 
     pub fn set_icon(&self, icon: &str) {
@@ -79,18 +89,14 @@ impl Tile {
         self.subtitle.set_label(text);
     }
 
-    pub fn set_sensitive(&self, sensitive: bool) {
-        self.root.set_sensitive(sensitive);
-    }
-
     pub fn connect_clicked<F: Fn() + 'static>(&self, f: F) {
         self.main.connect_clicked(move |_| f());
     }
 
-    /// The arrow; does nothing on a tile that isn't expandable.
-    pub fn connect_expand<F: Fn() + 'static>(&self, f: F) {
+    /// The arrow opens this page of the details; for an expandable tile.
+    pub fn expands(&self, details: &Rc<Details>, page: &str) {
         if let Some(arrow) = &self.arrow {
-            arrow.connect_clicked(move |_| f());
+            details.open_with(page, arrow);
         }
     }
 }

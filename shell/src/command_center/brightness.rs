@@ -7,11 +7,12 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::{Latest, Refresh, slider_row};
+use super::{Latest, Refresh, slider_icon, slider_row};
 use crate::backlight::Backlight;
 
 pub fn row() -> (gtk::Box, Refresh) {
-    let (row, _, scale) = slider_row("display-brightness-symbolic", "Brightness");
+    let name = "Brightness";
+    let (row, scale) = slider_row(&slider_icon("display-brightness-symbolic", name), name);
     let Some(backlight) = Backlight::find().map(Rc::new) else {
         row.set_visible(false);
         return (row, Rc::new(|| {}));
