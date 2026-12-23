@@ -10,6 +10,7 @@ mod conversation;
 mod greetd;
 mod login;
 mod people;
+mod rest;
 mod sessions;
 mod view;
 
@@ -25,6 +26,7 @@ use lux_shell::{layouts, surface};
 
 use crate::greetd::Greetd;
 use crate::login::Login;
+use crate::rest::Rest;
 
 const FONT: &str = "Adwaita Sans 11";
 
@@ -83,6 +85,7 @@ async fn start(app: &adw::Application, greetd: Greetd) -> (Rc<Login>, Rc<PerMoni
     let people = people::all().await;
     let login = Login::new(app, greetd, people, sessions::all(), layouts);
 
+    let rest = Rest::start();
     // For lux-login: this login screen works.
     let ready = RefCell::new(std::env::var_os("LUX_GREETER_READY").map(PathBuf::from));
     let screens = PerMonitor::follow(
@@ -93,6 +96,7 @@ async fn start(app: &adw::Application, greetd: Greetd) -> (Rc<Login>, Rc<PerMoni
             app,
             move |monitor, _| {
                 let window = view::open(&app, monitor, &login);
+                rest.guard(&window);
                 if let Some(ready) = ready.take()
                     && let Err(err) = std::fs::write(&ready, "")
                 {

@@ -1893,3 +1893,15 @@ measurements, the tested rules and the state of each change.
 - **A trial must show:** GTK 3 and 4, Qt, Brave and X11 programs; where the list of
   candidates appears, also with scaling; that the lock screen's password never goes
   through the input method; that Lux's shortcuts work while typing.
+
+## 2026-12-23 · The login screen turns its screens off
+
+- **Decision:** after 5 minutes without input, GNOME's default, with the code that
+  `lux-shell screen off` has. A thread of `lux-greeter` waits for it.
+- **The key or click that wakes them does nothing else,** and a held key doesn't
+  repeat into the field. Moving the mouse only wakes them.
+- **What was typed before stays** in the field.
+- **Limit:** a screen plugged in while the others are dark is on.
+- **Checked** in the VM, with a key, the mouse and a click on a button. Not on a real
+  monitor.
+- **Alternatives:** swayidle, as in the session (it can't keep the key from the field).
