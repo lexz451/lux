@@ -7,6 +7,7 @@ use adw::prelude::*;
 use gtk::glib;
 use gtk::glib::translate::IntoGlib;
 
+mod autostart;
 mod capture;
 #[path = "../../../shell/src/capture/config.rs"]
 mod capture_config;
@@ -20,6 +21,7 @@ mod lock;
 mod lock_config;
 mod pro_audio;
 mod sound;
+mod startup;
 mod widgets;
 
 // The pages' types, for the list in `cc-panel-loader.c`.
@@ -32,6 +34,11 @@ pub extern "C" fn cc_lux_capture_panel_get_type() -> glib::ffi::GType {
 #[unsafe(no_mangle)]
 pub extern "C" fn cc_lux_lock_panel_get_type() -> glib::ffi::GType {
     page_type::<lock::LockPanel>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_startup_panel_get_type() -> glib::ffi::GType {
+    page_type::<startup::StartupPanel>()
 }
 
 #[unsafe(no_mangle)]
