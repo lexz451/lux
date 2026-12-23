@@ -64,6 +64,9 @@ recording one window (`window-source.hpp` says what is in the picture). Wayfire'
 `ext-toplevel` plugin has to be on: it lists the windows. `lux-capture/identifier`
 gives a window's name in that list by its `id` in Wayfire's IPC.
 
+`lux-capture/watch` and `lux-capture/end` are for the sign in the panel: which
+programs capture, over any protocol, and ending one (`capture-watch.hpp`).
+
 ## lux-move
 
 Keeps windows below the panel while they're dragged: their top edge stops at
