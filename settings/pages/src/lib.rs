@@ -1,6 +1,7 @@
 //! Lux's own pages in the settings app, a patched GNOME Settings. Each page is
 //! a subclass of its `CcPanel`; the C side only knows a `…_get_type` function
-//! per page, listed in its `cc-panel-loader.c` (settings/patches).
+//! per page, listed in its `cc-panel-loader.c` (settings/patches). The same goes
+//! for the group added to its Sound page.
 
 use adw::prelude::*;
 use gtk::glib;
@@ -17,6 +18,7 @@ mod dock_config;
 mod ini;
 mod lock;
 mod lock_config;
+mod sound;
 mod widgets;
 
 // The pages' types, for the list in `cc-panel-loader.c`.
@@ -34,6 +36,12 @@ pub extern "C" fn cc_lux_lock_panel_get_type() -> glib::ffi::GType {
 #[unsafe(no_mangle)]
 pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
     page_type::<dock::DockPanel>()
+}
+
+/// Not a page: a group in GNOME's Sound page (`cc-sound-panel.blp`).
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_sound_group_get_type() -> glib::ffi::GType {
+    page_type::<sound::SoundGroup>()
 }
 
 fn page_type<T: StaticType>() -> glib::ffi::GType {
