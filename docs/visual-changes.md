@@ -77,7 +77,7 @@ several files; **L** a new data source, process or settings page.
 
 ### L-01 Accent colors that carry white text
 
-State: **decided**.
+State: **built**.
 
 **Do as written.** S. `theme/generate.py`.
 
@@ -99,7 +99,7 @@ State: **decided**.
 
 ### L-02 Readable secondary text
 
-State: **decided**.
+State: **built**.
 
 **Do as written.** S. `theme/generate.py`.
 
@@ -150,7 +150,7 @@ stylesheets of their own.
 
 ### L-05 The launcher joins the shell
 
-State: **decided**.
+State: **built**.
 
 **Do, changed: generated, not written by hand.** S. `theme/generate.py`,
 `session/wayfire.ini`.
@@ -238,7 +238,7 @@ State: **decided, with the dark veil only**.
 
 ### L-10 Motion
 
-State: **decided for the launcher and hover; the panes stay as they are; the unlock fade is dropped**.
+State: **built for the launcher; decided for hover; the panes stay as they are; the unlock fade is dropped**.
 
 **Do, changed.** S.
 `session/wayfire.ini`, `style.rs`.
@@ -256,7 +256,7 @@ with it is a small addition to `lux-bridge`.
 
 ### L-11 Sidebar row height in Settings
 
-State: **decided**.
+State: **built**.
 
 **Do as written.** S. A patch in `settings/patches/`.
 
@@ -279,7 +279,7 @@ Lux draws minimize and maximize too; the list mentions only close. Keep them.
 
 ### L-13 Accent swatches show the real colors
 
-State: **decided**.
+State: **built**.
 
 **Do as written, with L-01.** S. The same patch as L-11 or one beside it.
 Built: all nine match the fill. GNOME's `style.css` has five of the nine classes
@@ -311,7 +311,7 @@ Set 16px: the bar makes its icons 14px. Keep the accessible name.
 
 ### L-16 Smaller switches
 
-State: **decided**.
+State: **built**.
 
 **Do, changed.** S. `theme/generate.py`.
 
@@ -328,7 +328,7 @@ aren't switch rows, and some of those have only the switch to click.
 
 ### L-17 Tighter list rows
 
-State: **decided**.
+State: **built**.
 
 **Do, changed.** S. `theme/generate.py`.
 
@@ -348,7 +348,7 @@ line go from 55 to 53. With Large Text they grow.
 
 ### L-18 Smaller caption and buttons in dialogs
 
-State: **decided**.
+State: **built**.
 
 **Do, changed.** S. `theme/generate.py`.
 
@@ -383,7 +383,7 @@ State: **later**.
 
 ### L-20 Smaller text in menus
 
-State: **decided**.
+State: **built**.
 
 **Do, changed.** S. `theme/generate.py`.
 
@@ -435,7 +435,7 @@ in light and 3.5 in dark today, under and just over the usual 3.
 
 ## Build order
 
-1. **Theme generator:** L-01, L-02 and L-05, with L-13 and L-11 in the Settings
+1. **Theme generator (built):** L-01, L-02 and L-05, with L-13 and L-11 in the Settings
    patches, L-16, L-17, L-18 and L-20.
 2. **Shell surface:** L-04, then L-03 with L-07.
 3. **On their own:** L-08; L-15 and the bar's height; the time format; L-10;

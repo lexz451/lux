@@ -7,7 +7,8 @@ for apps that ask the compositor for a title bar.
 
 The accent color isn't in the palette: the user picks one of libadwaita's nine
 on the Appearance page in Settings. libadwaita gives it to apps, the panel, the
-dock and the notifications, as long as `gtk.css` doesn't set one. For what isn't
+dock and the notifications. `gtk.css` doesn't pick one either, it only caps the
+lightness of the one picked, so that white text on it can be read. For what isn't
 libadwaita, `generate.py` has the same nine colors (`ACCENTS`) and writes a
 folder for each.
 
@@ -22,9 +23,9 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 
 | File | What it is |
 | --- | --- |
-| `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--window-bg-color` and friends) for light and dark, plus the header bar height rules. Needs libadwaita 1.6+. |
-| `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the palette's window, sidebar and text colors and the default accent, blue (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
-| `build/vicinae/lux.json` | Vicinae settings: the two themes, no tray icon (the panel's Apps button and Super+Space open it), and no usage statistics sent (`telemetry.system_info`). The user's `settings.json` imports it and overrides it. |
+| `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--window-bg-color` and friends) for light and dark, the accent's cap and how faint dim text is, plus rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+. |
+| `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the shell's surface, borders and text colors and the default accent, blue (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
+| `build/vicinae/lux.json` | Vicinae settings: the two themes, the font, the window's opacity, corners and border, no tray icon (the panel's Apps button and Super+Space open it), and no usage statistics sent (`telemetry.system_info`). The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/light.css`, `dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `light.css` too. |
 | `build/accents/<name>/` | What an accent color changes: `lux-light.toml` and `lux-dark.toml`, which `lux-bridge` puts in place of Vicinae's; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
 | `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors of both schemes. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
@@ -43,6 +44,42 @@ Apps that aren't libadwaita and draw their own title bars do so in their own
 style: GTK3 apps follow the GTK3 theme (later from this palette too).
 Apps that ask the compositor for a title bar (foot, many Qt and X11 apps) get
 `lux-decoration`'s, which uses the same height, radius and colors.
+
+## A new libadwaita
+
+The rules for sizes (`widgets_css()` and the header bar's) name parts inside
+libadwaita. A release can rename one: then the rule does nothing, without an
+error, and that part is back to libadwaita's size. So measure them at each new
+libadwaita, which comes with a new Fedora or with an update to its next minor
+version (`rpm -q libadwaita` in the toolbox; last measured with 1.10.0).
+
+In a nested session, open an app with GTK's inspector and pick the widget with
+the button at the top left. Its size is under Miscellaneous, "Bounds":
+
+```sh
+dev/in-nested.sh env GTK_DEBUG=interactive gnome-text-editor -s
+```
+
+Text Editor's preferences have rows and switches, its menu is a menu, and
+closing an unsaved document asks with an alert dialog. Lux's Settings have the
+rest.
+
+| Part | Expected | Without the rule |
+| --- | --- | --- |
+| Switch | 34x20 | 46x26 |
+| Row of one line: plain, with a switch, button, menu, entry or number | 44 high (expander 43) | 55 |
+| Row with a subtitle | 53 high | 55 |
+| Alert dialog, answers | 28 high | 44 |
+| Alert dialog, text under the title | 13px | 14.7px |
+| Menu item | 32 high, 13px text, shortcut 12px | 14.7px text |
+| Header bar | 38 high | 46 |
+
+Then the same with Large Text on: nothing may be cut. Expected are 44 for plain
+rows, 49 to 50 with a number or an entry, 62 with a subtitle, 28 for the answers.
+
+Colors need a look too, if the release notes mention them: the accent's cap
+overrides `--accent-bg-color`, and dim text `--dim-opacity`. Fainter text in a
+settings page should be about #646468 in light style (5.6:1).
 
 ## Trying it without touching your own config
 
