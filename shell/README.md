@@ -116,6 +116,9 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
 - At most 100 are kept (`store.rs`), in memory; an app that sends more only
   pushes out its own. When an app's own time limit runs out the app is told
   (reason 1) and the notification stays in the pane without its actions.
+- A sound only when the app asks for one (`sound.rs`), from the freedesktop sound
+  theme or a file, through `pw-play`. None in Do Not Disturb or with GNOME's
+  `event-sounds` off, one at a time, five seconds at most.
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.

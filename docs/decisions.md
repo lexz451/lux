@@ -1707,3 +1707,18 @@ measurements, the tested rules and the state of each change.
   a slow folder holds up nothing.
 - **Alternatives:** at the top, where the sliders and tiles would jump; in the
   notification pane, as GNOME has it (further from the volume).
+
+## 2026-12-23 · Sounds of notifications
+
+- **Decision:** a notification has a sound only when its program asks for one with
+  `sound-name` or `sound-file`, as in GNOME Shell. Never with `suppress-sound`, in Do
+  Not Disturb (critical ones too), or with GNOME's `event-sounds` setting off.
+- **How:** names from the freedesktop sound theme (`sound-theme-freedesktop`, on the
+  image already as a dependency, now named in `image/packages`). `pw-play` plays them,
+  started for each sound with the media role Notification. A file has to be an
+  ordinary local one.
+- **Limits:** one sound at a time with a second of quiet after it, and five seconds at
+  most.
+- **Alternatives:** GStreamer or libcanberra in the process (a new crate, and code
+  reading sound files where a crash takes the notifications along); a sound for every
+  notification (more than GNOME does, and programs that play their own would have two).

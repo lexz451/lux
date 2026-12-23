@@ -14,6 +14,7 @@ mod markup;
 mod notification;
 mod pane;
 mod server;
+mod sound;
 mod store;
 mod style;
 mod timers;

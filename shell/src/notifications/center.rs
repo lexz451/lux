@@ -14,6 +14,7 @@ use crate::banners::Banners;
 use crate::notification::{Notification, Timeout};
 use crate::pane::Pane;
 use crate::server::{self, Reason};
+use crate::sound::{self, Sound};
 use crate::store::{Group, Store};
 use crate::timers::Timers;
 
@@ -31,6 +32,7 @@ pub struct Center {
     do_not_disturb: gio::SimpleAction,
     windows: Rc<RefCell<Vec<Window>>>,
     toplevels: Option<Toplevels>,
+    sounds: Rc<sound::Player>,
 }
 
 impl Center {
@@ -69,6 +71,7 @@ impl Center {
                 ),
                 windows,
                 toplevels,
+                sounds: sound::Player::new(),
             }
         });
         let _ = this.banners.set(Banners::new(app, &this));
@@ -119,15 +122,26 @@ impl Center {
         if let Some(lifetime) = lifetime {
             self.timers.start(id, lifetime);
         }
-        let quiet = self.do_not_disturb.state().and_then(|on| on.get()) == Some(true);
         if self.pane().is_open() {
             self.pane().refresh();
-        } else if critical || !quiet {
+        } else if critical || !self.quiet() {
             self.banners().show(&Notification { id, ..new });
         } else {
             self.banners().hide(id);
         }
         id
+    }
+
+    fn quiet(&self) -> bool {
+        self.do_not_disturb.state().and_then(|on| on.get()) == Some(true)
+    }
+
+    /// The sound a notification asked for. In Do Not Disturb not even a
+    /// critical one has it.
+    pub fn play(&self, sound: Sound) {
+        if !self.quiet() {
+            self.sounds.play(sound);
+        }
     }
 
     /// Remove a notification for good. False if there's none with this ID.
