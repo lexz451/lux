@@ -100,6 +100,15 @@ systemctl --user reset-failed lux-shell  # after a crash loop, then:
 systemctl --user start lux-shell
 ```
 
+Apps opened from the dock or Vicinae each get a systemd scope of their own, so
+nothing that happens to the program that opened them, or to another app,
+takes them along:
+
+```sh
+systemctl --user list-units --type=scope 'app-lux-*' 'run-*'   # the dock's, Vicinae's
+systemd-cgtop --user-unit=app.slice                            # what each one uses
+```
+
 **Adding a process:** copy `systemd/lux-dock.service` to
 `systemd/lux-<name>.service`, change its description and `ExecStart=`, and add
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
@@ -119,9 +128,10 @@ systemctl --user list-units --all 'app-*@autostart.service'
 ```
 
 Apps ask for it themselves, Flatpak ones through the Background portal, or put
-a copy of the app's `.desktop` file in `~/.config/autostart`. To turn one off,
-delete the file there; for one in `/etc/xdg/autostart`, put a file with the same
-name in `~/.config/autostart`:
+a copy of the app's `.desktop` file in `~/.config/autostart`. Settings > Startup
+Apps turns them on and off, the standard way: a file with the same name in
+`~/.config/autostart` that says `Hidden=true`, for the user's own as for those in
+`/etc/xdg/autostart`. By hand, this is enough:
 
 ```ini
 [Desktop Entry]
@@ -129,10 +139,9 @@ Type=Application
 Hidden=true
 ```
 
-A settings page can do the same: list both folders by file name, the user's
-file first, without those that have `NoDisplay=true` or that `OnlyShowIn=` or
-`NotShowIn=` keep off Lux, and switch them with `Hidden=`. Not with
-`X-GNOME-Autostart-enabled=`, which systemd ignores.
+The page leaves out what has `NoDisplay=true`, is kept off Lux by `OnlyShowIn=` or
+`NotShowIn=`, or that systemd skips. `X-GNOME-Autostart-enabled=` does nothing:
+systemd ignores it.
 
 ## Low battery
 
@@ -247,8 +256,8 @@ no page shows are marked with a star:
   `natural-scroll`, `tap-to-click`, `tap-and-drag`*, `tap-and-drag-lock`*,
   `click-method`, `two-finger-scrolling-enabled`, `edge-scrolling-enabled`,
   `disable-while-typing`, `send-events` (only `disabled-on-external-mouse`)
-- `org.gnome.desktop.peripherals.keyboard`: `delay`*, `repeat-interval`*,
-  `repeat`*
+- `org.gnome.desktop.peripherals.keyboard`: `delay`, `repeat-interval`,
+  `repeat`
 - `org.gnome.desktop.input-sources`: `sources`, `xkb-options`
 
 One device can have settings of its own, by its name, in a section such as
