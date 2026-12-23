@@ -84,11 +84,23 @@ RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=t
     xargs -d '\n' dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True < /tmp/install && \
     rm -r /tmp/packages /tmp/requires /tmp/install
 
+COPY image/files/etc /etc
+COPY image/files/usr /usr
+COPY image/stage/lux-image-plymouth /tmp/
+
+# The startup screen is in the initramfs, to be there from the start and to ask
+# for a disk's password: made again, by the base's own settings for dracut.
+# Before what changes more often, since it takes a while.
+RUN --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/var/tmp \
+    /tmp/lux-image-plymouth && rm /tmp/lux-image-plymouth && \
+    # /root is a link into /var, which is empty here.
+    mkdir -p /var/roothome && kernel=$(basename /usr/lib/modules/*) && \
+    dracut --force --kver "$kernel" "/usr/lib/modules/$kernel/initramfs.img" && \
+    rmdir /var/roothome
+
 COPY --from=compositor /usr/lib/lux-compositor /usr/lib/lux-compositor
 COPY --from=settings /lux/settings/build/usr/usr /usr
 COPY --from=shell /out/ /
-COPY image/files/etc /etc
-COPY image/files/usr/share /usr/share
 
 RUN --mount=type=tmpfs,target=/run \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \

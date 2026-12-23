@@ -80,7 +80,10 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   `fedora-bootc`, and it starts in a VM to a login screen and a working session
   (`image/README.md`). Still open: aarch64, real hardware, updating an
   installed system.
-- The login screen (now plain gtkgreet) and the startup screen (Plymouth).
+- The login screen (`lux-greeter`, which looks like the lock screen) and the
+  startup screen (Plymouth): done 2026-12-23. Still open: the user's own
+  wallpaper on the login screen, turning its screens off after a while,
+  fingerprints, a screen reader, trying both on real hardware.
 - Before the image is shared with anyone: Brave's terms on preinstalling it.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`.

@@ -1,0 +1,13 @@
+#!/bin/sh
+# The pictures of Lux's startup screen: its name, drawn here, and Plymouth's own
+# spinner and password field. Not the rest of that theme: the watermark some
+# systems put there is Fedora's logo, and Lux isn't Fedora's. Runs in
+# image/Containerfile's last stage, before the initramfs is made.
+set -eu
+from=/usr/share/plymouth/themes/spinner
+to=/usr/share/plymouth/themes/lux
+
+cp "$from"/throbber-*.png "$from/bullet.png" "$from/capslock.png" "$from/entry.png" \
+    "$from/keyboard.png" "$from/keymap-render.png" "$from/lock.png" "$to/"
+pango-view --no-display --font="Adwaita Sans Bold 44" --foreground=white \
+    --background=transparent --margin=0 --text=Lux --output="$to/watermark.png"

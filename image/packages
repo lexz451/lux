@@ -2,7 +2,12 @@
 # aren't listed: they come from what Lux's programs link to
 # (stage/lux-image-requires).
 
-# The login screen. gtkgreet runs in cage.
+# The startup screen (stage/lux-image-plymouth takes the second one's pictures).
+plymouth
+plymouth-theme-spinner
+
+# The login screen, lux-greeter, is Lux's own. gtkgreet, which runs in cage, is
+# for when it fails.
 greetd
 gtkgreet
 cage

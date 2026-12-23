@@ -1,0 +1,2 @@
+# The startup screen (Plymouth) in place of the kernel's messages.
+kargs = ["rhgb", "quiet"]

@@ -68,7 +68,7 @@ jobs:
         run: >
           shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
           session/lux-session session/lux-lock compositor/build.sh settings/build.sh
-          apps/build-satty.sh image/build.sh image/vm.sh image/stage/*
+          apps/build-satty.sh image/build.sh image/vm.sh image/stage/* image/files/usr/libexec/*
 
       # Fedora 44 is too old to build GNOME Settings 51 itself.
       - name: Settings patches
