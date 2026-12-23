@@ -14,6 +14,7 @@ pub mod pictures;
 pub mod scope;
 pub mod shared;
 pub mod shift;
+pub mod shortcuts;
 pub mod side_pane;
 pub mod surface;
 pub mod toplevels;

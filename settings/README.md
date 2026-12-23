@@ -26,7 +26,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
-  `data/wallpapers.xml` lists Lux's wallpaper on the Appearance page.
+  `data/wallpapers.xml` lists Lux's wallpapers on the Appearance page, and
+  `data/backgrounds/README.md` says where they come from.
 
 ## Build
 
@@ -84,7 +85,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
 | Appearance | light or dark style; accent color; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | | the accent color, for apps and Vicinae |
-| Dock | icon size, magnification, hiding | | |
+| Dock | icon size, magnification, window previews, the trash, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
 | Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
@@ -96,7 +97,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
 | About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
 | Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |
-| Keyboard | input sources: add, remove, order, view (needs `tecla`); key repeat, its speed and delay; alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts: Wayfire has its own, in `wayfire.ini` | |
+| Keyboard | input sources: add, remove, order, view (needs `tecla`); key repeat, its speed and delay; shortcuts (a page of Lux's own): change, turn off, reset; alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts for own commands: only in `wayfire.ini` | |
 | Displays | for each screen: on or off, resolution, refresh rate, scale, upside down; where they are beside each other. After Apply it asks to keep them, or the old ones come back in 20 seconds | Night Light: nothing on Lux makes the screen warmer yet. Primary display: the panel and dock are on every screen. Mirroring: Wayfire stretches the picture, and that screen stays on when locked. Portrait: a bug in Wayfire (`docs/roadmap.md`) | |
 | Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
 

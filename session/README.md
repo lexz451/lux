@@ -264,6 +264,26 @@ One device can have settings of its own, by its name, in a section such as
 `[input:Logitech MX Master 3]` of `wayfire.ini` (`install-dev.sh` overwrites
 that file). It then follows only that section, the keyboard layout included.
 
+**Shortcuts:** Settings > Keyboard > View and Customize Shortcuts writes the changed
+ones to `~/.config/lux/shortcuts.ini`, which can be edited too:
+
+```ini
+[shortcuts]
+# Wayfire's option, or command/NAME for a binding_NAME line in wayfire.ini.
+expo/toggle = <super> KEY_W
+# Several keys, and none.
+command/capture = <super> <shift> KEY_5 | KEY_F9
+command/terminal =
+```
+
+- Without a line, what `wayfire.ini` says holds. `lux-bridge` passes the file on to
+  Wayfire, which keeps options it got that way: to change one of these in
+  `wayfire.ini` afterwards, log in again.
+- Only the keys come from this file, never a command. Lines with other names count
+  for nothing, as do keys that can't be a shortcut: a letter without Ctrl, Alt or
+  Super, the volume, brightness, media and power keys, and those that lock the
+  screen, leave the session or switch to a text console.
+
 **Several keyboard layouts:** Super+Shift+Space switches to the next one, on the
 lock screen too, and so does a click on the panel's button, which shows the
 active one and is only there with more than one. The key is
