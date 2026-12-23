@@ -5,7 +5,8 @@ and the login and lock screens, checked on 2026-12-23 against main (`caaec3b`)
 and the installed versions: GTK 4.24.2, libadwaita 1.10.0, Wayfire 0.11,
 gtklock 4.0.0, Vicinae 0.31.2, GNOME Settings 51.2.1. This page is the list as
 Lux would build it. Where the two differ, this page is the corrected one.
-Nothing here is built or decided yet.
+Alex decided on 2026-12-23 what Lux takes from it: see "Decided" below, the
+**State** line of each change, and `decisions.md`.
 
 **How it was checked.** App rules: throwaway libadwaita windows in headless
 sessions of their own, with the rules in the user's `gtk.css`, where Lux's
@@ -25,46 +26,19 @@ usual minimum for text, 3 for controls.
   tiles and the power menu as cards, set times for motion, title bars like
   libadwaita's.
 
-## Decisions for Alex
+## Decided
 
-1. **Accent colors (L-01): cap at 0.55?** White text passes on all nine at
-   rest. On hover six fall short (3.9 at worst). In dark style, switches and
-   checks get harder to tell from the background: blue goes from 4.2 to 3.2.
-   At 0.50 hover passes too, but dark gets worse still (2.4 at worst).
-   *Recommendation: 0.55.*
-2. **CSS rules for app widgets (L-16, 17, 18, 20, 21).** The settled rule
-   allows CSS only for header bars. Each new rule depends on libadwaita's inner
-   structure, must be rechecked at every release, and doesn't reach Flatpak
-   apps. *Recommendation: allow L-16, L-17, L-18 and L-20 with the rules
-   below. Not L-21: the focus ring is already faint (2.3 in light), and
-   thinner makes it fainter.*
-3. **The dock: glass, or the panes' surface (L-04)?** "The dock stays glass"
-   was decided on 2026-12-22; the list makes it 92% solid.
-   *Recommendation: keep the glass.*
-4. **Top bar on bright pictures (L-06): shade, or black text?** Main darkens
-   the picture under the bar. The list switches to black text, or to the solid
-   bar when neither color is readable. Of 55 Fedora and GNOME wallpapers, 21
-   would get the solid bar (17 if only the picture behind the text counts).
-   With today's shade 15 fall below 4.5. *Recommendation: the list's way,
-   measured behind the text only, instead of the shade.*
-5. **Pane motion (L-10): GNOME Shell's, or the list's?** The panes' 150 ms fade
-   with a slight zoom was decided on 2026-12-23. The list has 180 ms with an
-   8px slide. *Recommendation: keep today's.*
-6. **AM or PM on the lock screen.** gtklock can't show it smaller than the
-   time. *Recommendation: leave it out there, as phones do. The date line above
-   stays.*
-7. **Login and lock screen look (L-09).** White text over a dark shade in both
-   styles today; the list wants a light veil with black text in light style.
-   *Recommendation: take the list's selected account, field and measured veil,
-   in both styles. Switching accounts from the lock screen: no.*
-8. **Calendar events (L-14): now or later?** Works without an account, but
-   needs Evolution Data Server: about 110 MB of memory, and up to 309 MB on
-   disk. The image has no calendar app to add events with, or for
-   "Open in Calendar". *Recommendation: later, as a feature of its own,
-   together with choosing a calendar app.*
-9. **Weather (L-19): now or later, and which location?** It sends the location
-   to a weather service. *Recommendation: later, off until the user picks a
-   city in Settings, never automatic location.*
+| Question | Answer |
+| --- | --- |
+| 1. Accent colors: cap at 0.55 (L-01) | Yes |
+| 2. CSS rules for app widgets | Yes for L-16, L-17, L-18 and L-20; L-21 is dropped |
+| 3. The dock: glass or the panes' surface (L-04) | Glass |
+| 4. Top bar on bright pictures (L-06) | Black or white text, else the solid bar, measured behind the text only; no more shade |
+| 5. Pane motion (L-10) | Stays GNOME Shell's |
+| 6. AM or PM on the lock screen | No; the time follows the 12 or 24-hour choice |
+| 7. Login and lock screen (L-09) | Account card, field and measured veil; **dark veil and white text in both styles**; no account switching |
+| 8. Calendar events (L-14) | Later, with a calendar app |
+| 9. Weather (L-19) | Later; off until a city is picked, never automatic location |
 
 ## Tokens
 
@@ -75,7 +49,7 @@ usual minimum for text, 3 for controls.
 | `--lux-tile`, hover, pressed | Fine. Lux's names are `--lux-fill`, `-hover`, `-active`; keep those |
 | `--lux-text-dim` | Dark needs **75%**, not 65%: over a white picture 65% gives 4.7 on hover but 3.9 pressed; 75% gives 5.7 and 4.6. Light at 60% passes everywhere (4.6 at worst) |
 | `--lux-accent` | Use it for fills. For event dots and other small marks use `--accent-color`: capped blue on a dark pane is 3.2, red 2.9, purple 2.7 |
-| `--lux-on-wallpaper`, `--lux-on-veil` | Only with L-06 and L-09 |
+| `--lux-on-wallpaper`, `--lux-on-veil` | With L-06; on the veil it is always white |
 | `--lux-focus` | Is libadwaita's `--accent-color`; no new token |
 | Radii 6, 9, 12, 20, padding 8 | Fine (L-03) |
 | Dock radii | See L-08 |
@@ -103,7 +77,9 @@ several files; **L** a new data source, process or settings page.
 
 ### L-01 Accent colors that carry white text
 
-**Do as written, if decision 1 is yes.** S. `theme/generate.py`.
+State: **built**.
+
+**Do as written.** S. `theme/generate.py`.
 
 ```css
 :root { --accent-bg-color: oklab(from @accent_bg_color min(l, 0.55) a b); }
@@ -123,6 +99,8 @@ several files; **L** a new data source, process or settings page.
 
 ### L-02 Readable secondary text
 
+State: **built**.
+
 **Do as written.** S. `theme/generate.py`.
 
 ```css
@@ -139,6 +117,8 @@ several files; **L** a new data source, process or settings page.
 - Vicinae's `muted` text is 55% in the generator: change it with this (L-05).
 
 ### L-03 Panes and tiles on Adwaita's corners
+
+State: **decided**.
 
 **Do, changed.** M. `surface.rs`, `style.rs`, `command_center/`,
 `notifications/`.
@@ -159,7 +139,9 @@ several files; **L** a new data source, process or settings page.
 
 ### L-04 One surface for the whole shell
 
-**Do, changed; the dock is decision 3.** S. `surface.rs`.
+State: **decided, without the dock**.
+
+**Do, changed.** S. `surface.rs`.
 
 The shared stylesheet exists and already covers panes, banners, OSD and
 dialogs. Change its values as in Tokens. The dock and the capture toolbar have
@@ -167,6 +149,8 @@ stylesheets of their own.
 *Check:* white and black pictures, both styles, every state.
 
 ### L-05 The launcher joins the shell
+
+State: **built**.
 
 **Do, changed: generated, not written by hand.** S. `theme/generate.py`,
 `session/wayfire.ini`.
@@ -183,7 +167,9 @@ stylesheets of their own.
 
 ### L-06 Top bar height, and text that follows the wallpaper
 
-**Decision 4; the height can go first.** S for the height, M for the color.
+State: **decided**.
+
+**Do, changed: measured behind the text only.** S for the height, M for the color.
 `lib.rs`, `background.rs`, `panel.rs`, `style.rs`.
 
 - "Disappears on a bright wallpaper" is out of date since the shade.
@@ -199,13 +185,17 @@ stylesheets of their own.
 
 ### L-07 Hover, pressed and focus in the shell
 
+State: **decided, with the 2px ring**.
+
 **Do, changed.** S. `surface.rs`, `style.rs`, `notifications/style.rs`.
 
 Most shapes follow already. New: accent tiles get darker on hover instead of
 lighter (white on it goes from 4.9 to 5.8; today 3.8 to 3.3), and one focus ring
-everywhere. Use 2px like the apps, unless L-21 is chosen.
+everywhere, 2px like the apps.
 
 ### L-08 Dock corners for each icon size
+
+State: **decided, without the hover fill**.
 
 **Do, changed.** S. `dock/layout.rs` with its tests, `dock/style.rs`.
 
@@ -219,7 +209,9 @@ everywhere. Use 2px like the apps, unless L-21 is chosen.
 
 ### L-09 Login and lock screen
 
-**Decision 7. Do changed, as two pieces of work.** M each. Lock:
+State: **decided, with the dark veil only**.
+
+**Do, changed, as two pieces of work.** M each. Lock:
 `session/lock/lock.ui`, `theme/generate.py`, `session/lux-lock`,
 `background.rs`. Login: `shell/src/greeter/`.
 
@@ -230,9 +222,10 @@ everywhere. Use 2px like the apps, unless L-21 is chosen.
 - **Never put markup or long text in gtklock's time format.** It is shown as
   plain text, and a line wider than the screen ends the program. The session
   stays locked, but behind Wayfire's crash picture.
-- The veil formulas hold: 20 to 53% on 55 pictures, and all but the brightest
-  or darkest 2% of the area reach about 4.5. Lux's own wallpaper needs 53% in
-  dark and 46% in light, not the drawings' 20 and 24, because of the snow.
+- The veil's formula holds: 20 to 53% on 55 pictures, and all but the brightest
+  2% of the area reach about 4.5. Lux's own wallpaper needs 53% in
+  dark, not the drawings' 20, because of the snow. The light veil (46% there)
+  washed the picture out, so it is dropped.
   Today's shade is a fixed 56% at the bottom.
 - `lux-shell` can measure for the lock screen when it makes its copy of the
   picture. The login screen can't read the user's picture, style or accent: it
@@ -245,7 +238,9 @@ everywhere. Use 2px like the apps, unless L-21 is chosen.
 
 ### L-10 Motion
 
-**Decision 5 for the panes. The rest: do, changed.** S.
+State: **built for the launcher; decided for hover; the panes stay as they are; the unlock fade is dropped**.
+
+**Do, changed.** S.
 `session/wayfire.ini`, `style.rs`.
 
 | What | Today | Verdict |
@@ -261,12 +256,16 @@ with it is a small addition to `lux-bridge`.
 
 ### L-11 Sidebar row height in Settings
 
+State: **built**.
+
 **Do as written.** S. A patch in `settings/patches/`.
 
 Built and measured: 43 to 36px, and every entry fits without scrolling in the
 default window. Search results with a description still fit.
 
 ### L-12 Title bars for apps without their own
+
+State: **there already; the three details are decided**.
 
 **Done already.** `compositor/plugins/lux-decoration/`. Shadow, colors,
 corners, height and buttons are as listed. Three small differences from a
@@ -280,13 +279,17 @@ Lux draws minimize and maximize too; the list mentions only close. Keep them.
 
 ### L-13 Accent swatches show the real colors
 
+State: **built**.
+
 **Do as written, with L-01.** S. The same patch as L-11 or one beside it.
 Built: all nine match the fill. GNOME's `style.css` has five of the nine classes
 twice; the second set counts, but change both.
 
 ### L-14 Calendar events
 
-**Decision 8. A feature.** L.
+State: **later**.
+
+**A feature.** L.
 
 - Evolution Data Server, tried with no account and no network: it has a local
   calendar at once and answers over D-Bus, so GIO is enough, no new crate for
@@ -300,13 +303,17 @@ twice; the second set counts, but change both.
 
 ### L-15 An icon for the Apps button
 
+State: **decided**.
+
 **Do as written.** S. `panel.rs`, `style.rs`, an icon in the binary. The tiles
 are sharp at 100%; at 167% their edges are slightly soft and the dot is round.
 Set 16px: the bar makes its icons 14px. Keep the accessible name.
 
 ### L-16 Smaller switches
 
-**Do, changed (decision 2).** S. `theme/generate.py`.
+State: **built**.
+
+**Do, changed.** S. `theme/generate.py`.
 
 The listed rule gives 38 by 22: the on and off symbols inside are 16px and hold
 the knob open. This gives 34 by 20 with a round 14px knob, everywhere tried:
@@ -321,7 +328,9 @@ aren't switch rows, and some of those have only the switch to click.
 
 ### L-17 Tighter list rows
 
-**Do, changed (decision 2).** S. `theme/generate.py`.
+State: **built**.
+
+**Do, changed.** S. `theme/generate.py`.
 
 Rows are 55px today, not 50: padding and a line come on top. The listed rule
 gives 49. For 44:
@@ -339,7 +348,9 @@ line go from 55 to 53. With Large Text they grow.
 
 ### L-18 Smaller caption and buttons in dialogs
 
-**Do, changed (decision 2).** S. `theme/generate.py`.
+State: **built**.
+
+**Do, changed.** S. `theme/generate.py`.
 
 Buttons are 44px high with a corner of 12 today, not 34 and 9. Sizes in px
 ignore Large Text; these don't:
@@ -359,7 +370,9 @@ dialog.alert .response-area > button {
 
 ### L-19 Weather
 
-**Decision 9. A feature.** L.
+State: **later**.
+
+**A feature.** L.
 
 - `libgweather` is on the image already: `gnome-settings-daemon` needs it. It
   asks MET Norway, the US weather service or OpenWeatherMap, which needs a key.
@@ -370,7 +383,9 @@ dialog.alert .response-area > button {
 
 ### L-20 Smaller text in menus
 
-**Do, changed (decision 2).** S. `theme/generate.py`.
+State: **built**.
+
+**Do, changed.** S. `theme/generate.py`.
 
 ```css
 popover.menu > contents { font-size: 0.886rem; }
@@ -383,7 +398,9 @@ value shown in the row, and the shell's tray and dock menus.
 
 ### L-21 Thinner focus ring
 
-**Don't (decision 2).** S. As listed, `*:focus-within` changes the 1px edge
+State: **dropped**.
+
+**Don't.** S. As listed, `*:focus-within` changes the 1px edge
 around every window while something in it has the focus. It misses expanders,
 whose ring is on an inner part. If it's wanted anyway, this has neither fault:
 
@@ -418,8 +435,8 @@ in light and 3.5 in dark today, under and just over the usual 3.
 
 ## Build order
 
-1. **Theme generator:** L-01, L-02 and L-05, with L-13 and L-11 in the Settings
-   patches. If decision 2 is yes, L-16, L-17, L-18 and L-20 as well.
+1. **Theme generator (built):** L-01, L-02 and L-05, with L-13 and L-11 in the Settings
+   patches, L-16, L-17, L-18 and L-20.
 2. **Shell surface:** L-04, then L-03 with L-07.
 3. **On their own:** L-08; L-15 and the bar's height; the time format; L-10;
    the three details of L-12.
@@ -427,9 +444,8 @@ in light and 3.5 in dark today, under and just over the usual 3.
 5. **L-14 and L-19**, each planned as a feature.
 
 1, 2 and 3 can go in parallel. The time format and L-09 share `lux-lock`, and
-L-09 and step 1 share the generator: not at the same time. L-15, L-06 and L-03 all touch
-`style.rs`: one after the other. When something here is decided, it goes to
-`decisions.md`, and decision 2 also changes the styling rule in `CLAUDE.md`.
+L-09 and step 1 share the generator: not at the same time. L-15, L-06 and L-03
+all touch `style.rs`: one after the other.
 
 ## Not tested
 
