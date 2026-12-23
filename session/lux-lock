@@ -127,6 +127,10 @@ idle() {
     lux-shell screen on || true
     # -w: the computer sleeps only once --wait has returned, so it's locked.
     set -- -w -C /dev/null before-sleep "$me --wait" lock "$me" unlock "$me --unlock"
+    # A screen that was off stays off after the sleep, until a key is pressed
+    # (PCs send one themselves, Apple silicon doesn't). Starting this again
+    # turns it on, and off again later when nobody is there.
+    set -- "$@" after-resume "systemctl --user start --no-block lux-idle-reload.service"
     # The power may change while nobody is there: each time is checked
     # against the limit that holds then.
     for seconds in $(printf '%s\n' "$battery" "$mains" | sort -nu); do

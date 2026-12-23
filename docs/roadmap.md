@@ -14,9 +14,9 @@ in `decisions.md`.
 - Shell scaffold: `lux-shell`, an empty layer-shell top bar, built with plain
   Cargo and run nested in labwc on Fedora 45 (PR #5).
 
-## Phase 1 · Shell (current)
+## Phase 1 · Shell (done, but for what is still open below)
 
-Everything runs nested inside the GNOME session, in `lux-dev`.
+Built nested in the host's desktop session, in `lux-dev`.
 
 - Check the generated theme in the nested session: `gtk.css` is picked up by
   the panel and apps.
@@ -45,7 +45,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   the editor, and a page in Settings. Still open: a recording that follows its
   window, one capture across several screens.
 
-## Phase 2 · Session components
+## Phase 2 · Session components (done, but for what is still open below)
 
 - Session `.desktop` file and startup script in `session/` that start Wayfire
   and `lux-shell` together. Started early, 2026-12-20: a "Lux (dev)" session
@@ -74,7 +74,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Likely the point where Meson wraps Cargo, once there are data files to
   install (see the plain Cargo decision).
 
-## Phase 3 · bootc image on Fedora Atomic
+## Phase 3 · bootc image on Fedora Atomic (current)
 
 - A first image: done 2026-12-23. `image/Containerfile` puts all of Lux on
   `fedora-bootc`, and it starts in a VM to a login screen and a working session
@@ -86,9 +86,18 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   fingerprints, a screen reader, trying both on real hardware.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
-- Before the image is shared with anyone: Brave's terms on preinstalling it.
+- Before the image is shared with anyone:
+  - Brave's terms on preinstalling it.
+  - Where updates come from (`bootc switch`), and trying one.
+  - An installer that creates a user. The image has none.
+  - Sleep when idle on battery: today the screen locks and goes dark, and the
+    computer stays on.
 - Wine and Proton, up to date and configured, so Windows games and programs
-  (AmpliTube is the test) run out of the box. See `decisions.md`.
+  (AmpliTube is the test) run out of the box. See `decisions.md`. To solve with it:
+  - A guitar or a gamepad doesn't count as input, so the screen locks while
+    someone plays.
+  - The tray has no XEmbed, which Wine's tray icons use.
+  - X11 windows are soft on scaled screens (`session/README.md`, Displays).
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
   (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
   and Bluetooth headset, and full processor speed by itself while a musician's

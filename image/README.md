@@ -41,6 +41,8 @@ building, which `podman system df` shows.
   COPR), with their signing keys. If a key changes, the build stops until the
   new one is put here.
 - `build.sh`, `vm.sh`: see above.
+- `check-copies.sh`: whether the Containerfile copies all it builds from, in
+  seconds. CI runs it.
 
 ## How a user gets Lux's settings
 
@@ -143,10 +145,15 @@ Settings holds.
 aarch64 (nothing names an architecture, and `vm.sh` has settings for it), real
 hardware, real graphics (the VM draws in software), hearing sound (the VM's
 sound card shows up), low delay on a real interface, MIDI devices, Wi-Fi, Bluetooth, printing, and
-updating an installed system to a newer image. Suspend starts, but the VM doesn't
-wake up, with or without the login screen. The disk password was tried with a
+updating an installed system to a newer image. Suspend works
+only as `s2idle` (below). The disk password was tried with a
 second encrypted disk, not with an encrypted system: with GRUB's files on that
 same partition, as `bcvk` makes it, one wouldn't start.
+
+To try suspend in the VM, as root in it: `echo s2idle > /sys/power/mem_sleep`,
+then `systemctl suspend`. `image/vm.sh monitor system_powerdown` is the power
+button and wakes it. With `echo devices > /sys/power/pm_test` first, the kernel wakes up
+by itself after 5 seconds.
 
 ## For the next steps
 

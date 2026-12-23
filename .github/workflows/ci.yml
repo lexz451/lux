@@ -1,6 +1,9 @@
 # Checks for every push and pull request, in the same Fedora release as the
-# lux-dev toolbox: format, lint and tests for the shell, the theme generator,
-# the dev and session scripts, and the compositor (Wayfire and its plugins).
+# lux-dev toolbox and the image: format, lint and tests for the shell and the
+# settings pages, the theme generator, the scripts, the patches for GNOME
+# Settings, what the image's build copies, and the compositor (Wayfire and its
+# plugins). A new Fedora release: change it here everywhere, also in the caches'
+# names, since another compiler can't use what the last one built.
 name: CI
 
 on:
@@ -11,7 +14,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:44
+    container: registry.fedoraproject.org/fedora:45
     env:
       PACKAGES: >-
         git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
@@ -23,7 +26,7 @@ jobs:
       - name: Cache key
         id: dnf
         run: |
-          echo "base=dnf-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "base=dnf-f45-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v4
@@ -46,8 +49,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             shell/target
-          key: cargo-${{ hashFiles('shell/Cargo.lock') }}
-          restore-keys: cargo-
+          key: cargo-f45-${{ hashFiles('shell/Cargo.lock') }}
+          restore-keys: cargo-f45-
 
       - name: Format
         working-directory: shell
@@ -55,11 +58,11 @@ jobs:
 
       - name: Lint
         working-directory: shell
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Test
         working-directory: shell
-        run: cargo test
+        run: cargo test --locked
 
       - name: Theme
         run: python3 theme/generate.py
@@ -68,19 +71,26 @@ jobs:
         run: >
           shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
           session/lux-session session/lux-lock compositor/build.sh settings/build.sh
-          apps/build-satty.sh image/build.sh image/vm.sh image/stage/* image/files/usr/libexec/*
+          apps/build-satty.sh image/build.sh image/check-copies.sh image/vm.sh image/stage/* image/files/usr/libexec/*
 
-      # Fedora 44 is too old to build GNOME Settings 51 itself.
+      # Not built: that takes minutes, and its many packages.
       - name: Settings patches
         run: settings/build.sh --source
 
       - name: Settings pages
         working-directory: settings/pages
-        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+        env:
+          # The shell's libraries, and in its cache.
+          CARGO_TARGET_DIR: ${{ github.workspace }}/shell/target
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+
+      # The image itself isn't built here: it takes too long.
+      - name: Image copies
+        run: image/check-copies.sh
 
   compositor:
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:44
+    container: registry.fedoraproject.org/fedora:45
     env:
       PACKAGES: >-
         git meson gcc-c++ pkgconf wlroots-devel wayland-devel
@@ -94,7 +104,7 @@ jobs:
       - name: Cache key
         id: dnf
         run: |
-          echo "base=dnf-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "base=dnf-f45-${{ github.job }}-$(echo "$PACKAGES" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v4
@@ -115,7 +125,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: compositor/build
-          key: compositor-${{ hashFiles('compositor/build.sh') }}
+          key: compositor-f45-${{ hashFiles('compositor/build.sh') }}
 
       - name: Build
         run: compositor/build.sh

@@ -77,7 +77,8 @@ class lux_displays_t : public wf::plugin_interface_t
             auto section = wf::get_core().config_backend->get_output_section(output);
             auto option  = std::dynamic_pointer_cast<wf::config::option_t<double>>(
                 section->get_option_or("scale"));
-            // Wayfire locks what a program set over its IPC, until it ends.
+            // Set over Wayfire's IPC. Wayfire 0.11 locks that for good: nothing
+            // unlocks it before Wayfire itself ends.
             if (!option || option->is_locked())
             {
                 continue;

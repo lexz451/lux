@@ -1549,3 +1549,28 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** measuring when it locks (slower, and could fail then); a value
   per screen (gtklock can't); tracking the monitors (a new one would be wrong
   until measured).
+
+## 2026-12-23 · Fixes from a review of main
+
+- **Asking before the apps end:** Log Out, Restart and Power Off ask when a
+  window is open, minimized and on other workspaces too. No question with none
+  open. If a program blocks it as well, it's one dialog. It doesn't wait
+  for apps to save: Wayland has no way to ask them.
+- **`~/.config/lux` always exists.** Without it GIO looks for a watched file
+  only every 4 seconds, which was the dock's delay: 0 to 4 seconds, and under 0.2 with
+  the folder there.
+- **The lock before a sleep:** `lux-lock --wait` takes 0.4 s in the VM, 1.1 with four
+  times as many busy programs as processors, and 2.4 with nothing in the file cache
+  as well. logind's limit is 5 s, and this was a fast disk: 10 on the image. Not
+  on the host for "Lux (dev)".
+- **After a sleep** the idle watch starts again, which turns the screen on.
+  Tried with real suspends in the VM: PCs do it already, since the kernel's driver
+  for the power button sends a key when it wakes. Without that driver, as on Apple
+  silicon, the screen stayed dark. Not just `lux-shell screen on`: nothing would turn it
+  off again if nobody is there.
+- **`gtk-theme`'s original** is in `~/.local/state/lux/gtk-theme` while a session
+  runs, so the next one can give it back after a crash.
+- **CI on Fedora 45 with `--locked`,** as the image. It doesn't build the image:
+  `image/check-copies.sh` follows the Containerfile's own lines in an empty folder,
+  with `cargo check` in place of the builds, and lays out the files with empty
+  programs. **Alternative:** building the image in CI (many minutes and gigabytes).

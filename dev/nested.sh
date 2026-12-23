@@ -138,7 +138,8 @@ if pgrep -u "$(id -u)" -x wayfire >/dev/null; then
 fi
 
 # Title bars the compositor draws follow the same style (dev/reload.sh reads it).
-mkdir -p .dev-config
+# .dev-config/lux: Lux's programs watch the files in it.
+mkdir -p .dev-config/lux
 echo "$mode" > .dev-config/color-scheme
 dev/reload.sh --build
 

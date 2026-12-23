@@ -29,6 +29,11 @@ pub fn edit(path: &Path, change: impl FnOnce(&glib::KeyFile)) -> Result<(), Stri
 /// Call `changed` when the file changes, whoever wrote it, for as long as the
 /// monitor returned is kept.
 pub fn watch(path: &Path, changed: impl Fn() + 'static) -> Option<gio::FileMonitor> {
+    // Without the folder, GIO only looks for it every 4 seconds.
+    let folder = path.parent().unwrap_or(Path::new("/"));
+    if let Err(err) = std::fs::create_dir_all(folder) {
+        eprintln!("creating {}: {err}", folder.display());
+    }
     let monitor = gio::File::for_path(path)
         .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
         .inspect_err(|err| eprintln!("watching {}: {err}", path.display()))
