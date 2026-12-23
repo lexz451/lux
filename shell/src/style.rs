@@ -104,7 +104,7 @@ window.lux-panel.solid {
   background-color: var(--lux-bar-open);
 }
 
-/* A recording (recording.rs): red, to be noticed. */
+/* A recording (recording.rs) or a capture (sharing.rs): red, to be noticed. */
 .lux-bar > box > .lux-recording {
   background-color: var(--error-bg-color);
   color: var(--error-fg-color);

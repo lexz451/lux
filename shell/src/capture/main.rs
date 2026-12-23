@@ -5,6 +5,7 @@
 //!   lux-capture area     drag over an area for a screenshot
 //!   lux-capture screen   a screenshot of the screen in use
 //!   lux-capture stop     stop the recording
+//!   lux-capture source   ask what to share, for the portal (source.rs)
 //!
 //! Wayfire binds keys to these (session/wayfire.ini). It runs only while it
 //! has something to do: the first one started stays until its thumbnail,
@@ -17,6 +18,7 @@ mod recorder;
 mod shade;
 mod shot;
 mod sound;
+mod source;
 mod style;
 mod thumbnail;
 
@@ -37,7 +39,7 @@ use crate::recorder::Recorder;
 use crate::shot::Target;
 use crate::thumbnail::{Item, Thumbnail};
 
-const USAGE: &str = "usage: lux-capture [area | screen | stop]";
+const USAGE: &str = "usage: lux-capture [area | screen | stop | source]";
 
 /// From closing the picker to the capture: until the screen is drawn without
 /// it, and the window that gets the focus back shows it.
@@ -66,6 +68,16 @@ impl Command {
 
 fn main() -> glib::ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args == ["source"] {
+        // On its own: the answer goes to who asked.
+        return match source::choose() {
+            Ok(()) => glib::ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("lux-capture: what to share: {err}");
+                glib::ExitCode::FAILURE
+            }
+        };
+    }
     let Some(command) = Command::parse(&args) else {
         eprintln!("{USAGE}");
         return glib::ExitCode::from(2);

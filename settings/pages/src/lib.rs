@@ -15,13 +15,23 @@ mod cc_panel;
 mod dock;
 #[path = "../../../shell/src/dock/config.rs"]
 mod dock_config;
+// The shell's, whole: the pages need only a part.
+#[allow(dead_code)]
+#[path = "../../../shell/src/frames.rs"]
+mod frames;
 #[path = "../../../shell/src/ini.rs"]
 mod ini;
 mod lock;
 mod lock_config;
 mod pro_audio;
+#[path = "../../../shell/src/shortcuts.rs"]
+mod shortcuts;
+mod shortcuts_page;
 mod sound;
 mod startup;
+#[allow(dead_code)]
+#[path = "../../../shell/src/wayfire.rs"]
+mod wayfire;
 mod widgets;
 
 // The pages' types, for the list in `cc-panel-loader.c`.
@@ -50,6 +60,12 @@ pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
 #[unsafe(no_mangle)]
 pub extern "C" fn cc_lux_sound_group_get_type() -> glib::ffi::GType {
     page_type::<sound::SoundGroup>()
+}
+
+/// Not in the list: GNOME's Keyboard page opens it (`cc-keyboard-panel.c`).
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_shortcuts_page_get_type() -> glib::ffi::GType {
+    page_type::<shortcuts_page::ShortcutsPage>()
 }
 
 fn page_type<T: StaticType>() -> glib::ffi::GType {

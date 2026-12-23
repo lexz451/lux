@@ -25,20 +25,21 @@ Built nested in the host's desktop session, in `lux-dev`.
   draws libadwaita-style title bars for apps that don't draw their own (see
   `decisions.md`).
 - Panel: build out the top bar.
-- Wallpaper: one built-in image, and choosing your own or an accent color on
-  the Appearance page in Settings, done 2026-12-22. Still open: more built-in
-  wallpapers, one per monitor.
+- Wallpaper: five built-in ones, two of them with a dark version, and choosing your
+  own or an accent color on the Appearance page in Settings, done 2026-12-23. One per
+  monitor is left out: it needs a page of its own in Settings, a picture in memory for
+  each screen and the panel's text color measured for each, for something few would use.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
-  window previews.
+- Dock (`lux-dock`): done 2026-12-22, with a trash and previews of an app's windows since
+  2026-12-23.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
-  with a calendar that opens from the date. Still open: keeping them across
-  restarts, sounds, replying from a banner.
+  with a calendar that opens from the date. Kept across restarts
+  and logins, sounds, and replying from a banner: done 2026-12-23.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
   playing: done 2026-12-23.
@@ -60,15 +61,16 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
-  screen sharing, default apps. Still open: sharing one window, showing that the
-  screen is being shared, and the file picker for X11 programs ("Known bugs").
+  screen sharing, default apps. Sharing one window works, and the panel shows
+  every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
-  in `displays.ini`. Still open: a Displays page.
+  in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
+  screen sideways ("Known bugs"), mirroring, night light.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: a page for shortcuts, input methods.
+  open: input methods. Shortcuts page: done 2026-12-23.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).
@@ -115,6 +117,53 @@ Built nested in the host's desktop session, in `lux-dev`.
   config paths and package names need migration code after that.
 
 ## Known bugs
+
+### Nothing with blur shows on a screen turned sideways
+
+Found 2026-12-23 with Wayfire 0.11.0. We wait for Wayfire (`decisions.md`,
+"Displays page").
+
+- **What is seen:** on a screen turned by 90 or 270 degrees, everything blurred is
+  gone. Seen with the dock. The notifications, command center, OSD, dialogs and
+  launcher have the same blur, so they should be gone too. The panel and the
+  wallpaper are there, and 180 degrees works.
+- **Cause:** `render_target_aligned_orthographic_projection` in Wayfire's
+  `src/core/opengl.cpp` takes the size before the rotation, so the blur plugin
+  draws outside the screen.
+- **Fix:** not in Wayfire yet. Tried on 0.11.0, the dock is there again at 90
+  degrees:
+
+  ```diff
+  --- a/src/core/opengl.cpp
+  +++ b/src/core/opengl.cpp
+  @@ -366,8 +366,15 @@ glm::mat4 wf::gles::render_target_orthographic_projection(const wf::render_targe
+ 
+   glm::mat4 wf::gles::render_target_aligned_orthographic_projection(const wf::render_target_t& target)
+   {
+  +    // The size before the output's transform, which gl_to_framebuffer applies.
+  +    auto size = target.get_size();
+  +    if (target.wl_transform & WL_OUTPUT_TRANSFORM_90)
+  +    {
+  +        std::swap(size.width, size.height);
+  +    }
+  +
+       return render_target_gl_to_framebuffer(target) *
+  -           glm::ortho(0.0f, (float)target.get_size().width, (float)target.get_size().height, 0.0f) *
+  +           glm::ortho(0.0f, (float)size.width, (float)size.height, 0.0f) *
+              glm::scale(glm::mat4(1.0), glm::vec3(target.scale, target.scale, 1.0)) *
+              glm::translate(glm::mat4(1.0), glm::vec3(-target.geometry.x, -target.geometry.y, 1.0));
+   }
+  ```
+
+- **Is it in a new Wayfire?** Look at that function under the release's tag: it has
+  to swap width and height for a sideways `wl_transform`. Then try it: `transform = 90`
+  in an `[output:NAME]` section of `wayfire.ini`, which Lux doesn't refuse. The dock
+  is there.
+- **Once it is,** take out the refusals: `is_transform` in
+  `compositor/plugins/lux-displays/settings.cpp`, `quarter` in
+  `shell/src/bridge/displays.rs`, and the shorter list of rotations in
+  `settings/patches/0009-Set-up-displays-through-Lux.patch`, with their tests and
+  the lines in `session/README.md` and `settings/README.md`.
 
 ### X11 programs get no file window from the portal
 
