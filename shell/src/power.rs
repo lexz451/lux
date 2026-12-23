@@ -4,6 +4,8 @@
 //! Suspend, restart and power off go to systemd-logind (`lux_shell::logind`),
 //! only in a real Lux session.
 //!
+//! What ends the apps asks first when a window is open. Log Out does too.
+//!
 //! Any program can hold them off with an inhibitor ("a download is running").
 //! Then the row says who does, and choosing it asks first, with the reasons.
 //! Going ahead skips the inhibitors that block, not those that only delay:
@@ -15,6 +17,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::logind::{self, ACTIONS, Action, Can};
+use lux_shell::wayfire;
 
 use crate::command_center::{Refresh, Row};
 use crate::dialog;
@@ -47,17 +50,39 @@ pub fn page(close: Rc<dyn Fn()>) -> (gtk::Box, Refresh) {
     let log_out = Row::new("system-log-out-symbolic", "Log Out");
     log_out.button.connect_clicked(move |_| {
         close();
-        // Ends the compositor this panel runs in (wayland-logout finds it
-        // from WAYLAND_DISPLAY), and with it the session. Nested, that is
-        // only the nested window.
-        if let Err(err) = std::process::Command::new("wayland-logout").spawn() {
-            eprintln!("lux-shell: power: wayland-logout: {err}");
+        if windows_open() {
+            ask_to_close("Log Out", Box::new(log_out_now));
+        } else {
+            log_out_now();
         }
     });
     page.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     page.append(&log_out.button);
     let refresh = move || refreshes.iter().for_each(|refresh| refresh());
     (page, Rc::new(refresh))
+}
+
+/// End the compositor this panel runs in (wayland-logout finds it from
+/// WAYLAND_DISPLAY), and with it the session. Nested, that is only the nested
+/// window.
+fn log_out_now() {
+    if let Err(err) = std::process::Command::new("wayland-logout").spawn() {
+        eprintln!("lux-shell: power: wayland-logout: {err}");
+    }
+}
+
+/// Without an answer from Wayfire, as if there were some: better one question
+/// too many than lost work.
+fn windows_open() -> bool {
+    wayfire::has_windows().unwrap_or_else(|err| {
+        eprintln!("lux-shell: power: the open windows: {err}");
+        true
+    })
+}
+
+fn ask_to_close(name: &str, go_ahead: Box<dyn Fn()>) {
+    let text = "This closes all open apps. Anything you haven't saved is lost.";
+    dialog::show(&format!("{name}?"), text, &[], Some((name, go_ahead)));
 }
 
 pub fn can_lock() -> bool {
@@ -103,8 +128,8 @@ async fn update(action: &'static Action, row: Row, can_skip: Rc<Cell<bool>>) {
     });
 }
 
-/// Do it, or ask first if something blocks it. That's looked up again: it
-/// may have changed since the page opened.
+/// Do it, or ask first if something blocks it or it would close windows. What
+/// blocks it is looked up again: it may have changed since the page opened.
 async fn request(action: &'static Action, can_skip: bool) {
     let blockers = match logind::blockers(action).await {
         Ok(blockers) => blockers,
@@ -114,15 +139,24 @@ async fn request(action: &'static Action, can_skip: bool) {
             Vec::new()
         }
     };
+    let name = action.label;
+    let closes_apps = action.ends_apps() && windows_open();
     if blockers.is_empty() {
-        perform(action, false);
+        if closes_apps {
+            ask_to_close(name, Box::new(|| perform(action, false)));
+        } else {
+            perform(action, false);
+        }
         return;
     }
-    let name = action.label;
     let title = format!("{name} Is Blocked");
     if can_skip {
         let go_ahead: Box<dyn Fn()> = Box::new(|| perform(action, true));
-        let text = "Going ahead may interrupt this:";
+        let text = if closes_apps {
+            "Going ahead closes all open apps, without saving, and may interrupt this:"
+        } else {
+            "Going ahead may interrupt this:"
+        };
         let label = format!("{name} Anyway");
         dialog::show(&title, text, &blockers, Some((&label, go_ahead)));
     } else {

@@ -29,6 +29,13 @@ pub struct Action {
     what: &'static str,
 }
 
+impl Action {
+    /// Whether every app ends with it.
+    pub fn ends_apps(&self) -> bool {
+        self.what == "shutdown"
+    }
+}
+
 pub static ACTIONS: [Action; 3] = [
     Action {
         label: "Suspend",

@@ -27,6 +27,8 @@ pub struct Pane {
     /// The cards there are, top to bottom, with when they came.
     cards: RefCell<Vec<(Notification, Card)>>,
     refresh_waits: Cell<bool>,
+    /// Runs while it's open (`keep_times`).
+    times: RefCell<Option<glib::SourceId>>,
     center: Weak<Center>,
 }
 
@@ -76,6 +78,7 @@ impl Pane {
             expanded: RefCell::default(),
             cards: RefCell::default(),
             refresh_waits: Cell::new(false),
+            times: RefCell::default(),
             center: Rc::downgrade(center),
         });
         let weak = Rc::downgrade(&this);
@@ -124,21 +127,24 @@ impl Pane {
                 self.tell();
                 self.keep_times();
             }
-            Change::Closing => self.tell(),
+            Change::Closing => {
+                if let Some(timer) = self.times.take() {
+                    timer.remove();
+                }
+                self.tell();
+            }
             Change::Closed => self.clear(),
         }
     }
 
-    /// Keep "5m ago" right.
+    /// Keep "5m ago" right, until it closes.
     fn keep_times(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_seconds_local(20, move || match weak.upgrade() {
-            Some(this) if this.is_open() => {
-                this.update_times();
-                glib::ControlFlow::Continue
-            }
-            _ => glib::ControlFlow::Break,
+        let this = Rc::clone(self);
+        let timer = glib::timeout_add_seconds_local(20, move || {
+            this.update_times();
+            glib::ControlFlow::Continue
         });
+        self.times.replace(Some(timer));
     }
 
     /// Show what changed, once for any number of changes at a time.

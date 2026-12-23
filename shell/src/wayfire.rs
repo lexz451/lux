@@ -48,7 +48,7 @@ pub struct View {
 }
 
 fn parse_view(view: &Value) -> Option<View> {
-    if view["role"] != "toplevel" || view["mapped"] != true || view["minimized"] == true {
+    if !is_window(view) || view["minimized"] == true {
         return None;
     }
     // Wayfire writes them with decimals: 262.0.
@@ -76,6 +76,19 @@ pub fn windows() -> io::Result<Vec<Window>> {
         .as_array()
         .ok_or_else(|| io::Error::other(reply.to_string()))?;
     Ok(in_front_first(views))
+}
+
+/// Whether any app has a window open, also minimized or on another workspace.
+pub fn has_windows() -> io::Result<bool> {
+    let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;
+    let views = reply
+        .as_array()
+        .ok_or_else(|| io::Error::other(reply.to_string()))?;
+    Ok(views.iter().any(is_window))
+}
+
+fn is_window(view: &Value) -> bool {
+    view["role"] == "toplevel" && view["mapped"] == true
 }
 
 /// Wayfire doesn't tell the stacking order, but focusing a window raises it.
