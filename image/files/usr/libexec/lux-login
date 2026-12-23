@@ -51,7 +51,7 @@ greeter() {
     (
         sleep "$patience"
         [ -e "$state/ready" ] || kill -KILL "$child"
-    ) &
+    ) 2>/dev/null &
     watch=$!
     wait "$child"
     echo ended > "$state/run"
@@ -74,9 +74,9 @@ export WAYFIRE_PLUGIN_XML_PATH="$compositor/share/wayfire/metadata"
 export WAYFIRE_DEFAULT_CONFIG_BACKEND="$compositor/lib64/wayfire/libdefault-config-backend.so"
 # Its power buttons may call logind (lux_shell::real_session).
 export LUX_SESSION=1
-# No settings and no portal: nobody has logged in, and starting them only takes
-# time.
-export GSETTINGS_BACKEND=memory ADW_DISABLE_PORTAL=1 GDK_DEBUG=no-portals
+# No settings, portals or network folders: nobody has logged in, and starting
+# them only takes time.
+export GSETTINGS_BACKEND=memory ADW_DISABLE_PORTAL=1 GDK_DEBUG=no-portals GIO_USE_VFS=local
 
 greeter 1 && exit 0
 # When Wayfire itself ended: once more. Not after crashes of lux-greeter, which
