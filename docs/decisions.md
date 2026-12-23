@@ -984,6 +984,17 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** Firefox (in Fedora, no extra repo); GNOME Web (looks
   libadwaita).
 
+## 2026-12-22 · More runtime packages allowed on the host
+
+- **Decision:** the allowed host changes now also cover these programs the
+  `luxdev` session uses: `mate-polkit`, `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`,
+  `wl-clipboard`, `wf-recorder` and `xdg-desktop-portal-wlr` from Fedora, and
+  `vicinae` from its COPR.
+- **Why:** without them the real session can't ask for a password, lock, take
+  screenshots, share the screen or open the launcher, so those can't be tested.
+- **Costs:** a third-party repository (the COPR) on the host. Build
+  dependencies still stay in the toolbox.
+
 ## 2026-12-22 · Settings pages for the lock screen and screen capture
 
 - **Decision:** two more pages in `settings/pages`, over the files that were

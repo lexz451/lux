@@ -44,8 +44,8 @@ its PAM file, `/etc/pam.d/gtklock`) and `swayidle`; without them the session
 runs, but can't ask for a password or lock.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
-which aren't on the allowed list yet, and editing them needs Satty: run
-`apps/build-satty.sh` before `install-dev.sh`.
+and editing them needs Satty: run `apps/build-satty.sh` before
+`install-dev.sh`.
 
 | Keys | |
 | --- | --- |
