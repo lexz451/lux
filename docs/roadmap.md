@@ -59,8 +59,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22. Still open: a page in Settings to list and switch the apps.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
-  screen sharing, default apps. Still open: sharing one window, and showing
-  that the screen is being shared.
+  screen sharing, default apps. Still open: sharing one window, showing that the
+  screen is being shared, and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. Still open: a Displays page.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
@@ -100,3 +100,46 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Own package repo and installer.
 - Before the first public package or image: settle the final name, since IDs,
   config paths and package names need migration code after that.
+
+## Known bugs
+
+### X11 programs get no file window from the portal
+
+Found 2026-12-23 with Files 51.2.
+
+- **Who:** programs that run on X11 (Xwayland) and ask the portal for a file
+  window, naming their own window as its parent. Seen with a plain portal call and
+  with Qt 5 when set to use the portal. Not affected: Wayland programs, and
+  programs with a file window of their own, as Qt and GTK 3 programs have on Lux.
+- **What they see:** nothing. No window opens, and the program is told that the
+  user canceled. Files crashes (`coredumpctl list nautilus`).
+- **Cause:** the portal passes file windows on to Files. At its start, Files asks
+  `org.gnome.Mutter.ServiceChannel` on the session bus for a Wayland connection,
+  and looks for the `mutter_x11_interop` protocol only after it got one. Without
+  that service it takes an ordinary connection and never looks. For an X11
+  parent it uses the protocol all the same, through an empty pointer
+  (`gxdp_wayland_set_x11_parent`). A trial Wayfire plugin that offered the
+  protocol alone didn't help: Files never asked for it.
+- **Fix:** in libgxdp, the library Files has this from: commit `744da20986d9` of
+  2026-11-13. It leaves the parent out when the protocol is missing. By its code,
+  the window then opens, but nothing keeps it over the program. Not tried.
+- **Is it in a new Files?** Files names the libgxdp commit it is built with in
+  `subprojects/libgxdp.wrap`, under the release's tag. 51.2 and the main branch
+  still had `528966b82cfb`, from before the fix. Then try it: a program on X11 that
+  asks the portal gets a window.
+- **Once it is, Qt can have the real Files window:**
+  `QT_QPA_PLATFORMTHEME=xdgdesktopportal` in place of `gtk3`, and
+  `XDG_CURRENT_DESKTOP=Lux:X-GTK3`.
+  - Tried: Qt 5 and Qt 6 keep `gtk3`'s colors and follow a new accent color or
+    style while they run. In Qt 6, opening, saving and choosing a folder work.
+  - It relies on how Qt treats a desktop name it doesn't know, so a Qt update can
+    end it. See what Qt programs fall back to then.
+  - `Lux` has to stay first in the list. Not checked yet with the longer name:
+    which `portals.conf` is found, `OnlyShowIn=` and programs that open at login,
+    Brave and Vicinae. Settings looks for `Lux` anywhere in the list.
+  - Flatpak programs have `QT_QPA_PLATFORMTHEME` unset by an override. Take that
+    out only if it's seen not to be needed.
+  - Try Qt 5, Qt 6, a GTK 3 and a plain X11 program, at 100% and 167%.
+- **If no Files release has the fix before the image is shared:** `lux-bridge`,
+  already a portal backend, could take the `FileChooser` calls itself, drop an X11
+  parent and pass them on to GNOME's backend. Not built.

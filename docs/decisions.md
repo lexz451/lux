@@ -1495,15 +1495,24 @@ measurements, the tested rules and the state of each change.
 - **`lux-bridge` puts it there** and replaces it when the accent color changes.
   Running programs load a theme again only when its name changes, so `gtk-theme`
   is `lux-reload`, a link to the same theme, for 0.3 seconds.
-- **The real Files window** would be better, and isn't to be had this way yet:
+- **The real Files window** would be better, and has to wait for a fix in Files:
   - `GTK_USE_PORTAL=1` only reaches programs that use `GtkFileChooserNative`. No
     GTK 3 program on the image does, and Qt's plugin doesn't: it uses
     `GtkFileChooserDialog`. Colors, font and start time stayed the same with it.
   - Qt can have it, with `gtk3`'s look: `QT_QPA_PLATFORMTHEME=xdgdesktopportal`,
-    and `X-GTK3` as a second name in `XDG_CURRENT_DESKTOP`. But Files 51 crashes
+    and `X-GTK3` as a second name in `XDG_CURRENT_DESKTOP`. But Files 51.2 crashes
     when a program names an X11 window as the parent, which Qt 5 always does.
     The program then gets no window and no message. That holds on Lux today for
-    every program that does so. To be looked at on its own.
+    every program that does so.
+  - The cause: Files gets its Wayland connection from a D-Bus service of Mutter's,
+    `org.gnome.Mutter.ServiceChannel`, and only then looks for Mutter's
+    `mutter_x11_interop` protocol. Lux has neither. Files uses the protocol
+    without checking that it has it. Offering only the protocol, from a trial
+    Wayfire plugin, changed nothing.
+  - Lux won't offer the two itself: it would have to take Mutter's name on the bus,
+    for an interface private to GNOME, and the crash is already fixed in the
+    library Files uses. `roadmap.md`, "Known bugs", has the fix, how to tell that
+    it's there, and what Qt gets then.
 - **Costs:** the rules name parts of GTK 3 and adw-gtk3 and need a look at a new
   adw-gtk3. Sandboxed GTK 3 apps get plain adw-gtk3, always blue. A file window
   without a list of file types keeps square corners at the bottom, and so do
