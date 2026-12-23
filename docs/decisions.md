@@ -1442,3 +1442,31 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** writing the setting at first login (a choice made
   before would need detecting); a format in Vicinae's `settings.json` (the
   user's file).
+
+## 2026-12-23 · Login and lock screen: one veil, and a lock that always comes up
+
+- **Decision:** `lux-shell` measures the picture when it makes the lock screen's
+  copy, for eleven shapes of screen and each place with text by itself, and keeps
+  the darkest value in a file beside the copy (20 to 54%). `lux-lock` reads it.
+- **Why one for all screens:** gtklock has one style for all of them, and
+  which will be there when it locks isn't known. It only ever errs towards too
+  dark.
+- **Without a value: 54%**, which is what a white picture needs, so it does for any.
+  Lux's own picture needs the same, so the login screen has it as a constant.
+  A new copy removes the old value first: a picture never gets another's.
+- **Measured** on 32 of the pictures Fedora Workstation 45 installs, on the
+  locked screen, without counting the text's shadow: on all but the brightest
+  2% behind it, white text has a contrast of 4.5 or more on 31 of them, and
+  4.35 on the other.
+- **The look is prepared apart** in `lux-lock`. Before, a missing layout
+  file failed the first start: the screen stayed open for half a second,
+  and the lock before sleep gave up. Now the plain gtklock starts at once.
+- **The layout** (`session/lock/lock.ui`) asks for no room, so a small screen
+  can't make the compositor end it. Where it doesn't fit, the user moves
+  up. Widths of the user and the field are in it too, for when the style is broken.
+  PAM's messages are above the user, where there's always room.
+- **On the picture, dark fills in both styles** (hover, "Other User…", the
+  corners' buttons): the text there is white, so light ones would hide it.
+- **Alternatives:** measuring when it locks (slower, and could fail then); a value
+  per screen (gtklock can't); tracking the monitors (a new one would be wrong
+  until measured).

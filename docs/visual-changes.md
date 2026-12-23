@@ -211,7 +211,7 @@ State: **built, without the hover fill**.
 
 ### L-09 Login and lock screen
 
-State: **decided, with the dark veil only**.
+State: **built, with the dark veil only**.
 
 **Do, changed, as two pieces of work.** M each. Lock:
 `session/lock/lock.ui`, `theme/generate.py`, `session/lux-lock`,
@@ -225,7 +225,7 @@ State: **decided, with the dark veil only**.
   plain text, and a line wider than the screen ends the program. The session
   stays locked, but behind Wayfire's crash picture.
 - The veil's formula holds: 20 to 53% on 55 pictures, and all but the brightest
-  2% of the area reach about 4.5. Lux's own wallpaper needs 53% in
+  2% of the area reach about 4.5. Lux's own wallpaper needs 54% in
   dark, not the drawings' 20, because of the snow. The light veil (46% there)
   washed the picture out, so it is dropped.
   Today's shade is a fixed 56% at the bottom.
@@ -236,7 +236,11 @@ State: **decided, with the dark veil only**.
   runs one session at a time. Use the list's fallback, only the locked account.
 - Keep the login screen's session picker.
 - *Check:* a wrong password, a long name, an expired password, two screens, and
-  a screen unplugged while locked. In the VM and as `luxdev`.
+  a screen unplugged while locked. In the VM and as `luxdev`. Done in the VM and
+  in sessions of their own; not as `luxdev`.
+
+Built: one veil for every shape of screen, see `docs/decisions.md`
+(2026-12-23, login and lock screen).
 
 ### L-10 Motion
 

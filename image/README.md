@@ -63,6 +63,7 @@ greetd does the login and starts `lux-login` (`files/usr/libexec/`) when nobody
 is logged in. That runs `lux-greeter` (`shell/src/greeter/`) in a Wayfire of its
 own, with the few settings in `files/usr/share/lux/greeter.ini`, as the user
 `greetd`. It looks like the lock screen because it loads the same generated CSS.
+It always shows Lux's own picture, darkened by a fixed 54%.
 
 - **Who** is listed comes from AccountsService. Up and down in the password field,
   or a click, choose someone. Last time's person and their desktop are kept in
