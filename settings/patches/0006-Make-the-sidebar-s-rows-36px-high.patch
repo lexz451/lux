@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 13:57:52 -0500
+Subject: [PATCH] Make the sidebar's rows 36px high
+
+As Files' are, and as libadwaita has them: the margins held them at 43px.
+---
+ shell/cc-panel-list.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
+index ad4ccb1..975105e 100644
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -235,8 +235,8 @@ row_data_new (CcPanelCategory category, const gchar *id, const gchar *name, cons
+     /* Setup the row */
+     grid = gtk_grid_new ();
+     gtk_widget_set_hexpand (grid, TRUE);
+-    gtk_widget_set_margin_top (grid, 12);
+-    gtk_widget_set_margin_bottom (grid, 12);
++    gtk_widget_set_margin_top (grid, 8);
++    gtk_widget_set_margin_bottom (grid, 8);
+     gtk_widget_set_margin_start (grid, 6);
+     gtk_widget_set_margin_end (grid, 6);
+     gtk_grid_set_column_spacing (GTK_GRID (grid), 12);
