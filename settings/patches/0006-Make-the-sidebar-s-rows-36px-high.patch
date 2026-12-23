@@ -9,7 +9,7 @@ As Files' are, and as libadwaita has them: the margins held them at 43px.
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
-index ad4ccb1..975105e 100644
+index 3014f28..e869421 100644
 --- a/shell/cc-panel-list.c
 +++ b/shell/cc-panel-list.c
 @@ -235,8 +235,8 @@ row_data_new (CcPanelCategory category, const gchar *id, const gchar *name, cons
