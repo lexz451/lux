@@ -27,7 +27,7 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 | `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the shell's surface, borders and text colors and the default accent, blue (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
 | `build/vicinae/lux.json` | Vicinae settings: the two themes, the font, the window's opacity, corners and border, no tray icon (the panel's Apps button and Super+Space open it), and no usage statistics sent (`telemetry.system_info`). The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/light.css`, `dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `light.css` too. |
-| `build/accents/<name>/` | What an accent color changes: `lux-light.toml` and `lux-dark.toml`, which `lux-bridge` puts in place of Vicinae's; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
+| `build/accents/<name>/` | What an accent color changes: `lux-light.toml` and `lux-dark.toml`, which `lux-bridge` puts in place of Vicinae's; `gtk3-light.css` and `gtk3-dark.css`, the GTK 3 themes (below), which it puts in place too; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
 | `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors of both schemes. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
 
 ## Header bar height
@@ -41,9 +41,23 @@ shrink to the size libadwaita uses in its own compact header bars: 30px with a
 30px too.
 
 Apps that aren't libadwaita and draw their own title bars do so in their own
-style: GTK3 apps follow the GTK3 theme (later from this palette too).
+style: GTK 3 apps follow the GTK 3 theme, whose header bars have the same height.
 Apps that ask the compositor for a title bar (foot, many Qt and X11 apps) get
 `lux-decoration`'s, which uses the same height, radius and colors.
+
+## GTK 3 and Qt
+
+GTK 3 programs, and Qt programs through Qt's `gtk3` plugin, get adw-gtk3 (6.5)
+with Lux's palette, the accent color and a few sizes: `gtk3_css()`. `lux-bridge`
+writes it to `lux/gtk3/themes` in the user's data folder, under adw-gtk3's own
+name; `lux-session` and `dev/nested.sh` put that folder first in `XDG_DATA_DIRS`.
+Without `adw-gtk3-theme` installed it does nothing.
+
+After a new adw-gtk3 or a change here, open the file window of a GTK 3 program.
+Expected at normal text size: header bar 39 high with its line (47 without the
+rules), rows 33 (25), and 902x676 the first time (1203x900). To see that again:
+`gsettings reset-recursively org.gtk.Settings.FileChooser`, in Lux or the nested
+session, never on the host.
 
 ## A new libadwaita
 

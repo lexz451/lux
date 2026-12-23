@@ -10,6 +10,11 @@
 //!   waits for it, so that even the panel at login gets an answer.
 //! - Vicinae: its two Lux themes, replaced by the color's. It loads a theme
 //!   again when the file changes.
+//! - GTK 3 programs, and Qt programs, which take GTK 3's colors: Lux's version
+//!   of adw-gtk3, in a folder that only a Lux session looks in, before the
+//!   system's (`XDG_DATA_DIRS` in session/lux-session). It has the same name,
+//!   which Flatpak goes by for the theme of its own GTK 3 apps, and a theme of
+//!   that name in the user's folder still comes first.
 //! - The style: GNOME's setting is "default" for light, which the GTK backend
 //!   passes on as "no preference", and Vicinae then goes dark. Lux's default is
 //!   light, so this backend says "light". The portal asks it before GTK's.
@@ -26,6 +31,13 @@ use gtk::{gio, glib};
 const SCHEMA: &str = "org.gnome.desktop.interface";
 const KEY: &str = "accent-color";
 const STYLE_KEY: &str = "color-scheme";
+const THEME_KEY: &str = "gtk-theme";
+/// Lux's GTK 3 theme stands on this one, and does nothing without it.
+const ADW_GTK3: &str = "/usr/share/themes/adw-gtk3";
+/// Another name for the same theme, for a moment: programs load a theme again
+/// only when its name changes.
+const RELOAD: &str = "lux-reload";
+const RELOAD_TIME: Duration = Duration::from_millis(300);
 /// The GTK backend also announces a changed style, and the portal passes both
 /// on: ours has to be the last.
 const AFTER_GTK: Duration = Duration::from_millis(200);
@@ -62,8 +74,8 @@ type Color = (f64, f64, f64);
 /// Runs until the process ends.
 pub async fn run() {
     let settings = gio::Settings::new(SCHEMA);
-    theme_vicinae(&settings);
-    settings.connect_changed(Some(KEY), |settings, _| theme_vicinae(settings));
+    follow(&settings);
+    settings.connect_changed(Some(KEY), |settings, _| follow(settings));
     if let Err(err) = serve(&settings).await {
         eprintln!("lux-bridge: {NAME}: {err}");
     }
@@ -83,6 +95,62 @@ fn folder(settings: &gio::Settings) -> PathBuf {
     system.find(|folder| folder.is_dir()).unwrap_or(user)
 }
 
+fn follow(settings: &gio::Settings) {
+    theme_vicinae(settings);
+    match theme_gtk3(settings) {
+        Ok(true) => reload_gtk3(settings),
+        Ok(false) => {}
+        Err(err) => eprintln!("lux-bridge: accent color: GTK 3 theme: {err}"),
+    }
+}
+
+/// Put Lux's GTK 3 theme in place; whether that changed it.
+fn theme_gtk3(settings: &gio::Settings) -> std::io::Result<bool> {
+    if !Path::new(ADW_GTK3).exists() {
+        return Ok(false);
+    }
+    let from = folder(settings);
+    let themes = glib::user_data_dir().join("lux/gtk3/themes");
+    let mut changed = false;
+    for (dark, style) in [("", "light"), ("-dark", "dark")] {
+        let name = format!("adw-gtk3{dark}");
+        let theme = themes.join(&name).join("gtk-3.0");
+        // gtk-dark.css is for programs that ask for the dark style themselves.
+        for (file, style) in [("gtk.css", style), ("gtk-dark.css", "dark")] {
+            let text = std::fs::read(from.join(format!("gtk3-{style}.css")))?;
+            changed |= replace(&theme.join(file), &text)?;
+        }
+        let link = themes.join(format!("{RELOAD}{dark}"));
+        if !link.exists() {
+            std::os::unix::fs::symlink(name, link)?;
+        }
+    }
+    Ok(changed)
+}
+
+/// Have running programs load the theme again.
+fn reload_gtk3(settings: &gio::Settings) {
+    let theme = settings.string(THEME_KEY);
+    let Some(dark) = theme.strip_prefix("adw-gtk3") else {
+        return; // The user's own choice.
+    };
+    let reload = format!("{RELOAD}{dark}");
+    set_theme(settings, &reload);
+    let settings = settings.clone();
+    glib::timeout_add_local_once(RELOAD_TIME, move || {
+        // Unless the style changed in between, and the theme with it.
+        if settings.string(THEME_KEY) == reload {
+            set_theme(&settings, &theme);
+        }
+    });
+}
+
+fn set_theme(settings: &gio::Settings, theme: &str) {
+    if let Err(err) = settings.set_string(THEME_KEY, theme) {
+        eprintln!("lux-bridge: accent color: {THEME_KEY}: {err}");
+    }
+}
+
 fn theme_vicinae(settings: &gio::Settings) {
     let from = folder(settings);
     let to = glib::user_data_dir().join("vicinae/themes");
@@ -94,10 +162,10 @@ fn theme_vicinae(settings: &gio::Settings) {
     }
 }
 
-/// Write a file in one step, unless it says the same already.
-pub fn replace(to: &Path, text: &[u8]) -> std::io::Result<()> {
+/// Write a file in one step, unless it says the same already; whether it did.
+pub fn replace(to: &Path, text: &[u8]) -> std::io::Result<bool> {
     if std::fs::read(to).is_ok_and(|old| old == text) {
-        return Ok(());
+        return Ok(false);
     }
     if let Some(folder) = to.parent() {
         std::fs::create_dir_all(folder)?;
@@ -105,7 +173,8 @@ pub fn replace(to: &Path, text: &[u8]) -> std::io::Result<()> {
     // Not ending in .toml, so that Vicinae doesn't take it for a theme.
     let new = to.with_extension("new");
     std::fs::write(&new, text)?;
-    std::fs::rename(new, to)
+    std::fs::rename(new, to)?;
+    Ok(true)
 }
 
 async fn serve(settings: &gio::Settings) -> Result<(), glib::Error> {

@@ -27,7 +27,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Panel: build out the top bar.
 - Wallpaper: one built-in image, and choosing your own or an accent color on
   the Appearance page in Settings, done 2026-12-22. Still open: more built-in
-  wallpapers, one per monitor, the accent color in GTK3 and Qt apps.
+  wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
 - Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
@@ -92,8 +92,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
   (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
   and Bluetooth headset, and full processor speed by itself while a musician's
-  program runs. qpwgraph and Guitarix are in the image;
-  Qt programs don't follow the dark style yet. See `decisions.md`.
+  program runs. qpwgraph and Guitarix are in the image. See `decisions.md`.
 - Build and test only in a VM: `image/build.sh`, then `image/vm.sh`.
 
 ## Phase 4 · Own repo and installer (only if people use the spin)
