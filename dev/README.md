@@ -33,7 +33,8 @@ How the nested session is kept apart from the host desktop:
 - `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` point at
   `.dev-config/`, `.dev-data/` and `.dev-data/state/`, so nothing is written to
   your own config, data or state.
-- `XDG_DATA_DIRS` starts with your `~/.local/share`, read only: GTK takes the
+- `XDG_DATA_DIRS` starts with the folder of Lux's GTK 3 theme
+  (`.dev-data/lux/gtk3`), then your `~/.local/share`, read only: GTK takes the
   icon theme name from the host desktop's settings, and a theme installed
   there would otherwise be missing.
 - GNOME settings are the session's own (`.dev-config/dconf`, written through

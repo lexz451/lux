@@ -10,9 +10,6 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-# On a desktop Qt doesn't know, it never asks for the light or dark style, and
-# Vicinae stays dark. As on GNOME, it asks the settings portal.
-Environment=QT_QPA_PLATFORMTHEME=gnome
 ExecStart=/usr/bin/env vicinae server --replace
 Restart=on-failure
 RestartSec=1
