@@ -7,6 +7,7 @@ mod clock;
 mod command_center;
 mod dialog;
 mod layout;
+mod legible;
 mod menus;
 mod network;
 mod notifications;

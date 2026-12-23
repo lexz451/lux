@@ -27,6 +27,15 @@ pub fn set_options(options: &[(&str, &str)]) -> io::Result<()> {
     }
 }
 
+/// A config option's value and Wayfire's own default for it.
+pub fn option(name: &str) -> io::Result<(String, String)> {
+    let reply = call(&json!({"method": "wayfire/get-config-option", "data": {"option": name}}))?;
+    let text = |key: &str| reply[key].as_str().map(str::to_owned);
+    text("value")
+        .zip(text("default"))
+        .ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
 /// A window on the current workspace or next to it: its position is relative
 /// to the current workspace, so one on another workspace is off the screen.
 #[derive(Clone, Debug, PartialEq)]

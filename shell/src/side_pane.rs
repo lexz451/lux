@@ -147,10 +147,19 @@ impl SidePane {
         // In case it's still being prepared.
         self.set_aside(false);
         self.set_input(true);
-        self.window.set_keyboard_mode(KeyboardMode::OnDemand);
+        // Exclusive to begin with: while the window is still there, fading out
+        // or being prepared, Wayfire gives it the keyboard for nothing less.
+        self.window.set_keyboard_mode(KeyboardMode::Exclusive);
         self.window.present();
         self.window.set_focus_visible(false);
-        self.shift.reveal(true, REVEAL, || {});
+        let weak = Rc::downgrade(self);
+        self.shift.reveal(true, REVEAL, move || {
+            if let Some(this) = weak.upgrade()
+                && this.is_open()
+            {
+                this.window.set_keyboard_mode(KeyboardMode::OnDemand);
+            }
+        });
         self.tell(Change::Opened);
     }
 

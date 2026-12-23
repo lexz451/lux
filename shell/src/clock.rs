@@ -3,13 +3,21 @@
 
 use std::rc::Rc;
 
-use gtk::glib;
 use gtk::prelude::*;
+use gtk::{gio, glib};
+use lux_shell::clock_format;
 
 use crate::notifications::Notifications;
 
-/// Clock text, in GLib's `g_date_time_format` syntax: "Sun Dec 20 15:42".
-const FORMAT: &str = "%a %b %-d %H:%M";
+/// Clock text, in GLib's `g_date_time_format` syntax: "Sun Dec 20 3:42 PM" or
+/// "Sun Dec 20 15:42".
+fn format(twelve_hours: bool) -> &'static str {
+    if twelve_hours {
+        "%a %b %-d %-I:%M %p"
+    } else {
+        "%a %b %-d %H:%M"
+    }
+}
 
 /// `screen` is the name of the one the panel is on.
 pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleButton {
@@ -38,7 +46,16 @@ fn clock() -> gtk::Label {
     let label = gtk::Label::new(None);
     // libadwaita's tabular digits, so the text doesn't shift as it changes.
     label.add_css_class("numeric");
-    update(&label);
+    let settings = gio::Settings::new(clock_format::SCHEMA);
+    update(&label, &settings);
+    settings.connect_changed(
+        Some(clock_format::KEY),
+        glib::clone!(
+            #[weak]
+            label,
+            move |settings, _| update(&label, settings)
+        ),
+    );
     // Checking every second keeps the minute exact after suspend or a clock
     // change; the label only changes when the text does.
     glib::timeout_add_seconds_local(
@@ -49,7 +66,7 @@ fn clock() -> gtk::Label {
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
-                update(&label);
+                update(&label, &settings);
                 glib::ControlFlow::Continue
             }
         ),
@@ -57,11 +74,31 @@ fn clock() -> gtk::Label {
     label
 }
 
-fn update(label: &gtk::Label) {
-    let Ok(text) = glib::DateTime::now_local().and_then(|now| now.format(FORMAT)) else {
+fn update(label: &gtk::Label, settings: &gio::Settings) {
+    let format = format(clock_format::twelve_hours(settings));
+    let Ok(text) = glib::DateTime::now_local().and_then(|now| now.format(format)) else {
         return;
     };
     if label.label() != text {
         label.set_label(&text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noon_and_midnight() {
+        let utc = glib::TimeZone::utc();
+        let show = |hour, twelve_hours| {
+            let time = glib::DateTime::new(&utc, 2026, 12, 20, hour, 5, 0.0).unwrap();
+            time.format(format(twelve_hours)).unwrap().to_string()
+        };
+        assert_eq!(show(0, true), "Sun Dec 20 12:05 AM");
+        assert_eq!(show(12, true), "Sun Dec 20 12:05 PM");
+        assert_eq!(show(15, true), "Sun Dec 20 3:05 PM");
+        assert_eq!(show(0, false), "Sun Dec 20 00:05");
+        assert_eq!(show(12, false), "Sun Dec 20 12:05");
     }
 }

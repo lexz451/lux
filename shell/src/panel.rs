@@ -14,7 +14,7 @@ use crate::notifications::Notifications;
 use crate::recording::Recording;
 use crate::shared::Shared;
 use crate::tray::Tray;
-use crate::{background, clock, layout, menus};
+use crate::{background, clock, layout, legible, menus};
 
 pub struct Services {
     notifications: Rc<Notifications>,
@@ -22,7 +22,8 @@ pub struct Services {
     recording: Rc<Recording>,
     tray: Rc<Tray>,
     /// The names of the screens with a maximized or fullscreen window.
-    covered: Rc<Shared<BTreeSet<String>>>,
+    pub covered: Rc<Shared<BTreeSet<String>>>,
+    pub high_contrast: Rc<Shared<bool>>,
 }
 
 impl Services {
@@ -31,12 +32,17 @@ impl Services {
         let covered = Shared::new(BTreeSet::new());
         let shown = Rc::clone(&covered);
         toplevels::watch_maximized(move |screens| shown.set(screens));
+        let style = adw::StyleManager::default();
+        let high_contrast = Shared::new(style.is_high_contrast());
+        let follow = Rc::clone(&high_contrast);
+        style.connect_high_contrast_notify(move |style| follow.set(style.is_high_contrast()));
         Services {
             command_center: command_center::new(app, &notifications),
             notifications,
             recording: Recording::new(),
             tray: Tray::new(),
             covered,
+            high_contrast,
         }
     }
 
@@ -105,20 +111,14 @@ pub fn open(
     let status = services.command_center.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
-    bar.set_start_widget(Some(&apps_button()));
-    bar.set_end_widget(Some(&end(services, &status, &clock)));
+    let (start, end) = (apps_button(), end(services, &status, &clock));
+    bar.set_start_widget(Some(&start));
+    bar.set_end_widget(Some(&end));
     close_on_click(&bar, services, &clock, &status);
     window.set_child(Some(&bar));
 
-    // Transparent over the background, solid while a window is maximized.
-    let name = name.to_owned();
-    services.covered.show_on(&window, move |window, covered| {
-        if covered.contains(&name) {
-            window.add_css_class("solid");
-        } else {
-            window.remove_css_class("solid");
-        }
-    });
+    let ends = [start.upcast_ref(), end.upcast_ref()];
+    legible::follow(&window, monitor, name, ends, services);
     window.present();
     Screen {
         background,
@@ -171,9 +171,14 @@ fn close_on_click(
 /// Opens and closes Vicinae, the launcher, like Super+Space does
 /// (session/wayfire.ini).
 fn apps_button() -> gtk::Button {
-    let button = gtk::Button::with_label("Apps");
+    static ICON: &[u8] = include_bytes!("../assets/apps-symbolic.svg");
+    let icon = gtk::Svg::from_bytes(&glib::Bytes::from_static(ICON));
+    let button = gtk::Button::new();
+    button.set_child(Some(&gtk::Image::from_paintable(Some(&icon))));
     button.set_has_frame(false);
-    button.set_margin_start(10);
+    button.add_css_class("lux-apps");
+    button.set_tooltip_text(Some("Apps"));
+    button.update_property(&[gtk::accessible::Property::Label("Apps")]);
     button.connect_clicked(|_| toggle_vicinae());
     button
 }
@@ -193,8 +198,7 @@ fn toggle_vicinae() {
 /// keyboard layout, the system status button, which opens the command center,
 /// then the clock, which opens the notifications.
 fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
-    let end = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    end.set_margin_end(10);
+    let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.recording.button());
     end.append(&services.tray.area());
     end.append(&layout::button());

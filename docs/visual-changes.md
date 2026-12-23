@@ -60,8 +60,9 @@ usual minimum for text, 3 for controls.
 The list says today's faint text drops to 3.9 on a dark tile. It doesn't: with
 today's 75% it is 5.1 on hover and 4.4 pressed.
 
-**Time format.** *Do, changed. Small to medium, partly a feature.* Every format
-is fixed to 24 hours today: `clock.rs`, `greeter/view.rs`, `session/lux-lock`.
+**Time format.** *Do, changed. Small to medium, partly a feature.* State:
+**built**. Notifications show no time of day ("5m ago", "Yesterday"), so
+nothing changes there. Every format was fixed to 24 hours: `clock.rs`, `greeter/view.rs`, `session/lux-lock`.
 Read `org.gnome.desktop.interface clock-format` in the shell and `lux-lock`,
 ship `'12h'` as the image's default with a schema override, and show Settings'
 format row again (`settings/patches/0002`). GNOME's own default is `'24h'`, so
@@ -167,17 +168,18 @@ State: **built**.
 
 ### L-06 Top bar height, and text that follows the wallpaper
 
-State: **decided**.
+State: **built** on 2026-12-23.
 
 **Do, changed: measured behind the text only.** S for the height, M for the color.
 `lib.rs`, `background.rs`, `panel.rs`, `style.rs`.
 
 - "Disappears on a bright wallpaper" is out of date since the shade.
 - The bar's height is one constant, `PANEL_HEIGHT`; panes and windows follow.
-- Main measures the whole picture once for all screens. How a picture is
-  cropped depends on the screen, so measure per screen, after cropping. The
-  separate process that decodes the picture should do it. It is needed again
-  when the picture, the style's picture, a screen or its scale changes.
+- How a picture is cropped depends on the screen, so it's measured per screen,
+  after cropping, and again when the picture, the style's picture, a screen, its
+  scale or the width of the text changes. `lux-shell` does it, from the pixels
+  it keeps for the background: the process that decodes the picture would have
+  to read the file again each time (`shell/src/luminance.rs`, `legible.rs`).
 - Lux's own wallpaper is dark there (0.01) and gives white text.
 - The solid bar for maximized windows stays, and wins.
 - There is no crossfade between wallpapers, so none has to be followed.
@@ -195,7 +197,7 @@ everywhere, 2px like the apps.
 
 ### L-08 Dock corners for each icon size
 
-State: **decided, without the hover fill**.
+State: **built, without the hover fill**.
 
 **Do, changed.** S. `dock/layout.rs` with its tests, `dock/style.rs`.
 
@@ -238,7 +240,7 @@ State: **decided, with the dark veil only**.
 
 ### L-10 Motion
 
-State: **built for the launcher; decided for hover; the panes stay as they are; the unlock fade is dropped**.
+State: **built for the launcher, hover and turning animations off; the panes stay as they are; the unlock fade is dropped**.
 
 **Do, changed.** S.
 `session/wayfire.ini`, `style.rs`.
@@ -251,8 +253,11 @@ State: **built for the launcher; decided for hover; the panes stay as they are; 
 | Lock to desktop | At once | Don't. Wayfire's session lock has no fade, so this means changing Wayfire's own plugin |
 | Top bar turns solid | 200 ms | There already |
 
-Wayfire's animations don't follow `gtk-enable-animations`. Turning them off
-with it is a small addition to `lux-bridge`.
+Of the hover times only the dock's press differed (120 ms). The buttons of
+lux-decoration's title bars change at once: fading them is more than a time.
+
+Wayfire's animations didn't follow `gtk-enable-animations`. `lux-bridge` now
+turns them off with it (`shell/src/bridge/animations.rs`).
 
 ### L-11 Sidebar row height in Settings
 
@@ -265,15 +270,17 @@ default window. Search results with a description still fit.
 
 ### L-12 Title bars for apps without their own
 
-State: **there already; the three details are decided**.
+State: **built**.
 
 **Done already.** `compositor/plugins/lux-decoration/`. Shadow, colors,
 corners, height and buttons are as listed. Three small differences from a
-libadwaita window, S to fix:
+libadwaita window are fixed:
 
 - the faint light line around the window in dark style is missing;
 - the separator is the bar's last pixel, not the first one below it;
-- the close button is 2px further in.
+- the close button was 2px further in, and the buttons 2px further apart. Now
+  its center is 20px from the edge and they are 31px apart, as measured in a
+  libadwaita window.
 
 Lux draws minimize and maximize too; the list mentions only close. Keep them.
 
@@ -303,7 +310,7 @@ State: **later**.
 
 ### L-15 An icon for the Apps button
 
-State: **decided**.
+State: **built** on 2026-12-23.
 
 **Do as written.** S. `panel.rs`, `style.rs`, an icon in the binary. The tiles
 are sharp at 100%; at 167% their edges are slightly soft and the dot is round.

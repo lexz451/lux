@@ -146,6 +146,17 @@ if [ -d settings/build/luxdev ]; then
     chown -R "$user:$user" "$home/.local"
 fi
 
+# Lux's defaults for GNOME's settings, over a copy of the schema they change:
+# GLib looks in the user's data folder before the system's. A default doesn't
+# touch what luxdev chose. After the settings app, whose schemas share the folder.
+schemas=$home/.local/share/glib-2.0/schemas
+as_user -d "$home/.local/share/glib-2.0" "$schemas"
+as_user -m 644 /usr/share/glib-2.0/schemas/org.gnome.desktop.enums.xml \
+    /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
+    session/20_lux.gschema.override "$schemas/"
+glib-compile-schemas "$schemas"
+chown "$user:$user" "$schemas/gschemas.compiled"
+
 install -o root -g root -m 644 session/io.github.lexz451.Lux.Dev.desktop \
     /usr/share/wayland-sessions/io.github.lexz451.Lux.Dev.desktop
 

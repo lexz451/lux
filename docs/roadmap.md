@@ -84,6 +84,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   startup screen (Plymouth): done 2026-12-23. Still open: the user's own
   wallpaper on the login screen, turning its screens off after a while,
   fingerprints, a screen reader, trying both on real hardware.
+- A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
+  Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone: Brave's terms on preinstalling it.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`.

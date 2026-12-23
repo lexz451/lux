@@ -34,6 +34,9 @@ put "$share/pipewire/jack.conf.d" session/sound/jack.conf.d/50-lux.conf
 put "$share/wireplumber/wireplumber.conf.d" session/sound/wireplumber.conf.d/50-lux.conf
 put "$share/wireplumber/scripts/lux" session/sound/scripts/lux/clock.lua
 
+# Defaults for GNOME's settings; the image compiles them with the system's.
+put "$share/glib-2.0/schemas" session/20_lux.gschema.override
+
 put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
 put "$share/xdg-desktop-portal/portals" session/portals/lux.portal
 put "$share/dbus-1/services" session/portals/org.freedesktop.impl.portal.desktop.lux.service

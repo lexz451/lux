@@ -56,15 +56,32 @@ void window(cairo_t *cr, const lux::style_t& style, bool active, double scale,
     cairo_rectangle(cr, x0 + r, y0, w - 2 * r, r);
     cairo_rectangle(cr, x0, y0 + r, w, t - r);
     cairo_fill(cr);
-    cairo_set_source_rgba(cr, style.shade.r, style.shade.g, style.shade.b, style.shade.a);
-    cairo_rectangle(cr, x0, y0 + t - 1, w, 1);
-    cairo_fill(cr);
     cairo_set_source_rgba(cr, client.r, client.g, client.b, client.a);
     cairo_rectangle(cr, x0, y0 + t, w, h - t);
     cairo_fill(cr);
+    // Over the client area.
+    cairo_set_source_rgba(cr, style.shade.r, style.shade.g, style.shade.b, style.shade.a);
+    cairo_rectangle(cr, x0, y0 + t, w, 1);
+    cairo_fill(cr);
+    if (style.outline)
+    {
+        auto o1 = lux::draw_outline_corner(style, false, scale);
+        auto o2 = lux::draw_outline_corner(style, true, scale);
+        paint(cr, o1, x0, y0, r, r);
+        paint(cr, o2, x0 + w - r, y0, r, r);
+        cairo_surface_destroy(o1);
+        cairo_surface_destroy(o2);
+        auto c = lux::OUTLINE;
+        cairo_set_source_rgba(cr, c.r, c.g, c.b, c.a);
+        cairo_rectangle(cr, x0 + r, y0, w - 2 * r, 1);
+        cairo_rectangle(cr, x0, y0 + r, 1, h - r);
+        cairo_rectangle(cr, x0 + w - 1, y0 + r, 1, h - r);
+        cairo_rectangle(cr, x0 + 1, y0 + h - 1, w - 2, 1);
+        cairo_fill(cr);
+    }
 
     auto bs = lux::button_size(style.titlebar_height);
-    double bx = x0 + w - lux::SIDE_PADDING;
+    double bx = x0 + w - bs.side;
     lux::glyph_t glyphs[] = {lux::glyph_t::close, lux::glyph_t::maximize, lux::glyph_t::minimize};
     for (int i = 0; i < 3; i++)
     {
@@ -73,7 +90,7 @@ void window(cairo_t *cr, const lux::style_t& style, bool active, double scale,
         auto b     = lux::draw_button(style, glyphs[i], state, active, scale);
         paint(cr, b, bx, y0 + (t - bs.box) / 2, bs.box, bs.box);
         cairo_surface_destroy(b);
-        bx -= lux::BUTTON_SPACING;
+        bx -= bs.spacing;
     }
 
     double side = x0 + w - bx;
@@ -105,6 +122,7 @@ int main(int argc, char **argv)
             style.backdrop = {0.133, 0.133, 0.149, 1};
             style.fg = {1, 1, 1, 1};
             style.shade = {0, 0, 0.024, 0.36};
+            style.outline = true;
         }
 
         for (double scale : {1.0, 2.0})

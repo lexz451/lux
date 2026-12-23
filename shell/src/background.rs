@@ -30,6 +30,9 @@ use gtk::gdk_pixbuf::Pixbuf;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use lux_shell::luminance::Picture;
+
+use crate::shared::Shared;
 
 static WALLPAPER: &[u8] = include_bytes!("../assets/wallpaper.jpg");
 
@@ -49,9 +52,6 @@ const LIMIT: Duration = Duration::from_secs(15);
 const DECODE: &str = "decode-wallpaper";
 /// Its exit code when the file can't be reached.
 const UNREACHABLE: u8 = 3;
-/// From this brightness (0 to 255) of the picture's top, the panel's white
-/// text needs a shade behind it.
-const BRIGHT: f64 = 110.0;
 /// A file being written changes many times.
 const WAIT: Duration = Duration::from_millis(300);
 
@@ -70,51 +70,19 @@ pub fn window(app: &adw::Application) -> gtk::ApplicationWindow {
 
     let picture = gtk::Picture::new();
     picture.set_content_fit(gtk::ContentFit::Cover);
-    let shade = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    shade.add_css_class("lux-shade");
-    shade.set_valign(gtk::Align::Start);
-    shade.set_visible(false);
-    let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&picture));
-    overlay.add_overlay(&shade);
-    window.set_child(Some(&overlay));
+    window.set_child(Some(&picture));
 
-    WINDOWS.with(|wallpaper| {
-        wallpaper.add(View {
-            picture: picture.downgrade(),
-            shade: shade.downgrade(),
-        });
-    });
+    WINDOWS.with(|wallpaper| wallpaper.add(&picture));
     window
+}
+
+/// The picture's pixels, or None for Lux's own.
+pub fn pixels() -> Rc<Shared<Option<Pixels>>> {
+    WINDOWS.with(|wallpaper| Rc::clone(&wallpaper.pixels))
 }
 
 thread_local! {
     static WINDOWS: Rc<Wallpaper> = Wallpaper::new();
-}
-
-/// A window's widgets. Weak, so that a closed window goes away.
-struct View {
-    picture: glib::WeakRef<gtk::Picture>,
-    shade: glib::WeakRef<gtk::Box>,
-}
-
-impl View {
-    /// False once the window is gone.
-    fn show(&self, image: &Image) -> bool {
-        let (Some(picture), Some(shade)) = (self.picture.upgrade(), self.shade.upgrade()) else {
-            return false;
-        };
-        picture.set_paintable(Some(&image.texture));
-        shade.set_visible(image.bright);
-        true
-    }
-}
-
-/// A decoded picture. The windows share the texture.
-struct Image {
-    texture: gdk::Texture,
-    /// White text at the top is hard to read.
-    bright: bool,
 }
 
 /// A decoded picture on its way to the main thread, where textures from pixels
@@ -124,14 +92,14 @@ enum Decoded {
     Pixels(Pixels),
 }
 
-#[derive(Debug, PartialEq)]
-struct Pixels {
+/// Copies share the bytes, with the texture too.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pixels {
     width: u32,
     height: u32,
     stride: u32,
     alpha: bool,
-    bright: bool,
-    bytes: Vec<u8>,
+    bytes: glib::Bytes,
 }
 
 /// Why there is no picture.
@@ -151,9 +119,11 @@ type Choice = Option<PathBuf>;
 struct Wallpaper {
     /// Background and interface. None where they're the host user's.
     settings: Option<(gio::Settings, gio::Settings)>,
-    views: RefCell<Vec<View>>,
-    image: RefCell<Option<Image>>,
-    /// What `image` was made from. None: load it again.
+    /// The windows' widgets, one each. They share the texture.
+    views: RefCell<Vec<glib::WeakRef<gtk::Picture>>>,
+    texture: RefCell<Option<gdk::Texture>>,
+    pixels: Rc<Shared<Option<Pixels>>>,
+    /// What `texture` was made from. None: load it again.
     loaded: RefCell<Option<Choice>>,
     /// One picture is decoded at a time: this one.
     loading: RefCell<Option<Choice>>,
@@ -181,7 +151,8 @@ impl Wallpaper {
         let wallpaper = Rc::new(Self {
             settings,
             views: RefCell::default(),
-            image: RefCell::default(),
+            texture: RefCell::default(),
+            pixels: Shared::new(None),
             loaded: RefCell::default(),
             loading: RefCell::default(),
             cancel: Arc::default(),
@@ -205,13 +176,11 @@ impl Wallpaper {
         wallpaper
     }
 
-    fn add(self: &Rc<Self>, view: View) {
+    fn add(self: &Rc<Self>, view: &gtk::Picture) {
         let mut views = self.views.borrow_mut();
-        views.retain(|view| view.picture.upgrade().is_some());
-        if let Some(image) = &*self.image.borrow() {
-            view.show(image);
-        }
-        views.push(view);
+        views.retain(|view| view.upgrade().is_some());
+        view.set_paintable(self.texture.borrow().as_ref());
+        views.push(view.downgrade());
         drop(views);
         self.refresh();
     }
@@ -294,7 +263,7 @@ impl Wallpaper {
             }
         }
         if let Some(image) = image {
-            self.show(image.into());
+            self.show(image);
         }
         // Not where the file didn't answer: this would wait for it too.
         if let Some(path) = &choice
@@ -305,9 +274,16 @@ impl Wallpaper {
         self.loaded.replace(Some(choice));
     }
 
-    fn show(&self, image: Image) {
-        self.views.borrow_mut().retain(|view| view.show(&image));
-        self.image.replace(Some(image));
+    fn show(&self, image: Decoded) {
+        let (texture, pixels) = match image {
+            Decoded::Texture(texture) => (texture, None),
+            Decoded::Pixels(pixels) => (pixels.texture(), Some(pixels)),
+        };
+        for view in self.views.borrow().iter().filter_map(|view| view.upgrade()) {
+            view.set_paintable(Some(&texture));
+        }
+        self.texture.replace(Some(texture));
+        self.pixels.set(pixels);
     }
 
     /// Load the picture again when its file changes, comes or goes, also if it
@@ -339,32 +315,6 @@ impl Wallpaper {
         self.monitor.replace(Some((path.to_owned(), monitor)));
         if changed_since(path, loaded) {
             self.file_changed.set(true);
-        }
-    }
-}
-
-impl From<Decoded> for Image {
-    fn from(decoded: Decoded) -> Self {
-        match decoded {
-            Decoded::Texture(texture) => Self {
-                texture,
-                bright: false,
-            },
-            Decoded::Pixels(pixels) => Self {
-                bright: pixels.bright,
-                texture: gdk::MemoryTexture::new(
-                    pixels.width as i32,
-                    pixels.height as i32,
-                    if pixels.alpha {
-                        gdk::MemoryFormat::R8g8b8a8
-                    } else {
-                        gdk::MemoryFormat::R8g8b8
-                    },
-                    &glib::Bytes::from_owned(pixels.bytes),
-                    pixels.stride as usize,
-                )
-                .upcast(),
-            },
         }
     }
 }
@@ -481,9 +431,29 @@ fn unnamed_file() -> std::io::Result<File> {
 }
 
 impl Pixels {
+    pub fn picture(&self) -> Picture<'_> {
+        Picture {
+            width: self.width as usize,
+            height: self.height as usize,
+            stride: self.stride as usize,
+            alpha: self.alpha,
+            bytes: &self.bytes,
+        }
+    }
+
+    fn texture(&self) -> gdk::Texture {
+        let format = if self.alpha {
+            gdk::MemoryFormat::R8g8b8a8
+        } else {
+            gdk::MemoryFormat::R8g8b8
+        };
+        let (width, height) = (self.width as i32, self.height as i32);
+        gdk::MemoryTexture::new(width, height, format, &self.bytes, self.stride as usize).upcast()
+    }
+
     fn write(&self, mut to: impl Write) -> std::io::Result<()> {
-        let flags = u32::from(self.alpha) | u32::from(self.bright) << 1;
-        for number in [self.width, self.height, self.stride, flags] {
+        let alpha = u32::from(self.alpha);
+        for number in [self.width, self.height, self.stride, alpha] {
             to.write_all(&number.to_le_bytes())?;
         }
         to.write_all(&self.bytes)?;
@@ -496,10 +466,10 @@ impl Pixels {
             from.read_exact(&mut bytes)?;
             Ok::<_, std::io::Error>(u32::from_le_bytes(bytes))
         };
-        let (width, height, stride, flags) = (number()?, number()?, number()?, number()?);
+        let (width, height, stride, alpha) = (number()?, number()?, number()?, number()?);
         let mut bytes = Vec::new();
         from.read_to_end(&mut bytes)?;
-        let (alpha, bright) = (flags & 1 != 0, flags & 2 != 0);
+        let alpha = alpha != 0;
         let row = u64::from(width) * if alpha { 4 } else { 3 };
         // The last row may be without its padding.
         let least = u64::from(stride) * u64::from(height.saturating_sub(1)) + row;
@@ -511,8 +481,7 @@ impl Pixels {
             height,
             stride,
             alpha,
-            bright,
-            bytes,
+            bytes: glib::Bytes::from_owned(bytes),
         })
     }
 }
@@ -544,8 +513,7 @@ pub fn decoder() -> Option<glib::ExitCode> {
             height: pixbuf.height() as u32,
             stride: pixbuf.rowstride() as u32,
             alpha: pixbuf.has_alpha(),
-            bright: top_brightness(&pixbuf) >= BRIGHT,
-            bytes: pixbuf.read_pixel_bytes().to_vec(),
+            bytes: pixbuf.read_pixel_bytes(),
         };
         let output = std::io::stdout().lock();
         pixels.write(output).map_err(|err| err.to_string())
@@ -599,23 +567,6 @@ fn scaled(width: i32, height: i32) -> Option<(i32, i32)> {
     (factor < 1.0).then(|| (size(width), size(height)))
 }
 
-/// How bright the picture is where the panel is, from 0 to 255.
-fn top_brightness(pixbuf: &Pixbuf) -> f64 {
-    let bytes = pixbuf.read_pixel_bytes();
-    let channels = pixbuf.n_channels() as usize;
-    let row = pixbuf.width() as usize * channels;
-    let rows = (pixbuf.height() as usize / 25).max(1);
-    let (mut sum, mut count) = (0.0, 0.0);
-    for line in bytes.chunks(pixbuf.rowstride() as usize).take(rows) {
-        for pixel in line[..row.min(line.len())].chunks_exact(channels) {
-            let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(f64::from);
-            sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            count += 1.0;
-        }
-    }
-    sum / f64::max(count, 1.0)
-}
-
 /// The lock screen (session/lux-lock) shows the same picture, from a copy: it
 /// has to come up at once, whatever the file's size and format, and also when
 /// the file is gone. None: Lux's own, which it has.
@@ -648,6 +599,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lux_shell::luminance::{Area, contrast, measure};
 
     fn run(command: &str) -> Child {
         Command::new("sh").args(["-c", command]).spawn().unwrap()
@@ -683,8 +635,7 @@ mod tests {
             height: 2,
             stride: 8,
             alpha: false,
-            bright: true,
-            bytes: (0..14).collect(),
+            bytes: glib::Bytes::from_owned((0..14).collect::<Vec<u8>>()),
         };
         let mut file = Vec::new();
         pixels.write(&mut file).unwrap();
@@ -750,6 +701,31 @@ mod tests {
         assert_eq!(scaled(10240, 7680), Some((5120, 3840)));
         assert_eq!(scaled(20000, 2000), Some((16384, 1638)));
         assert_eq!(scaled(0, 0), None);
+    }
+
+    /// The panel's text is white on it without measuring (legible.rs).
+    #[test]
+    fn luxs_own_is_dark_behind_the_panel() {
+        let picture = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/wallpaper.jpg");
+        let pixbuf = decode(&picture).unwrap();
+        let bytes = pixbuf.read_pixel_bytes();
+        let picture = Picture {
+            width: pixbuf.width() as usize,
+            height: pixbuf.height() as usize,
+            stride: pixbuf.rowstride() as usize,
+            alpha: pixbuf.has_alpha(),
+            bytes: &bytes,
+        };
+        for (width, height) in [(1280, 800), (3440, 1440), (1080, 1920), (1280, 1024)] {
+            let bar = Area {
+                x: 0,
+                y: 0,
+                width,
+                height: lux_shell::PANEL_HEIGHT as usize,
+            };
+            let behind = measure(&picture, (width, height), &[bar]).unwrap();
+            assert!(contrast(1.0, behind.percentile(0.98)) > 7.0);
+        }
     }
 
     #[test]

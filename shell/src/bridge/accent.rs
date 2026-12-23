@@ -117,7 +117,8 @@ fn theme_gtk3(settings: &gio::Settings) -> std::io::Result<bool> {
         let theme = themes.join(&name).join("gtk-3.0");
         // gtk-dark.css is for programs that ask for the dark style themselves.
         for (file, style) in [("gtk.css", style), ("gtk-dark.css", "dark")] {
-            changed |= replace(&from.join(format!("gtk3-{style}.css")), &theme.join(file))?;
+            let text = std::fs::read(from.join(format!("gtk3-{style}.css")))?;
+            changed |= replace(&theme.join(file), &text)?;
         }
         let link = themes.join(format!("{RELOAD}{dark}"));
         if !link.exists() {
@@ -154,15 +155,15 @@ fn theme_vicinae(settings: &gio::Settings) {
     let from = folder(settings);
     let to = glib::user_data_dir().join("vicinae/themes");
     for theme in ["lux-light.toml", "lux-dark.toml"] {
-        if let Err(err) = replace(&from.join(theme), &to.join(theme)) {
+        let text = std::fs::read(from.join(theme));
+        if let Err(err) = text.and_then(|text| replace(&to.join(theme), &text)) {
             eprintln!("lux-bridge: accent color: {theme}: {err}");
         }
     }
 }
 
-/// Copy a file over another in one step, unless they're the same; whether it did.
-fn replace(from: &Path, to: &Path) -> std::io::Result<bool> {
-    let text = std::fs::read(from)?;
+/// Write a file in one step, unless it says the same already; whether it did.
+pub fn replace(to: &Path, text: &[u8]) -> std::io::Result<bool> {
     if std::fs::read(to).is_ok_and(|old| old == text) {
         return Ok(false);
     }

@@ -1,0 +1,5 @@
+# Lux's own defaults for GNOME's settings, for users who haven't chosen. The
+# image has it with the system's schemas, luxdev and the nested session with a
+# copy of their own (session/install-dev.sh, dev/reload.sh).
+[org.gnome.desktop.interface]
+clock-format='12h'

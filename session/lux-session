@@ -78,6 +78,13 @@ if [ -e "$prefix/share/lux/vicinae.json" ] && [ ! -e "$config/vicinae/settings.j
     mkdir -p "$config/vicinae"
     printf '{\n  "imports": ["%s"]\n}\n' "$prefix/share/lux/vicinae.json" > "$config/vicinae/settings.json"
 fi
+# Vicinae's first window asks for what Lux has set already, and its theme menu
+# can keep the launcher dark in light style: done, for who never saw it.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/vicinae
+if [ ! -e "$state/onboarding.json" ]; then
+    mkdir -p "$state"
+    printf '{"version":1,"completedAt":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$state/onboarding.json"
+fi
 
 # Lux's version of the GTK3 theme adw-gtk3, which lux-bridge puts there, comes
 # before the system's; one in the user's own folder before both.

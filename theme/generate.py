@@ -515,6 +515,8 @@ secondary_foreground = "{dim}"
 # Merged into Vicinae's settings through settings.json's "imports"; the
 # user's own settings.json wins over it.
 VICINAE_SETTINGS = {
+    # The clock's format, 12 or 24 hours: lux-bridge writes it (bridge/clock.rs).
+    "imports": ["~/.config/vicinae/lux-clock.json"],
     "theme": {
         "light": {"name": "lux-light"},
         "dark": {"name": "lux-dark"},
