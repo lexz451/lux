@@ -186,6 +186,85 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
+/// Call `changed` whenever a screen comes, goes or gets other settings.
+/// Returns only when the connection ends.
+pub async fn watch_screens(changed: impl Fn()) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let watch = json!({"method": "window-rules/events/watch",
+        "data": {"events": ["output-layout-changed"]}});
+    frames::send(&connection.output_stream(), &watch).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message.get("error") {
+            return Err(io::Error::other(err.to_string()));
+        }
+        if message.get("event").is_some() {
+            changed();
+        }
+    }
+}
+
+/// Ask Lux's plugin for the screens, `lux-displays/<method>`
+/// (compositor/plugins/lux-displays). A screen can take seconds to change its
+/// mode, so not on the main thread.
+pub fn displays(method: &str, data: &Value) -> io::Result<Value> {
+    let message = json!({"method": format!("lux-displays/{method}"), "data": data});
+    let reply = call_within(&message, Duration::from_secs(15))?;
+    match reply["error"].as_str() {
+        Some(err) => Err(io::Error::other(err)),
+        None => Ok(reply),
+    }
+}
+
+/// A program that captures the screen or windows
+/// (compositor/plugins/lux-capture/capture-watch.hpp).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Capturer {
+    pub id: i64,
+    pub pid: i64,
+    pub name: String,
+    /// Not only windows.
+    pub screen: bool,
+    pub can_end: bool,
+}
+
+fn parse_capturers(message: &Value) -> Option<Vec<Capturer>> {
+    let programs = message["programs"].as_array()?;
+    let parse = |program: &Value| Capturer {
+        id: program["id"].as_i64().unwrap_or(0),
+        pid: program["pid"].as_i64().unwrap_or(0),
+        name: program["name"].as_str().unwrap_or_default().to_owned(),
+        screen: program["screen"] != false,
+        can_end: program["can-end"] == true,
+    };
+    Some(programs.iter().map(parse).collect())
+}
+
+/// Call `on_change` with the programs that capture, now and at every change.
+/// Returns only when the connection ends.
+pub async fn watch_captures(on_change: impl Fn(Vec<Capturer>)) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let (input, output) = (connection.input_stream(), connection.output_stream());
+    frames::send(&output, &json!({"method": "lux-capture/watch", "data": {}})).await?;
+    loop {
+        let message = frames::receive(&input).await?;
+        let programs = parse_capturers(&message);
+        on_change(programs.ok_or_else(|| io::Error::other(message.to_string()))?);
+    }
+}
+
+/// End what a program captures.
+pub fn end_capture(id: i64) -> io::Result<()> {
+    let reply = call(&json!({"method": "lux-capture/end", "data": {"id": id}}))?;
+    if reply["result"] == "ok" {
+        Ok(())
+    } else {
+        Err(io::Error::other(reply.to_string()))
+    }
+}
+
 fn connect() -> io::Result<UnixStream> {
     let path = std::env::var_os("WAYFIRE_SOCKET")
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "WAYFIRE_SOCKET isn't set"))?;
@@ -196,7 +275,12 @@ fn connect() -> io::Result<UnixStream> {
 }
 
 fn call(message: &Value) -> io::Result<Value> {
+    call_within(message, Duration::from_secs(1))
+}
+
+fn call_within(message: &Value, time: Duration) -> io::Result<Value> {
     let mut socket = connect()?;
+    socket.set_read_timeout(Some(time))?;
     socket.write_all(&frames::frame(&message.to_string()))?;
 
     let mut len = [0u8; 4];
@@ -253,5 +337,20 @@ mod tests {
         view["role"] = json!("desktop-environment");
         assert_eq!(parse_view(&view), None);
         assert_eq!(parse_view(&json!({})), None);
+    }
+
+    #[test]
+    fn reads_who_captures() {
+        let message = json!({"event": "lux-capture", "programs": [
+            {"id": 3, "pid": 4711, "name": "wf-recorder", "screen": true, "can-end": false},
+            {"id": 4}]});
+        let programs = parse_capturers(&message).unwrap();
+        assert_eq!((programs[0].pid, programs[0].can_end), (4711, false));
+        // Rather shown than missed.
+        assert!(programs[1].screen);
+        assert_eq!(
+            parse_capturers(&json!({"error": "No such method found!"})),
+            None
+        );
     }
 }

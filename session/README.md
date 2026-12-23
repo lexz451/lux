@@ -100,6 +100,15 @@ systemctl --user reset-failed lux-shell  # after a crash loop, then:
 systemctl --user start lux-shell
 ```
 
+Apps opened from the dock or Vicinae each get a systemd scope of their own, so
+nothing that happens to the program that opened them, or to another app,
+takes them along:
+
+```sh
+systemctl --user list-units --type=scope 'app-lux-*' 'run-*'   # the dock's, Vicinae's
+systemd-cgtop --user-unit=app.slice                            # what each one uses
+```
+
 **Adding a process:** copy `systemd/lux-dock.service` to
 `systemd/lux-<name>.service`, change its description and `ExecStart=`, and add
 its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
@@ -119,9 +128,10 @@ systemctl --user list-units --all 'app-*@autostart.service'
 ```
 
 Apps ask for it themselves, Flatpak ones through the Background portal, or put
-a copy of the app's `.desktop` file in `~/.config/autostart`. To turn one off,
-delete the file there; for one in `/etc/xdg/autostart`, put a file with the same
-name in `~/.config/autostart`:
+a copy of the app's `.desktop` file in `~/.config/autostart`. Settings > Startup
+Apps turns them on and off, the standard way: a file with the same name in
+`~/.config/autostart` that says `Hidden=true`, for the user's own as for those in
+`/etc/xdg/autostart`. By hand, this is enough:
 
 ```ini
 [Desktop Entry]
@@ -129,10 +139,9 @@ Type=Application
 Hidden=true
 ```
 
-A settings page can do the same: list both folders by file name, the user's
-file first, without those that have `NoDisplay=true` or that `OnlyShowIn=` or
-`NotShowIn=` keep off Lux, and switch them with `Hidden=`. Not with
-`X-GNOME-Autostart-enabled=`, which systemd ignores.
+The page leaves out what has `NoDisplay=true`, is kept off Lux by `OnlyShowIn=` or
+`NotShowIn=`, or that systemd skips. `X-GNOME-Autostart-enabled=` does nothing:
+systemd ignores it.
 
 ## Low battery
 
@@ -264,7 +273,9 @@ layouts (`localectl`).
 ## Displays
 
 Every screen gets a scale that suits its size and resolution, at login and
-when it's plugged in. To choose another, `~/.config/lux/displays.ini`:
+when it's plugged in. Settings > Displays changes that, the resolution, the
+places and more, and keeps it in `~/.config/lux/displays.ini`, which can be
+edited too:
 
 ```ini
 # A monitor, by maker, model and serial number, wherever it's plugged in.
@@ -274,16 +285,26 @@ scale = 1.5
 # Or whatever is plugged in there.
 [HDMI-A-1]
 scale = 1.6667
+mode = 3840x2160@59.997
+position = 2560,0
+transform = 180
+off = false
 ```
 
-- Applies as soon as the file is saved. Without a line, the scale is automatic
+- Applies as soon as the file is saved. Without a line, that setting is automatic
   again. `install-dev.sh` leaves the file alone.
 - From 0.5 to 4. Sharpest are the scales that divide the resolution into whole
   numbers; on 3840x2160: 1, 1.25, 1.3333, 1.5, 1.6667, 2, 2.5 and 3.
-- The names are in Wayfire's log, for each screen that isn't at 1:
-  `journalctl -b | grep lux-displays:`. A part the monitor doesn't tell is
-  `Unknown`.
-- `scale` in an `[output:HDMI-A-1]` section of `wayfire.ini` holds too, but
+- `position` is the top left corner, in pixels after scaling. Places that overlap
+  or leave a gap count for nothing: the screens are then side by side.
+  `transform` is `normal`, `180`, `flipped` or `180_flipped`; no quarter turns
+  (`docs/roadmap.md`, "Known bugs").
+- One screen always stays on. One with `off = true` comes back when the last
+  other one is unplugged or its lid closes.
+- A monitor's name is what Settings writes there when something is changed. A part
+  the monitor doesn't tell is `Unknown`. The file has serial numbers in it, so
+  Settings makes it readable for its user only.
+- The same lines in an `[output:HDMI-A-1]` section of `wayfire.ini` hold too, but
   `install-dev.sh` overwrites that file. `displays.ini` goes first.
 
 X11 apps (Xwayland) have the right size but look soft at a scale other than 1:

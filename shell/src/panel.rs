@@ -13,6 +13,7 @@ use crate::command_center::{self, CommandCenter};
 use crate::notifications::Notifications;
 use crate::recording::Recording;
 use crate::shared::Shared;
+use crate::sharing::Sharing;
 use crate::tray::Tray;
 use crate::{background, clock, layout, legible, menus};
 
@@ -20,6 +21,7 @@ pub struct Services {
     notifications: Rc<Notifications>,
     command_center: Rc<CommandCenter>,
     recording: Rc<Recording>,
+    sharing: Rc<Sharing>,
     tray: Rc<Tray>,
     /// The names of the screens with a maximized or fullscreen window.
     pub covered: Rc<Shared<BTreeSet<String>>>,
@@ -36,10 +38,12 @@ impl Services {
         let high_contrast = Shared::new(style.is_high_contrast());
         let follow = Rc::clone(&high_contrast);
         style.connect_high_contrast_notify(move |style| follow.set(style.is_high_contrast()));
+        let recording = Recording::new();
         Services {
             command_center: command_center::new(app, &notifications),
             notifications,
-            recording: Recording::new(),
+            sharing: Sharing::new(&recording),
+            recording,
             tray: Tray::new(),
             covered,
             high_contrast,
@@ -192,11 +196,13 @@ fn toggle_vicinae() {
     }
 }
 
-/// The right end: the recording, while there is one, tray icons from apps, the
-/// keyboard layout, the system status button, which opens the command center,
-/// then the clock, which opens the notifications.
+/// The right end: who captures the screen and the recording, while there are
+/// any, tray icons from apps, the keyboard layout, the system status button,
+/// which opens the command center, then the clock, which opens the
+/// notifications.
 fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    end.append(&services.sharing.button());
     end.append(&services.recording.button());
     end.append(&services.tray.area());
     end.append(&layout::button());

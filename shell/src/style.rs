@@ -104,7 +104,7 @@ window.lux-panel.solid {
   background-color: var(--lux-bar-open);
 }
 
-/* A recording (recording.rs): red, to be noticed. */
+/* A recording (recording.rs) or a capture (sharing.rs): red, to be noticed. */
 .lux-bar > box > .lux-recording {
   background-color: var(--error-bg-color);
   color: var(--error-fg-color);
@@ -219,6 +219,22 @@ window.lux-panel popover {
 .lux-details separator {
   margin: 0 9px 0 10px;
   background-color: var(--lux-line);
+}
+
+/* What's playing (command_center/media.rs). */
+.lux-media {
+  padding: 8px;
+}
+.lux-media .title {
+  font-size: 0.955rem;
+  font-weight: 600;
+}
+.lux-cover {
+  border-radius: var(--lux-button-radius);
+}
+.lux-media .lux-button.flat {
+  min-width: 32px;
+  min-height: 32px;
 }
 
 /* dialog.rs */

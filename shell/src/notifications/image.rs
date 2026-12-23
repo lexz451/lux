@@ -7,13 +7,10 @@ use std::path::PathBuf;
 use gtk::gdk_pixbuf::{Colorspace, InterpType, Pixbuf};
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::pictures::{MAX_SIDE, fit, from_file};
 
 /// Longest side of the copy kept: sharp at 2x where it's drawn (card.rs).
 const KEEP: i32 = 96;
-/// Largest picture read, per side, and the largest file.
-const MAX_SIDE: i32 = 4096;
-const MAX_FILE: u64 = 20 << 20;
-
 #[derive(Clone, Debug)]
 pub enum Picture {
     Icon(gio::Icon),
@@ -34,7 +31,7 @@ impl Picture {
         } else {
             return Some(Picture::Icon(gio::ThemedIcon::new(name).upcast()));
         };
-        from_file(&path).map(Picture::Pixels)
+        from_file(&path, KEEP).map(Picture::Pixels)
     }
 
     /// The `image-data` hint: (width, height, bytes per row, has alpha, bits
@@ -81,27 +78,8 @@ fn needed(width: i32, height: i32, stride: i32, alpha: bool) -> Option<usize> {
 
 /// A small copy that owns its pixels.
 fn shrink(pixbuf: &Pixbuf) -> Option<Pixbuf> {
-    let (width, height) = fit(pixbuf.width(), pixbuf.height());
+    let (width, height) = fit(pixbuf.width(), pixbuf.height(), KEEP);
     pixbuf.scale_simple(width, height, InterpType::Bilinear)
-}
-
-fn fit(width: i32, height: i32) -> (i32, i32) {
-    let scale = (f64::from(KEEP) / f64::from(width.max(height))).min(1.0);
-    let side = |side: i32| ((f64::from(side) * scale).round() as i32).max(1);
-    (side(width), side(height))
-}
-
-fn from_file(path: &std::path::Path) -> Option<Pixbuf> {
-    // A pipe or a device could block forever.
-    let file = std::fs::metadata(path).ok()?;
-    if !file.is_file() || file.len() > MAX_FILE {
-        return None;
-    }
-    let (_, width, height) = Pixbuf::file_info(path)?;
-    if width > MAX_SIDE || height > MAX_SIDE {
-        return None;
-    }
-    Pixbuf::from_file_at_scale(path, KEEP, KEEP, true).ok()
 }
 
 #[cfg(test)]
@@ -130,13 +108,6 @@ mod tests {
         assert!(!data(i32::MAX, i32::MAX, i32::MAX, true, 4, 16));
         assert!(!data(1, 4096, i32::MAX, true, 4, 16));
         assert!(Picture::from_data(&"pixels".to_variant()).is_none());
-    }
-
-    #[test]
-    fn shrinks_and_keeps_the_shape() {
-        assert_eq!(fit(48, 24), (48, 24));
-        assert_eq!(fit(960, 480), (96, 48));
-        assert_eq!(fit(4096, 1), (96, 1));
     }
 
     #[test]
