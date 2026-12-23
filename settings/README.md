@@ -20,7 +20,9 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
 - `patches/0006`: the sidebar's rows are 36px high instead of 43.
 - `patches/0007`: the accent colors on the Appearance page as Lux shows them,
   capped in lightness (`theme/README.md`).
-- `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
+- `patches/0008`: key repeat on the Keyboard page, from GNOME's Accessibility
+  page, which is left out.
+- `pages/`: the Dock, Lock Screen, Screen Capture and Startup Apps pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
@@ -86,6 +88,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
 | Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
+| Startup Apps | the apps that open at login, on and off, from the next login. Another desktop of the same user follows it too. Adding one: apps do that themselves | | |
 | Printers | add and remove (password), options, jobs, details, default printer | | |
 | System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |
 | Region & Language | language, for the account and for the login screen (password), from the next login | Formats: gnome-session applies them | |
@@ -93,7 +96,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
 | About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
 | Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |
-| Keyboard | input sources: add, remove, order, view (needs `tecla`); alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts: Wayfire has its own, in `wayfire.ini` | |
+| Keyboard | input sources: add, remove, order, view (needs `tecla`); key repeat, its speed and delay; alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts: Wayfire has its own, in `wayfire.ini` | |
 | Displays | | | everything, Night Light included |
 | Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
 

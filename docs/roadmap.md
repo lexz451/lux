@@ -30,7 +30,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
+- Dock (`lux-dock`): done 2026-12-22, with a trash since 2026-12-23. Still open:
+  window previews.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
@@ -39,8 +40,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   with a calendar that opens from the date. Still open: keeping them across
   restarts, sounds, replying from a banner.
 - Command center and notification pane: one look and one kind of window, done
-  2026-12-22. A card for what's playing: done 2026-12-23. Still open: asking for a
-  new Wi-Fi network's password.
+  2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
+  playing: done 2026-12-23.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
   the editor, and a page in Settings. Still open: a recording that follows its
   window, one capture across several screens.
@@ -52,22 +53,22 @@ Built nested in the host's desktop session, in `lux-dev`.
   for `luxdev` (`session/install-dev.sh`), alongside the Phase 1 work.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
-  Still open: a scope of its own for each app the dock starts.
+  Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
   written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
   of our own with libadwaita.
 - Apps that open at login (XDG autostart) and the low battery warning: done
-  2026-12-22. Still open: a page in Settings to list and switch the apps.
+  2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Still open: sharing one window, showing that the
   screen is being shared, and the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. Still open: a Displays page.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
-  2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
-  (`settings-trial.md`).
+  2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
+  goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: a page for shortcuts, input methods, key repeat in Settings.
+  open: a page for shortcuts, input methods.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).
