@@ -1856,3 +1856,29 @@ measurements, the tested rules and the state of each change.
 - **Settings applies its own changes** with the same code as `lux-bridge`. That one
   only hears of a change seconds later when the system has no file watch left.
 - **No shortcuts for own commands** on the page so far.
+
+## 2026-12-23 · A window's recording goes through GStreamer
+
+- **Decision:** lux-capture takes the window's pictures over
+  `ext-image-copy-capture` and pipes them raw to `gst-launch-1.0`, which encodes
+  the same VP9 in WebM. Screens and areas stay with wf-recorder.
+- **Why:** wf-recorder only knows places on a screen, so whatever came in front was
+  recorded, and the window could leave. GStreamer is on the image already.
+- **Measured** on 24 threads, the encoder using four: a 4K window at 60 a second gave
+  57 different pictures a second, for 2.4 cores in GStreamer, 0.65 in lux-capture and
+  0.9 GB of memory. When it falls behind, pictures are left out and the length
+  stays right. Sound starts within 0.1 seconds of the picture.
+- **When it's cut off:** killing GStreamer leaves a file that plays to there, without
+  its length in it. Killing lux-capture ends the file properly.
+- **Without the plugins** (`gstreamer1-plugins-good`, `pipewire-gstreamer`): the
+  window's place is recorded, as before.
+- **Alternatives:** GStreamer's crates (seven or so, for one pipeline); a patched
+  wf-recorder.
+
+## 2026-12-23 · No capture across several screens
+
+- **Decision:** an area stays on the screen it began on.
+- **Why:** it isn't small. The toolbar has a window of its own on each screen, so the
+  dragged area would have to be drawn over all of them, wf-recorder takes one
+  screen only, and with different scales one of them comes out blurred or too
+  large. A screenshot of each screen does for the rare case.

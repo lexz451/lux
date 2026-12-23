@@ -161,8 +161,12 @@ running: a key starts it, and it ends once there's nothing left to show.
   its time and stops it (`src/recording.rs`), through the GApplication action
   `recording`, which goes away with the process. If wf-recorder dies the
   panel's button goes and a notification says so; if `lux-capture` dies,
-  wf-recorder finishes the file and stops. A window's recording is of the
-  place it was in: it doesn't follow the window.
+  wf-recorder finishes the file and stops.
+- A window's recording follows it, without what covers it (`stream.rs`), through
+  GStreamer instead of wf-recorder and with the same endings. Closing the window
+  ends it. The video keeps the size the window had: it's scaled down if it grows,
+  with black around it if it shrinks. Its menus and dialogs aren't in it. Without
+  GStreamer's plugins, what's recorded is the place the window was in.
 - With several screens, each capture is of one of them.
 - `lux-capture source` asks in Vicinae which screen or window to share, for the
   portal (`source.rs`), and exits.

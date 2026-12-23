@@ -44,8 +44,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
   playing: done 2026-12-23.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
-  the editor, and a page in Settings. Still open: a recording that follows its
-  window, one capture across several screens.
+  the editor, and a page in Settings. A window's recording follows it
+  (2026-12-23). Not planned: one capture across several screens (decisions).
 
 ## Phase 2 · Session components (done, but for what is still open below)
 
