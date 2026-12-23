@@ -1196,6 +1196,10 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   read anyone's home. A copy could work later: Settings hands the picture to
   AccountsService, which already keeps the users' portraits where everyone can
   read them.
+- **A shade over the lower part of the picture,** on the lock screen too, instead
+  of a box round each name: it gives white text 4.5:1 even on a white picture.
+  Over the user's own picture there is a lighter one above it, for the date and
+  time.
 - **Everything on every screen,** with one text in all the fields. Nothing has
   to move when a screen goes or comes back, which is what cost the lock screen
   its password field.

@@ -50,6 +50,7 @@ pub const CSS: &str = "
   border-radius: 999px;
   box-shadow: none;
   font-weight: normal;
+  font-size: 13px;
 }
 .lux-plain:hover,
 .lux-corner > button:hover,
@@ -68,12 +69,11 @@ pub const CSS: &str = "
   padding: 2px 14px;
 }
 .lux-plain {
-  font-size: 13px;
   margin-top: 6px;
 }
 #input-field > text > placeholder {
   color: inherit;
-  opacity: 0.6;
+  opacity: 0.75;
 }
 ";
 

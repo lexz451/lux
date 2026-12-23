@@ -26,6 +26,8 @@ use lux_shell::{layouts, surface};
 use crate::greetd::Greetd;
 use crate::login::Login;
 
+const FONT: &str = "Adwaita Sans 11";
+
 type Running = (Rc<Login>, Rc<PerMonitor<gtk::Window>>, ApplicationHoldGuard);
 
 fn main() -> glib::ExitCode {
@@ -112,6 +114,11 @@ fn load_look() {
     let prefix = program.ancestors().nth(2).map(PathBuf::from);
     let data = prefix.unwrap_or_default().join("share/lux");
     let display = gtk::gdk::Display::default();
+    // GNOME's default, which the lock screen has too. There are no settings here
+    // to get it from (lux-login), and GTK's own fallback is another font.
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_font_name(Some(FONT));
+    }
     for file in ["gtk.css", "accents/blue/lock.css", "lock/light.css"] {
         let provider = gtk::CssProvider::new();
         provider.connect_parsing_error(move |_, _, err| {

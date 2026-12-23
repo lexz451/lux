@@ -55,12 +55,9 @@ xml() { printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/&/\&amp;/g; s/</\&lt;/g; s
 run() {
     theme=adw-gtk3
     style=light
-    # Over the user's own picture. Lux's wallpaper needs less in light style.
-    scrim=0.25
     if [ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" = "'prefer-dark'" ]; then
         theme=adw-gtk3-dark
         style=dark
-        scrim=0.4
     fi
     # lock-command runs once the compositor says the screen is locked: only
     # then has the unit started, which is what --wait waits for.
@@ -89,9 +86,9 @@ run() {
     [ -r "$accents/$accent/lock.css" ] || accent=blue
     printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
     # The user's wallpaper, which lux-shell keeps a copy of while there is one.
-    if [ -r "$picture_copy" ]; then
-        printf 'window { background-image: linear-gradient(%s, %s), url("%s"); }\n' \
-            "rgba(0, 0, 0, $scrim)" "rgba(0, 0, 0, $scrim)" "$picture_copy" >> "$files/style.css"
+    if [ -r "$picture_copy" ] && [ -r "$data/picture.css" ]; then
+        css=$(cat "$data/picture.css")
+        printf '%s%s%s\n' "${css%%@PICTURE@*}" "$picture_copy" "${css#*@PICTURE@}" >> "$files/style.css"
     fi
     picture=/var/lib/AccountsService/icons/$user
     if [ -r "$picture" ]; then
