@@ -59,6 +59,8 @@ pub struct Config {
     pub hide: Hide,
     pub icon_size: i32,
     pub magnify: bool,
+    /// Whether the trash is at its end.
+    pub trash: bool,
 }
 
 impl Default for Config {
@@ -71,6 +73,7 @@ impl Default for Config {
             hide: Hide::Never,
             icon_size: 44,
             magnify: false,
+            trash: true,
         }
     }
 }
@@ -133,6 +136,9 @@ impl Config {
         if let Ok(magnify) = file.boolean(GROUP, "magnify") {
             config.magnify = magnify;
         }
+        if let Ok(trash) = file.boolean(GROUP, "trash") {
+            config.trash = trash;
+        }
         config
     }
 
@@ -147,6 +153,7 @@ impl Config {
         file.set_string(GROUP, "hide", self.hide.name());
         file.set_integer(GROUP, "icon-size", self.icon_size);
         file.set_boolean(GROUP, "magnify", self.magnify);
+        file.set_boolean(GROUP, "trash", self.trash);
         file.to_data().to_string()
     }
 }
@@ -172,6 +179,7 @@ mod tests {
             hide: Hide::Always,
             icon_size: 64,
             magnify: false,
+            trash: false,
         };
         assert_eq!(Config::parse(&config.text()), config);
         let empty = Config {

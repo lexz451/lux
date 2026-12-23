@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 17:25:33 -0500
+Subject: [PATCH] Add key repeat to Keyboard
+
+The rows of the Typing page of Accessibility, which is left out, with its
+words, so that they stay translated.
+---
+ panels/keyboard/cc-keyboard-panel.blp | 56 +++++++++++++++++++++++++++
+ panels/keyboard/cc-keyboard-panel.c   | 34 ++++++++++++++++
+ 2 files changed, 90 insertions(+)
+
+diff --git a/panels/keyboard/cc-keyboard-panel.blp b/panels/keyboard/cc-keyboard-panel.blp
+index 9852a50..5d63ece 100644
+--- a/panels/keyboard/cc-keyboard-panel.blp
++++ b/panels/keyboard/cc-keyboard-panel.blp
+@@ -46,6 +46,62 @@ template $CcKeyboardPanel: $CcPanel {
+         }
+       }
+ 
++      /* Lux: from the Typing page of Accessibility, which Lux doesn't have. */
++      Adw.PreferencesGroup {
++        Adw.ExpanderRow repeat_keys_row {
++          title: _("_Repeat Keys");
++          subtitle: _("Key presses repeat when the key is held down");
++          use-underline: true;
++          show-enable-switch: true;
++
++          Adw.ActionRow {
++            title: _("Speed");
++            activatable-widget: repeat_speed_scale;
++
++            [suffix]
++            Scale repeat_speed_scale {
++              hexpand: true;
++
++              marks [
++                mark (-0.5, bottom, _("Fast")),
++                mark (-30),
++                mark (-110.0, bottom, _("Slow")),
++              ]
++
++              adjustment: Adjustment {
++                lower: -110.0;
++                upper: -1.5;
++                step-increment: 1;
++                page-increment: 1;
++              };
++            }
++          }
++
++          Adw.ActionRow {
++            title: _("Delay");
++            activatable-widget: repeat_delay_scale;
++
++            [suffix]
++            Scale repeat_delay_scale {
++              hexpand: true;
++
++              marks [
++                mark (100, bottom, _("Short")),
++                mark (500),
++                mark (2000, bottom, _("Long")),
++              ]
++
++              adjustment: Adjustment {
++                lower: 100;
++                upper: 2000;
++                step-increment: 10;
++                page-increment: 10;
++              };
++            }
++          }
++        }
++      }
++
+       Adw.PreferencesGroup {
+         title: _("Special Character Entry");
+         description: _("Methods for entering symbols and letter variants using the keyboard");
+diff --git a/panels/keyboard/cc-keyboard-panel.c b/panels/keyboard/cc-keyboard-panel.c
+index dec5ebf..c66b7d0 100644
+--- a/panels/keyboard/cc-keyboard-panel.c
++++ b/panels/keyboard/cc-keyboard-panel.c
+@@ -48,6 +48,11 @@ struct _CcKeyboardPanel {
+     CcListRow *compose_row;
+ 
+     AdwActionRow *common_shortcuts_row;
++
++    GSettings *repeat_settings;
++    AdwExpanderRow *repeat_keys_row;
++    GtkScale *repeat_speed_scale;
++    GtkScale *repeat_delay_scale;
+ };
+ 
+ CC_PANEL_REGISTER (CcKeyboardPanel, cc_keyboard_panel)
+@@ -150,6 +155,7 @@ cc_keyboard_panel_finalize (GObject *object)
+ 
+     g_clear_object (&self->input_source_settings);
+     g_clear_object (&self->keybindings_settings);
++    g_clear_object (&self->repeat_settings);
+ 
+     G_OBJECT_CLASS (cc_keyboard_panel_parent_class)->finalize (object);
+ }
+@@ -180,6 +186,9 @@ cc_keyboard_panel_class_init (CcKeyboardPanelClass *klass)
+     gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, alt_chars_row);
+     gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, compose_row);
+     gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, common_shortcuts_row);
++    gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, repeat_keys_row);
++    gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, repeat_speed_scale);
++    gtk_widget_class_bind_template_child (widget_class, CcKeyboardPanel, repeat_delay_scale);
+ 
+     gtk_widget_class_bind_template_callback (widget_class, alt_chars_row_activated);
+     gtk_widget_class_bind_template_callback (widget_class, compose_row_activated);
+@@ -209,6 +218,21 @@ translate_switch_input_source (GValue *value, GVariant *variant, gpointer user_d
+     return TRUE;
+ }
+ 
++/* Lux: the scale shows speed and the setting is the time between two, so it is
++ * negative on the scale, as in cc-ua-typing-page.c. */
++static gboolean
++get_repeat_speed (GValue *value, GVariant *variant, gpointer user_data)
++{
++    g_value_set_double (value, -(double) g_variant_get_uint32 (variant));
++    return TRUE;
++}
++
++static GVariant *
++set_repeat_speed (const GValue *value, const GVariantType *expected_type, gpointer user_data)
++{
++    return g_variant_new_uint32 ((guint32) -g_value_get_double (value));
++}
++
+ static void
+ cc_keyboard_panel_init (CcKeyboardPanel *self)
+ {
+@@ -232,4 +256,14 @@ cc_keyboard_panel_init (CcKeyboardPanel *self)
+     g_settings_bind_with_mapping (self->input_source_settings, "xkb-options", self->compose_row, "secondary-label",
+                                   G_SETTINGS_BIND_GET, xcb_modifier_transform_binding_to_label, NULL,
+                                   (gpointer) &COMPOSE_MODIFIER, NULL);
++
++    /* Lux: "Repeat Keys", which lux-bridge passes on to Wayfire. */
++    self->repeat_settings = g_settings_new ("org.gnome.desktop.peripherals.keyboard");
++    g_settings_bind (self->repeat_settings, "repeat", self->repeat_keys_row, "enable-expansion",
++                     G_SETTINGS_BIND_DEFAULT);
++    g_settings_bind_with_mapping (self->repeat_settings, "repeat-interval",
++                                  gtk_range_get_adjustment (GTK_RANGE (self->repeat_speed_scale)), "value",
++                                  G_SETTINGS_BIND_DEFAULT, get_repeat_speed, set_repeat_speed, NULL, NULL);
++    g_settings_bind (self->repeat_settings, "delay",
++                     gtk_range_get_adjustment (GTK_RANGE (self->repeat_delay_scale)), "value", G_SETTINGS_BIND_DEFAULT);
+ }

@@ -30,6 +30,21 @@ pub enum Slot {
     Separator,
 }
 
+/// So many apps, the first of them pinned, and maybe the trash.
+pub fn slots(pinned: usize, apps: usize, trash: bool) -> Vec<Slot> {
+    let mut slots = vec![Slot::Item; apps];
+    if pinned > 0 && apps > pinned {
+        slots.insert(pinned, Slot::Separator);
+    }
+    if trash {
+        if apps > 0 {
+            slots.push(Slot::Separator);
+        }
+        slots.push(Slot::Item);
+    }
+    slots
+}
+
 /// Height of the dock's background.
 pub fn bar_height(icon_size: i32) -> i32 {
     icon_size + 2 * PADDING
@@ -137,6 +152,17 @@ pub fn overlapped(views: &[View], output: &str, screen: (i32, i32), bar: (i32, i
 mod tests {
     use super::Slot::{Item, Separator};
     use super::*;
+
+    #[test]
+    fn separators_go_between_groups() {
+        assert_eq!(slots(1, 1, false), [Item]);
+        assert_eq!(slots(1, 2, false), [Item, Separator, Item]);
+        assert_eq!(slots(1, 1, true), [Item, Separator, Item]);
+        assert_eq!(slots(0, 1, true), [Item, Separator, Item]);
+        let all = [Item, Separator, Item, Separator, Item];
+        assert_eq!(slots(1, 2, true), all);
+        assert_eq!(slots(0, 0, true), [Item]);
+    }
 
     #[test]
     fn centers_are_symmetric() {
