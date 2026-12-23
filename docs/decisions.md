@@ -1725,3 +1725,26 @@ measurements, the tested rules and the state of each change.
 - **Not seen:** X11 programs reading other X11 windows, a program started anew for
   each picture, and pictures over Wayfire's IPC, which only programs outside a
   sandbox reach. A fullscreen window covers the panel, and the sign with it.
+
+## 2026-12-23 · Displays page
+
+- **GNOME's page, asking `lux-bridge`** for what it asks Mutter for, on D-Bus under
+  Lux's own name, so no program takes Lux for GNOME. **Alternatives:** a page of our
+  own (the arrangement of screens is most of the work, and it's there);
+  wlr-output-management, as wlr-randr uses (Wayfire puts its own options back at the
+  next change of any).
+- **The plugin applies, tries and goes back,** not Settings: a choice that can't be
+  seen must end without anyone's help. 20 seconds, as in GNOME. Return doesn't mean
+  Keep.
+- **`displays.ini` stays the only place.** Only Keep writes it, and only what was
+  changed, so the rest stays automatic.
+- **Not offered:** mirroring, a primary display, night light (reasons in
+  `settings/README.md`).
+- **No sideways rotation, and no patch for Wayfire:** Wayfire 0.11 draws nothing
+  blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
+  release with the fix. **Alternative:** a patch of a few lines in
+  `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
+  and have to keep up with each release.
+- **Night light** would take a program for Wayfire's gamma control protocol
+  (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
+  settings. Not built.

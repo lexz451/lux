@@ -186,6 +186,37 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
+/// Call `changed` whenever a screen comes, goes or gets other settings.
+/// Returns only when the connection ends.
+pub async fn watch_screens(changed: impl Fn()) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let watch = json!({"method": "window-rules/events/watch",
+        "data": {"events": ["output-layout-changed"]}});
+    frames::send(&connection.output_stream(), &watch).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message.get("error") {
+            return Err(io::Error::other(err.to_string()));
+        }
+        if message.get("event").is_some() {
+            changed();
+        }
+    }
+}
+
+/// Ask Lux's plugin for the screens, `lux-displays/<method>`
+/// (compositor/plugins/lux-displays). A screen can take seconds to change its
+/// mode, so not on the main thread.
+pub fn displays(method: &str, data: &Value) -> io::Result<Value> {
+    let message = json!({"method": format!("lux-displays/{method}"), "data": data});
+    let reply = call_within(&message, Duration::from_secs(15))?;
+    match reply["error"].as_str() {
+        Some(err) => Err(io::Error::other(err)),
+        None => Ok(reply),
+    }
+}
+
 /// A program that captures the screen or windows
 /// (compositor/plugins/lux-capture/capture-watch.hpp).
 #[derive(Clone, Debug, PartialEq)]
@@ -244,7 +275,12 @@ fn connect() -> io::Result<UnixStream> {
 }
 
 fn call(message: &Value) -> io::Result<Value> {
+    call_within(message, Duration::from_secs(1))
+}
+
+fn call_within(message: &Value, time: Duration) -> io::Result<Value> {
     let mut socket = connect()?;
+    socket.set_read_timeout(Some(time))?;
     socket.write_all(&frames::frame(&message.to_string()))?;
 
     let mut len = [0u8; 4];
