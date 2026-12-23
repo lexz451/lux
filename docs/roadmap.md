@@ -69,8 +69,8 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
   open: a page for shortcuts, input methods, key repeat in Settings.
 - Real-session tests as the separate `luxdev` user, never the main account.
-- Host changes for it: the `luxdev` user, `wlroots`, `yyjson`,
-  `wayland-logout`, `ptyxis` and `gtk4-layer-shell`, and the session `.desktop` file (see `decisions.md`).
+- Host changes for it: the `luxdev` user, the session's runtime packages and
+  the session `.desktop` file (the list is in the root `CLAUDE.md`).
 - Likely the point where Meson wraps Cargo, once there are data files to
   install (see the plain Cargo decision).
 
