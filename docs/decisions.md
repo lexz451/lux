@@ -1673,6 +1673,41 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
   compositor); a patch for Wayfire (to keep up with each release).
 
+## 2026-12-23 · Joining a new Wi-Fi network from the command center
+
+- **Decision:** a network with a password (WPA2, WPA3) asks for it under its row in
+  the list. One that needs more (802.1X, WEP) opens Settings > Wi-Fi.
+- **Closing the command center doesn't end an attempt:** a click outside is easily made
+  while waiting. If it fails, the list says so the next time it's opened. One
+  attempt at a time.
+- **Nothing half-made stays, also after a crash:** a new connection is "volatile" for
+  NetworkManager, which forgets it when it fails, and is saved once it works. A saved
+  one whose password no longer works keeps the old until a new one does: that is tried
+  in a copy.
+- **For all users if this one may,** else only for this one, as in GNOME.
+- **NetworkManager keeps the password,** in its own files that only root reads. Lux
+  hands it over D-Bus, never logs it, and has no secret agent that would keep it in
+  the user's keyring instead.
+- **Fixed with it:** a click on a saved or open network did nothing. Lux sent the
+  object paths as a wrong D-Bus type.
+- **Checked** against NetworkManager 1.58 in a VM with simulated radios, not on
+  a real network.
+- **Alternatives:** a dialog (covers the list); a secret agent (NetworkManager would
+  ask us, also when Settings connects: more to get right, for no gain here).
+
+## 2026-12-23 · A card for what's playing in the command center
+
+- **Decision:** the last thing in the command center, under the tiles, only while a
+  player plays or is paused: picture, title, artist, previous, play or pause, next.
+  Through MPRIS with GIO, no new crate. Of several players, the one that played last.
+- **Why there:** nothing else moves when it comes and goes.
+- **Pictures** only from `file:` and `data:` addresses, up to 20 MB and 4096 pixels a
+  side. Lux gets nothing from the internet by itself, so for a player that names a
+  web address (Spotify) it's the app's icon. Read off the main thread, one at a time, so
+  a slow folder holds up nothing.
+- **Alternatives:** at the top, where the sliders and tiles would jump; in the
+  notification pane, as GNOME has it (further from the volume).
+
 ## 2026-12-23 · Window previews are the dock's own, a picture a second
 
 - **Decision:** resting on an app's icon for 0.4 s shows its windows as small
