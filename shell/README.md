@@ -31,10 +31,12 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
   - the clock (`src/clock.rs`), a button that opens the notification pane.
     `src/notifications.rs` reaches `lux-notifications` for it.
 
-The bar is transparent over the background with white text, and turns solid
-(header bar colors) while a window is maximized or fullscreen on its screen:
-`src/toplevels.rs` follows window states through
-wlr-foreign-toplevel-management. It is 26px tall. Its styles and the
+The bar is transparent over the background, with black or white text by how
+bright the picture is behind it (`src/legible.rs`, which measures with
+`src/luminance.rs`). It turns solid (header bar colors) where neither can be
+read, with high contrast, and while a window is maximized or fullscreen on its
+screen: `src/toplevels.rs` follows window states through
+wlr-foreign-toplevel-management. It is 30px tall. Its styles and the
 command center's are in `src/style.rs`, the shell's
 own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see

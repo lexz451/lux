@@ -12,30 +12,44 @@ window.lux-background {
   );
 }
 
-/* Under the panel, when the user's picture is bright there. */
-.lux-shade {
-  min-height: 72px;
-  background-image: linear-gradient(to bottom, rgb(0 0 0 / 55%), rgb(0 0 0 / 40%) 26px, transparent);
-}
-
 /* Transparent panel over the background. Behind it is always the wallpaper
-   (windows never go under the panel, it reserves its space), dark there or
-   under .lux-shade, so the text and icons are white with a faint shadow. */
+   (windows never go under the panel, it reserves its space). legible.rs
+   picks its look by that: white text, .black, or .solid. The fills are for
+   buttons under the pointer and open ones. */
 window.lux-panel {
+  --lux-bar-hover: color-mix(in srgb, currentColor 12%, transparent);
+  --lux-bar-open: color-mix(in srgb, currentColor 18%, transparent);
   background: none;
   color: white;
   text-shadow: 0 1px 2px rgb(0 0 0 / 30%);
   -gtk-icon-shadow: 0 1px 2px rgb(0 0 0 / 30%);
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
+window.lux-panel.black,
+window.lux-panel.solid {
+  --lux-bar-hover: color-mix(in srgb, currentColor 8%, transparent);
+  --lux-bar-open: color-mix(in srgb, currentColor 12%, transparent);
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+window.lux-panel.black {
+  color: rgb(0 0 6);
+}
+/* On a picture that is neither dark nor bright, fills of the text's color
+   would make the text hard to read. */
+window.lux-panel.opposite {
+  --lux-bar-hover: rgb(0 0 6 / 12%);
+  --lux-bar-open: rgb(0 0 6 / 18%);
+}
+window.lux-panel.black.opposite {
+  --lux-bar-hover: rgb(255 255 255 / 12%);
+  --lux-bar-open: rgb(255 255 255 / 18%);
+}
 
-/* Solid while a window is maximized or fullscreen (toplevels.rs): the
-   header bar colors, so it joins the maximized window's header bar. */
+/* The header bar colors, to join a maximized window's header bar. */
 window.lux-panel.solid {
   background-color: var(--headerbar-bg-color);
   color: var(--headerbar-fg-color);
-  text-shadow: none;
-  -gtk-icon-shadow: none;
 }
 
 /* The rules for the bar itself name its buttons by their place in the bar
@@ -56,25 +70,38 @@ window.lux-panel.solid {
   -gtk-icon-size: 14px;
 }
 
-/* Compact panel buttons (Apps, tray icons, recording, command center, clock):
-   libadwaita's are 34px tall, more than the panel. The 3px margin above and
-   below keeps the hover background thinner than the panel. That background is
-   a pill in every state, and so is the focus outline around it. */
+.lux-bar > .lux-apps image {
+  -gtk-icon-size: 16px;
+}
+
+/* Panel buttons: 24px high, 4px apart and 6px from the bar's ends. The 3px
+   around them are a see-through border, so that a click at the screen's edge
+   counts; the corner is that border's, and 9px inside it. */
+.lux-bar {
+  padding: 0 4px;
+}
 .lux-bar > box > button,
 .lux-bar > box > .lux-tray > button,
 .lux-bar > button {
-  min-height: 0;
+  min-height: 24px;
   min-width: 0;
-  padding: 0 8px;
-  margin: 3px 0;
-  border-radius: var(--lux-round);
-  outline-offset: -2px;
+  padding: 0 9px;
+  margin: 0 -1px;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background-clip: padding-box;
+  outline-offset: -5px;
 }
-
-/* The clock's text keeps its place at the end of the bar: only the button's
-   background reaches past it. */
-.lux-bar > box > .lux-clock {
-  margin: 3px -8px;
+.lux-bar > box > button:hover,
+.lux-bar > box > .lux-tray > button:hover,
+.lux-bar > button:hover {
+  background-color: var(--lux-bar-hover);
+}
+.lux-bar > box > button:active,
+.lux-bar > box > button:checked,
+.lux-bar > box > .lux-tray > button:active,
+.lux-bar > button:active {
+  background-color: var(--lux-bar-open);
 }
 
 /* A recording (recording.rs): red, to be noticed. */

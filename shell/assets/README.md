@@ -7,3 +7,6 @@
   required), as all Unsplash photos were until June 2017. Cropped to 16:9 and
   scaled to 3840x2160. Source:
   <https://commons.wikimedia.org/wiki/File:Kanchenjunga_South_Peak_(Unsplash).jpg>
+
+`apps-symbolic.svg` is the icon of the Apps button, made for Lux. GTK draws it in
+the color of the text (`url(#gpa:foreground)`).

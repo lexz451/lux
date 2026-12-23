@@ -167,17 +167,18 @@ State: **built**.
 
 ### L-06 Top bar height, and text that follows the wallpaper
 
-State: **decided**.
+State: **built** on 2026-12-23.
 
 **Do, changed: measured behind the text only.** S for the height, M for the color.
 `lib.rs`, `background.rs`, `panel.rs`, `style.rs`.
 
 - "Disappears on a bright wallpaper" is out of date since the shade.
 - The bar's height is one constant, `PANEL_HEIGHT`; panes and windows follow.
-- Main measures the whole picture once for all screens. How a picture is
-  cropped depends on the screen, so measure per screen, after cropping. The
-  separate process that decodes the picture should do it. It is needed again
-  when the picture, the style's picture, a screen or its scale changes.
+- How a picture is cropped depends on the screen, so it's measured per screen,
+  after cropping, and again when the picture, the style's picture, a screen, its
+  scale or the width of the text changes. `lux-shell` does it, from the pixels
+  it keeps for the background: the process that decodes the picture would have
+  to read the file again each time (`shell/src/luminance.rs`, `legible.rs`).
 - Lux's own wallpaper is dark there (0.01) and gives white text.
 - The solid bar for maximized windows stays, and wins.
 - There is no crossfade between wallpapers, so none has to be followed.
@@ -303,7 +304,7 @@ State: **later**.
 
 ### L-15 An icon for the Apps button
 
-State: **decided**.
+State: **built** on 2026-12-23.
 
 **Do as written.** S. `panel.rs`, `style.rs`, an icon in the binary. The tiles
 are sharp at 100%; at 167% their edges are slightly soft and the dot is round.

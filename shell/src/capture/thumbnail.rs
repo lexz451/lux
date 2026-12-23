@@ -43,6 +43,8 @@ impl Thumbnail {
         // Twice the size, for scaled screens.
         let pixbuf =
             gdk_pixbuf::Pixbuf::from_file_at_scale(item.picture, 2 * WIDTH, 2 * HEIGHT, true)?;
+        // GTK would rather load the file itself, but can't scale it.
+        #[allow(deprecated)]
         let texture = gdk::Texture::for_pixbuf(&pixbuf);
         let size = (pixbuf.width() as f32 / 2.0, pixbuf.height() as f32 / 2.0);
         let size = graphene::Size::new(size.0, size.1);
