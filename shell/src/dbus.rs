@@ -48,6 +48,20 @@ pub fn on_properties_changed<F: Fn(&gio::DBusProxy) + 'static>(
     })
 }
 
+/// Call `f` with the name and the arguments of each signal of the proxy's
+/// interface. As above, not the typed `connect_g_signal`.
+pub fn on_signal<F: Fn(&str, &glib::Variant) + 'static>(
+    proxy: &gio::DBusProxy,
+    f: F,
+) -> glib::SignalHandlerId {
+    proxy.connect_local("g-signal", false, move |args| {
+        if let (Ok(name), Ok(arguments)) = (args[2].get::<&str>(), args[3].get::<glib::Variant>()) {
+            f(name, &arguments);
+        }
+        None
+    })
+}
+
 /// Set a property on the proxy's interface (`org.freedesktop.DBus.Properties.Set`).
 /// GDBus updates the proxy's cache when the service announces the change.
 pub async fn set_property(
@@ -72,13 +86,13 @@ pub async fn call(
         .await
 }
 
-/// An object path argument (D-Bus type `o`). Paths come from D-Bus replies,
-/// so they're valid; an invalid one becomes "/", D-Bus's "none".
-pub fn object_path(path: &str) -> glib::Variant {
-    let path = glib::variant::ObjectPath::try_from(path.to_owned()).unwrap_or_else(|_| {
+/// An object path argument (D-Bus type `o`). Not as a `Variant`, which a tuple
+/// of arguments would wrap in another one, for D-Bus a wrong type. Paths come from
+/// D-Bus replies, so they're valid; an invalid one becomes "/", D-Bus's "none".
+pub fn object_path(path: &str) -> glib::variant::ObjectPath {
+    glib::variant::ObjectPath::try_from(path.to_owned()).unwrap_or_else(|_| {
         glib::variant::ObjectPath::try_from("/".to_owned()).expect("/ is valid")
-    });
-    path.to_variant()
+    })
 }
 
 /// The value for a key in a D-Bus dictionary (`a{sv}`, `a{sa{sv}}`, ...),
@@ -94,4 +108,16 @@ pub fn dict_get(dict: &glib::Variant, key: &str) -> Option<glib::Variant> {
                 value
             }
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn object_paths_in_arguments() {
+        let args = (object_path("/a/b"), object_path("not a path"), 1u32).to_variant();
+        assert_eq!(args.type_().as_str(), "(oou)");
+        assert_eq!(args.child_value(1).str(), Some("/"));
+    }
 }

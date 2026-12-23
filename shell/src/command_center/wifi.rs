@@ -1,7 +1,7 @@
 //! Wi-Fi tile, through NetworkManager: the tile turns Wi-Fi on and off, and
 //! its details list nearby networks. Saved and open networks connect on a
-//! click; joining a new secured network needs a password prompt, which Lux
-//! doesn't have yet, so those are listed but can't be picked.
+//! click, and one with a password asks for it under its row (wifi_join.rs
+//! does the joining). Networks that need more open Settings.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,15 +11,16 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use super::tile::Tile;
-use super::{Details, Refresh, Row, clear, details_list, details_note};
-use crate::dbus::{self, object_path, path_prop, prop};
+use super::wifi_join::{self, Cancelled, Failure, Security};
+use super::{Details, INSET, Refresh, Row, clear, details_list, details_note, settings_app};
+use crate::dbus::{self, path_prop, prop};
 
-const NM: &str = "org.freedesktop.NetworkManager";
+pub const NM: &str = "org.freedesktop.NetworkManager";
 const NM_PATH: &str = "/org/freedesktop/NetworkManager";
 const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const SETTINGS_IFACE: &str = "org.freedesktop.NetworkManager.Settings";
-const CONNECTION_IFACE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
-const DEVICE_IFACE: &str = "org.freedesktop.NetworkManager.Device";
+pub const CONNECTION_IFACE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
+pub const DEVICE_IFACE: &str = "org.freedesktop.NetworkManager.Device";
 const WIRELESS_IFACE: &str = "org.freedesktop.NetworkManager.Device.Wireless";
 const AP_IFACE: &str = "org.freedesktop.NetworkManager.AccessPoint";
 const DEVICE_TYPE_WIFI: u32 = 2;
@@ -30,9 +31,14 @@ struct State {
     nm: Option<gio::DBusProxy>,
     /// The Wi-Fi device: its object path and Device.Wireless proxy.
     device: Option<(String, gio::DBusProxy)>,
+    /// The access point the tile shows, "/" for none. Followed from the first.
+    shown: Option<String>,
+    /// Called when that changes, for the list.
+    changed: Option<Refresh>,
 }
 
-pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
+/// `open_settings` opens a page of the settings app, by its name.
+pub fn tile(details: &Rc<Details>, open_settings: Rc<dyn Fn(&str)>) -> (Tile, Refresh) {
     let tile = Tile::new("network-wireless-signal-excellent-symbolic", "Wi-Fi", true);
     let state = Rc::new(RefCell::new(State::default()));
     let (scroll, list) = details_list();
@@ -47,21 +53,16 @@ pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
         }
     ));
 
-    let load: Refresh = Rc::new(glib::clone!(
-        #[strong]
-        state,
-        #[weak]
-        list,
-        #[strong]
-        refresh,
-        move || {
-            glib::spawn_future_local(load_networks(
-                Rc::clone(&state),
-                list.clone(),
-                Rc::clone(&refresh),
-            ));
+    let networks = Networks::new(&state, list, Rc::clone(&refresh), open_settings);
+    let shown = Rc::downgrade(&networks);
+    state.borrow_mut().changed = Some(Rc::new(move || {
+        if let Some(networks) = shown.upgrade() {
+            networks.show_rows();
         }
-    ));
+    }));
+    let load: Refresh = Rc::new(move || {
+        glib::spawn_future_local(Rc::clone(&networks).load());
+    });
     details.add("wifi", "Wi-Fi Networks", &scroll, load);
 
     tile.connect_clicked(glib::clone!(
@@ -100,6 +101,20 @@ async fn update_tile(tile: Tile, state: Rc<RefCell<State>>) {
     let (Some(nm), Some((_, wireless))) = (nm, device) else {
         return tile.set_unavailable();
     };
+    let ap = path_prop(&wireless, "ActiveAccessPoint").unwrap_or_default();
+    if state.borrow_mut().shown.replace(ap.clone()).is_none() {
+        let (tile, state) = (tile.clone(), Rc::clone(&state));
+        dbus::on_properties_changed(&wireless, move |wireless| {
+            let ap = path_prop(wireless, "ActiveAccessPoint");
+            if state.borrow().shown != ap {
+                let changed = state.borrow().changed.clone();
+                if let Some(changed) = changed {
+                    changed();
+                }
+                glib::spawn_future_local(update_tile(tile.clone(), Rc::clone(&state)));
+            }
+        });
+    }
     let enabled = prop::<bool>(&nm, "WirelessEnabled").unwrap_or(false);
     tile.set_active(enabled);
     if !enabled {
@@ -107,10 +122,9 @@ async fn update_tile(tile: Tile, state: Rc<RefCell<State>>) {
         tile.set_subtitle("Off");
         return;
     }
-    let active = path_prop(&wireless, "ActiveAccessPoint").filter(|p| p != "/");
-    let ap = match active {
-        Some(path) => dbus::system_proxy(NM, &path, AP_IFACE).await.ok(),
-        None => None,
+    let ap = match ap.as_str() {
+        "" | "/" => None,
+        path => dbus::system_proxy(NM, path, AP_IFACE).await.ok(),
     };
     match ap {
         Some(ap) => {
@@ -148,133 +162,397 @@ async fn find_device(state: &Rc<RefCell<State>>) -> Result<(), glib::Error> {
     Ok(())
 }
 
-async fn load_networks(state: Rc<RefCell<State>>, list: gtk::Box, refresh: Refresh) {
-    // The tile may still be looking for the device when the details open.
-    if let Err(err) = find_device(&state).await {
-        eprintln!("lux-shell: wifi: {err}");
-    }
-    let device = state.borrow().device.clone();
-    let enabled = state
-        .borrow()
-        .nm
-        .as_ref()
-        .and_then(|nm| prop::<bool>(nm, "WirelessEnabled"))
-        .unwrap_or(false);
-    clear(&list);
-    let Some((device_path, wireless)) = device else {
-        list.append(&details_note("No Wi-Fi device."));
-        return;
-    };
-    if !enabled {
-        list.append(&details_note("Wi-Fi is off."));
-        return;
-    }
-    list.append(&details_note("Looking for networks…"));
+/// The list of networks, and the attempt to join one of them.
+struct Networks {
+    state: Rc<RefCell<State>>,
+    list: gtk::Box,
+    refresh: Refresh,
+    open_settings: Rc<dyn Fn(&str)>,
+    rows: RefCell<Vec<Listed>>,
+    /// Under the row of the network it asks for, one at a time.
+    prompt: Prompt,
+    /// The one under way, or the last one if it failed. It goes on when the
+    /// command center closes.
+    attempt: RefCell<Option<Attempt>>,
+}
 
-    // Ask for a fresh scan; NetworkManager refuses if it scanned just now,
-    // and the last results are good enough then.
-    let scan = HashMap::<String, glib::Variant>::new().to_variant();
-    let _ = dbus::call(&wireless, "RequestScan", Some((scan,).to_variant())).await;
+/// A network's row.
+struct Listed {
+    network: Network,
+    row: Row,
+}
 
-    let networks = match scan_results(&wireless).await {
-        Ok(networks) => networks,
-        Err(err) => {
-            clear(&list);
-            list.append(&details_note(&format!(
-                "Can't list networks: {}",
-                err.message()
-            )));
-            return;
-        }
-    };
-    let saved = saved_networks().await.unwrap_or_default();
-    let active = path_prop(&wireless, "ActiveAccessPoint").unwrap_or_default();
-
-    clear(&list);
-    if networks.is_empty() {
-        list.append(&details_note("No networks found."));
-    }
-    for network in sort_networks(networks, &active) {
-        let is_active = network.ap == active;
-        let connection = saved.get(&network.ssid).cloned();
-        let row = Row::new(signal_icon(network.strength), &network.ssid);
-        // Lux can't ask for a new network's password yet.
-        let locked = network.secured && connection.is_none() && !is_active;
-        row.set_subtitle(match (is_active, locked, &connection) {
-            (true, ..) => "Connected",
-            (_, true, _) => "Needs a password",
-            (.., Some(_)) => "Saved",
-            _ => "Open network",
+impl Listed {
+    /// The row while nothing is going on.
+    fn show(&self, active: &str) {
+        let is_active = self.network.ap == active;
+        let new = self.network.saved.is_none() && !is_active;
+        let settings = settings_app().is_some();
+        let security = self.network.security;
+        self.row.set_subtitle(match security {
+            _ if is_active => "Connected",
+            _ if !new => "Saved",
+            Security::Open => "Open network",
+            Security::Password { .. } => "Needs a password",
+            Security::Other if settings => "Set up in Settings",
+            Security::Other => "Needs more than a password",
         });
-        row.button.set_sensitive(!locked);
-        if locked {
-            let why = "Needs a password; Lux can't ask for one yet";
-            row.button.set_tooltip_text(Some(why));
+        let usable = !new || security != Security::Other || settings;
+        self.row.button.set_sensitive(usable);
+        self.row.button.remove_css_class("current");
+        if is_active {
+            self.row.set_current();
+        } else {
+            let locked = new && security != Security::Open;
+            self.row
+                .set_end_icon(locked.then_some("network-wireless-encrypted-symbolic"));
         }
-        if locked {
-            row.set_end_icon("network-wireless-encrypted-symbolic");
-        } else if is_active {
-            row.set_current();
+    }
+}
+
+struct Attempt {
+    ssid: String,
+    cancelled: Cancelled,
+    /// None while it's under way.
+    failure: Option<Failure>,
+}
+
+impl Attempt {
+    fn text(&self) -> &'static str {
+        self.failure.map_or("Connecting…", Failure::text)
+    }
+}
+
+#[derive(Clone)]
+struct Prompt {
+    root: gtk::Box,
+    entry: gtk::PasswordEntry,
+    join: gtk::Button,
+}
+
+impl Prompt {
+    fn new() -> Prompt {
+        let entry = gtk::PasswordEntry::new();
+        entry.set_show_peek_icon(true);
+        entry.set_hexpand(true);
+        entry.set_placeholder_text(Some("Password"));
+        entry.update_property(&[gtk::accessible::Property::Label("Password")]);
+        let join = gtk::Button::with_label("Join");
+        join.add_css_class("lux-button");
+        join.set_valign(gtk::Align::Center);
+        let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        root.set_margin_start(INSET);
+        root.set_margin_end(INSET - 1);
+        root.set_margin_top(3);
+        root.set_margin_bottom(7);
+        root.append(&entry);
+        root.append(&join);
+        // Closed before Join, or done with: the password is forgotten.
+        entry.connect_unmap(|entry| entry.set_text(""));
+        Prompt { root, entry, join }
+    }
+
+    fn remove(&self) {
+        if let Some(list) = self.root.parent().and_downcast::<gtk::Box>() {
+            list.remove(&self.root);
         }
-        let device_path = device_path.clone();
-        let refresh = Rc::clone(&refresh);
-        let list_for_reload = list.clone();
-        let state_for_reload = Rc::clone(&state);
+    }
+}
+
+impl Networks {
+    fn new(
+        state: &Rc<RefCell<State>>,
+        list: gtk::Box,
+        refresh: Refresh,
+        open_settings: Rc<dyn Fn(&str)>,
+    ) -> Rc<Networks> {
+        let this = Rc::new(Networks {
+            state: Rc::clone(state),
+            list,
+            refresh,
+            open_settings,
+            rows: RefCell::default(),
+            prompt: Prompt::new(),
+            attempt: RefCell::default(),
+        });
+        let weak = Rc::downgrade(&this);
+        this.prompt.entry.connect_changed(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.update_join();
+            }
+        });
+        let weak = Rc::downgrade(&this);
+        let submit = move || {
+            if let Some(this) = weak.upgrade() {
+                this.submit();
+            }
+        };
+        let enter = submit.clone();
+        this.prompt.entry.connect_activate(move |_| enter());
+        this.prompt.join.connect_clicked(move |_| submit());
+        // What went wrong was seen; the next time starts afresh.
+        let weak = Rc::downgrade(&this);
+        this.list.connect_unmap(move |_| {
+            if let Some(this) = weak.upgrade() {
+                let mut attempt = this.attempt.borrow_mut();
+                if attempt.as_ref().is_some_and(|a| a.failure.is_some()) {
+                    *attempt = None;
+                }
+            }
+        });
+        this
+    }
+
+    async fn load(self: Rc<Self>) {
+        // The tile may still be looking for the device when the details open.
+        if let Err(err) = find_device(&self.state).await {
+            eprintln!("lux-shell: wifi: {err}");
+        }
+        let device = self.state.borrow().device.clone();
+        let enabled = self
+            .state
+            .borrow()
+            .nm
+            .as_ref()
+            .and_then(|nm| prop::<bool>(nm, "WirelessEnabled"))
+            .unwrap_or(false);
+        let Some((_, wireless)) = device else {
+            return self.show_note("No Wi-Fi device.");
+        };
+        if !enabled {
+            return self.show_note("Wi-Fi is off.");
+        }
+        self.show_note("Looking for networks…");
+
+        // Ask for a fresh scan; NetworkManager refuses if it scanned just now,
+        // and the last results are good enough then.
+        let scan = HashMap::<String, glib::Variant>::new().to_variant();
+        let _ = dbus::call(&wireless, "RequestScan", Some((scan,).to_variant())).await;
+
+        let networks = match scan_results(&wireless).await {
+            Ok(networks) => networks,
+            Err(err) => {
+                return self.show_note(&format!("Can't list networks: {}", err.message()));
+            }
+        };
+        let mut saved = saved_networks().await.unwrap_or_default();
+        let active = path_prop(&wireless, "ActiveAccessPoint").unwrap_or_default();
+        if networks.is_empty() {
+            return self.show_note("No networks found.");
+        }
+
+        self.clear();
+        for mut network in sort_networks(networks, &active) {
+            network.saved = saved.remove(&network.ssid);
+            self.add(network);
+        }
+        self.show_attempt();
+    }
+
+    fn clear(&self) {
+        self.rows.borrow_mut().clear();
+        clear(&self.list);
+    }
+
+    fn show_note(&self, text: &str) {
+        self.clear();
+        self.list.append(&details_note(text));
+    }
+
+    fn add(self: &Rc<Self>, network: Network) {
+        let row = Row::new(signal_icon(network.strength), &network.ssid);
+        let (weak, ssid) = (Rc::downgrade(self), network.ssid.clone());
         row.button.connect_clicked(move |_| {
-            if is_active {
+            if let Some(this) = weak.upgrade() {
+                this.choose(&ssid);
+            }
+        });
+        self.list.append(&row.button);
+        self.rows.borrow_mut().push(Listed { network, row });
+    }
+
+    /// Every row as it is, and how the attempt goes on its own.
+    fn show_rows(&self) {
+        let active = self.active();
+        let attempt = self.attempt.borrow();
+        for listed in self.rows.borrow().iter() {
+            match attempt.as_ref().filter(|a| a.ssid == listed.network.ssid) {
+                // NetworkManager calls it active before it's connected.
+                Some(attempt) => {
+                    listed.show("");
+                    listed.row.set_subtitle(attempt.text());
+                }
+                None => listed.show(&active),
+            }
+        }
+    }
+
+    /// The access point it's connected to, or "/".
+    fn active(&self) -> String {
+        let state = self.state.borrow();
+        let wireless = state.device.as_ref().map(|(_, wireless)| wireless);
+        let active = wireless.and_then(|wireless| path_prop(wireless, "ActiveAccessPoint"));
+        active.unwrap_or_default()
+    }
+
+    /// A click on a network.
+    fn choose(self: &Rc<Self>, ssid: &str) {
+        let Some(network) = self.network(ssid) else {
+            return;
+        };
+        let its_own = self.attempt.borrow().as_ref().map(|a| a.ssid == ssid);
+        if self.is_joining() {
+            if its_own == Some(true) {
                 return;
             }
-            let (connection, ap, device_path) =
-                (connection.clone(), network.ap.clone(), device_path.clone());
-            let refresh = Rc::clone(&refresh);
-            let list = list_for_reload.clone();
-            let state = Rc::clone(&state_for_reload);
-            glib::spawn_future_local(async move {
-                if let Err(err) = connect(connection, &ap, &device_path, &state).await {
-                    eprintln!("lux-shell: wifi: {err}");
+        } else if network.ap == self.active() {
+            return;
+        }
+        let asking = self.asks_for().as_deref() == Some(ssid);
+        self.stop();
+        match (&network.saved, network.security) {
+            // The one it asks for: a second click puts the prompt away.
+            _ if asking => {}
+            (None, Security::Password { .. }) => self.ask(ssid),
+            (None, Security::Other) => (self.open_settings)("wifi"),
+            _ => self.join(network, None),
+        }
+    }
+
+    fn network(&self, ssid: &str) -> Option<Network> {
+        find(&self.rows.borrow(), ssid).map(|listed| listed.network.clone())
+    }
+
+    fn is_joining(&self) -> bool {
+        let attempt = self.attempt.borrow();
+        attempt.as_ref().is_some_and(|a| a.failure.is_none())
+    }
+
+    /// End the attempt, and put the prompt away.
+    fn stop(&self) {
+        if let Some(attempt) = self.attempt.take() {
+            attempt.cancelled.set(true);
+        }
+        self.prompt.remove();
+        self.show_rows();
+    }
+
+    // ------------------------------------------------------- the prompt
+
+    /// The network the prompt is under.
+    fn asks_for(&self) -> Option<String> {
+        let above = self.prompt.root.prev_sibling()?;
+        let rows = self.rows.borrow();
+        let listed = rows.iter().find(|listed| listed.row.button == above)?;
+        Some(listed.network.ssid.clone())
+    }
+
+    fn ask(&self, ssid: &str) {
+        self.prompt.remove();
+        let rows = self.rows.borrow();
+        let Some(listed) = find(&rows, ssid) else {
+            return;
+        };
+        self.list
+            .insert_child_after(&self.prompt.root, Some(&listed.row.button));
+        drop(rows);
+        self.update_join();
+        self.prompt.entry.grab_focus();
+    }
+
+    /// The field and its button, as far as they can be used now.
+    fn update_join(&self) {
+        let network = self.asks_for().and_then(|ssid| self.network(&ssid));
+        let fits = network.is_some_and(|n| n.security.accepts(&self.prompt.entry.text()));
+        let free = !self.is_joining();
+        self.prompt.entry.set_sensitive(free);
+        self.prompt.join.set_sensitive(free && fits);
+    }
+
+    fn submit(self: &Rc<Self>) {
+        let password = self.prompt.entry.text();
+        if let Some(network) = self.asks_for().and_then(|ssid| self.network(&ssid))
+            && !self.is_joining()
+            && network.security.accepts(&password)
+        {
+            self.join(network, Some(password));
+        }
+    }
+
+    // ---------------------------------------------------------- joining
+
+    fn join(self: &Rc<Self>, network: Network, password: Option<glib::GString>) {
+        let (nm, device) = {
+            let state = self.state.borrow();
+            (state.nm.clone(), state.device.clone())
+        };
+        let (Some(nm), Some((device, _))) = (nm, device) else {
+            return;
+        };
+        let cancelled = Cancelled::default();
+        self.attempt.replace(Some(Attempt {
+            ssid: network.ssid.clone(),
+            cancelled: Rc::clone(&cancelled),
+            failure: None,
+        }));
+        self.show_attempt();
+        let this = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            let done = wifi_join::join(&nm, &device, &network, password, &cancelled).await;
+            // Another one took its place.
+            if cancelled.get() {
+                return;
+            }
+            (this.refresh)();
+            match done {
+                Ok(()) => {
+                    this.attempt.replace(None);
+                    this.load().await;
                 }
-                refresh();
-                load_networks(state, list, refresh).await;
-            });
+                Err(failure) => {
+                    if let Some(attempt) = this.attempt.borrow_mut().as_mut() {
+                        attempt.failure = Some(failure);
+                    }
+                    this.show_attempt();
+                }
+            }
         });
-        list.append(&row.button);
+    }
+
+    /// Show how the attempt goes, and ask again after a wrong password.
+    fn show_attempt(&self) {
+        self.show_rows();
+        self.update_join();
+        let (ssid, failure) = match &*self.attempt.borrow() {
+            Some(attempt) => (attempt.ssid.clone(), attempt.failure),
+            None => return,
+        };
+        let Some(failure) = failure.filter(|_| self.network(&ssid).is_some()) else {
+            return;
+        };
+        self.list
+            .announce(failure.text(), gtk::AccessibleAnnouncementPriority::High);
+        if self.asks_for().as_ref() == Some(&ssid) {
+            self.prompt.entry.grab_focus();
+        } else if failure == Failure::Password {
+            self.ask(&ssid);
+        }
     }
 }
 
-/// A saved connection is activated as is; an open network gets a new
-/// connection that NetworkManager fills in from the access point.
-async fn connect(
-    connection: Option<String>,
-    ap: &str,
-    device: &str,
-    state: &Rc<RefCell<State>>,
-) -> Result<(), glib::Error> {
-    let Some(nm) = state.borrow().nm.clone() else {
-        return Ok(());
-    };
-    match connection {
-        Some(connection) => {
-            let args = (
-                object_path(&connection),
-                object_path(device),
-                object_path(ap),
-            );
-            dbus::call(&nm, "ActivateConnection", Some(args.to_variant())).await?;
-        }
-        None => {
-            let empty = HashMap::<String, HashMap<String, glib::Variant>>::new();
-            let args = (empty, object_path(device), object_path(ap));
-            dbus::call(&nm, "AddAndActivateConnection", Some(args.to_variant())).await?;
-        }
-    }
-    Ok(())
+fn find<'a>(rows: &'a [Listed], ssid: &str) -> Option<&'a Listed> {
+    rows.iter().find(|listed| listed.network.ssid == ssid)
 }
 
-struct Network {
-    ssid: String,
+#[derive(Clone)]
+pub struct Network {
+    pub ssid: String,
     strength: u8,
-    secured: bool,
-    ap: String,
+    pub security: Security,
+    /// The access point's object path.
+    pub ap: String,
+    /// Its saved connection's.
+    pub saved: Option<String>,
 }
 
 async fn scan_results(wireless: &gio::DBusProxy) -> Result<Vec<Network>, glib::Error> {
@@ -291,12 +569,13 @@ async fn scan_results(wireless: &gio::DBusProxy) -> Result<Vec<Network>, glib::E
         networks.push(Network {
             ssid,
             strength: prop(&ap, "Strength").unwrap_or(0),
-            secured: is_secured(
+            security: Security::from_flags(
                 prop(&ap, "Flags").unwrap_or(0),
                 prop(&ap, "WpaFlags").unwrap_or(0),
                 prop(&ap, "RsnFlags").unwrap_or(0),
             ),
             ap: path,
+            saved: None,
         });
     }
     Ok(networks)
@@ -304,6 +583,8 @@ async fn scan_results(wireless: &gio::DBusProxy) -> Result<Vec<Network>, glib::E
 
 /// Saved Wi-Fi connections by SSID: SSID -> connection object path.
 async fn saved_networks() -> Result<HashMap<String, String>, glib::Error> {
+    // One that is only being tried (wifi_join.rs).
+    const VOLATILE: u32 = 0x4;
     let settings = dbus::system_proxy(NM, SETTINGS_PATH, SETTINGS_IFACE).await?;
     let reply = dbus::call(&settings, "ListConnections", None).await?;
     let mut saved = HashMap::new();
@@ -311,6 +592,9 @@ async fn saved_networks() -> Result<HashMap<String, String>, glib::Error> {
         let Ok(connection) = dbus::system_proxy(NM, &path, CONNECTION_IFACE).await else {
             continue;
         };
+        if prop::<u32>(&connection, "Flags").unwrap_or(0) & VOLATILE != 0 {
+            continue;
+        }
         let Ok(reply) = dbus::call(&connection, "GetSettings", None).await else {
             continue;
         };
@@ -358,11 +642,6 @@ fn sort_networks(networks: Vec<Network>, active: &str) -> Vec<Network> {
     best
 }
 
-/// NM_802_11_AP_FLAGS_PRIVACY, or any WPA/RSN security.
-fn is_secured(flags: u32, wpa_flags: u32, rsn_flags: u32) -> bool {
-    flags & 1 != 0 || wpa_flags != 0 || rsn_flags != 0
-}
-
 fn signal_icon(strength: u8) -> &'static str {
     match strength {
         0..=19 => "network-wireless-signal-none-symbolic",
@@ -375,14 +654,15 @@ fn signal_icon(strength: u8) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Network, is_secured, signal_icon, sort_networks};
+    use super::{Network, Security, signal_icon, sort_networks};
 
     fn net(ssid: &str, strength: u8, ap: &str) -> Network {
         Network {
             ssid: ssid.into(),
             strength,
-            secured: false,
+            security: Security::Open,
             ap: ap.into(),
+            saved: None,
         }
     }
 
@@ -408,13 +688,6 @@ mod tests {
         let sorted = sort_networks(networks, "/ap/1");
         assert_eq!(sorted.len(), 1);
         assert_eq!(sorted[0].ap, "/ap/1");
-    }
-
-    #[test]
-    fn security_from_any_flag() {
-        assert!(!is_secured(0, 0, 0));
-        assert!(is_secured(1, 0, 0));
-        assert!(is_secured(0, 0, 0x188));
     }
 
     #[test]

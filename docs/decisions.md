@@ -1631,3 +1631,92 @@ measurements, the tested rules and the state of each change.
   starts that didn't run for 10 seconds, and is dropped after two.
 - **Alternative:** only in memory of another process (gone at the next login, and one
   more process to keep running).
+
+## 2026-12-23 · A systemd scope for each app the dock and Vicinae start
+
+- **Decision:** the dock asks systemd for a scope (`shell/src/scope.rs`) as soon as
+  GIO has started an app, named `app-lux-<app ID>-<number>.scope` as systemd
+  recommends. Vicinae starts apps through `systemd-run --scope`, its own setting for
+  this (`launchPrefix`). Apps that D-Bus starts, most of GNOME's, had a unit already.
+- **Why:** they belonged to `lux-dock.service` and `lux-vicinae.service`, so
+  systemd-oomd would have ended all of them for the one that ate the memory.
+- **`OOMPolicy=continue`:** when the kernel ends one process, such as a browser's
+  tab, the rest of the app stays. systemd's default would end the whole app.
+- **Costs:** what an app starts before systemd answers stays in the dock's
+  unit, which is why that keeps `KillMode=process`. Vicinae's scopes have a number
+  for a name, and its commands and scripts get none.
+- **Not nested:** the user's systemd is the host's there.
+- **Checked in the image's VM:** apps stay when the dock or Vicinae is killed, and what
+  is left in a scope ends with the session. For an app D-Bus starts, GIO reports the
+  process 0, which systemd takes for the program that asks: skipped.
+- **Alternatives:** `systemd-run` from the dock too (GIO builds the command line, and
+  the focus token goes with it); a wrapper script for Vicinae's names (it isn't told
+  the app's ID).
+
+## 2026-12-23 · The dock's trash leaves the work to Files
+
+- **Decision:** the dock shows whether something is in the trash, from GVfs
+  (`trash:///`, every drive's). Files opens it, asks before emptying it, and moves
+  dropped files there, over its own D-Bus interface
+  (`org.gnome.Nautilus.FileOperations2`).
+- **Why:** Files already has the question, the progress, undo, and an answer for files
+  on a drive that has no trash. It's on the image, and the dock pins it.
+- **Hiding it:** `trash=false` in `dock.ini`, or the dock's menu. It isn't one of the
+  apps that Super+1 to 9 count.
+- **Costs:** without Files, only the icon works. Without GVfs there's no trash, so the
+  nested session has none.
+- **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
+  file for the trash as a pinned app (one icon for full and empty, no menu).
+
+## 2026-12-23 · One window can be captured, by a source in lux-capture's plugin
+
+- **Decision:** the plugin offers `ext-foreign-toplevel-image-capture-source`,
+  the one protocol Wayfire 0.11 lacks for sharing a window through
+  `xdg-desktop-portal-wlr` 0.9.0. Wayfire's `ext-toplevel` plugin, now on, lists
+  the windows for it. Cutting-edge side: the protocol is a staging one, and
+  wlroots calls its interface for it unstable.
+- **What is in it:** the window alone with its title bar and the pointer, also
+  under others, minimized or on another workspace. Not its shadow, its menus and
+  its dialogs, which are windows of their own to Wayfire. Closing it ends it.
+- **The size stays what it was at the start.** Another one would be more natural,
+  but the portal's backend sends nothing more after a change of size, for whole
+  screens too (tried, with PipeWire 1.6.12). A window that grows is scaled down.
+- **Cost**, headless with a graphics card: 11% of a core for a 4K window at 60
+  frames a second copied into memory, nothing while nobody captures.
+- **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
+  compositor); a patch for Wayfire (to keep up with each release).
+
+## 2026-12-23 · Joining a new Wi-Fi network from the command center
+
+- **Decision:** a network with a password (WPA2, WPA3) asks for it under its row in
+  the list. One that needs more (802.1X, WEP) opens Settings > Wi-Fi.
+- **Closing the command center doesn't end an attempt:** a click outside is easily made
+  while waiting. If it fails, the list says so the next time it's opened. One
+  attempt at a time.
+- **Nothing half-made stays, also after a crash:** a new connection is "volatile" for
+  NetworkManager, which forgets it when it fails, and is saved once it works. A saved
+  one whose password no longer works keeps the old until a new one does: that is tried
+  in a copy.
+- **For all users if this one may,** else only for this one, as in GNOME.
+- **NetworkManager keeps the password,** in its own files that only root reads. Lux
+  hands it over D-Bus, never logs it, and has no secret agent that would keep it in
+  the user's keyring instead.
+- **Fixed with it:** a click on a saved or open network did nothing. Lux sent the
+  object paths as a wrong D-Bus type.
+- **Checked** against NetworkManager 1.58 in a VM with simulated radios, not on
+  a real network.
+- **Alternatives:** a dialog (covers the list); a secret agent (NetworkManager would
+  ask us, also when Settings connects: more to get right, for no gain here).
+
+## 2026-12-23 · A card for what's playing in the command center
+
+- **Decision:** the last thing in the command center, under the tiles, only while a
+  player plays or is paused: picture, title, artist, previous, play or pause, next.
+  Through MPRIS with GIO, no new crate. Of several players, the one that played last.
+- **Why there:** nothing else moves when it comes and goes.
+- **Pictures** only from `file:` and `data:` addresses, up to 20 MB and 4096 pixels a
+  side. Lux gets nothing from the internet by itself, so for a player that names a
+  web address (Spotify) it's the app's icon. Read off the main thread, one at a time, so
+  a slow folder holds up nothing.
+- **Alternatives:** at the top, where the sliders and tiles would jump; in the
+  notification pane, as GNOME has it (further from the volume).
