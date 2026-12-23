@@ -28,6 +28,12 @@ put "$share/vicinae/themes" "$theme"/vicinae/themes/*.toml
 put "$out/usr/lib/systemd/user" session/systemd/lux-*
 put "$out/usr/lib/systemd/user/app-@autostart.service.d" session/systemd/app-@autostart.service.d/lux.conf
 
+# Sound: PipeWire's and WirePlumber's own folders for additions.
+put "$share/pipewire/pipewire.conf.d" session/sound/pipewire.conf.d/50-lux.conf
+put "$share/pipewire/jack.conf.d" session/sound/jack.conf.d/50-lux.conf
+put "$share/wireplumber/wireplumber.conf.d" session/sound/wireplumber.conf.d/50-lux.conf
+put "$share/wireplumber/scripts/lux" session/sound/scripts/lux/clock.lua
+
 put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
 put "$share/xdg-desktop-portal/portals" session/portals/lux.portal
 put "$share/dbus-1/services" session/portals/org.freedesktop.impl.portal.desktop.lux.service

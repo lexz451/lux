@@ -29,6 +29,11 @@ systemd user units and the Wayfire config.
   (`lux-portals.conf`), `lux-bridge` as the one for the accent color
   and the light or dark style (`lux.portal` and its D-Bus service file), and
   the screen sharing settings. See below.
+- `sound/`: additions to PipeWire's and WirePlumber's settings: music at its own
+  sample rate, a short buffer for musicians' programs, and the two choices of
+  Settings > Sound. What they do is in `image/README.md`, why in
+  `docs/decisions.md`. `install-dev.sh` puts them in luxdev's `~/.config`; they
+  hold from the next login.
 - `lux-mimeapps.list`: which app opens links, folders, PDFs and so on.
 - `io.github.lexz451.Lux.Dev.desktop`: the "Lux (dev)" login session. It runs
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can

@@ -169,7 +169,9 @@ case "${1:-}" in
     running && die "the VM is already running"
     [ -e "$disk" ] || make_disk
     if [ "${1:-}" = headless ]; then
-        qemu -display none -daemonize
+        # A sound card that nothing is heard from.
+        qemu -display none -daemonize -audiodev none,id=audio0 \
+            -device virtio-sound-pci,audiodev=audio0
         wait_ssh
         echo "running; image/vm.sh ssh for a shell in it"
     else

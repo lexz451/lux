@@ -12,6 +12,7 @@ crate-type = ["staticlib"]
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
+serde_json = "1.0.157"
 
 # Most of the size of a page is Rust libraries; this lets the linker drop
 # what it does not use (11 to 4 MB for the whole app).

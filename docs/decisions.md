@@ -1239,3 +1239,69 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **Alternatives:** the `script` engine (free layout, but the password prompt
   would be our own code); the `bgrt` theme (keeps the computer maker's logo, and
   shows Fedora's).
+
+## 2026-12-23 · Sound: what Lux sets, and what it leaves
+
+Carries out the plan of 2026-12-22. Checked against PipeWire 1.6.12 and
+WirePlumber 0.5.19, and measured in a VM with stand-ins for sound cards.
+
+- **Rates:** PipeWire may use 44.1, 48, 88.2, 96, 176.4 and 192 kHz, not only 48.
+  Music then reaches the device at its own rate. PipeWire changes rate only while
+  nothing plays, so a call or video is never interrupted; what starts later is
+  converted. A device without the rate stays at one it has.
+- **Musicians' buffer:** JACK programs ask for 256 samples (5.3 ms) instead of
+  1024. Only while one runs: other sound keeps the long buffer and its battery
+  life. `pipewire-jack-audio-connection-kit` is in the image; without it such
+  programs got the original JACK, which FFmpeg brings, and found no server.
+- **Settings > Sound** can fix the rate and the buffer for everything. They are
+  two settings of WirePlumber's (`lux.sample-rate`, `lux.buffer-size`), which
+  keeps them in its own state, and a script of 30 lines hands them to PipeWire
+  (`clock.force-rate`, `clock.force-quantum`), so every program follows, WineASIO
+  too. No file of ours to write, none of the user's touched. If the script fails
+  with a new WirePlumber, sound goes on without the two settings.
+- **Real-time priority** through PAM limits for user IDs 1000 to 60000 (70, nice
+  -11, 4 GB locked memory), only in the image. The stable side.
+  - *Why not rtkit alone:* it gives 20 at most, the same for PipeWire and its
+    programs, and little locked memory; it stays for what has no limits.
+  - *Why not a group:* whoever adds an account later, in Settings or by hand,
+    would have to know of it.
+  - *What it costs:* any program of a logged-in user can take a processor for
+    itself, or 4 GB of memory for each of its processes, and make the computer
+    slow. The kernel keeps 5% of each processor for normal programs, so it can
+    be ended. It gives no access to files or other users. For a computer shared
+    with people one doesn't trust, remove `50-lux-sound.conf`.
+- **Left as they are, with reasons:**
+  - *Resampler quality (4):* flat to 18 kHz, 0.6 dB down at 19 kHz, errors 144 dB
+    below the music. 10 is flat to 20 kHz, with three times the work and more
+    delay, and with the rates above little is converted.
+  - *Sample format:* PipeWire opens devices at their best one already.
+  - *Passthrough (AC3, DTS):* it depends on the receiver at the other end.
+  - *Bluetooth:* PipeWire already takes the best codec the headset has, in the
+    order LDAC, AAC, Opus, SBC, and WirePlumber changes to the headset profile
+    while something records, then back. Fedora doesn't ship aptX. LE Audio is
+    still experimental in BlueZ.
+  - *MIDI:* PipeWire passes ALSA's MIDI ports, USB ones among them, to JACK
+    programs, and has Bluetooth MIDI built in. Nothing to add.
+  - *`preempt=full`:* no kernel argument. Fedora's default (lazy) already lets
+    real-time threads interrupt at once. In the VM under load the longest delay
+    was 0.07 and 0.15 ms with it, 0.50 and 0.18 ms with full, and full started
+    27 to 45% fewer processes. Changes what `amplitube-reference.md` asks.
+  - *Power mode:* Balanced stays the default. If it crackles, Performance in the
+    command center, or `powerprofilesctl launch -p performance PROGRAM`, which
+    goes back by itself. Doing that automatically needs a measurement on real
+    hardware first.
+  - *Pro Audio profile:* not the default: it has no volume of the hardware's and
+    no names for its channels.
+- **Pro Audio is a switch in Settings > Sound.** GNOME's Configuration row can't
+  offer it: it lists the profiles of a port, and that one has no ports. It shows
+  for the current output's card, not for the computer's own. It keeps that card
+  the default. Reading `pw-dump` brings `serde_json` to the pages, as in the
+  shell.
+- **Known limit:** the Sound page's input meter keeps its card running, so an
+  interface that both plays and records may stay at its rate until the page is
+  closed. The output's meter no longer does (`patches/0005`).
+- **Programs for musicians:** none in the image yet; Alex chooses.
+- **Alternatives:** a drop-in file written by Settings (PipeWire reads it only at
+  the start, and has no `force` values in files); GSettings and `lux-bridge` (one
+  more process that must run for sound to be right); always a short buffer
+  (battery); one fixed high rate (converts everything).

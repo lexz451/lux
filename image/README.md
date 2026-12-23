@@ -91,6 +91,32 @@ several times is fine; Escape twice ends at GRUB's prompt), E, and remove
 `rhgb quiet`. A wrong disk password only empties the field, and after three the
 startup stops there: that is Plymouth's and systemd's doing.
 
+## Sound
+
+PipeWire and WirePlumber as Fedora has them, with these additions (reasons and
+measurements in `docs/decisions.md`). The first three are in `session/sound/` and
+reach "Lux (dev)" too:
+
+- `pipewire.conf.d/50-lux.conf`: music plays at its own sample rate.
+- `jack.conf.d/50-lux.conf`: a short buffer for musicians' programs (JACK).
+- `wireplumber.conf.d/50-lux.conf` and `scripts/lux/clock.lua`: the sample rate and
+  buffer size of Settings > Sound.
+- `files/etc/security/limits.d/50-lux-sound.conf`: real-time priority and locked
+  memory for everyone who logs in. Only the image has it; on a host, "Lux (dev)"
+  gets rtkit's lower priority.
+
+A file of the same name in `/etc/pipewire/` or `~/.config/pipewire/` (or
+`wireplumber/`) replaces ours.
+
+```sh
+pw-top                               # what plays, at which rate and buffer
+wpctl settings lux.buffer-size       # what Settings chose; 0 is automatic
+wpctl settings --save lux.buffer-size 128
+```
+
+In a VM PipeWire doesn't go below 1024 samples by itself, but a size chosen in
+Settings holds.
+
 ## The base system
 
 - The system in `/usr` and `/opt` can't be changed while it runs. Updates come
@@ -108,7 +134,7 @@ startup stops there: that is Plymouth's and systemd's doing.
 
 aarch64 (nothing names an architecture, and `vm.sh` has settings for it), real
 hardware, real graphics (the VM draws in software), hearing sound (the VM's
-sound card shows up), Wi-Fi, Bluetooth, printing, and
+sound card shows up), low delay on a real interface, MIDI devices, Wi-Fi, Bluetooth, printing, and
 updating an installed system to a newer image. Suspend starts, but the VM doesn't
 wake up, with or without the login screen. The disk password was tried with a
 second encrypted disk, not with an encrypted system: with GRUB's files on that
@@ -126,7 +152,9 @@ same partition, as `bcvk` makes it, one wouldn't start.
 - **Flatpak** is there, without Flathub. Flatpak apps don't see `gtk.css`.
 - **Wine and Proton:** nothing here stands in the way, and Fedora has Wine and the
   32-bit graphics drivers. None are in.
-- **Sound:** PipeWire, WirePlumber and rtkit as Fedora has them.
+- **Wine and sound:** what WineASIO needs is there: PipeWire's JACK library,
+  real-time priority, locked memory, and one buffer size and rate for everything.
+  For 32-bit programs, `pipewire-libs` and the JACK library also as i686.
 - **Size:** parts of the base a desktop doesn't need (emulators for other
   processors, server tools) could go.
 - **Updates:** where the image comes from has to be settled first

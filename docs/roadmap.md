@@ -87,8 +87,10 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Before the image is shared with anyone: Brave's terms on preinstalling it.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`.
-- Sound for hi-fi listening and musicians' work. Its PipeWire settings can be
-  tried in the `luxdev` session before there is an image. See `decisions.md`.
+- Sound for hi-fi listening and musicians' work: done 2026-12-23
+  (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
+  and Bluetooth headset, which programs for musicians to ship, and full processor
+  speed by itself while one runs. See `decisions.md`.
 - Build and test only in a VM: `image/build.sh`, then `image/vm.sh`.
 
 ## Phase 4 · Own repo and installer (only if people use the spin)

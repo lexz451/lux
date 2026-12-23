@@ -58,9 +58,13 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   draw their own title bars do (libadwaita header bars from the palette);
   for apps that ask the compositor, the `lux-decoration` plugin draws the
   same header bar, from the same palette.
+- **Sound:** PipeWire and WirePlumber as Fedora ships them, plus the drop-in
+  files in `session/sound/`: music at its own rate, a short buffer for JACK
+  programs. Settings > Sound stores its rate and buffer size as WirePlumber
+  settings, for every program to follow. Real-time priority for users is in the
+  image only. Each setting has a measured reason in `docs/decisions.md`.
 - **Planned for the image, not started:** Wine and Proton ready to use for
-  games and programs, and sound (PipeWire) for hi-fi and musicians' work.
-  Don't choose anything that would get in their way.
+  games and programs. Don't choose anything that would get in their way.
 - **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`
   (`lux-shell`, `lux-panel`). Never ship a bare `lux` command, because LuxOS
   already uses that name. Keep the name in one place (meson project name plus an
@@ -77,8 +81,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   package (Satty, the screenshot editor)
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
-- `session/`: session `.desktop` file, startup script, systemd user units and
-  Wayfire config
+- `session/`: session `.desktop` file, startup script, systemd user units,
+  Wayfire config and sound settings
 - `image/`: Containerfile for the bootc spin, and scripts to build it and start
   it in a VM (`image/README.md`)
 - `docs/`: decisions and notes
@@ -149,7 +153,7 @@ check in `theme/README.md`.
 `dbus-daemon` gives the nested session its own session bus, and
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
 tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
-reads.
+reads, and `pw-top`, which the Sound page reads.
 
 ### Setting up another machine
 

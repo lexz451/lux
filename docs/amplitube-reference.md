@@ -48,11 +48,14 @@ AmpliTube, and only one works well.
 - Wine, an ASIO driver and yabridge that are built for each other. Fedora has
   only Wine. Either rely on that COPR, or build the three ourselves: to settle.
 - One place for the buffer size and rate that PipeWire, WineASIO and the
-  program all follow, on the sound page in Lux Settings.
+  program all follow, on the sound page in Lux Settings. Done 2026-12-23 for
+  PipeWire. WineASIO is a JACK program: with "Fixed buffersize" on, its default,
+  it should follow without a registry key. To check with Wine.
 - Instrument input and output connected by themselves, to whatever interface
   is plugged in, and again after it is unplugged.
-- Real-time priority and `preempt=full` as image defaults, and full processor
-  speed only while such a program runs.
+- Real-time priority as an image default (done 2026-12-23; `preempt=full` turned
+  out to make no difference, see `decisions.md`), and full processor speed only
+  while such a program runs.
 - Programs of a session ended at logout, Wine's too.
 - One menu entry per program, the one that works.
 

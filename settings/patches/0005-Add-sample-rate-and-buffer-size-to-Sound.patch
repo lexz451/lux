@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 13:03:28 -0500
+Subject: [PATCH] Add sample rate and buffer size to Sound
+
+A group of Lux's own, in Rust like its pages (settings/pages), so that little
+here has to move to a new release. The page's meter for the output lets the
+device rest while nothing plays: PipeWire only changes rate then.
+---
+ panels/sound/cc-level-bar.c     | 4 +++-
+ panels/sound/cc-sound-panel.blp | 2 ++
+ panels/sound/cc-sound-panel.c   | 4 ++++
+ 3 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/panels/sound/cc-level-bar.c b/panels/sound/cc-level-bar.c
+index 881dd87..24a9478 100644
+--- a/panels/sound/cc-level-bar.c
++++ b/panels/sound/cc-level-bar.c
+@@ -187,7 +187,9 @@ cc_level_bar_set_stream (CcLevelBar *self, GvcMixerStream *stream, CcStreamType
+     device = g_strdup_printf ("%u", gvc_mixer_stream_get_index (stream));
+     if (pa_stream_connect_record (
+             self->level_stream, device, &attr,
+-            (pa_stream_flags_t) (PA_STREAM_DONT_MOVE | PA_STREAM_PEAK_DETECT | PA_STREAM_ADJUST_LATENCY))
++            /* Lux: the output's meter alone doesn't keep the device running, which would keep it at its sample rate. */
++            (pa_stream_flags_t) (PA_STREAM_DONT_MOVE | PA_STREAM_PEAK_DETECT | PA_STREAM_ADJUST_LATENCY
++                                 | (type == CC_STREAM_TYPE_OUTPUT ? PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND : 0)))
+         < 0) {
+         g_warning ("Failed to connect monitoring stream");
+     }
+diff --git a/panels/sound/cc-sound-panel.blp b/panels/sound/cc-sound-panel.blp
+index 7c894f9..dd3320d 100644
+--- a/panels/sound/cc-sound-panel.blp
++++ b/panels/sound/cc-sound-panel.blp
+@@ -198,6 +198,8 @@ template $CcSoundPanel: $CcPanel {
+         }
+       }
+ 
++      $CcLuxSoundGroup {}
++
+       Adw.PreferencesGroup {
+         title: _("Sounds");
+ 
+diff --git a/panels/sound/cc-sound-panel.c b/panels/sound/cc-sound-panel.c
+index 9968793..52e66ab 100644
+--- a/panels/sound/cc-sound-panel.c
++++ b/panels/sound/cc-sound-panel.c
+@@ -67,6 +67,9 @@ struct _CcSoundPanel {
+ 
+ CC_PANEL_REGISTER (CcSoundPanel, cc_sound_panel)
+ 
++/* Lux: sample rate and buffer size, in settings/pages of the Lux repository. */
++extern GType cc_lux_sound_group_get_type (void);
++
+ enum {
+     PROP_0,
+     PROP_PARAMETERS
+@@ -259,6 +262,7 @@ cc_sound_panel_class_init (CcSoundPanelClass *klass)
+     g_type_ensure (CC_TYPE_SUBWOOFER_SLIDER);
+     g_type_ensure (CC_TYPE_VOLUME_SLIDER);
+     g_type_ensure (CC_TYPE_LIST_ROW);
++    g_type_ensure (cc_lux_sound_group_get_type ());
+ }
+ 
+ static void
