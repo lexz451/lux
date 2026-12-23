@@ -548,6 +548,7 @@ def rgba(c, alpha):
 # on it: by as much as white text needs on a white picture (4.5:1), which is also
 # what the snow on Lux's own needs. lux-lock has a lighter value for the user's
 # picture when lux-shell measured one (shell/src/veil.rs, whose test reads this).
+# The picture lux-curtain (compositor/plugins/) shows after login has it too.
 VEIL = 0.54
 
 

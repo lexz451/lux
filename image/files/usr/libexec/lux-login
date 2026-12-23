@@ -6,6 +6,7 @@
 #
 #   lux-login            from greetd
 #   lux-login --inside   from that Wayfire (share/lux/greeter.ini)
+#   lux-login --done     from lux-greeter: a session is to start
 #
 # What they print is in the journal: journalctl -t lux-greeter
 set -u
@@ -17,13 +18,30 @@ state=$XDG_RUNTIME_DIR/lux-login
 # without graphics drivers take a few.
 patience=${LUX_LOGIN_PATIENCE:-40}
 
+# End the login screen for a session. When nobody has the graphics card open,
+# the kernel goes back to the console's black picture. So these keep it open,
+# as long as a slow computer may take to start the session's Wayfire: what the
+# login screen showed last stays until then. They only have it open: this
+# Wayfire, and then the next one, controls it. In a session of their own, or
+# they'd end with this one. Not with a text console in front: then nobody
+# controls the card, and the first to open it would.
+if [ "${1:-}" = --done ]; then
+    if [ "$(loginctl show-session "$XDG_SESSION_ID" -P Active)" = yes ]; then
+        for card in /dev/dri/card*; do
+            setsid --fork sleep 15 0<> "$card" > /dev/null 2>&1
+        done
+    fi
+    touch "$state/done"
+    exec wayland-logout
+fi
+
 if [ "${1:-}" = --inside ]; then
     run=$(cat "$state/run")
     # A crash of lux-greeter alone: Wayfire is still fine, so only that again.
     for _ in 1 2 3; do
+        # It ends well only when it couldn't call --done.
         if lux-greeter; then
-            touch "$state/done"
-            exec wayland-logout
+            exec "$me" --done
         fi
         sleep 0.5
         # Wayfire is what ended, and the next one may be there already.

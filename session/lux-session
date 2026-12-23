@@ -121,6 +121,16 @@ if [ ! -s "$gtk_theme" ]; then
     gsettings get org.gnome.desktop.interface gtk-theme > "$gtk_theme"
 fi
 
+# From the login screen to the desktop without a gap: lux-curtain
+# (compositor/plugins/) keeps the login screen's picture over it until it's
+# drawn. It fades away, or with animations off goes at once.
+if [ -e "$compositor/lib64/wayfire/liblux-curtain.so" ]; then
+    WAYFIRE_DEFAULT_CONFIG_BACKEND=$compositor/lib64/wayfire/liblux-curtain.so
+    export LUX_CURTAIN="$prefix/share/lux/lock/wallpaper.jpg"
+    [ "$(gsettings get org.gnome.desktop.interface enable-animations)" != false ] ||
+        export LUX_CURTAIN_AT_ONCE=1
+fi
+
 # In the background, so that a signal to this script (the login screen ending
 # the session) reaches Wayfire and still leaves time to clean up.
 # The shell starts background jobs with Ctrl+C and Ctrl+\ ignored, and all that

@@ -1,6 +1,7 @@
 //! What the login screen shows, once for all screens (`State`), and logging in.
 
 use std::cell::{Cell, RefCell};
+use std::process::Command;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -19,6 +20,10 @@ use crate::sessions::Session;
 /// How long PAM's words stay when the login goes on after them ("Your password
 /// expires in 3 days").
 const READING: Duration = Duration::from_secs(3);
+
+/// After this, what a window was told to show is on the screen: two or three
+/// frames.
+const DRAWN: Duration = Duration::from_millis(50);
 
 /// A longer question than this doesn't fit in the text field, and is shown
 /// below it too.
@@ -271,14 +276,31 @@ impl Login {
             crate::greetd::Reply::Success => {
                 self.memory.save(&user, &session.id);
                 self.done.set(true);
-                // greetd starts the session once this has ended.
-                self.app.quit();
+                self.leave().await;
                 Ok(())
             }
             reply => {
                 eprintln!("lux-greeter: starting {}: {reply:?}", session.id);
                 Err(format!("{} didn't start.", session.name))
             }
+        }
+    }
+
+    /// greetd starts the session once this login screen has ended. Its last
+    /// picture stays on the screens until the session has something to show, so
+    /// that is the picture alone, and the windows stay until the compositor
+    /// ends: lux-login sees to that.
+    async fn leave(&self) {
+        for window in self.app.windows() {
+            if let Some(content) = window.child() {
+                content.set_visible(false);
+            }
+        }
+        glib::timeout_future(DRAWN).await;
+        let ended = std::env::var_os("LUX_LOGIN")
+            .is_some_and(|login| Command::new(login).arg("--done").spawn().is_ok());
+        if !ended {
+            self.app.quit();
         }
     }
 

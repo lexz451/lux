@@ -84,6 +84,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   startup screen (Plymouth): done 2026-12-23. Still open: the user's own
   wallpaper on the login screen, turning its screens off after a while,
   fingerprints, a screen reader, trying both on real hardware.
+- From the login screen to the desktop without a gap: done 2026-12-23, in a VM. To
+  look at on real hardware: whether the screen flickers when the session's Wayfire
+  takes it over, NVIDIA's driver, two graphics cards.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:

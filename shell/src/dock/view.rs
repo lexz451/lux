@@ -165,6 +165,8 @@ impl Dock {
         this.accept_drops();
         this.follow_window();
         this.sync();
+        // In its place from the first frame.
+        this.lay_out();
         this.window.present();
         this
     }
@@ -572,9 +574,17 @@ impl Dock {
         });
     }
 
+    /// The window's width, which is the screen's: also before it's laid out.
+    fn width(&self) -> i32 {
+        match self.stage.width() {
+            0 => self.monitor.geometry().width(),
+            width => width,
+        }
+    }
+
     fn centers(&self) -> Vec<f64> {
         let icon_size = self.model.config.borrow().icon_size;
-        layout::centers(&self.slots(), icon_size, self.stage.width())
+        layout::centers(&self.slots(), icon_size, self.width())
     }
 
     fn lay_out(&self) {
@@ -591,7 +601,7 @@ impl Dock {
             &self.slots(),
             &sizes,
             icon_size,
-            self.stage.width(),
+            self.width(),
             self.pointer.get(),
         );
         self.place.set(place);
