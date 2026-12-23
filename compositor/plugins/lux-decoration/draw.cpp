@@ -194,7 +194,7 @@ cairo_surface_t *crop(cairo_surface_t *src, int x, int y, int w, int h, double s
 
 button_size_t button_size(int titlebar_height)
 {
-    return titlebar_height >= 40 ? button_size_t{34, 24} : button_size_t{30, 22};
+    return titlebar_height >= 40 ? button_size_t{34, 24, 3, 6} : button_size_t{30, 22, 1, 5};
 }
 
 cairo_surface_t *draw_button(const style_t& style, glyph_t glyph,
@@ -267,6 +267,22 @@ cairo_surface_t *draw_corner(const style_t& style, bool active, bool right,
     cairo_arc(cr, right ? 0 : r, r, r, right ? 3 * M_PI / 2 : M_PI, right ? 2 * M_PI : 3 * M_PI / 2);
     cairo_close_path(cr);
     cairo_fill(cr);
+    cairo_destroy(cr);
+    return surface;
+}
+
+cairo_surface_t *draw_outline_corner(const style_t& style, bool right, double scale)
+{
+    auto surface = new_surface(style.radius, style.radius, scale);
+    double r     = cairo_image_surface_get_width(surface) / scale;
+    // As wide as the straight parts, which are whole pixels.
+    double line  = std::max(1.0, std::round(scale)) / scale;
+    auto cr = cairo_create(surface);
+    set_color(cr, OUTLINE);
+    cairo_set_line_width(cr, line);
+    cairo_arc(cr, right ? 0 : r, r, r - line / 2, right ? 3 * M_PI / 2 : M_PI,
+        right ? 2 * M_PI : 3 * M_PI / 2);
+    cairo_stroke(cr);
     cairo_destroy(cr);
     return surface;
 }

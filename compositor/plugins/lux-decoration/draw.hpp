@@ -25,12 +25,11 @@ struct style_t
     rgba backdrop = {0.98, 0.98, 0.984, 1};
     rgba fg = {0, 0, 0.024, 0.8};
     rgba shade = {0, 0, 0.024, 0.12};
+    bool outline = false; // dark style
 };
 
 // libadwaita's header bar geometry (src/stylesheet/widgets/_header-bar.scss
-// and _window.scss), the same numbers theme/generate.py uses for gtk.css.
-constexpr int SIDE_PADDING   = 7;   // header bar box padding, left and right
-constexpr int BUTTON_SPACING = 3;   // between window controls
+// and _window.scss), with the header bar rules in theme/generate.py's gtk.css.
 constexpr double CIRCLE_ALPHA = 0.10;  // window control circle: currentColor 10%
 constexpr double CIRCLE_HOVER_ALPHA   = 0.15;
 constexpr double CIRCLE_PRESSED_ALPHA = 0.30;
@@ -38,11 +37,15 @@ constexpr double BACKDROP_OPACITY     = 0.5; // title and buttons of unfocused w
 // How far the window shadow reaches out of the window: its widest layer's
 // spread + blur.
 constexpr int SHADOW_EXTENT = 19;
+// The light line just inside a window's edge, in dark style only.
+constexpr rgba OUTLINE = {1, 1, 1, 0.07};
 
 struct button_size_t
 {
-    int box;    // the button, square
-    int circle; // the circle drawn in it
+    int box;     // the button, square
+    int circle;  // the circle drawn in it
+    int spacing; // to the next button
+    int side;    // from the window's edge to the first one
 };
 
 // Header bars 40px and taller have libadwaita's regular 34px buttons with a
@@ -66,6 +69,9 @@ cairo_surface_t *draw_title(const style_t& style, const std::string& text,
 // color. right picks the top-right corner instead of the top-left one.
 cairo_surface_t *draw_corner(const style_t& style, bool active, bool right,
     double scale);
+
+// The outline in a rounded top corner, radius x radius.
+cairo_surface_t *draw_outline_corner(const style_t& style, bool right, double scale);
 
 // libadwaita's window shadow around a window with rounded top corners, cut
 // into nine-patch parts so any window size can use it: four corners and four
