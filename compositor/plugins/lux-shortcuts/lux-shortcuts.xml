@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-shortcuts">
+		<_short>Lux shortcuts</_short>
+		<_long>Tells Settings which keys were pressed, to set a shortcut with them, over Wayfire's IPC.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>

@@ -36,6 +36,62 @@ pub fn option(name: &str) -> io::Result<(String, String)> {
         .ok_or_else(|| io::Error::other(reply.to_string()))
 }
 
+/// The three kinds of `[command]` lines Lux has: `binding_`, `always_binding_`
+/// and `repeatable_binding_`.
+pub const COMMANDS: [&str; 3] = [
+    "command/bindings",
+    "command/always_bindings",
+    "command/repeatable_bindings",
+];
+
+/// A command and its keys: `[name, command, keys]`.
+pub type Command = [String; 3];
+
+pub fn commands(kind: &str) -> io::Result<Vec<Command>> {
+    let reply = call(&json!({"method": "wayfire/get-config-option", "data": {"option": kind}}))?;
+    let command = |line: &Value| {
+        let text = |at: usize| Some(line[at].as_str()?.to_owned());
+        Some([text(0)?, text(1)?, text(2)?])
+    };
+    reply["value"]
+        .as_array()
+        .and_then(|lines| lines.iter().map(command).collect())
+        .ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+/// All of a kind at once. Locked, as in `set_options`.
+pub fn set_commands(kind: &str, commands: &[Command]) -> io::Result<()> {
+    let lines: serde_json::Map<String, Value> = commands
+        .iter()
+        .map(|[name, command, keys]| (name.clone(), json!([command, keys])))
+        .collect();
+    let reply = call(&json!({"method": "wayfire/set-config-options", "data": {kind: lines}}))?;
+    match reply["result"] == "ok" {
+        true => Ok(()),
+        false => Err(io::Error::other(reply.to_string())),
+    }
+}
+
+/// The next keys pressed, in Wayfire's words, which then do nothing else
+/// (compositor/plugins/lux-shortcuts). None if it ended without: after 10
+/// seconds, or when this program lost the focus, which it needs to have. To
+/// give up, drop the future.
+pub async fn record_keys() -> io::Result<Option<String>> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let record = json!({"method": "lux-shortcuts/record", "data": {"pid": std::process::id()}});
+    frames::send(&connection.output_stream(), &record).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message["error"].as_str() {
+            return Err(io::Error::other(err));
+        }
+        if message["event"] == "lux-shortcut" {
+            return Ok(message["binding"].as_str().map(str::to_owned));
+        }
+    }
+}
+
 /// A window on the current workspace or next to it: its position is relative
 /// to the current workspace, so one on another workspace is off the screen.
 #[derive(Clone, Debug, PartialEq)]

@@ -14,7 +14,7 @@
 # about this session. In the user manager only while the session runs.
 session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
     XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS QT_QPA_PLATFORMTHEME
-    LUX_SESSION LANG PATH"
+    WAYFIRE_CONFIG_FILE LUX_SESSION LANG PATH"
 
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
