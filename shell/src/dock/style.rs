@@ -94,6 +94,47 @@ window.lux-dock-window {
   border-radius: 7px;
   padding: 3px 11px;
 }
+/* Of the dock's glass, a little denser for the text on it. */
+.lux-dock-previews {
+  background-color: color-mix(in srgb, var(--window-bg-color) 62%, transparent);
+  color: var(--window-fg-color);
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 0 0 1px rgb(0 0 0 / 14%);
+}
+.lux-dock-preview {
+  padding: 6px;
+  border-radius: 10px;
+  font-size: 0.886rem;
+}
+.lux-dock-preview:hover {
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+.lux-dock-preview:active {
+  background-color: color-mix(in srgb, var(--window-fg-color) 16%, transparent);
+}
+.lux-dock-preview.minimized picture,
+.lux-dock-preview.minimized image {
+  opacity: 0.55;
+}
+/* On top of any picture. */
+.lux-dock-preview button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 4px;
+  opacity: 0;
+  color: var(--window-fg-color);
+  background-color: var(--window-bg-color);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+}
+.lux-dock-preview:hover button {
+  opacity: 1;
+}
+.lux-dock-preview button:hover {
+  background-color: color-mix(in srgb, var(--window-fg-color) 14%, var(--window-bg-color));
+}
+
 /* A triangle pointing down, in two halves. */
 .lux-dock-arrow {
   --bubble: color-mix(in srgb, var(--window-bg-color) 80%, transparent);

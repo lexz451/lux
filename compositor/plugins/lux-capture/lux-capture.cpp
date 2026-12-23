@@ -38,6 +38,7 @@
 #include <wayfire/scene.hpp>
 #include <wayfire/toplevel-view.hpp>
 
+#include "capture-watch.hpp"
 #include "window-source.hpp"
 
 namespace
@@ -76,6 +77,7 @@ class lux_capture_t : public wf::plugin_interface_t
 {
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
     std::unique_ptr<lux::window_sources_t> windows;
+    std::unique_ptr<lux::capture_watch_t> watch;
 
     wf::ipc::method_callback identify = [=] (const wf::json_t& data) -> wf::json_t
     {
@@ -144,6 +146,7 @@ class lux_capture_t : public wf::plugin_interface_t
         ipc->register_method("lux-capture/view", capture);
         ipc->register_method("lux-capture/identifier", identify);
         windows = std::make_unique<lux::window_sources_t>();
+        watch   = std::make_unique<lux::capture_watch_t>();
     }
 
     void fini() override

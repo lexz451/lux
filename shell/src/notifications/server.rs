@@ -84,10 +84,10 @@ pub fn start(connection: &gio::DBusConnection, center: &Rc<Center>) -> Result<()
     connection
         .register_object(PATH, &interface)
         .method_call(
-            move |_, _, _, _, method, parameters, invocation| match method {
+            move |_, sender, _, _, method, parameters, invocation| match method {
                 "Notify" => {
                     let now = glib::real_time() / 1_000_000;
-                    match Notification::parse(&parameters, now) {
+                    match Notification::parse(&parameters, sender.unwrap_or_default(), now) {
                         Some((notification, replaces)) => {
                             let id = center.notify(notification, replaces);
                             invocation.return_value(Some(&(id,).to_variant()));

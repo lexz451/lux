@@ -30,6 +30,9 @@ namespace lux
 /** At most this often, in milliseconds: 60 a second. */
 static constexpr int64_t FRAME_TIME = 16;
 
+static void copy_window(wlr_ext_image_capture_source_v1 *source,
+    wlr_ext_image_copy_capture_frame_v1 *frame, wlr_ext_image_capture_source_v1_frame_event*);
+
 class window_source_t
 {
   public:
@@ -49,7 +52,7 @@ class window_source_t
             {
                 from(source)->request_frame(schedule);
             },
-            .copy_frame = [] (auto *source, auto *frame, auto*) { from(source)->copy_frame(frame); },
+            .copy_frame = copy_window,
             .get_pointer_cursor = nullptr,
         };
         wlr_ext_image_capture_source_v1_init(&base.source, &impl);
@@ -71,6 +74,22 @@ class window_source_t
     {
         // Tells who captures it that it has ended.
         wlr_ext_image_capture_source_v1_finish(&base.source);
+    }
+
+    static window_source_t *from(wlr_ext_image_capture_source_v1 *source)
+    {
+        return reinterpret_cast<base_t*>(source)->self;
+    }
+
+    void copy_frame(wlr_ext_image_copy_capture_frame_v1 *frame)
+    {
+        if (wlr_ext_image_copy_capture_frame_v1_copy_buffer(frame, buffer.get_buffer(),
+            wf::get_core().renderer))
+        {
+            timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            wlr_ext_image_copy_capture_frame_v1_ready(frame, WL_OUTPUT_TRANSFORM_NORMAL, &now);
+        }
     }
 
   private:
@@ -97,11 +116,6 @@ class window_source_t
         [=] (auto) { cursor_moved(); };
     wf::signal::connection_t<wf::post_input_event_signal<wlr_pointer_motion_absolute_event>>
     on_motion_absolute = [=] (auto) { cursor_moved(); };
-
-    static window_source_t *from(wlr_ext_image_capture_source_v1 *source)
-    {
-        return reinterpret_cast<base_t*>(source)->self;
-    }
 
     void start(bool cursor)
     {
@@ -273,17 +287,6 @@ class window_source_t
         }
     }
 
-    void copy_frame(wlr_ext_image_copy_capture_frame_v1 *frame)
-    {
-        if (wlr_ext_image_copy_capture_frame_v1_copy_buffer(frame, buffer.get_buffer(),
-            wf::get_core().renderer))
-        {
-            timespec now;
-            clock_gettime(CLOCK_MONOTONIC, &now);
-            wlr_ext_image_copy_capture_frame_v1_ready(frame, WL_OUTPUT_TRANSFORM_NORMAL, &now);
-        }
-    }
-
     /** The pointer's picture while it's over this window, or null. */
     wlr_output_cursor *find_cursor()
     {
@@ -383,6 +386,17 @@ class window_source_t
         }
     }
 };
+
+static void copy_window(wlr_ext_image_capture_source_v1 *source,
+    wlr_ext_image_copy_capture_frame_v1 *frame, wlr_ext_image_capture_source_v1_frame_event*)
+{
+    window_source_t::from(source)->copy_frame(frame);
+}
+
+bool is_window_source(const wlr_ext_image_capture_source_v1 *source)
+{
+    return source->impl->copy_frame == copy_window;
+}
 
 window_sources_t::window_sources_t()
 {

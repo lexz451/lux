@@ -1,5 +1,7 @@
-// Tests of scale.cpp with the sizes real screens report. Run by meson test.
+// Tests of scale.cpp, with the sizes real screens report, and settings.cpp.
+// Run by meson test.
 #include "scale.hpp"
+#include "settings.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -12,6 +14,24 @@ static void check(const std::string& what, double got, double expected)
     if (std::abs(got - expected) > 0.001)
     {
         std::cerr << what << ": " << got << ", expected " << expected << "\n";
+        failures++;
+    }
+}
+
+static void check(const std::string& what, const std::optional<std::string>& got, const std::string& expected)
+{
+    if (got.value_or("none") != expected)
+    {
+        std::cerr << what << ": " << got.value_or("none") << ", expected " << expected << "\n";
+        failures++;
+    }
+}
+
+static void check_lit(const std::string& what, const std::vector<lux::wish_t>& screens, const std::vector<bool>& expected)
+{
+    if (lux::lit(screens) != expected)
+    {
+        std::cerr << what << ": not the screens expected\n";
         failures++;
     }
 }
@@ -56,7 +76,7 @@ int main()
     auto read = [&] (const std::vector<std::string>& sections)
     {
         std::istringstream stream(ini);
-        return lux::scale_from_ini(stream, sections).value_or(-1);
+        return lux::read_ini(stream, sections).scale.value_or(-1);
     };
     check("monitor first", read({"Dell Inc. DELL U2720Q #ABC", "HDMI-A-1"}), 1.6667);
     check("then connector", read({"Another", "HDMI-A-1"}), 1.5);
@@ -64,5 +84,63 @@ int main()
     check("not a number", read({"DP-1"}), -1);
     check("too big", read({"DP-2"}), -1);
     check("not there", read({"eDP-1"}), -1);
+
+    auto all = lux::scales(3840, 2160);
+    check("scales of 4K", all.size(), 12);
+    check("the smallest", all.front(), 1);
+    check("the largest", all.back(), 4);
+    check("scales of an odd size", lux::scales(1366, 768).size(), 1);
+
+    auto one = [] (const std::string& key, const std::string& value)
+    {
+        lux::settings_t settings;
+        bool valid = settings.set(key, value);
+        auto& text = key == "mode" ? settings.mode : key == "position" ? settings.position : settings.transform;
+        return valid == text.has_value() ? text : std::string("set and refused");
+    };
+    check("size only", one("mode", "1920x1080"), "1920x1080");
+    check("Hz", one("mode", "1920x1080@59.94"), "1920x1080@59940");
+    check("Wayfire's mHz", one("mode", "1920 x 1080 @ 59940"), "1920x1080@59940");
+    check("fastest", one("mode", "highrr"), "highrr");
+    check("a mode that isn't one", one("mode", "big"), "none");
+    check("half a mode", one("mode", "1920x"), "none");
+    check("a negative size", one("mode", "-1920x1080"), "none");
+    check("no speed", one("mode", "1920x1080@0"), "none");
+    // That has a line of its own.
+    check("off as a mode", one("mode", "off"), "none");
+    check("position", one("position", "-1920, 0"), "-1920,0");
+    check("half a position", one("position", "1920"), "none");
+    check("position with more", one("position", "1,2,3"), "none");
+    check("upside down", one("transform", "180"), "180");
+    check("a quarter turn", one("transform", "90"), "none");
+    std::istringstream turned("[output:DP-1]\ntransform=90\n");
+    check("a quarter turn in wayfire.ini", lux::read_ini(turned, {"output:DP-1"}, true).transform, "90");
+    check("turned a little", one("transform", "45"), "none");
+
+    std::istringstream both("[DP-1]\nmode=800x600\noff=true\n[A B C]\nmode=1024x768\nscale=2\n");
+    auto merged = lux::read_ini(both, {"A B C", "DP-1"});
+    check("the first section wins", merged.mode, "1024x768");
+    check("the second adds to it", merged.off.value_or(false), true);
+    std::istringstream again(ini);
+    check("has the section", lux::has_section(again, "Dell Inc. DELL U2720Q #ABC"), true);
+    std::istringstream missing(ini);
+    check("has no such section", lux::has_section(missing, "scale"), false);
+
+    check_lit("both on", {{false, false}, {false, false}}, {true, true});
+    check_lit("one off", {{true, false}, {false, false}}, {false, true});
+    check_lit("all off", {{true, false}, {true, false}}, {true, false});
+    check_lit("lid closed", {{false, true}, {false, false}}, {false, true});
+    check_lit("lid closed, the other off", {{false, true}, {true, false}}, {false, true});
+    check_lit("lid closed, no other", {{false, true}}, {true});
+    check_lit("its own was off, and is alone", {{true, false}}, {true});
+    check_lit("no screens", {}, {});
+
+    check("side by side", lux::fits_together({{0, 0, 1920, 1080}, {1920, 200, 1280, 1024}}), true);
+    check("a pixel apart", lux::fits_together({{0, 0, 1535, 960}, {1536, 0, 1920, 1080}}), true);
+    check("a gap", lux::fits_together({{0, 0, 1280, 800}, {1536, 0, 1920, 1080}}), false);
+    check("one over the other", lux::fits_together({{0, 0, 1920, 1080}, {1280, 0, 1920, 1080}}), false);
+    check("only a corner", lux::fits_together({{0, 0, 1920, 1080}, {1920, 1080, 1920, 1080}}), false);
+    check("three in a row", lux::fits_together({{0, 0, 100, 100}, {200, 0, 100, 100}, {100, 0, 100, 100}}), true);
+    check("one alone, anywhere", lux::fits_together({{1536, 40, 1920, 1080}}), true);
     return failures > 0;
 }

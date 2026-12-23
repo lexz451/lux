@@ -5,6 +5,7 @@
 mod accent;
 mod animations;
 mod clock;
+mod displays;
 mod input;
 mod screensaver;
 
@@ -39,6 +40,7 @@ fn main() -> glib::ExitCode {
     glib::spawn_future_local(clock::run());
     glib::spawn_future_local(animations::run());
     glib::spawn_future_local(input::run());
+    glib::spawn_future_local(displays::run());
     glib::spawn_future_local(accent::run());
     if real_session() {
         glib::spawn_future_local(screensaver::run());
