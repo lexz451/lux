@@ -89,7 +89,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Printers | add and remove (password), options, jobs, details, default printer | | |
 | System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |
 | Region & Language | language, for the account and for the login screen (password), from the next login | Formats: gnome-session applies them | |
-| Date & Time | automatic time, date and time, time zone (password) | Automatic time zone: gnome-settings-daemon. Time format, first day of the week, clock and calendar: Lux's have a fixed format | |
+| Date & Time | automatic time, date and time, time zone (password) | Automatic time zone: gnome-settings-daemon. First day of the week, clock and calendar: Lux's have a fixed format | |
 | Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
 | About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
 | Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |

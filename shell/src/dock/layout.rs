@@ -3,17 +3,21 @@
 
 use lux_shell::wayfire::View;
 
+/// Around the icons, on all sides of the dock.
+const PADDING: i32 = 8;
 /// Room around the icon in an item, on each side.
-pub const ITEM_PADDING: i32 = 2;
-/// The dock's padding at its two ends.
-pub const BAR_PADDING: i32 = 4;
+pub const ITEM_PADDING: i32 = 4;
+/// The dock's padding at its two ends: with an item's, `PADDING`.
+pub const BAR_PADDING: i32 = PADDING - ITEM_PADDING;
 /// A separator with its margins.
 pub const SEPARATOR: i32 = 11;
 /// Gap between the dock and the bottom of the screen.
 pub const MARGIN: i32 = 10;
-/// From the bottom of the dock to its icons: the dot, with room around it.
-pub const BELOW_ICON: i32 = 2 + DOT + 1;
+/// From the bottom of the dock to its icons: the dot, in the middle.
+pub const BELOW_ICON: i32 = PADDING;
 pub const DOT: i32 = 4;
+/// Above and below the dot.
+pub const DOT_MARGIN: i32 = (BELOW_ICON - DOT) / 2;
 /// Largest icon under the pointer, relative to its normal size.
 pub const MAX_SCALE: f64 = 1.75;
 /// How far from the pointer icons grow, in items.
@@ -28,7 +32,7 @@ pub enum Slot {
 
 /// Height of the dock's background.
 pub fn bar_height(icon_size: i32) -> i32 {
-    icon_size + 12
+    icon_size + 2 * PADDING
 }
 
 /// Height an icon gains at most.

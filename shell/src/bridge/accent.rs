@@ -87,15 +87,15 @@ fn theme_vicinae(settings: &gio::Settings) {
     let from = folder(settings);
     let to = glib::user_data_dir().join("vicinae/themes");
     for theme in ["lux-light.toml", "lux-dark.toml"] {
-        if let Err(err) = replace(&from.join(theme), &to.join(theme)) {
+        let text = std::fs::read(from.join(theme));
+        if let Err(err) = text.and_then(|text| replace(&to.join(theme), &text)) {
             eprintln!("lux-bridge: accent color: {theme}: {err}");
         }
     }
 }
 
-/// Copy a file over another in one step, unless they're the same.
-fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    let text = std::fs::read(from)?;
+/// Write a file in one step, unless it says the same already.
+pub fn replace(to: &Path, text: &[u8]) -> std::io::Result<()> {
     if std::fs::read(to).is_ok_and(|old| old == text) {
         return Ok(());
     }

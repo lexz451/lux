@@ -2,6 +2,7 @@
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
 //! `lux-bridge` (bridge/) and `lux-greeter` (greeter/).
 
+pub mod clock_format;
 pub mod dbus;
 pub mod frames;
 pub mod ini;

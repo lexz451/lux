@@ -29,6 +29,7 @@ build() {
     mkdir -p .dev-data/lux
     cp -r theme/build/accents .dev-data/lux/
     install_portals .dev-config .dev-data
+    install_schemas .dev-data || return 1
     scheme=$(cat .dev-config/color-scheme 2>/dev/null || echo light)
     {
         sed -e 's/^binding_launcher = .*/binding_launcher = <alt> <shift> KEY_SPACE/' \
@@ -59,7 +60,8 @@ install_vicinae() {
     mkdir -p "$1/vicinae" "$2/vicinae"
     cp -r theme/build/vicinae/themes "$2/vicinae/"
     cp theme/build/vicinae/lux.json "$1/vicinae/"
-    printf '{\n  "providers": {\n    "power": { "enabled": false }\n  }\n}\n' \
+    # The clock's format: lux.json looks for it in ~/.config, not in here.
+    printf '{\n  "imports": ["./lux-clock.json"],\n  "providers": {\n    "power": { "enabled": false }\n  }\n}\n' \
         > "$1/vicinae/nested.json"
     [ -e "$1/vicinae/settings.json" ] ||
         printf '{\n  "imports": ["./lux.json", "./nested.json"]\n}\n' > "$1/vicinae/settings.json"
@@ -79,6 +81,20 @@ install_portals() {
         > "$2/dbus-1/services/org.freedesktop.impl.portal.desktop.lux.service"
     cp session/portals/xdg-desktop-portal-wlr.ini "$1/xdg-desktop-portal-wlr/Lux"
     cp session/lux-mimeapps.list "$2/applications/"
+}
+
+# Lux's defaults for GNOME's settings, over a copy of the schema they change:
+# GLib looks in the user's data folder before the system's. A default doesn't
+# touch what was chosen.
+install_schemas() {
+    # shellcheck disable=SC2016
+    toolbox run -c lux-dev sh -ec '
+        mkdir -p "$1/glib-2.0/schemas"
+        cp /usr/share/glib-2.0/schemas/org.gnome.desktop.enums.xml \
+            /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
+            session/20_lux.gschema.override "$1/glib-2.0/schemas/"
+        glib-compile-schemas "$1/glib-2.0/schemas"
+    ' sh "$1"
 }
 
 # Only our own processes: luxdev's real session belongs to another user.

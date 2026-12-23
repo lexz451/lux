@@ -250,7 +250,7 @@ index 2373111..9733b19 100644
  GPtrArray *
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
 new file mode 100644
-index 0000000..226c69d
+index 0000000..97ce462
 --- /dev/null
 +++ b/shell/lux-hidden.c
 @@ -0,0 +1,130 @@
@@ -304,10 +304,10 @@ index 0000000..226c69d
 +    { "system", "remote_desktop_row" },
 +    { "system", "secure_shell_row" },
 +
-+    /* gnome-settings-daemon changes the time zone; Lux's clock and calendar
-+     * have a fixed format. */
++    /* gnome-settings-daemon changes the time zone. Lux's clock follows only
++     * 12 or 24 hours, and its calendar the language. */
 +    { "datetime", "auto_timezone_row" },
-+    { "datetime", "group:week_start_day_row" },
++    { "datetime", "week_start_day_row" },
 +    { "datetime", "group:weekday_row" },
 +
 +    /* gnome-session applies the formats. The language works, through GDM. */

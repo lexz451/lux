@@ -94,8 +94,11 @@ run() {
     if [ -r "$picture" ]; then
         printf '#avatar { background-image: url("%s"); color: transparent; }\n' "$picture" >> "$files/style.css"
     fi
+    # Without AM or PM: gtklock would show it as large as the time.
+    clock=%H:%M
+    [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" != "'12h'" ] || clock=%-I:%M
     exec gtklock "$@" --layout "$files/lock.ui" --style "$files/style.css" \
-        --time-format %H:%M --date-format '%A, %B %-d'
+        --time-format "$clock" --date-format '%A, %B %-d'
 }
 
 idle() {

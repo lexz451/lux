@@ -65,11 +65,11 @@ impl Item {
 
         let widget = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
-            .spacing(1)
+            .spacing(layout::DOT_MARGIN)
             .accessible_role(gtk::AccessibleRole::Button)
             .margin_start(layout::ITEM_PADDING)
             .margin_end(layout::ITEM_PADDING)
-            .margin_bottom(2)
+            .margin_bottom(layout::DOT_MARGIN)
             .valign(gtk::Align::End)
             .build();
         widget.add_css_class("lux-dock-item");

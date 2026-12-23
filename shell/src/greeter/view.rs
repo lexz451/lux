@@ -6,8 +6,9 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use gtk::{gdk, glib, pango};
+use gtk::{gdk, gio, glib, pango};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use lux_shell::clock_format::{self, twelve_hours};
 use lux_shell::layouts;
 use lux_shell::logind::{self, ACTIONS, Can};
 
@@ -127,11 +128,16 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     window
 }
 
-/// The date and time, as gtklock's.
+/// The date and time, as gtklock's: without AM or PM. No user's choice yet, so
+/// it's the system's default format.
 fn time() -> gtk::Box {
     let info = gtk::Box::new(gtk::Orientation::Vertical, 0);
     info.set_widget_name("info-box");
-    for (name, format) in [("date-label", "%A, %B %-d"), ("clock-label", "%H:%M")] {
+    let clock = match twelve_hours(&gio::Settings::new(clock_format::SCHEMA)) {
+        true => "%-I:%M",
+        false => "%H:%M",
+    };
+    for (name, format) in [("date-label", "%A, %B %-d"), ("clock-label", clock)] {
         let label = gtk::Label::new(None);
         label.set_widget_name(name);
         let update = move |label: &gtk::Label| {

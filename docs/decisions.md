@@ -1116,6 +1116,11 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   style; opened from the dock they don't yet. That belongs with the Qt theme.
 - **Alternatives:** the variable for the whole session (changes every Qt app,
   untested); skipping Vicinae's first window (it teaches the shortcut).
+- **Changed later that day:** new users don't see the first window.
+  `lux-session` marks it as done when there's no state yet, in the image and in
+  "Lux (dev)". Its theme menu can leave the launcher dark in light style, and
+  Lux has set the rest. Teaching the shortcut is left to Lux's own first-start
+  setup (`roadmap.md`).
 
 ## 2026-12-23 · Brave starts with GTK's look
 
@@ -1417,3 +1422,23 @@ measurements, the tested rules and the state of each change.
   that is already up. This ends the known limit of the entry before.
 - **Known limit:** tray icons that bring their own colors keep them, on any
   picture.
+
+## 2026-12-23 · 12 or 24 hours, and animations off
+
+- **Decision:** Lux's default, 12 hours, is a default of GNOME's setting
+  (`session/20_lux.gschema.override`), not a value written at first login: it can't
+  overwrite a choice. The image compiles it with the system's schemas. "Lux
+  (dev)" and the nested session, which can't change `/usr`, get a copy of that one
+  schema with the override in the user's data folder, where GLib looks first.
+- **Costs:** the copy is as old as the last `session/install-dev.sh`. If a
+  Fedora update adds a key to that schema, install again.
+- **Vicinae's clock:** `lux-bridge` writes its format to
+  `~/.config/vicinae/lux-clock.json`, which Lux's settings import. Vicinae reads
+  it again when it changes. A format of the user's own wins.
+- **Animations:** with GNOME's switch off, `lux-bridge` sets Wayfire's durations
+  to 0, and afterwards to those in `session/wayfire.ini` again, built into the
+  program. It keeps each curve: Wayfire 0.11 compares a cubic-bezier with
+  itself, so a change to another curve is lost.
+- **Alternatives:** writing the setting at first login (a choice made
+  before would need detecting); a format in Vicinae's `settings.json` (the
+  user's file).
