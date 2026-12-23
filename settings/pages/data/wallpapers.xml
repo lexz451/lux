@@ -1,12 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
-<!-- Lux's own wallpaper on the Appearance page. build.sh fills in its folder.
+<!-- Lux's own wallpapers on the Appearance page. build.sh fills in its folder.
      No colors: the page would look for them too to tell what is chosen. -->
 <wallpapers>
   <wallpaper deleted="false">
     <name>Lux</name>
     <filename>@FOLDER@/wallpaper.jpg</filename>
     <filename-dark>@FOLDER@/wallpaper.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Dunes</name>
+    <filename>@FOLDER@/dunes-light.jpg</filename>
+    <filename-dark>@FOLDER@/dunes-dark.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Waves</name>
+    <filename>@FOLDER@/waves-light.jpg</filename>
+    <filename-dark>@FOLDER@/waves-dark.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Desert</name>
+    <filename>@FOLDER@/desert.jpg</filename>
+    <filename-dark>@FOLDER@/desert.jpg</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Valley</name>
+    <filename>@FOLDER@/valley.jpg</filename>
+    <filename-dark>@FOLDER@/valley.jpg</filename-dark>
     <options>zoom</options>
   </wallpaper>
 </wallpapers>
