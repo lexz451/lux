@@ -29,8 +29,9 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   later.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
-- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash,
-  one per monitor.
+- Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
+- Several screens: done 2026-12-22. A background, a panel and a dock on each,
+  also when screens come and go. Still open: trying it on real monitors.
 - OSD (volume, brightness): done 2026-12-22. The media keys run
   `lux-shell volume up` and the like, handled by the running shell.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
@@ -60,8 +61,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
   screen sharing, default apps. Still open: sharing one window, and showing
   that the screen is being shared.
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
-  in `displays.ini`. Still open: a Displays page, the panel and dock on every
-  screen.
+  in `displays.ini`. Still open: a Displays page.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen and Screen Capture pages. It goes on
   (`settings-trial.md`).

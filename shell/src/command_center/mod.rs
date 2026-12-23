@@ -38,11 +38,11 @@ use std::rc::Rc;
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use lux_shell::PANE_ACTION;
 use lux_shell::side_pane::{Change, SidePane};
 use lux_shell::surface::PADDING;
 
 use crate::notifications::Notifications;
+use crate::shared::Shared;
 use crate::{battery, network, power};
 
 /// Lux's settings (settings/), a program of its own that may be missing.
@@ -51,11 +51,45 @@ const SETTINGS: &str = "io.github.lexz451.Lux.Settings.desktop";
 /// Reads a part's state again; run each time the command center opens.
 pub type Refresh = Rc<dyn Fn()>;
 
-/// The button in the panel, and the pane it opens.
-pub fn new(
-    app: &adw::Application,
-    notifications: &Rc<Notifications>,
-) -> (gtk::ToggleButton, Rc<SidePane>) {
+/// One for all screens: it opens on the one whose panel was clicked.
+pub struct CommandCenter {
+    pane: Rc<SidePane>,
+    /// The name of the screen it's open on.
+    open_on: Rc<Shared<Option<String>>>,
+    network: Rc<network::State>,
+    battery: Rc<battery::State>,
+}
+
+impl CommandCenter {
+    /// The button in the panel of the screen with this name.
+    pub fn button(self: &Rc<Self>, screen: &str) -> gtk::ToggleButton {
+        let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        icons.append(&network::indicator(&self.network));
+        icons.append(&battery::indicator(&self.battery));
+        let button = gtk::ToggleButton::new();
+        button.set_child(Some(&icons));
+        button.set_has_frame(false);
+        button.add_css_class("lux-status");
+        button.set_tooltip_text(Some("System"));
+        let name = screen.to_owned();
+        let show = move |button: &gtk::ToggleButton, open_on: &Option<String>| {
+            button.set_active(open_on.as_ref() == Some(&name));
+        };
+        self.open_on.show_on(&button, show.clone());
+        let (this, screen) = (Rc::clone(self), screen.to_owned());
+        button.connect_clicked(move |button| {
+            this.pane.toggle(&screen);
+            show(button, &this.open_on.get());
+        });
+        button
+    }
+
+    pub fn close(&self) {
+        self.pane.close();
+    }
+}
+
+pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<CommandCenter> {
     let details = Details::new();
     // Shared, so airplane mode can refresh everything it changes.
     let refreshes: Rc<RefCell<Vec<Refresh>>> = Rc::default();
@@ -127,54 +161,30 @@ pub fn new(
     );
     content.append(&tiles);
 
-    let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    icons.append(&network::indicator());
-    icons.append(&battery::indicator());
-    let button = gtk::ToggleButton::new();
-    button.set_child(Some(&icons));
-    button.set_has_frame(false);
-    button.add_css_class("lux-status");
-    button.set_tooltip_text(Some("System"));
-    button.connect_clicked(glib::clone!(
-        #[strong]
-        pane,
-        move |button| {
-            pane.toggle();
-            button.set_active(pane.is_open());
-        }
-    ));
-
     // One pane at a time.
-    let others = Rc::clone(notifications);
-    pane.connect_changed(glib::clone!(
-        #[weak]
-        button,
-        move |change| match change {
-            Change::Opening => {
-                details.close();
-                refresh_all();
-            }
-            Change::Opened => {
-                watch_sound(true);
-                button.set_active(true);
-                if others.is_on(PANE_ACTION) == Some(true) {
-                    others.toggle(PANE_ACTION);
-                }
-            }
-            Change::Closing => {
-                watch_sound(false);
-                button.set_active(false);
-            }
-            Change::Closed => {}
+    let open_on = Shared::new(None);
+    let (others, shown) = (Rc::clone(notifications), Rc::clone(&open_on));
+    let weak = Rc::downgrade(&pane);
+    pane.connect_changed(move |change| match change {
+        Change::Opening => {
+            details.close();
+            refresh_all();
         }
-    ));
+        Change::Opened => {
+            watch_sound(true);
+            shown.set(weak.upgrade().and_then(|pane| pane.open_on()));
+            others.close_pane();
+        }
+        Change::Closing => {
+            watch_sound(false);
+            shown.set(None);
+        }
+        Change::Closed => {}
+    });
     let was_on = Cell::new(false);
     let (weak, others) = (Rc::downgrade(&pane), Rc::downgrade(notifications));
     notifications.connect_changed(move || {
-        let on = others
-            .upgrade()
-            .and_then(|others| others.is_on(PANE_ACTION))
-            == Some(true);
+        let on = others.upgrade().is_some_and(|o| !o.pane.get().is_empty());
         if on
             && !was_on.replace(on)
             && let Some(pane) = weak.upgrade()
@@ -184,7 +194,12 @@ pub fn new(
         was_on.set(on);
     });
     pane.prepare();
-    (button, pane)
+    Rc::new(CommandCenter {
+        pane,
+        open_on,
+        network: network::watch(),
+        battery: battery::watch(),
+    })
 }
 
 /// A row of tiles, then the details area for the pages they just added.

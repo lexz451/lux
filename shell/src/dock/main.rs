@@ -1,4 +1,4 @@
-//! lux-dock: the dock at the bottom of the screen, a process of its own so
+//! lux-dock: the dock at the bottom of every screen, a process of its own so
 //! that it and the panel can't take each other down.
 
 mod apps;
@@ -7,6 +7,7 @@ mod config;
 mod item;
 mod layout;
 mod menu;
+mod model;
 mod style;
 mod view;
 
@@ -14,6 +15,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
 use lux_shell::ini;
 
@@ -50,7 +52,8 @@ fn main() -> glib::ExitCode {
         _ => {}
     }
 
-    let dock: Rc<OnceCell<Rc<view::Dock>>> = Rc::default();
+    // Held: without any screen there's no window either, but it's not the end.
+    let dock: OnceCell<(Rc<model::Model>, ApplicationHoldGuard)> = OnceCell::new();
     app.connect_command_line(move |app, command_line| {
         if dock.get().is_none() {
             if !gtk4_layer_shell::is_supported() {
@@ -59,7 +62,7 @@ fn main() -> glib::ExitCode {
                 return glib::ExitCode::FAILURE;
             }
             style::load();
-            let _ = dock.set(view::Dock::new(app));
+            let _ = dock.set((model::Model::new(app), app.hold()));
         }
         let args: Vec<String> = command_line
             .arguments()
@@ -67,7 +70,7 @@ fn main() -> glib::ExitCode {
             .skip(1)
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect();
-        if let (Some(dock), Some(number)) = (dock.get(), parse_args(&args)) {
+        if let (Some((dock, _)), Some(number)) = (dock.get(), parse_args(&args)) {
             dock.activate_number(number);
         }
         glib::ExitCode::SUCCESS

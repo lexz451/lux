@@ -4,6 +4,7 @@
 
 pub mod ini;
 pub mod layouts;
+pub mod monitors;
 pub mod shift;
 pub mod side_pane;
 pub mod surface;
@@ -14,7 +15,9 @@ pub mod wayfire;
 pub const APP_ID: &str = "io.github.lexz451.Lux";
 
 /// lux-notifications' app ID (`APP_ID` and its name), and the two actions
-/// the panel uses.
+/// the panel uses. The pane's state is the name of the screen it's open on, or
+/// empty. Activated with a screen's name it opens there, or closes if that's
+/// where it is; with an empty one it closes.
 pub const NOTIFICATIONS_ID: &str = "io.github.lexz451.Lux.Notifications";
 pub const PANE_ACTION: &str = "pane";
 pub const DND_ACTION: &str = "do-not-disturb";

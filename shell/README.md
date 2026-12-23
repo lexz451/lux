@@ -3,10 +3,10 @@
 Panel, OSD, notifications, dock and screen capture (GTK4 + gtk4-layer-shell), in Rust. The
 launcher is Vicinae, a separate app (`docs/decisions.md`).
 
-`lux-shell` is a top bar: a layer-shell surface anchored to the top edge that
-reserves its space, over a desktop background (`src/background.rs`: the
-wallpaper in `assets/`, built into the binary, on the background layer). The bar is a
-`GtkCenterBox` with class `lux-bar`:
+`lux-shell` is a top bar on every screen: a layer-shell surface anchored to the
+top edge that reserves its space, over a desktop background
+(`src/background.rs`: the wallpaper in `assets/`, built into the binary, on the
+background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
 
 - start: the Apps button, which runs `vicinae toggle`, as Super+Space does
   (`session/wayfire.ini`).
@@ -32,7 +32,7 @@ wallpaper in `assets/`, built into the binary, on the background layer). The bar
     `src/notifications.rs` reaches `lux-notifications` for it.
 
 The bar is transparent over the background with white text, and turns solid
-(header bar colors) while a window is maximized or fullscreen:
+(header bar colors) while a window is maximized or fullscreen on its screen:
 `src/toplevels.rs` follows window states through
 wlr-foreign-toplevel-management. It is 26px tall. Its styles and the
 command center's are in `src/style.rs`, the shell's
@@ -48,6 +48,26 @@ OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
 and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
 `src/menus.rs` closes the tray's menus for Escape and clicks on the wallpaper.
 
+## Several screens
+
+- `src/monitors.rs` opens a background and a panel (`src/panel.rs`), and a dock
+  (`src/dock/view.rs`), for each screen, and closes them when it goes.
+  They have to be closed: gtk4-layer-shell would move them to another screen.
+- What they show is there once, whatever the number of screens: the tray, the
+  network, the battery, a recording and the panes' state (`Services` in
+  `src/panel.rs`, handed to each panel's widgets by `src/shared.rs`), and the
+  dock's windows, badges, settings and drags (`src/dock/model.rs`).
+- There is one command center and one notification pane. They open on the
+  screen whose panel was clicked, move there from another one, and close when
+  their screen goes. The panel passes the screen's name to
+  `lux-notifications` with the `pane` action.
+- The OSD, banners and dialogs name no screen, so Wayfire shows them on the one
+  in use, and gtk4-layer-shell moves them when it goes.
+- With no screen left, Wayfire stands in with one called `NOOP-1`, which gets
+  its panel like any other. The programs also go on without any window.
+
+`dev/README.md` tells how to try it without more monitors.
+
 ## lux-dock
 
 The dock (`src/dock/`) is a second program in this crate, with its own
@@ -62,6 +82,8 @@ process. What the programs share is in `src/lib.rs`: the open windows
 - Drag an app to move or pin it, or off the dock to unpin it. Drop files on
   an app to open them, or a desktop file on the dock to pin it.
 - Super+1 to 9 run `lux-dock activate <n>`, as if the nth app was clicked.
+- Every screen has one, with the same apps and all windows. Dragging an app from
+  one to another moves it as within one, and each hides for its own windows.
 - It looks like macOS's: compact, floating off the bottom edge, and of glass,
   which Wayfire blurs (`[blur]` in `session/wayfire.ini`).
 - Badges, progress bars and attention come from the LauncherEntry D-Bus
@@ -91,8 +113,8 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.
-- The panel uses its two GApplication actions, `pane` and `do-not-disturb`.
-  The second is GNOME's `show-banners` setting in a real session, and only
+- The panel uses its two GApplication actions, `pane` (with the name of the
+  screen, or an empty one to close it) and `do-not-disturb`. The second is GNOME's `show-banners` setting in a real session, and only
   kept in memory in a nested one.
 - Its look is the shared one of `src/surface.rs`.
 

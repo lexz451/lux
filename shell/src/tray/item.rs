@@ -1,4 +1,4 @@
-//! One tray icon: a StatusNotifierItem shown as a panel button.
+//! One tray icon: a StatusNotifierItem shown as a button on every panel.
 //!
 //! Left click activates the app (or opens its menu, for items that are only
 //! a menu), right click opens its menu, middle click is the secondary
@@ -14,6 +14,7 @@ use gtk::{gdk, gio, glib};
 use super::{menu, of_type};
 use crate::dbus::dict_get;
 use crate::menus;
+use crate::shared::Shared;
 
 const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
 
@@ -28,15 +29,26 @@ const UPDATE_SIGNALS: [&str; 6] = [
 ];
 
 pub struct Item {
-    pub button: gtk::Button,
-    popover: gtk::PopoverMenu,
+    proxy: gio::DBusProxy,
+    bus: String,
+    look: Rc<Shared<Look>>,
+    props: RefCell<Props>,
+    /// One on each panel.
+    buttons: RefCell<Vec<glib::WeakRef<gtk::Button>>>,
 }
 
-impl Drop for Item {
-    fn drop(&mut self) {
-        // The popover is parented to the button by hand; let it go with it.
-        self.popover.unparent();
-    }
+/// How its buttons look.
+#[derive(Clone, Default, PartialEq)]
+struct Look {
+    visible: bool,
+    icon: Option<Icon>,
+    tooltip: String,
+}
+
+#[derive(Clone, PartialEq)]
+enum Icon {
+    Name(String),
+    Texture(gdk::Texture),
 }
 
 #[derive(Default)]
@@ -56,114 +68,206 @@ pub async fn new(bus: String, path: String) -> Result<Rc<Item>, glib::Error> {
         ITEM_IFACE,
     )
     .await?;
-
-    let image = gtk::Image::new();
-    let button = gtk::Button::new();
-    button.set_has_frame(false);
-    button.set_child(Some(&image));
-    let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
-    popover.set_has_arrow(false);
-    popover.set_parent(&button);
-    menus::watch(&popover);
-
-    let props = Rc::new(RefCell::new(Props::default()));
     let item = Rc::new(Item {
-        button: button.clone(),
-        popover: popover.clone(),
-    });
-
-    update(&proxy, &button, &image, &props).await;
-    proxy.connect_local(
-        "g-signal",
-        false,
-        glib::clone!(
-            #[weak]
-            button,
-            #[weak]
-            image,
-            #[strong]
-            props,
-            #[upgrade_or]
-            None,
-            move |args| {
-                let signal = args[2].get::<String>().unwrap_or_default();
-                let proxy = args[0].get::<gio::DBusProxy>().ok()?;
-                if UPDATE_SIGNALS.contains(&signal.as_str()) {
-                    let (button, image, props) = (button.clone(), image.clone(), Rc::clone(&props));
-                    glib::spawn_future_local(async move {
-                        update(&proxy, &button, &image, &props).await;
-                    });
-                }
-                None
-            }
-        ),
-    );
-
-    // Left click.
-    button.connect_clicked(glib::clone!(
-        #[strong]
-        proxy,
-        #[strong]
-        props,
-        #[weak]
-        popover,
-        #[strong]
+        proxy: proxy.clone(),
         bus,
-        move |_| {
-            let (is_menu, has_menu) = {
-                let props = props.borrow();
-                (props.item_is_menu, props.menu.is_some())
-            };
-            if is_menu && has_menu {
-                show_menu(&bus, &props, &popover);
-            } else {
-                call(&proxy, "Activate", (0i32, 0i32).to_variant());
-            }
-        }
-    ));
+        look: Shared::new(Look::default()),
+        props: RefCell::default(),
+        buttons: RefCell::default(),
+    });
+    item.update().await;
 
-    // Right and middle click.
-    let click = gtk::GestureClick::new();
-    click.set_button(0);
-    click.connect_released(glib::clone!(
-        #[strong]
-        proxy,
-        #[strong]
-        props,
-        #[weak]
-        popover,
-        move |gesture, _, _, _| match gesture.current_button() {
-            gdk::BUTTON_SECONDARY => {
-                if props.borrow().menu.is_some() {
-                    show_menu(&bus, &props, &popover);
+    let weak = Rc::downgrade(&item);
+    proxy.connect_local("g-signal", false, move |args| {
+        let signal = args[2].get::<String>().unwrap_or_default();
+        if UPDATE_SIGNALS.contains(&signal.as_str())
+            && let Some(item) = weak.upgrade()
+        {
+            glib::spawn_future_local(async move { item.update().await });
+        }
+        None
+    });
+    Ok(item)
+}
+
+impl Item {
+    /// A button for one more panel.
+    pub fn button(self: &Rc<Self>) -> gtk::Button {
+        let image = gtk::Image::new();
+        let button = gtk::Button::new();
+        button.set_has_frame(false);
+        button.set_child(Some(&image));
+        self.look.show_on(&button, move |button, look| {
+            button.set_visible(look.visible);
+            match &look.icon {
+                Some(Icon::Name(name)) => image.set_icon_name(Some(name)),
+                Some(Icon::Texture(texture)) => image.set_paintable(Some(texture)),
+                None => {}
+            }
+            button.set_tooltip_text((!look.tooltip.is_empty()).then_some(&look.tooltip));
+        });
+
+        let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
+        popover.set_has_arrow(false);
+        popover.set_parent(&button);
+        menus::watch(&popover);
+        // Parented by hand, so it doesn't go with the button by itself.
+        let menu = popover.clone();
+        button.connect_destroy(move |_| menu.unparent());
+
+        // Left click.
+        button.connect_clicked(glib::clone!(
+            #[strong(rename_to = this)]
+            self,
+            #[weak]
+            popover,
+            move |_| {
+                let (is_menu, has_menu) = {
+                    let props = this.props.borrow();
+                    (props.item_is_menu, props.menu.is_some())
+                };
+                if is_menu && has_menu {
+                    this.show_menu(&popover);
                 } else {
-                    call(&proxy, "ContextMenu", (0i32, 0i32).to_variant());
+                    call(&this.proxy, "Activate", (0i32, 0i32).to_variant());
                 }
             }
-            gdk::BUTTON_MIDDLE => call(&proxy, "SecondaryActivate", (0i32, 0i32).to_variant()),
-            _ => {}
-        }
-    ));
-    button.add_controller(click);
+        ));
 
-    let scroll = gtk::EventControllerScroll::new(
-        gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
-    );
-    scroll.connect_scroll(glib::clone!(
-        #[strong]
-        proxy,
-        move |_, _, dy| {
+        // Right and middle click.
+        let click = gtk::GestureClick::new();
+        click.set_button(0);
+        click.connect_released(glib::clone!(
+            #[strong(rename_to = this)]
+            self,
+            #[weak]
+            popover,
+            move |gesture, _, _, _| match gesture.current_button() {
+                gdk::BUTTON_SECONDARY => {
+                    if this.props.borrow().menu.is_some() {
+                        this.show_menu(&popover);
+                    } else {
+                        call(&this.proxy, "ContextMenu", (0i32, 0i32).to_variant());
+                    }
+                }
+                gdk::BUTTON_MIDDLE => {
+                    call(&this.proxy, "SecondaryActivate", (0i32, 0i32).to_variant());
+                }
+                _ => {}
+            }
+        ));
+        button.add_controller(click);
+
+        let scroll = gtk::EventControllerScroll::new(
+            gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
+        );
+        let proxy = self.proxy.clone();
+        scroll.connect_scroll(move |_, _, dy| {
             // The protocol counts up as positive.
             let delta = -dy.round() as i32;
             if delta != 0 {
                 call(&proxy, "Scroll", (delta, "vertical").to_variant());
             }
             glib::Propagation::Stop
-        }
-    ));
-    button.add_controller(scroll);
+        });
+        button.add_controller(scroll);
 
-    Ok(item)
+        let mut buttons = self.buttons.borrow_mut();
+        buttons.retain(|button| button.upgrade().is_some());
+        buttons.push(button.downgrade());
+        button
+    }
+
+    /// Take its buttons off the panels.
+    pub fn remove(&self) {
+        for button in self.buttons.take().iter().filter_map(|b| b.upgrade()) {
+            if let Some(area) = button.parent().and_downcast::<gtk::Box>() {
+                area.remove(&button);
+            }
+        }
+    }
+
+    fn show_menu(&self, popover: &gtk::PopoverMenu) {
+        let Some(path) = self.props.borrow().menu.clone() else {
+            return;
+        };
+        let (bus, popover) = (self.bus.clone(), popover.clone());
+        glib::spawn_future_local(async move {
+            match menu::load(&bus, &path).await {
+                Ok((model, actions)) => {
+                    // None: the screen or the item went meanwhile.
+                    let Some(button) = popover.parent() else {
+                        return;
+                    };
+                    button.insert_action_group("tray", Some(&actions));
+                    popover.set_menu_model(Some(&model));
+                    popover.popup();
+                }
+                Err(err) => eprintln!("lux-shell: tray: menu: {}", err.message()),
+            }
+        });
+    }
+
+    /// Read the item's properties and show them.
+    async fn update(&self) {
+        let reply = self
+            .proxy
+            .call_future(
+                "org.freedesktop.DBus.Properties.GetAll",
+                Some(&(ITEM_IFACE,).to_variant()),
+                gio::DBusCallFlags::NONE,
+                -1,
+            )
+            .await;
+        let all = match reply.map(|reply| of_type(reply, "(a{sv})")) {
+            Ok(Some(reply)) => reply.child_value(0),
+            Ok(None) => return eprintln!("lux-shell: tray: GetAll returned the wrong type"),
+            Err(err) => return eprintln!("lux-shell: tray: {}", err.message()),
+        };
+        let string = |key| {
+            dict_get(&all, key)
+                .and_then(|v| v.get::<String>())
+                .unwrap_or_default()
+        };
+
+        // NeedsAttention shows the attention icon, when there is one.
+        let status = string("Status");
+        let attention = status == "NeedsAttention";
+        let (name_key, pixmap_key) = if attention && !string("AttentionIconName").is_empty() {
+            ("AttentionIconName", "AttentionIconPixmap")
+        } else {
+            ("IconName", "IconPixmap")
+        };
+        add_theme_path(&string("IconThemePath"));
+        let icon_name = string(name_key);
+        let pixmap = dict_get(&all, pixmap_key).and_then(|p| texture(&p));
+        let icon = match (icon_name.is_empty(), pixmap) {
+            (false, _) => Icon::Name(icon_name),
+            (true, Some(texture)) => Icon::Texture(texture.upcast()),
+            (true, None) => Icon::Name("application-x-executable-symbolic".into()),
+        };
+
+        // ToolTip: (s icon name, a(iiay) icon pixmaps, s title, s description).
+        let tooltip = dict_get(&all, "ToolTip")
+            .and_then(|t| of_type(t, "(sa(iiay)ss)"))
+            .and_then(|t| t.child_value(2).get::<String>())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| string("Title"));
+
+        self.props.replace(Props {
+            item_is_menu: dict_get(&all, "ItemIsMenu")
+                .and_then(|v| v.get::<bool>())
+                .unwrap_or(false),
+            menu: dict_get(&all, "Menu")
+                .and_then(|v| v.str().map(str::to_owned))
+                .filter(|p| p != "/"),
+        });
+        self.look.set(Look {
+            visible: status != "Passive",
+            icon: Some(icon),
+            tooltip,
+        });
+    }
 }
 
 fn call(proxy: &gio::DBusProxy, method: &'static str, args: glib::Variant) {
@@ -178,95 +282,15 @@ fn call(proxy: &gio::DBusProxy, method: &'static str, args: glib::Variant) {
     });
 }
 
-fn show_menu(bus: &str, props: &RefCell<Props>, popover: &gtk::PopoverMenu) {
-    let Some(path) = props.borrow().menu.clone() else {
+fn add_theme_path(path: &str) {
+    let Some(display) = gdk::Display::default().filter(|_| !path.is_empty()) else {
         return;
     };
-    let (bus, popover) = (bus.to_owned(), popover.clone());
-    glib::spawn_future_local(async move {
-        match menu::load(&bus, &path).await {
-            Ok((model, actions)) => {
-                if let Some(button) = popover.parent() {
-                    button.insert_action_group("tray", Some(&actions));
-                }
-                popover.set_menu_model(Some(&model));
-                popover.popup();
-            }
-            Err(err) => eprintln!("lux-shell: tray: menu: {}", err.message()),
-        }
-    });
-}
-
-/// Read the item's properties and show them.
-async fn update(
-    proxy: &gio::DBusProxy,
-    button: &gtk::Button,
-    image: &gtk::Image,
-    props: &RefCell<Props>,
-) {
-    let reply = proxy
-        .call_future(
-            "org.freedesktop.DBus.Properties.GetAll",
-            Some(&(ITEM_IFACE,).to_variant()),
-            gio::DBusCallFlags::NONE,
-            -1,
-        )
-        .await;
-    let all = match reply.map(|reply| of_type(reply, "(a{sv})")) {
-        Ok(Some(reply)) => reply.child_value(0),
-        Ok(None) => return eprintln!("lux-shell: tray: GetAll returned the wrong type"),
-        Err(err) => return eprintln!("lux-shell: tray: {}", err.message()),
-    };
-    let string = |key| {
-        dict_get(&all, key)
-            .and_then(|v| v.get::<String>())
-            .unwrap_or_default()
-    };
-
-    let status = string("Status");
-    button.set_visible(status != "Passive");
-
-    // NeedsAttention shows the attention icon, when there is one.
-    let attention = status == "NeedsAttention";
-    let (name_key, pixmap_key) = if attention && !string("AttentionIconName").is_empty() {
-        ("AttentionIconName", "AttentionIconPixmap")
-    } else {
-        ("IconName", "IconPixmap")
-    };
-    let icon_name = string(name_key);
-    let theme_path = string("IconThemePath");
-    if !theme_path.is_empty() {
-        let theme = gtk::IconTheme::for_display(&button.display());
-        if !theme
-            .search_path()
-            .iter()
-            .any(|p| p.to_str() == Some(theme_path.as_str()))
-        {
-            theme.add_search_path(&theme_path);
-        }
+    let theme = gtk::IconTheme::for_display(&display);
+    let known = theme.search_path();
+    if !known.iter().any(|known| known.to_str() == Some(path)) {
+        theme.add_search_path(path);
     }
-    let pixmap = dict_get(&all, pixmap_key).and_then(|p| texture(&p));
-    match (icon_name.is_empty(), pixmap) {
-        (false, _) => image.set_icon_name(Some(&icon_name)),
-        (true, Some(texture)) => image.set_paintable(Some(&texture)),
-        (true, None) => image.set_icon_name(Some("application-x-executable-symbolic")),
-    }
-
-    // ToolTip: (s icon name, a(iiay) icon pixmaps, s title, s description).
-    let tooltip = dict_get(&all, "ToolTip")
-        .and_then(|t| of_type(t, "(sa(iiay)ss)"))
-        .and_then(|t| t.child_value(2).get::<String>())
-        .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| string("Title"));
-    button.set_tooltip_text((!tooltip.is_empty()).then_some(tooltip.as_str()));
-
-    let mut props = props.borrow_mut();
-    props.item_is_menu = dict_get(&all, "ItemIsMenu")
-        .and_then(|v| v.get::<bool>())
-        .unwrap_or(false);
-    props.menu = dict_get(&all, "Menu")
-        .and_then(|v| v.str().map(str::to_owned))
-        .filter(|p| p != "/");
 }
 
 /// The pixmap closest to panel size from an `a(iiay)` list: width, height,

@@ -11,13 +11,24 @@ const INTERFACE: &str = "com.canonical.Unity.LauncherEntry";
 const NAME: &str = "com.canonical.Unity";
 
 /// The parts of an update that were sent; the rest stays as it was.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Update {
     pub count: Option<i64>,
     pub count_visible: Option<bool>,
     pub progress: Option<f64>,
     pub progress_visible: Option<bool>,
     pub urgent: Option<bool>,
+}
+
+impl Update {
+    /// Put a later one on top.
+    pub fn add(&mut self, later: Update) {
+        self.count = later.count.or(self.count);
+        self.count_visible = later.count_visible.or(self.count_visible);
+        self.progress = later.progress.or(self.progress);
+        self.progress_visible = later.progress_visible.or(self.progress_visible);
+        self.urgent = later.urgent.or(self.urgent);
+    }
 }
 
 /// Call `on_update` with a desktop file ID and its update. The subscription
@@ -105,6 +116,23 @@ mod tests {
         assert_eq!(parse(&("application://a.desktop",).to_variant()), None);
         let empty: HashMap<String, glib::Variant> = HashMap::new();
         assert_eq!(parse(&("a.desktop", empty).to_variant()), None);
+    }
+
+    #[test]
+    fn later_updates_keep_the_rest() {
+        let mut badge = Update {
+            count: Some(5),
+            count_visible: Some(true),
+            ..Update::default()
+        };
+        badge.add(Update {
+            count: Some(6),
+            urgent: Some(true),
+            ..Update::default()
+        });
+        assert_eq!(badge.count, Some(6));
+        assert_eq!(badge.count_visible, Some(true));
+        assert_eq!(badge.urgent, Some(true));
     }
 
     #[test]
