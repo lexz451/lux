@@ -12,6 +12,7 @@ use lux_shell::surface::{PADDING, WIDTH as PANE};
 use crate::image::Picture;
 use crate::markup;
 use crate::notification::Notification;
+use crate::reply::{Draft, Field};
 
 /// A card's width: a pane's, without the room at its sides.
 pub const WIDTH: i32 = PANE - 2 * PADDING;
@@ -32,6 +33,17 @@ pub enum Place {
     Banner,
 }
 
+/// What the user does with a card's buttons.
+pub enum Act {
+    /// The action with this key.
+    Run(String),
+    /// Open the field for an answer, or change what's in it.
+    Write(Draft),
+    /// Leave it, and forget the text.
+    StopWriting,
+    Send(String),
+}
+
 #[derive(Clone)]
 pub struct Card {
     pub root: gtk::Overlay,
@@ -39,11 +51,19 @@ pub struct Card {
     pub expand: gtk::Button,
     pub close: gtk::Button,
     pub time: gtk::Label,
+    /// The field for an answer, open or not.
+    pub reply: Option<Field>,
 }
 
 /// `more`: how many others are stacked under this one. Then expanding is up
-/// to the caller: it shows the others.
-pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 'static) -> Card {
+/// to the caller: it shows the others. `draft`: an answer the user is writing.
+pub fn new(
+    item: &Notification,
+    more: usize,
+    place: Place,
+    draft: Option<&Draft>,
+    act: impl Fn(Act) + 'static,
+) -> Card {
     let main = gtk::Button::new();
     let expand = small("pan-down-symbolic");
     let close = small("window-close-symbolic");
@@ -138,7 +158,11 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
             }
         }
     ));
-    let actions = actions(item, act).filter(|_| more == 0);
+    let actions = (item.live && more == 0).then(|| actions(item, draft, Rc::new(act)));
+    let (actions, field) = match actions {
+        Some(actions) => (Some(actions.root), actions.field),
+        None => (None, None),
+    };
     if let Some(actions) = &actions {
         card.append(actions);
     }
@@ -191,13 +215,14 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
             set_label(&expand, if all { "Show Less" } else { "Show More" });
         }
     ));
-    show(item.critical && more == 0);
-    let hides_some = item.live && !item.actions.is_empty()
+    let open = item.critical || field.as_ref().is_some_and(Field::is_open);
+    show(open && more == 0);
+    let hides_some = item.live && (!item.actions.is_empty() || item.reply.is_some())
         || plain.contains('\n')
         || main.create_pango_layout(Some(&plain)).pixel_size().0 > room;
     expand.set_visible(more > 0 || hides_some);
     if more == 0 && hides_some {
-        let all = Rc::new(Cell::new(item.critical));
+        let all = Rc::new(Cell::new(open));
         match place {
             Place::Pane => {
                 expand.connect_clicked(move |_| {
@@ -208,7 +233,10 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
             Place::Banner => {
                 expand.set_visible(false);
                 if !item.critical {
-                    while_in_use(&root, move |on| show(on));
+                    let field = field.clone();
+                    while_in_use(&root, move |on| {
+                        show(on || field.as_ref().is_some_and(Field::is_open));
+                    });
                 }
             }
         }
@@ -220,6 +248,7 @@ pub fn new(item: &Notification, more: usize, place: Place, act: impl Fn(&str) + 
         expand,
         close,
         time,
+        reply: field,
     }
 }
 
@@ -277,39 +306,82 @@ fn image(picture: &Picture, size: i32) -> gtk::Image {
     image
 }
 
-/// The action buttons, in a row that slides open.
-fn actions(item: &Notification, act: impl Fn(&str) + 'static) -> Option<gtk::Revealer> {
-    // One that expired has no app waiting for them.
-    if item.actions.is_empty() || !item.live {
-        return None;
-    }
-    let act = Rc::new(act);
+struct Actions {
+    root: gtk::Revealer,
+    field: Option<Field>,
+}
+
+/// The action buttons, in a row that slides open. "Reply" puts a field in
+/// their place.
+fn actions(item: &Notification, draft: Option<&Draft>, act: Rc<dyn Fn(Act)>) -> Actions {
+    let count = item.actions.len() + usize::from(item.reply.is_some());
     let row = gtk::FlowBox::new();
     row.add_css_class("lux-actions");
     row.set_selection_mode(gtk::SelectionMode::None);
     row.set_homogeneous(true);
-    row.set_max_children_per_line(item.actions.len().min(3) as u32);
-    row.set_min_children_per_line(item.actions.len().min(2) as u32);
+    row.set_max_children_per_line(count.clamp(1, 3) as u32);
+    row.set_min_children_per_line(count.clamp(1, 2) as u32);
     row.set_column_spacing(6);
     row.set_row_spacing(6);
-    for (key, text) in &item.actions {
-        let text = if text.is_empty() { key } else { text };
+    let add = |text: &str| {
         let label = gtk::Label::new(Some(text));
         label.set_ellipsize(pango::EllipsizeMode::End);
         let button = gtk::Button::new();
         button.add_css_class("lux-button");
         button.set_child(Some(&label));
-        let (act, key) = (Rc::clone(&act), key.clone());
-        button.connect_clicked(move |_| act(&key));
         // The focus goes to the button, not to the box around it.
         let child = gtk::FlowBoxChild::new();
         child.set_focusable(false);
         child.set_child(Some(&button));
         row.append(&child);
+        button
+    };
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let field = item.reply.as_ref().map(|reply| {
+        let button = add(&reply.label);
+        let field = Field::new(reply, draft.unwrap_or(&Draft::default()), Rc::clone(&act));
+        field.root.set_visible(draft.is_some());
+        row.set_visible(draft.is_none());
+        content.append(&field.root);
+        let (open, start) = (field.clone(), Rc::clone(&act));
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            row,
+            move |_| {
+                // First, so that the window can have the keyboard.
+                start(Act::Write(open.draft()));
+                open.root.set_visible(true);
+                row.set_visible(false);
+                open.focus();
+            }
+        ));
+        let (stop, root) = (Rc::clone(&act), &field.root);
+        field.connect_stop(glib::clone!(
+            #[weak]
+            row,
+            #[weak]
+            root,
+            #[weak]
+            button,
+            move || {
+                row.set_visible(true);
+                root.set_visible(false);
+                button.grab_focus();
+                stop(Act::StopWriting);
+            }
+        ));
+        field
+    });
+    for (key, text) in &item.actions {
+        let button = add(if text.is_empty() { key } else { text });
+        let (act, key) = (Rc::clone(&act), key.clone());
+        button.connect_clicked(move |_| act(Act::Run(key.clone())));
     }
-    let revealer = gtk::Revealer::new();
-    revealer.set_child(Some(&row));
-    Some(revealer)
+    row.set_visible(row.is_visible() && count > 0);
+    content.append(&row);
+    let root = gtk::Revealer::new();
+    root.set_child(Some(&content));
+    Actions { root, field }
 }
 
 /// Tell whether the pointer or the keyboard focus is on the card.
@@ -337,8 +409,10 @@ fn delete_closes(root: &gtk::Overlay, close: &gtk::Button) {
         close,
         #[upgrade_or]
         glib::Propagation::Proceed,
-        move |_, key, _, _| {
-            if matches!(key, gdk::Key::Delete | gdk::Key::BackSpace) {
+        move |keys, key, _, _| {
+            let focus = keys.widget().and_then(|card| card.root()?.focus());
+            let writing = focus.is_some_and(|focus| focus.is::<gtk::Text>());
+            if !writing && matches!(key, gdk::Key::Delete | gdk::Key::BackSpace) {
                 close.emit_clicked();
                 return glib::Propagation::Stop;
             }

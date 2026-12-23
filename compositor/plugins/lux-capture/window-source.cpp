@@ -246,6 +246,12 @@ class window_source_t
 
         drawn_at    = box;
         drawn_scale = target.scale;
+        if (!damage.empty() && (target.scale != view->get_output()->handle->scale))
+        {
+            // Scaled, what has changed blends into the pixels next to it.
+            damage |= box;
+        }
+
         // Not the shadow, which is around it.
         damage  &= box;
         changed |= target.framebuffer_region_from_geometry_region(damage);

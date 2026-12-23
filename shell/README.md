@@ -125,6 +125,15 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   `~/.local/state/lux/notifications.json`, which only the user can read. Not
   stored: transient ones, and pictures. Actions stay only while the program that
   sent it is on the bus. No file when there are no notifications.
+
+- A sound only when the app asks for one (`sound.rs`), from the freedesktop sound
+  theme or a file, through `pw-play`. None in Do Not Disturb or with GNOME's
+  `event-sounds` off, one at a time, five seconds at most.
+
+- An app that offers `inline-reply`, as KDE's server names it, gets a Reply
+  button (`reply.rs`). It opens a field in the buttons' place: Enter sends, Escape
+  goes back. The banners have the keyboard only while it's open. What is typed
+  stays through changes of the card, in memory only.
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.
@@ -152,9 +161,15 @@ running: a key starts it, and it ends once there's nothing left to show.
   its time and stops it (`src/recording.rs`), through the GApplication action
   `recording`, which goes away with the process. If wf-recorder dies the
   panel's button goes and a notification says so; if `lux-capture` dies,
-  wf-recorder finishes the file and stops. A window's recording is of the
-  place it was in: it doesn't follow the window.
+  wf-recorder finishes the file and stops.
+- A window's recording follows it, without what covers it (`stream.rs`), through
+  GStreamer instead of wf-recorder and with the same endings. Closing the window
+  ends it. The video keeps the size the window had: it's scaled down if it grows,
+  with black around it if it shrinks. Its menus and dialogs aren't in it. Without
+  GStreamer's plugins, what's recorded is the place the window was in.
 - With several screens, each capture is of one of them.
+- `lux-capture source` asks in Vicinae which screen or window to share, for the
+  portal (`source.rs`), and exits.
 - Settings, in `~/.config/lux/capture.ini` under `[capture]`. The Screen
   Capture page in Settings has all but `sound`:
 

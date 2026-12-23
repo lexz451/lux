@@ -51,6 +51,7 @@ glycin-thumbnailer
 # Sound. pipewire-utils has pw-dump, for the list of outputs, and pw-top, for
 # Settings > Sound. Musicians' programs find PipeWire through its JACK library;
 # without it they'd get the original one, which FFmpeg brings.
+# sound-theme-freedesktop has the sounds of notifications (pw-play plays them).
 pipewire
 pipewire-alsa
 pipewire-jack-audio-connection-kit
@@ -60,6 +61,7 @@ pipewire-utils
 pipewire-plugin-libcamera
 wireplumber
 rtkit
+sound-theme-freedesktop
 alsa-ucm
 alsa-sof-firmware
 

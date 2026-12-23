@@ -1781,3 +1781,104 @@ measurements, the tested rules and the state of each change.
 - **Hiding them:** `previews=false` in `dock.ini`, or the dock's menu.
 - **Alternatives:** `lux-capture/view` (a full-size file for each picture); a Wayfire
   plugin that draws them (live for free, but a pane, its text and buttons in C++).
+
+## 2026-12-23 · `lux-capture source` asks what to share
+
+- **Decision:** the portal's backend asks `lux-capture source`, which lists the
+  screens and then the windows in Vicinae, and prints the choice. Before, the
+  backend's own lines went to Vicinae.
+- **Why:** those showed a window's identifier, 32 letters and digits, and a
+  program with a line break in its title could add a line of its own. Now titles
+  are cleaned and only shown: the choice comes back as a number, and the backend
+  gets the identifier.
+- **Costs:** the list has windows also for an app that asked for screens only.
+  The backend doesn't say what the app asked for to a chooser of this kind.
+- **Alternatives:** a script in `session/portals` (one more thing to install, and
+  it would need Python on the image or fragile shell for JSON).
+
+## 2026-12-23 · Sounds of notifications
+
+- **Decision:** a notification has a sound only when its program asks for one with
+  `sound-name` or `sound-file`, as in GNOME Shell. Never with `suppress-sound`, in Do
+  Not Disturb (critical ones too), or with GNOME's `event-sounds` setting off.
+- **How:** names from the freedesktop sound theme (`sound-theme-freedesktop`, on the
+  image already as a dependency, now named in `image/packages`). `pw-play` plays them,
+  started for each sound with the media role Notification. A file has to be an
+  ordinary local one.
+- **Limits:** one sound at a time with a second of quiet after it, and five seconds at
+  most.
+- **Alternatives:** GStreamer or libcanberra in the process (a new crate, and code
+  reading sound files where a crash takes the notifications along); a sound for every
+  notification (more than GNOME does, and programs that play their own would have two).
+
+## 2026-12-23 · Six more wallpaper pictures, beside the settings app
+
+- **Decision:** two pairs for light and dark (Dunes, Waves) and two single ones (Desert,
+  Valley), chosen by Alex from thirteen. They are files of the settings app
+  (`settings/pages/data/backgrounds/`, 6 MB), not built into the shell, which has
+  only the one it starts with.
+- **Why these:** CC0 photos, as the first one, with their sources recorded there.
+- **One per monitor: no.** The shell has one picture in memory for all screens and
+  measures the panel's text color from it, and GNOME's page and setting know only one.
+- **Alternatives:** the Unsplash of today (its license is its own, no longer CC0); GNOME's
+  own wallpapers (CC BY-SA, and GNOME's look).
+
+## 2026-12-23 · Replying from a notification
+
+- **Decision:** `lux-notifications` offers `inline-reply`, which isn't in the
+  freedesktop specification but in KDE's server: an action of that name, the hint
+  `x-kde-reply-placeholder-text`, and the signal `NotificationReplied`.
+- **Why:** Brave Origin, Lux's default browser, uses it when it's offered, so web chats
+  can be answered; tried with a web page. Programs with KDE's notification library
+  (KDE Connect, NeoChat) should too, not tried.
+- **How it looks:** a Reply button like the others, in the banner and the pane, that
+  puts a one-line field in the buttons' place.
+- **The keyboard** goes to the banners only when Reply is pressed, and a click
+  elsewhere gives it away again. A banner with an open field stays.
+- **The answer** goes only to the program that sent the notification, not to everyone
+  on the session bus.
+- **What is typed** outlives a new version of the notification, if that can be
+  answered too. It's never in the file with the kept notifications.
+
+## 2026-12-23 · Shortcuts page
+
+- **A page of our own,** opened from GNOME's Keyboard page. GNOME's has GNOME Shell's
+  shortcuts, which nothing on Lux reads.
+- **`shortcuts.ini` has only the changed ones,** and only keys. `wayfire.ini` is never
+  written: an update of Lux can change it. **Alternative:** writing `wayfire.ini`
+  (it's the user's or the system's, with comments and commands in it).
+- **Locking and leaving the session can't be changed** or lose their keys to another
+  shortcut, nor can the text consoles, and the volume, brightness, media and power
+  keys.
+- **`lux-shortcuts` takes one key** while a shortcut is recorded. **Alternatives:**
+  Wayfire's `shortcuts-inhibit` or turning its bindings off for that time: both stop
+  the lock's key too, and may stay on if Settings crashes.
+- **Settings applies its own changes** with the same code as `lux-bridge`. That one
+  only hears of a change seconds later when the system has no file watch left.
+- **No shortcuts for own commands** on the page so far.
+
+## 2026-12-23 · A window's recording goes through GStreamer
+
+- **Decision:** lux-capture takes the window's pictures over
+  `ext-image-copy-capture` and pipes them raw to `gst-launch-1.0`, which encodes
+  the same VP9 in WebM. Screens and areas stay with wf-recorder.
+- **Why:** wf-recorder only knows places on a screen, so whatever came in front was
+  recorded, and the window could leave. GStreamer is on the image already.
+- **Measured** on 24 threads, the encoder using four: a 4K window at 60 a second gave
+  57 different pictures a second, for 2.4 cores in GStreamer, 0.65 in lux-capture and
+  0.9 GB of memory. When it falls behind, pictures are left out and the length
+  stays right. Sound starts within 0.1 seconds of the picture.
+- **When it's cut off:** killing GStreamer leaves a file that plays to there, without
+  its length in it. Killing lux-capture ends the file properly.
+- **Without the plugins** (`gstreamer1-plugins-good`, `pipewire-gstreamer`): the
+  window's place is recorded, as before.
+- **Alternatives:** GStreamer's crates (seven or so, for one pipeline); a patched
+  wf-recorder.
+
+## 2026-12-23 · No capture across several screens
+
+- **Decision:** an area stays on the screen it began on.
+- **Why:** it isn't small. The toolbar has a window of its own on each screen, so the
+  dragged area would have to be drawn over all of them, wf-recorder takes one
+  screen only, and with different scales one of them comes out blurred or too
+  large. A screenshot of each screen does for the rare case.

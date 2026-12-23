@@ -25,9 +25,10 @@ Built nested in the host's desktop session, in `lux-dev`.
   draws libadwaita-style title bars for apps that don't draw their own (see
   `decisions.md`).
 - Panel: build out the top bar.
-- Wallpaper: one built-in image, and choosing your own or an accent color on
-  the Appearance page in Settings, done 2026-12-22. Still open: more built-in
-  wallpapers, one per monitor.
+- Wallpaper: five built-in ones, two of them with a dark version, and choosing your
+  own or an accent color on the Appearance page in Settings, done 2026-12-23. One per
+  monitor is left out: it needs a page of its own in Settings, a picture in memory for
+  each screen and the panel's text color measured for each, for something few would use.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
 - Dock (`lux-dock`): done 2026-12-22, with a trash and previews of an app's windows since
@@ -38,13 +39,13 @@ Built nested in the host's desktop session, in `lux-dev`.
   `lux-shell volume up` and the like, handled by the running shell.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Kept across restarts
-  and logins since 2026-12-23. Still open: sounds, replying from a banner.
+  and logins, sounds, and replying from a banner: done 2026-12-23.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. Joining a new Wi-Fi network with its password, and a card for what's
   playing: done 2026-12-23.
 - Screenshots and recordings (`lux-capture`): done 2026-12-22, with Satty as
-  the editor, and a page in Settings. Still open: a recording that follows its
-  window, one capture across several screens.
+  the editor, and a page in Settings. A window's recording follows it
+  (2026-12-23). Not planned: one capture across several screens (decisions).
 
 ## Phase 2 · Session components (done, but for what is still open below)
 
@@ -61,8 +62,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Sharing one window works, and the panel shows
-  every capture (2026-12-23). Still open: a better list of windows to pick from,
-  and the file picker for X11 programs ("Known bugs").
+  every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
   screen sideways ("Known bugs"), mirroring, night light.
@@ -70,7 +70,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
 - Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: a page for shortcuts, input methods.
+  open: input methods. Shortcuts page: done 2026-12-23.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).

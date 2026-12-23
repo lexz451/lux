@@ -36,6 +36,62 @@ pub fn option(name: &str) -> io::Result<(String, String)> {
         .ok_or_else(|| io::Error::other(reply.to_string()))
 }
 
+/// The three kinds of `[command]` lines Lux has: `binding_`, `always_binding_`
+/// and `repeatable_binding_`.
+pub const COMMANDS: [&str; 3] = [
+    "command/bindings",
+    "command/always_bindings",
+    "command/repeatable_bindings",
+];
+
+/// A command and its keys: `[name, command, keys]`.
+pub type Command = [String; 3];
+
+pub fn commands(kind: &str) -> io::Result<Vec<Command>> {
+    let reply = call(&json!({"method": "wayfire/get-config-option", "data": {"option": kind}}))?;
+    let command = |line: &Value| {
+        let text = |at: usize| Some(line[at].as_str()?.to_owned());
+        Some([text(0)?, text(1)?, text(2)?])
+    };
+    reply["value"]
+        .as_array()
+        .and_then(|lines| lines.iter().map(command).collect())
+        .ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
+/// All of a kind at once. Locked, as in `set_options`.
+pub fn set_commands(kind: &str, commands: &[Command]) -> io::Result<()> {
+    let lines: serde_json::Map<String, Value> = commands
+        .iter()
+        .map(|[name, command, keys]| (name.clone(), json!([command, keys])))
+        .collect();
+    let reply = call(&json!({"method": "wayfire/set-config-options", "data": {kind: lines}}))?;
+    match reply["result"] == "ok" {
+        true => Ok(()),
+        false => Err(io::Error::other(reply.to_string())),
+    }
+}
+
+/// The next keys pressed, in Wayfire's words, which then do nothing else
+/// (compositor/plugins/lux-shortcuts). None if it ended without: after 10
+/// seconds, or when this program lost the focus, which it needs to have. To
+/// give up, drop the future.
+pub async fn record_keys() -> io::Result<Option<String>> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let record = json!({"method": "lux-shortcuts/record", "data": {"pid": std::process::id()}});
+    frames::send(&connection.output_stream(), &record).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message["error"].as_str() {
+            return Err(io::Error::other(err));
+        }
+        if message["event"] == "lux-shortcut" {
+            return Ok(message["binding"].as_str().map(str::to_owned));
+        }
+    }
+}
+
 /// A window on the current workspace or next to it: its position is relative
 /// to the current workspace, so one on another workspace is off the screen.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +132,47 @@ pub fn windows() -> io::Result<Vec<Window>> {
         .as_array()
         .ok_or_else(|| io::Error::other(reply.to_string()))?;
     Ok(in_front_first(views))
+}
+
+/// What the portal can share.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shareable {
+    Screen(String),
+    Window {
+        id: i64,
+        title: String,
+        app_id: String,
+    },
+}
+
+/// The screens, then all windows, also minimized ones: the one used last first.
+pub fn shareable() -> io::Result<Vec<Shareable>> {
+    let list = |method: &str| {
+        let reply = call(&json!({"method": method, "data": {}}))?;
+        let list = reply.as_array().cloned();
+        list.ok_or_else(|| io::Error::other(reply.to_string()))
+    };
+    Ok(parse_shareable(
+        &list("window-rules/list-outputs")?,
+        list("window-rules/list-views")?,
+    ))
+}
+
+fn parse_shareable(outputs: &[Value], mut views: Vec<Value>) -> Vec<Shareable> {
+    views.retain(is_window);
+    let used = |view: &Value| view["last-focus-timestamp"].as_i64().unwrap_or(0);
+    views.sort_by_key(|view| std::cmp::Reverse(used(view)));
+    let screen = |output: &Value| Some(Shareable::Screen(output["name"].as_str()?.to_owned()));
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let window = |view: &Value| {
+        Some(Shareable::Window {
+            id: view["id"].as_i64()?,
+            title: text(&view["title"]),
+            app_id: text(&view["app-id"]),
+        })
+    };
+    let screens = outputs.iter().filter_map(screen);
+    screens.chain(views.iter().filter_map(window)).collect()
 }
 
 /// An app's window, wherever it is.
@@ -425,5 +522,25 @@ mod tests {
             parse_capturers(&json!({"error": "No such method found!"})),
             None
         );
+    }
+
+    #[test]
+    fn lists_what_to_share() {
+        let window = |id: i64, used: i64| {
+            json!({"id": id, "title": "T", "app-id": "a", "role": "toplevel",
+                "mapped": true, "minimized": true, "last-focus-timestamp": used})
+        };
+        let views = vec![
+            window(1, 5),
+            json!({"id": 2, "role": "desktop-environment"}),
+            window(3, 9),
+        ];
+        let list = parse_shareable(&[json!({"name": "DP-1"})], views);
+        let entry = |id| Shareable::Window {
+            id,
+            title: "T".into(),
+            app_id: "a".into(),
+        };
+        assert_eq!(list, [Shareable::Screen("DP-1".into()), entry(3), entry(1)]);
     }
 }
