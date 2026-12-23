@@ -7,8 +7,9 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::apps;
-use crate::config::{Hide, SIZES};
+use crate::config::{Config, Hide, SIZES};
 use crate::item::Item;
+use crate::trash;
 use crate::view::Dock;
 
 /// The action group's name on the widget the menu opens from.
@@ -21,7 +22,10 @@ pub fn build(dock: &Rc<Dock>, item: Option<&Rc<Item>>) -> (gio::Menu, gio::Simpl
     let actions = gio::SimpleActionGroup::new();
     match item {
         Some(item) => {
-            add_item(dock, item, &menu, &actions);
+            match item.is_trash() {
+                true => add_trash(item, &menu, &actions),
+                false => add_item(dock, item, &menu, &actions),
+            }
             let settings = gio::Menu::new();
             add_settings(dock, &settings, &actions);
             let section = gio::Menu::new();
@@ -119,6 +123,22 @@ fn add_item(dock: &Rc<Dock>, item: &Rc<Item>, menu: &gio::Menu, actions: &gio::S
     menu.append_section(None, &section);
 }
 
+fn add_trash(item: &Item, menu: &gio::Menu, actions: &gio::SimpleActionGroup) {
+    let section = gio::Menu::new();
+    section.append(Some("Open"), Some("dock.open-trash"));
+    on(actions, "open-trash", None, |_| {
+        trash::open(apps::context().as_ref())
+    });
+    menu.append_section(None, &section);
+    let section = gio::Menu::new();
+    section.append(Some("Empty Trash…"), Some("dock.empty-trash"));
+    // Without its action the entry is there, but can't be chosen.
+    if item.full.get() {
+        on(actions, "empty-trash", None, |_| trash::empty());
+    }
+    menu.append_section(None, &section);
+}
+
 fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGroup) {
     let config = dock.model.config.borrow().clone();
 
@@ -155,16 +175,35 @@ fn add_settings(dock: &Rc<Dock>, menu: &gio::Menu, actions: &gio::SimpleActionGr
     });
 
     let section = gio::Menu::new();
-    section.append(Some("Magnification"), Some("dock.magnify"));
+    switch(
+        dock,
+        &section,
+        actions,
+        ("Magnification", "magnify", config.magnify),
+        |config| config.magnify = !config.magnify,
+    );
+    switch(
+        dock,
+        &section,
+        actions,
+        ("Trash", "trash", config.trash),
+        |config| config.trash = !config.trash,
+    );
     menu.append_section(None, &section);
-    let action = gio::SimpleAction::new_stateful("magnify", None, &config.magnify.to_variant());
-    action.connect_activate({
-        let dock = dock.clone();
-        move |_, _| {
-            dock.model
-                .configure(|config| config.magnify = !config.magnify)
-        }
-    });
+}
+
+/// An entry with a check mark: its text, its action, and whether it's on.
+fn switch(
+    dock: &Rc<Dock>,
+    menu: &gio::Menu,
+    actions: &gio::SimpleActionGroup,
+    (text, name, on): (&str, &str, bool),
+    change: fn(&mut Config),
+) {
+    menu.append(Some(text), Some(&format!("{GROUP}.{name}")));
+    let action = gio::SimpleAction::new_stateful(name, None, &on.to_variant());
+    let dock = dock.clone();
+    action.connect_activate(move |_, _| dock.model.configure(change));
     actions.add_action(&action);
 }
 

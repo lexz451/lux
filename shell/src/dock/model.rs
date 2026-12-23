@@ -17,6 +17,7 @@ use crate::apps;
 use crate::badges::{self, Update};
 use crate::config::{self, Config};
 use crate::item::Item;
+use crate::trash;
 use crate::view::Dock;
 
 /// One app in the docks.
@@ -48,6 +49,9 @@ pub struct Model {
     pub windows: RefCell<Vec<Window>>,
     /// The shown windows' places, or None without Wayfire's IPC.
     pub views: RefCell<Option<Vec<View>>>,
+    /// Whether something is in the trash, or None without one to show.
+    trash: Cell<Option<bool>>,
+    trash_watched: Cell<bool>,
     pub entries: RefCell<Vec<Entry>>,
     /// How many of `entries` are pinned; they come first.
     pub pinned_count: Cell<usize>,
@@ -76,6 +80,7 @@ impl Model {
         this.follow_windows();
         this.follow_apps(app);
         this.follow_config();
+        this.follow_trash();
         this
     }
 
@@ -157,6 +162,25 @@ impl Model {
                 badges.entry(id.to_owned()).or_default().add(update);
             });
         }
+    }
+
+    /// From when it's first shown.
+    fn follow_trash(self: &Rc<Self>) {
+        if !self.config.borrow().trash || self.trash_watched.replace(true) {
+            return;
+        }
+        let this = self.clone();
+        trash::watch(move |full| {
+            this.trash.set(Some(full));
+            for dock in this.docks() {
+                dock.sync();
+            }
+        });
+    }
+
+    /// Whether something is in the trash, or None if the docks don't show it.
+    pub fn trash(&self) -> Option<bool> {
+        self.trash.get().filter(|_| self.config.borrow().trash)
     }
 
     /// What this app has sent so far.
@@ -261,7 +285,7 @@ impl Model {
 
     // --------------------------------------------------------- settings
 
-    pub fn configure(&self, change: impl FnOnce(&mut Config)) {
+    pub fn configure(self: &Rc<Self>, change: impl FnOnce(&mut Config)) {
         change(&mut self.config.borrow_mut());
         self.config.borrow().save();
         self.config_changed();
@@ -284,7 +308,8 @@ impl Model {
         }
     }
 
-    fn config_changed(&self) {
+    fn config_changed(self: &Rc<Self>) {
+        self.follow_trash();
         for dock in self.docks() {
             dock.apply_config();
         }
@@ -297,7 +322,7 @@ impl Model {
         config.pinned.iter().any(|pinned| pinned == id)
     }
 
-    pub fn set_pinned(&self, id: &str, pinned: bool) {
+    pub fn set_pinned(self: &Rc<Self>, id: &str, pinned: bool) {
         self.configure(|config| {
             config.pinned.retain(|other| other != id);
             if pinned {
