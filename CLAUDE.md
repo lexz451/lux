@@ -52,6 +52,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   the text and button size of alert dialogs and menus. They name parts inside
   libadwaita, which may change in any release: measure them again at each one
   (`theme/README.md`). Any other rule needs asking. Don't patch libadwaita.
+  GTK 3 and Qt programs get adw-gtk3 with the same palette and accent color, which
+  `lux-bridge` puts in place, under adw-gtk3's name: keep that name.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
   fails (`image/files/usr/libexec/lux-login`). Plymouth's `two-step` engine
@@ -80,7 +82,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 - `shell/`: panel, OSD, dock, notifications, screen capture and the image's
   login screen (GTK4)
-- `theme/`: palette file → generated gtk.css and title bar settings, later GTK3/Qt
+- `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
   package (Satty, the screenshot editor)
 - `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
@@ -143,7 +145,8 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libinput-devel libevdev-devel libxml2-devel cairo-devel pango-devel \
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
-  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils
+  libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
+  adw-gtk3-theme
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -157,7 +160,8 @@ check in `theme/README.md`.
 `dbus-daemon` gives the nested session its own session bus, and
 `network-manager-applet` (nm-applet) is a real tray app to test the panel's
 tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
-reads, and `pw-top`, which the Sound page reads.
+reads, and `pw-top`, which the Sound page reads. `adw-gtk3-theme` is what Lux's
+GTK 3 theme stands on.
 
 ### Setting up another machine
 

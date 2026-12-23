@@ -427,7 +427,8 @@ in light and 3.5 in dark today, under and just over the usual 3.
   them along with L-03.
 - **Tray and dock menus:** ordinary GTK menus, change with L-20.
 - **Password prompt** (mate-polkit) and other GTK3 apps: none of the app rules
-  reach them. They keep GTK3's sizes and text.
+  reach them. They keep GTK3's sizes and text. Since 2026-12-23 they have the
+  palette, the accent color, and Lux's header bars where they draw their own.
 - **Flatpak apps** don't read the user's `gtk.css`, so L-01 to L-21 don't reach
   them. Accent and style do.
 - **Open question 2:** yes, `gtk.css` loads at user priority, where the header

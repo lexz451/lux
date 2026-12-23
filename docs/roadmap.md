@@ -27,7 +27,7 @@ Everything runs nested inside the GNOME session, in `lux-dev`.
 - Panel: build out the top bar.
 - Wallpaper: one built-in image, and choosing your own or an accent color on
   the Appearance page in Settings, done 2026-12-22. Still open: more built-in
-  wallpapers, one per monitor, the accent color in GTK3 and Qt apps.
+  wallpapers, one per monitor.
 - Launcher: Vicinae, with themes from the palette, Super+Space and the Apps
   button (replaced our own launcher on 2026-12-21).
 - Dock (`lux-dock`): done 2026-12-22. Still open: window previews, a trash.
