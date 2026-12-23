@@ -24,12 +24,12 @@ window.lux-dock-window {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 0 0 1px rgb(0 0 0 / 14%),
     0 4px 14px rgb(0 0 0 / 14%);
 }
-.lux-dock-bar.size-36 { border-radius: 15px; }
-.lux-dock-bar.size-64 { border-radius: 24px; }
+.lux-dock-bar.size-36 { border-radius: 16px; }
+.lux-dock-bar.size-64 { border-radius: 22px; }
 
 .lux-dock-separator {
   min-width: 1px;
-  margin: 0 5px 10px 5px;
+  margin: 0 5px 12px 5px;
   background-color: color-mix(in srgb, var(--window-fg-color) 28%, transparent);
 }
 
