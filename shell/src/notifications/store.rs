@@ -29,6 +29,16 @@ impl Store {
         }
     }
 
+    /// The ones from before a restart, oldest first.
+    pub fn restore(&mut self, items: Vec<Notification>) {
+        self.items = items;
+    }
+
+    /// Oldest first.
+    pub fn items(&self) -> &[Notification] {
+        &self.items
+    }
+
     /// Add a notification, in place of the one called `replaces` (0: none).
     /// Returns its ID, and those that had to go to make room.
     pub fn add(&mut self, mut new: Notification, replaces: u32) -> (u32, Vec<Notification>) {

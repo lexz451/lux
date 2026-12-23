@@ -2,7 +2,7 @@
 <wayfire>
 	<plugin name="lux-displays">
 		<_short>Lux displays</_short>
-		<_long>Gives every screen a scale that suits its size and resolution, or the one set in ~/.config/lux/displays.ini.</_long>
+		<_long>Applies the scale, mode, position and rotation set for each screen in ~/.config/lux/displays.ini, and gives the others a scale that suits their size and resolution.</_long>
 		<category>General</category>
 	</plugin>
 </wayfire>

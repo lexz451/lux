@@ -1708,6 +1708,60 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** at the top, where the sliders and tiles would jump; in the
   notification pane, as GNOME has it (further from the volume).
 
+## 2026-12-23 · The panel shows every capture, seen in the compositor
+
+- **Decision:** lux-capture's plugin sees every request for a picture where
+  Wayfire hands them out, and the panel shows a red button while a program
+  captures. A click ends what goes through `ext-image-copy-capture`, so all of
+  the portal's, and the app is told. The older protocols can't tell a program to
+  stop: the button then names the program to quit.
+- **Why there:** the portal knows only its own sharing, PipeWire only what is
+  sent through it. Both would miss a program like wf-recorder.
+- **A single screenshot isn't shown:** a program counts from its second picture,
+  or after 3 seconds with a capture open.
+- **Left out:** lux-dock's captures of windows, and lux-capture's recording while
+  its own button is there. Both are known by their file next to `lux-shell`'s
+  (`is_ours` in `shell/src/sharing.rs`).
+- **Not seen:** X11 programs reading other X11 windows, a program started anew for
+  each picture, and pictures over Wayfire's IPC, which only programs outside a
+  sandbox reach. A fullscreen window covers the panel, and the sign with it.
+
+## 2026-12-23 · Displays page
+
+- **GNOME's page, asking `lux-bridge`** for what it asks Mutter for, on D-Bus under
+  Lux's own name, so no program takes Lux for GNOME. **Alternatives:** a page of our
+  own (the arrangement of screens is most of the work, and it's there);
+  wlr-output-management, as wlr-randr uses (Wayfire puts its own options back at the
+  next change of any).
+- **The plugin applies, tries and goes back,** not Settings: a choice that can't be
+  seen must end without anyone's help. 20 seconds, as in GNOME. Return doesn't mean
+  Keep.
+- **`displays.ini` stays the only place.** Only Keep writes it, and only what was
+  changed, so the rest stays automatic.
+- **Not offered:** mirroring, a primary display, night light (reasons in
+  `settings/README.md`).
+- **No sideways rotation, and no patch for Wayfire:** Wayfire 0.11 draws nothing
+  blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
+  release with the fix. **Alternative:** a patch of a few lines in
+  `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
+  and have to keep up with each release.
+- **Night light** would take a program for Wayfire's gamma control protocol
+  (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
+  settings. Not built.
+
+## 2026-12-23 · Notifications are kept across restarts and logins
+
+- **Decision:** `lux-notifications` stores them in
+  `~/.local/state/lux/notifications.json` (mode 0600), as JSON with the
+  `serde_json` that's there already. Transient ones and pictures are never stored, and
+  clearing the last one deletes the file.
+- **Actions** come back only if the program that sent the notification is still on
+  the same session bus; the others are history.
+- **A notification that makes it crash** must not do so forever: the file counts the
+  starts that didn't run for 10 seconds, and is dropped after two.
+- **Alternative:** only in memory of another process (gone at the next login, and one
+  more process to keep running).
+
 ## 2026-12-23 · Window previews are the dock's own, a picture a second
 
 - **Decision:** resting on an app's icon for 0.4 s shows its windows as small

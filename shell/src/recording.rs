@@ -75,6 +75,15 @@ impl Recording {
         this
     }
 
+    pub fn is_on(&self) -> bool {
+        self.time.get().is_some()
+    }
+
+    /// Call `show` now and when the recording begins, goes on or ends.
+    pub fn follow(&self, button: &gtk::Button, show: impl Fn(&gtk::Button) + 'static) {
+        self.time.show_on(button, move |button, _| show(button));
+    }
+
     pub fn button(self: &Rc<Self>) -> gtk::Button {
         let time = gtk::Label::new(None);
         time.add_css_class("numeric");
