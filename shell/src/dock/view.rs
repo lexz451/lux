@@ -123,6 +123,7 @@ impl Dock {
         bubble.append(&arrow);
 
         let stage = gtk::Overlay::new();
+        stage.add_css_class("lux-dock-stage");
         stage.set_child(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
         stage.add_overlay(&dock);
         stage.add_overlay(&bubble);

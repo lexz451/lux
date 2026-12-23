@@ -9,6 +9,12 @@ window.lux-dock-window {
 .lux-dock {
   transition: transform 260ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 60ms linear;
 }
+/* One pixel no one can see: with nothing at all to draw, as when the dock is away,
+   GTK makes no frame, and what goes along with one, such as where the dock takes
+   input, waits for the next. */
+.lux-dock-stage {
+  background: linear-gradient(rgb(0 0 0 / 0.5%), rgb(0 0 0 / 0.5%)) left bottom / 1px 1px no-repeat;
+}
 .lux-dock.away {
   transform: translateY(130px);
   /* Once it's off the screen. Without it GTK leaves out the last frame, and
