@@ -109,9 +109,13 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   first, several of one app as a stack that its arrow opens, and a calendar.
   Escape, a click outside or the date closes it. Up and Down go through the
   cards, Enter runs one, Delete closes it.
-- At most 100 are kept (`store.rs`), in memory; an app that sends more only
+- At most 100 are kept (`store.rs`); an app that sends more only
   pushes out its own. When an app's own time limit runs out the app is told
   (reason 1) and the notification stays in the pane without its actions.
+- They're still there after a crash and at the next login (`history.rs`), from
+  `~/.local/state/lux/notifications.json`, which only the user can read. Not
+  stored: transient ones, and pictures. Actions stay only while the program that
+  sent it is on the bus. No file when there are no notifications.
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.

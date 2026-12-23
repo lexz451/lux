@@ -1,8 +1,9 @@
 //! What happens to notifications: they come in from D-Bus (server.rs), show
 //! as banners (banners.rs), stay in the pane (pane.rs), and end.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
@@ -11,6 +12,7 @@ use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::{DND_ACTION, PANE_ACTION};
 
 use crate::banners::Banners;
+use crate::history;
 use crate::notification::{Notification, Timeout};
 use crate::pane::Pane;
 use crate::server::{self, Reason};
@@ -20,10 +22,17 @@ use crate::timers::Timers;
 /// GNOME's setting, off while Do Not Disturb is on.
 const SCHEMA: &str = "org.gnome.desktop.notifications";
 const KEY: &str = "show-banners";
+/// How long it has to run before the notifications are stored again after the
+/// start: the pane has drawn them by then (`SidePane::prepare`).
+const SETTLED: Duration = Duration::from_secs(10);
+/// Many at a time are stored once.
+const STORE_AFTER: Duration = Duration::from_millis(200);
 
 pub struct Center {
     connection: gio::DBusConnection,
     store: RefCell<Store>,
+    /// A change waits to be stored, or it's too early.
+    unsaved: Cell<bool>,
     timers: Rc<Timers>,
     banners: OnceCell<Rc<Banners>>,
     pane: OnceCell<Rc<Pane>>,
@@ -50,6 +59,7 @@ impl Center {
                 // Not from 1, so that an ID from before a restart, which an
                 // app may still use, is unlikely to be someone else's now.
                 store: RefCell::new(Store::new((glib::real_time() / 1000) as u32 >> 1)),
+                unsaved: Cell::new(true),
                 timers: Timers::new(move |id| {
                     if let Some(center) = ended.upgrade() {
                         center.time_is_up(id);
@@ -71,6 +81,7 @@ impl Center {
                 toplevels,
             }
         });
+        this.restore();
         let _ = this.banners.set(Banners::new(app, &this));
         let _ = this.pane.set(Pane::new(app, &this));
 
@@ -89,6 +100,34 @@ impl Center {
         set_up_do_not_disturb(&this.do_not_disturb);
         app.add_action(&this.do_not_disturb);
         this
+    }
+
+    /// The notifications from before a restart, without their banners.
+    fn restore(self: &Rc<Self>) {
+        let items = history::take(&self.connection);
+        // An app's own time limit starts over, and then ends it for the app.
+        for item in items.iter().filter(|item| item.live) {
+            if let (Timeout::After(_), Some(time)) = (item.timeout, item.lifetime()) {
+                self.timers.start(item.id, time);
+            }
+        }
+        self.store.borrow_mut().restore(items);
+        self.save_after(SETTLED);
+    }
+
+    /// Something about the notifications changed.
+    fn changed(self: &Rc<Self>) {
+        if !self.unsaved.replace(true) {
+            self.save_after(STORE_AFTER);
+        }
+    }
+
+    fn save_after(self: &Rc<Self>, time: Duration) {
+        let this = Rc::clone(self);
+        glib::timeout_add_local_once(time, move || {
+            this.unsaved.set(false);
+            history::save(&this.connection, this.store.borrow().items());
+        });
     }
 
     fn banners(&self) -> &Rc<Banners> {
@@ -112,6 +151,7 @@ impl Center {
     pub fn notify(self: &Rc<Self>, new: Notification, replaces: u32) -> u32 {
         let (critical, lifetime) = (new.critical, new.lifetime());
         let (id, pushed_out) = self.store.borrow_mut().add(new.clone(), replaces);
+        self.changed();
         for old in pushed_out {
             self.forget(&old, Reason::Other);
         }
@@ -131,10 +171,11 @@ impl Center {
     }
 
     /// Remove a notification for good. False if there's none with this ID.
-    pub fn close(&self, id: u32, reason: Reason) -> bool {
+    pub fn close(self: &Rc<Self>, id: u32, reason: Reason) -> bool {
         let Some(old) = self.store.borrow_mut().remove(id) else {
             return false;
         };
+        self.changed();
         self.forget(&old, reason);
         self.pane().refresh();
         true
@@ -148,7 +189,7 @@ impl Center {
         }
     }
 
-    fn time_is_up(&self, id: u32) {
+    fn time_is_up(self: &Rc<Self>, id: u32) {
         let (transient, timeout) = match self.store.borrow().get(id) {
             Some(item) => (item.transient, item.timeout),
             None => return,
@@ -163,6 +204,7 @@ impl Center {
             if let Some(item) = self.store.borrow_mut().get_mut(id) {
                 item.live = false;
             }
+            self.changed();
             server::closed(&self.connection, id, Reason::Expired);
             self.pane().refresh();
         }
@@ -179,7 +221,7 @@ impl Center {
 
     /// Run an action, or with None what a click does: the default action, or
     /// opening the app when there's none.
-    pub fn invoke(&self, id: u32, action: Option<&str>) {
+    pub fn invoke(self: &Rc<Self>, id: u32, action: Option<&str>) {
         let Some(item) = self.store.borrow().get(id).cloned() else {
             return;
         };
