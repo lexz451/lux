@@ -46,8 +46,12 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
   palette file in `theme/`. Not the accent color: the user picks it in
   Settings, and libadwaita gets it from the settings portal (`lux-bridge`).
-  CSS rules there only for what variables can't
-  set (header bar height and button size). Don't patch libadwaita.
+  The one thing `gtk.css` does to it is cap its lightness, so white text on it
+  can be read. CSS rules there only for what variables can't set, and only for
+  these: header bar height and button size, switch size, list row height, and
+  the text and button size of alert dialogs and menus. They name parts inside
+  libadwaita, which may change in any release: measure them again at each one
+  (`theme/README.md`). Any other rule needs asking. Don't patch libadwaita.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
   fails (`image/files/usr/libexec/lux-login`). Plymouth's `two-step` engine
