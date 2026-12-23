@@ -15,8 +15,8 @@ Outputs (under --out, default theme/build/):
   gtklock/light.css, dark.css, picture.css
                              the lock screen's styles (session/lux-lock)
   accents/<name>/            what each accent color changes outside libadwaita:
-                             the two Vicinae themes, the lock screen's colors,
-                             and the color itself
+                             the two Vicinae themes and the lock screen's
+                             colors, capped as in gtk.css, and the color itself
 
 Python standard library only (tomllib needs Python 3.11+).
 """
@@ -56,8 +56,9 @@ BACKDROP_OPACITY = 0.5  # headerbar:backdrop > windowhandle { filter: opacity(0.
 
 # libadwaita's accent colors (AdwAccentColor), by their name in GNOME's
 # `accent-color` setting. The user picks one in Settings. Apps, the panel, the
-# dock and the notifications get it from libadwaita, so gtk.css must not set it.
-# lux-bridge and the lock screen need the same values (accents/). Text on them is white.
+# dock and the notifications get it from libadwaita, so gtk.css must not set it:
+# it only caps the lightness. lux-bridge and the lock screen need the same
+# values (accents/). Text on them is white.
 ACCENTS = {
     "blue": "#3584e4",
     "teal": "#2190a4",
@@ -71,6 +72,13 @@ ACCENTS = {
 }
 DEFAULT_ACCENT = "blue"  # the setting's own default
 ACCENT_FG = "#ffffff"
+# The highest lightness (Oklab) an accent keeps where white text is on it: that
+# text then has a contrast of 4.5 or more with all nine.
+ACCENT_LIGHTNESS = 0.55
+# Opacity of secondary text (--dim-opacity). libadwaita's is 0.55, a contrast of
+# 3.2 in light style, where 0.75 gives 5.7. Dark style and high contrast keep
+# libadwaita's values.
+DIM_OPACITY = {"light": 0.75, "dark": 0.55, "contrast": 0.90}
 
 # Palette keys libadwaita knows. Each maps to `--<key with dashes>-color`.
 # Not the accent: see ACCENTS.
@@ -116,6 +124,36 @@ def to_hex(c):
     if c[3] < 1.0:
         s += "{:02x}".format(round(c[3] * 255))
     return s
+
+
+def capped_accent(color):
+    """An accent color as gtk.css caps it: what CSS's
+    oklab(from color min(l, ACCENT_LIGHTNESS) a b) shows."""
+    def linear(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    def encode(v):
+        v = min(max(v, 0), 1)
+        return round(255 * (v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055))
+
+    r, g, b = (linear(v) for v in parse_hex(color, "accent")[:3])
+    # https://bottosson.github.io/posts/oklab/
+    l, m, s = (v ** (1 / 3) for v in (
+        0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+        0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+        0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b))
+    lightness = min(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, ACCENT_LIGHTNESS)
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    l, m, s = (v ** 3 for v in (
+        lightness + 0.3963377774 * a + 0.2158037573 * b,
+        lightness - 0.1055613458 * a - 0.0638541728 * b,
+        lightness - 0.0894841775 * a - 1.2914855480 * b))
+    return to_hex((
+        encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+        encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+        encode(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s), 1.0))
 
 
 # ---------------------------------------------------------------- palette
@@ -220,6 +258,66 @@ headerbar popover button.image-button {
 """
 
 
+def widgets_css():
+    """Rules for parts of libadwaita's widgets that no variable sets. They name
+    parts inside libadwaita: measure them again at each of its releases
+    (README.md, "A new libadwaita")."""
+    return """
+/* Below, sizes no variable sets. Text is in rem (11pt), so that Large Text
+   still works. */
+
+/* Switches: 34x20px instead of 46x26. The on and off symbols are images
+   inside, which would keep the knob at 16px. */
+switch > slider {
+  min-width: 14px;
+  min-height: 14px;
+}
+
+switch > image {
+  -gtk-icon-size: 14px;
+}
+
+/* List rows of one line: 44px instead of 55. Padding and a border add 5px. */
+row > box.header {
+  min-height: 39px;
+}
+
+/* The number in a row would keep it at 55px. */
+row.spin spinbutton {
+  min-height: 0;
+}
+
+row.spin spinbutton > text,
+row.spin spinbutton > button.up,
+row.spin spinbutton > button.down {
+  margin-top: 5px;
+  margin-bottom: 4px;
+}
+
+/* Alert dialogs: 13px text under the title, and answers 28px high instead of
+   44, with 14px text and the corners of other buttons. */
+dialog.alert .body {
+  font-size: 0.886rem;
+}
+
+dialog.alert .response-area > button {
+  min-height: 24px;
+  padding: 2px 12px;
+  font-size: 0.955rem;
+  border-radius: 9px;
+}
+
+/* Menus, and the lists of dropdowns: 13px text, 12px shortcuts. */
+popover.menu > contents {
+  font-size: 0.886rem;
+}
+
+popover.menu accelerator {
+  font-size: 0.818rem;
+}
+"""
+
+
 def gtk_css(window, variants):
     def block(colors, indent):
         pad = " " * indent
@@ -238,12 +336,23 @@ def gtk_css(window, variants):
 
 :root {{
   --window-radius: {window["radius"]}px;
+  /* The user's accent color, dark enough for white text. */
+  --accent-bg-color: oklab(from @accent_bg_color min(l, {ACCENT_LIGHTNESS}) a b);
+  --dim-opacity: {DIM_OPACITY["light"]:.0%};
 {block(variants["light"], 2)}
 }}
 
 @media (prefers-color-scheme: dark) {{
   :root {{
+    --dim-opacity: {DIM_OPACITY["dark"]:.0%};
 {block(variants["dark"], 4)}
+  }}
+}}
+
+/* libadwaita's own value, which the ones above would weaken. */
+@media (prefers-contrast: more) {{
+  :root {{
+    --dim-opacity: {DIM_OPACITY["contrast"]:.0%};
   }}
 }}
 
@@ -286,7 +395,7 @@ headerbar:not(.default-decoration) > windowhandle > box {{
   padding-top: {collapsed_padding}px;
   padding-bottom: {collapsed_padding}px;
 }}
-{compact_buttons_css() if box == COMPACT_BUTTONS[0] else ""}"""
+{compact_buttons_css() if box == COMPACT_BUTTONS[0] else ""}{widgets_css()}"""
 
 
 # ---------------------------------------------------------------- wayfire
@@ -332,7 +441,8 @@ def flatten(fg, bg):
 
 def vicinae_theme(name, colors, accent):
     """A Vicinae theme on top of its bundled libadwaita one, with the accent
-    color and the palette's colors where the palette has them. Text colors for errors and
+    color and the palette's colors where the palette has them, and the panes'
+    lines and fills (shell/src/surface.rs). Text colors for errors and
     success stay libadwaita's: the palette only has their background
     colors."""
     bg = colors["window_bg"]
@@ -340,10 +450,13 @@ def vicinae_theme(name, colors, accent):
     def c(key, over=bg):
         return to_hex(flatten(colors[key], over))
 
-    def dim(key, opacity):  # libadwaita's .dim-label and friends
-        fg = colors[key]
-        return to_hex(flatten(fg[:3] + (fg[3] * opacity,), bg))
+    def tint(opacity):  # the text color over the window's: dim text, lines, fills
+        fg = colors["window_fg"][:3]
+        return to_hex(flatten(fg + (opacity,), bg))
 
+    accent = capped_accent(accent)
+    dim = tint(colors["window_fg"][3] * 0.75)
+    line = tint({"light": 0.08, "dark": 0.10}[name])
     pretty = name.capitalize()
     return f"""\
 # Generated by theme/generate.py from theme/palette.toml. Do not edit.
@@ -367,13 +480,34 @@ accent = "{accent}"
 accent_foreground = "{ACCENT_FG}"
 background = "{c("window_bg")}"
 foreground = "{c("window_fg")}"
-secondary_background = "{c("sidebar_bg")}"
+secondary_background = "{tint(0.07)}"
+border = "{line}"
+
+[colors.main_window]
+border = "{line}"
+footer = {{ background = "{tint(0.07)}" }}
+
+[colors.settings_window]
+border = "{line}"
+
+[colors.shortcut]
+border = "{line}"
+
+[colors.input]
+border = "{line}"
 
 [colors.text]
 default = "colors.core.foreground"
-muted = "{dim("window_fg", 0.55)}"
-placeholder = "{dim("window_fg", 0.5)}"
+muted = "{dim}"
+placeholder = "{dim}"
 selection = {{ background = "colors.core.accent", foreground = "{ACCENT_FG}" }}
+
+[colors.list.item.hover]
+secondary_foreground = "{dim}"
+
+[colors.list.item.selection]
+background = "{tint({"light": 0.08, "dark": 0.10}[name])}"
+secondary_foreground = "{dim}"
 """
 
 
@@ -389,6 +523,14 @@ VICINAE_SETTINGS = {
     # Lux picked the launcher, so sending usage statistics is for the user to
     # turn on.
     "telemetry": {"system_info": False},
+    # As the panes (shell/src/surface.rs): their font, corners and see-through
+    # surface, which Wayfire blurs ([blur] in session/wayfire.ini).
+    "font": {"normal": {"family": "Adwaita Sans"}},
+    "launcher_window": {
+        "opacity": 0.92,
+        "rounding": 20,
+        "client_side_decorations": {"enabled": True, "border_width": 1},
+    },
 }
 
 
@@ -553,7 +695,7 @@ window.focused:not(.hidden) #clock-label {{
 
 
 def gtklock_accent_css(accent):
-    return f"@define-color accent_bg {accent};\n@define-color accent_fg {ACCENT_FG};\n"
+    return f"@define-color accent_bg {capped_accent(accent)};\n@define-color accent_fg {ACCENT_FG};\n"
 
 
 # ---------------------------------------------------------------- main
@@ -595,6 +737,7 @@ def main(argv=None):
     write(out / "gtklock" / "picture.css", gtklock_picture_css())
     for accent, color in ACCENTS.items():
         write(out / "accents" / accent / "lock.css", gtklock_accent_css(color))
+        # As the user picked it: apps look for the nearest of the nine.
         write(out / "accents" / accent / "color", color + "\n")
     write(out / "vicinae" / "lux.json", json.dumps(VICINAE_SETTINGS, indent=2) + "\n")
     print(f"wrote theme files to {out}")

@@ -72,6 +72,17 @@ Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
 `brave-preferences.json` in place as the start of a new profile, and leaves an
 existing one alone (there: Settings > Appearance > Use GTK).
 
+## Vicinae's first window
+
+On a user's first login Vicinae opens a short setup. In light style its theme
+menu says "Lux Dark" while everything is light. That's a fault in Vicinae
+(0.31.2): the menu shows the theme from before the settings portal answered,
+which is always the dark one, and never updates. When the portal starts makes no
+difference, so Lux can't order it away. Clicking through the setup saves no
+theme. Picking one does, for the style in use: "Lux Dark" picked in light style
+keeps the launcher dark there, until `theme` is removed from
+`~/.config/vicinae/settings.json`.
+
 ## Crash recovery
 
 The panel, the dock, the notifications and Vicinae's server are systemd user

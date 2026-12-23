@@ -1306,6 +1306,55 @@ WirePlumber 0.5.19, and measured in a VM with stand-ins for sound cards.
   more process that must run for sound to be right); always a short buffer
   (battery); one fixed high rate (converts everything).
 
+## 2026-12-23 · The visual change list: what Lux takes from it
+
+Alex's answers to the nine questions in `visual-changes.md`, which has the
+measurements, the tested rules and the state of each change.
+
+- **Accent colors are capped at a lightness of 0.55** (L-01), with one line in
+  the generated `gtk.css`. White text on them then passes 4.5:1 for all nine;
+  before, for one. The user still picks the color. *Costs:* on hover six fall to
+  3.9 to 4.4, and in dark style switches and checks stand out less (blue 3.2:1
+  instead of 4.2). An app that sets its own accent on its window loses it. A cap
+  at 0.50 fixes hover, but dark style gets worse.
+- **CSS rules for app widgets, for four things** (L-16, L-17, L-18, L-20):
+  smaller switches, tighter list rows, and smaller text in alert dialogs and
+  menus. No variable sets these. Changes "Theme through libadwaita CSS
+  variables", which allowed rules for header bars only. *Costs:* the rules name
+  parts inside libadwaita, so they must be measured again at every libadwaita
+  release (`theme/README.md`); when one no longer fits, that part goes back to
+  libadwaita's size. Flatpak apps don't read them and keep libadwaita's sizes.
+  Switches and dialog buttons are smaller targets. Sizes of text are in `rem`,
+  so Large Text still works. The thinner focus ring (L-21) is dropped: the ring
+  is faint already.
+- **The dock stays glass,** as decided on 2026-12-22, not the panes' surface.
+  *Costs:* it's the one surface that differs, and text over it isn't measured.
+- **The top bar's text follows the wallpaper** (L-06): black or white, by the
+  picture behind the text, and the solid bar where neither can be read. It
+  replaces the shade under the bar, which left white text under 4.5:1 on 15 of
+  55 wallpapers. *Costs:* 17 of those 55 get the solid bar, and the picture has
+  to be measured for each screen.
+- **The panes keep GNOME Shell's motion** (L-10), decided earlier the same day.
+  *Costs:* none; the list's slide isn't built.
+- **No AM or PM on the lock screen.** gtklock can only show it as large as the
+  time. The time there follows the 12 or 24-hour choice. *Costs:* at 7:00 it
+  doesn't say which one.
+- **Login and lock screen: a dark veil with white text, in both styles** (L-09),
+  as dark as the picture needs, and an account card and field on the shell's
+  surface. The list's light veil washed the picture out. No switching accounts
+  from the lock screen: gtklock can't, and greetd runs one session at a time.
+  *Costs:* the light style looks dark there, and a second user has to wait for
+  the first to unlock or log out.
+- **Calendar events later** (L-14), with a calendar app. *Costs:* the calendar
+  shows days only until then. Now it would cost about 110 MB of memory for
+  events there's no app to add.
+- **Weather later** (L-19), off until the user picks a city, and never by
+  automatic location: every request tells a weather service where one is.
+  *Costs:* it takes a setup step.
+- **Alternatives:** the list as it was written; several of its rules didn't give
+  the sizes it names. Leaving apps as libadwaita has them: nothing to recheck,
+  but faint text and an accent that white can't be read on.
+
 ## 2026-12-23 · qpwgraph and Guitarix in the image
 
 - **Decision:** both come with the image, from Fedora: qpwgraph shows and changes

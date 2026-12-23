@@ -17,6 +17,9 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   size, the Pro Audio profile and what is in use (`pages/src/sound.rs`,
   `pro_audio.rs`). WirePlumber holds the first two (`session/sound/`); where it
   doesn't know them, the group is hidden.
+- `patches/0006`: the sidebar's rows are 36px high instead of 43.
+- `patches/0007`: the accent colors on the Appearance page as Lux shows them,
+  capped in lightness (`theme/README.md`).
 - `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
