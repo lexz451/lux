@@ -1822,3 +1822,20 @@ measurements, the tested rules and the state of each change.
   measures the panel's text color from it, and GNOME's page and setting know only one.
 - **Alternatives:** the Unsplash of today (its license is its own, no longer CC0); GNOME's
   own wallpapers (CC BY-SA, and GNOME's look).
+
+## 2026-12-23 · Replying from a notification
+
+- **Decision:** `lux-notifications` offers `inline-reply`, which isn't in the
+  freedesktop specification but in KDE's server: an action of that name, the hint
+  `x-kde-reply-placeholder-text`, and the signal `NotificationReplied`.
+- **Why:** Brave Origin, Lux's default browser, uses it when it's offered, so web chats
+  can be answered; tried with a web page. Programs with KDE's notification library
+  (KDE Connect, NeoChat) should too, not tried.
+- **How it looks:** a Reply button like the others, in the banner and the pane, that
+  puts a one-line field in the buttons' place.
+- **The keyboard** goes to the banners only when Reply is pressed, and a click
+  elsewhere gives it away again. A banner with an open field stays.
+- **The answer** goes only to the program that sent the notification, not to everyone
+  on the session bus.
+- **What is typed** outlives a new version of the notification, if that can be
+  answered too. It's never in the file with the kept notifications.

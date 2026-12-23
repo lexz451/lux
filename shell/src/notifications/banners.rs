@@ -12,7 +12,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::shift::Shift;
 use lux_shell::surface::{GAP, SLIDE};
 
-use crate::card::{self, Place, WIDTH};
+use crate::card::{self, Act, Card, Place, WIDTH};
 use crate::center::Center;
 use crate::notification::Notification;
 use crate::server::Reason;
@@ -37,6 +37,8 @@ struct Banner {
     id: u32,
     critical: Cell<bool>,
     leaving: Cell<bool>,
+    /// The field for an answer is open: it stays.
+    writing: Cell<bool>,
     revealer: gtk::Revealer,
     shift: Shift,
 }
@@ -58,6 +60,12 @@ impl Banners {
         window.set_keyboard_mode(KeyboardMode::None);
         window.set_anchor(Edge::Top, true);
         window.set_anchor(Edge::Right, true);
+        // Exclusive only to begin with (update_keyboard).
+        window.connect_is_active_notify(|window| {
+            if window.is_active() && window.keyboard_mode() == KeyboardMode::Exclusive {
+                window.set_keyboard_mode(KeyboardMode::OnDemand);
+            }
+        });
         window.set_child(Some(&list));
         // Always as large as the banners: a resizable one never shrinks.
         window.set_resizable(false);
@@ -81,15 +89,24 @@ impl Banners {
 
     /// Slide a banner in, or put the new version in the place of the old.
     pub fn show(self: &Rc<Self>, item: &Notification) {
-        let card = self.card(item);
         let shown = self.find(item.id);
         if let Some(banner) = shown {
+            // An open field stays open, if the new version has one too.
+            let writing = banner.writing.get() && item.reply.is_some();
+            banner.writing.set(writing);
             banner.critical.set(item.critical);
-            banner.shift.set_child(&card);
+            let card = self.card(item, writing);
+            banner.shift.set_child(&card.root);
+            if let Some(field) = card.reply.filter(|_| writing) {
+                field.focus();
+            }
+            self.update_keyboard(false);
             return;
         }
 
-        let shift = Shift::new(&card);
+        // An answer begun in the pane comes back with "Reply": a new banner
+        // never takes the keyboard.
+        let shift = Shift::new(&self.card(item, false).root);
         shift.set_offset(AWAY);
         let revealer = gtk::Revealer::new();
         revealer.set_transition_duration(SLIDE);
@@ -98,6 +115,7 @@ impl Banners {
             id: item.id,
             critical: Cell::new(item.critical),
             leaving: Cell::new(false),
+            writing: Cell::new(false),
             revealer,
             shift,
         });
@@ -130,21 +148,68 @@ impl Banners {
         shown.find(|banner| banner.id == id).cloned()
     }
 
-    fn card(&self, item: &Notification) -> gtk::Overlay {
+    pub fn is_writing(&self, id: u32) -> bool {
+        self.find(id).is_some_and(|banner| banner.writing.get())
+    }
+
+    /// The window has the keyboard only while a field for an answer is open.
+    /// `take`: the user just opened it. After that a click elsewhere gives the
+    /// keyboard to what was clicked.
+    fn update_keyboard(self: &Rc<Self>, take: bool) {
+        let writing = {
+            let banners = self.banners.borrow();
+            banners.iter().any(|b| b.writing.get() && !b.leaving.get())
+        };
+        if !writing {
+            self.window.set_keyboard_mode(KeyboardMode::None);
+        } else if take {
+            self.window.set_keyboard_mode(KeyboardMode::Exclusive);
+        }
+    }
+
+    /// A button of a banner was pressed.
+    fn act(self: &Rc<Self>, id: u32, act: Act) {
+        let Some(center) = self.center.upgrade() else {
+            return;
+        };
+        if let Some(banner) = self.find(id) {
+            let writing = matches!(act, Act::Write(_));
+            if banner.writing.replace(writing) != writing {
+                self.update_keyboard(writing);
+            }
+        }
+        center.act(id, act);
+    }
+
+    fn card(self: &Rc<Self>, item: &Notification, writing: bool) -> Card {
         let id = item.id;
         let center = self.center.clone();
-        let act = move |action: Option<&str>| {
+        let click = move || {
             if let Some(center) = center.upgrade() {
-                center.invoke(id, action);
+                center.invoke(id, None);
             }
         };
-        let click = act.clone();
-        let card = card::new(item, 0, Place::Banner, move |key| act(Some(key)));
+        let draft = self.center.upgrade().and_then(|center| center.draft(id));
+        let this = Rc::downgrade(self);
+        let card = card::new(
+            item,
+            0,
+            Place::Banner,
+            draft.as_ref().filter(|_| writing),
+            move |act| {
+                if let Some(this) = this.upgrade() {
+                    this.act(id, act);
+                }
+            },
+        );
+        if let (Some(field), Some(draft)) = (&card.reply, &draft) {
+            field.set_draft(draft);
+        }
         card.time.set_label("now");
         card.root.set_margin_start(GAP);
         card.root.set_margin_end(GAP);
         card.root.set_margin_top(GAP);
-        card.main.connect_clicked(move |_| click(None));
+        card.main.connect_clicked(move |_| click());
         let center = self.center.clone();
         card.close.connect_clicked(move |_| {
             if let Some(center) = center.upgrade() {
@@ -152,11 +217,11 @@ impl Banners {
             }
         });
         card::set_label(&card.close, "Close");
-        card.root
+        card
     }
 
     /// The oldest banner makes way, a critical one only for other critical
-    /// ones. It's still in the pane.
+    /// ones, and one the user is writing in last. It's still in the pane.
     fn make_room(self: &Rc<Self>) {
         let extra = {
             let banners = self.banners.borrow();
@@ -165,8 +230,10 @@ impl Banners {
                 return;
             }
             let older = &shown[1..];
-            let oldest = older.iter().rev().find(|banner| !banner.critical.get());
-            Rc::clone(oldest.unwrap_or(&older[older.len() - 1]))
+            let stays = |b: &&&Rc<Banner>| (b.writing.get(), b.critical.get());
+            // The first of the least important, from the oldest on.
+            let oldest = older.iter().rev().min_by_key(stays);
+            Rc::clone(oldest.expect("more than one"))
         };
         self.leave(&extra);
     }
@@ -175,6 +242,7 @@ impl Banners {
         if banner.leaving.replace(true) {
             return;
         }
+        self.update_keyboard(false);
         // In a flood, no time to slide out.
         let leaving = self.banners.borrow();
         let crowd = leaving.iter().filter(|b| b.leaving.get()).count() > MAX;
@@ -215,6 +283,15 @@ impl Banners {
         let shift = banner.shift.downgrade();
         let moved = Rc::new(Cell::new(false));
         let moving = Rc::clone(&moved);
+        // Not in the field for an answer: there it selects text.
+        drag.connect_drag_begin(|drag, x, y| {
+            let at = drag
+                .widget()
+                .and_then(|w| w.pick(x, y, gtk::PickFlags::DEFAULT));
+            if at.is_some_and(|at| at.ancestor(gtk::Entry::static_type()).is_some()) {
+                drag.set_state(gtk::EventSequenceState::Denied);
+            }
+        });
         // The gesture's coordinates are its widget's, which stays in place.
         drag.connect_drag_update(move |drag, x, _| {
             let Some(shift) = shift.upgrade() else {

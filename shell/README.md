@@ -129,6 +129,11 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
 - A sound only when the app asks for one (`sound.rs`), from the freedesktop sound
   theme or a file, through `pw-play`. None in Do Not Disturb or with GNOME's
   `event-sounds` off, one at a time, five seconds at most.
+
+- An app that offers `inline-reply`, as KDE's server names it, gets a Reply
+  button (`reply.rs`). It opens a field in the buttons' place: Enter sends, Escape
+  goes back. The banners have the keyboard only while it's open. What is typed
+  stays through changes of the card, in memory only.
 - Everything from apps is checked: `markup.rs` keeps bold, italic and
   underline, `image.rs` bounds pictures, and hints of the wrong type are
   ignored.

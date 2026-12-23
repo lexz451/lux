@@ -14,6 +14,7 @@ use lux_shell::surface::{GAP, PADDING};
 use crate::card::{self, Card, Place};
 use crate::center::Center;
 use crate::notification::{Notification, ago};
+use crate::reply::Field;
 use crate::server::Reason;
 use crate::store::Group;
 
@@ -175,6 +176,15 @@ impl Pane {
             let by = match key {
                 gdk::Key::Down => 1,
                 gdk::Key::Up => -1,
+                // Before the pane itself gets it, and closes.
+                gdk::Key::Escape => {
+                    let field = weak.upgrade().and_then(|this| this.writing());
+                    let Some(field) = field else {
+                        return glib::Propagation::Proceed;
+                    };
+                    field.stop();
+                    return glib::Propagation::Stop;
+                }
                 _ => return glib::Propagation::Proceed,
             };
             match weak.upgrade() {
@@ -197,6 +207,7 @@ impl Pane {
                 .position(|(_, card)| focus.is_ancestor(&card.root))?;
             Some((at, cards[at].0.id))
         });
+        let writing = self.writing().is_some();
         let in_list = focus.is_none_or(|focus| focus.is_ancestor(&self.list));
         self.build();
         if in_list {
@@ -205,7 +216,19 @@ impl Pane {
                 cards.iter().position(|(item, _)| item.id == id)
             });
             self.focus_card(same.or(at.map(|(at, _)| at)).unwrap_or(0));
+            // Go on writing.
+            let field = same.and_then(|at| self.cards.borrow()[at].1.reply.clone());
+            if let Some(field) = field.filter(|field| writing && field.is_open()) {
+                field.focus();
+            }
         }
+    }
+
+    /// The field for an answer that has the focus.
+    fn writing(&self) -> Option<Field> {
+        let cards = self.cards.borrow();
+        let mut fields = cards.iter().filter_map(|(_, card)| card.reply.as_ref());
+        fields.find(|field| field.has_focus()).cloned()
     }
 
     /// From a card to the next or the one before, instead of whichever
@@ -263,7 +286,14 @@ impl Pane {
             return;
         }
         for group in &groups {
-            if group.items.len() > 1 && self.expanded.borrow().contains(&group.key) {
+            // Also one with an answer the user is writing: in a stack it would
+            // be out of sight.
+            let writing = group
+                .items
+                .iter()
+                .any(|item| center.draft(item.id).is_some());
+            let open = writing || self.expanded.borrow().contains(&group.key);
+            if group.items.len() > 1 && open {
                 self.add_open_group(group);
             } else {
                 self.add_stack(group);
@@ -315,16 +345,21 @@ impl Pane {
     fn add_card(self: &Rc<Self>, item: &Notification, more: usize) -> Card {
         let id = item.id;
         let center = self.center.clone();
-        let act = move |action: Option<&str>| {
+        let click = move || {
             if let Some(center) = center.upgrade() {
-                center.invoke(id, action);
+                center.invoke(id, None);
             }
         };
-        let click = act.clone();
-        let card = card::new(item, more, Place::Pane, move |key| act(Some(key)));
+        let center = self.center.clone();
+        let draft = center.upgrade().and_then(|center| center.draft(id));
+        let card = card::new(item, more, Place::Pane, draft.as_ref(), move |act| {
+            if let Some(center) = center.upgrade() {
+                center.act(id, act);
+            }
+        });
         card.root.set_margin_top(GAP);
         if more == 0 {
-            card.main.connect_clicked(move |_| click(None));
+            card.main.connect_clicked(move |_| click());
             card::set_label(&card.close, "Close");
             self.on_click_close(&card.close, vec![id]);
         } else {

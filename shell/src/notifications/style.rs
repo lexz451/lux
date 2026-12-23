@@ -22,6 +22,13 @@ const CSS: &str = "
   padding: 0;
 }
 
+.lux-reply {
+  padding: 0 12px 12px 12px;
+}
+.lux-reply > button {
+  min-width: 56px;
+}
+
 /* The whole card, also with its actions under what is clicked (card.rs). */
 .lux-card.hovered {
   background-color: var(--lux-fill-hover);
