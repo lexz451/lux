@@ -1600,3 +1600,25 @@ measurements, the tested rules and the state of each change.
   afterwards.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
+
+## 2026-12-23 · Joining a new Wi-Fi network from the command center
+
+- **Decision:** a network with a password (WPA2, WPA3) asks for it under its row in
+  the list. One that needs more (802.1X, WEP) opens Settings > Wi-Fi.
+- **Closing the command center doesn't end an attempt:** a click outside is easily made
+  while waiting. If it fails, the list says so the next time it's opened. One
+  attempt at a time.
+- **Nothing half-made stays, also after a crash:** a new connection is "volatile" for
+  NetworkManager, which forgets it when it fails, and is saved once it works. A saved
+  one whose password no longer works keeps the old until a new one does: that is tried
+  in a copy.
+- **For all users if this one may,** else only for this one, as in GNOME.
+- **NetworkManager keeps the password,** in its own files that only root reads. Lux
+  hands it over D-Bus, never logs it, and has no secret agent that would keep it in
+  the user's keyring instead.
+- **Fixed with it:** a click on a saved or open network did nothing. Lux sent the
+  object paths as a wrong D-Bus type.
+- **Checked** against NetworkManager 1.58 in a VM with simulated radios, not on
+  a real network.
+- **Alternatives:** a dialog (covers the list); a secret agent (NetworkManager would
+  ask us, also when Settings connects: more to get right, for no gain here).
