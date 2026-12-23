@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Screen Capture
+Comment=Choose how screenshots and recordings are made and where they go
+Exec=lux-settings capture
+Icon=io.github.lexz451.Lux.Settings-capture-symbolic
+Type=Application
+NoDisplay=true
+OnlyShowIn=Lux;
+Categories=Settings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+Keywords=Screenshot;Screencast;Recording;Record;Capture;Video;Folder;Thumbnail;Pointer;Shadow;

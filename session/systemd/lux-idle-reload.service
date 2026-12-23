@@ -1,0 +1,13 @@
+# Started by lux-idle-reload.path.
+[Unit]
+Description=Lux lock screen settings, applied
+ConditionEnvironment=LUX_SESSION=1
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# Restarts count toward lux-idle's limit of five a minute, which is for crash
+# loops. Without this, trying out a few times would leave it stopped, and the
+# screen unlocked.
+ExecStart=systemctl --user reset-failed lux-idle.service
+ExecStart=systemctl --user restart lux-idle.service

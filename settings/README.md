@@ -11,16 +11,19 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
 - `patches/0002`: leaves out GNOME's own pages, and hides what does nothing on
   Lux. What is hidden is one list, `shell/lux-hidden.c`: when something starts
   to work, delete its line.
-- `patches/0003`: links `pages/` and adds the Dock page to the sidebar.
-- `pages/`: the Dock page. It shares `shell/src/dock/config.rs` with the dock.
+- `patches/0003`: links `pages/` and adds its pages to the sidebar.
+- `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
+  that reads and writes the settings with the shell (`shell/src/ini.rs`,
+  `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
+  since `session/lux-lock` is a script; a test compares the two.
 
 ## Build
 
 It needs a toolbox of its own, `lux-settings` (about 500 packages, none of
-them for `lux-dev`):
+them for `lux-dev`), with Fedora 45: 44 is too old for GNOME Settings 51.
 
 ```sh
-toolbox create -y lux-settings
+toolbox create -y --distro fedora --release 45 lux-settings
 toolbox run -c lux-settings sudo dnf install -y dnf5-plugins
 toolbox run -c lux-settings sudo dnf builddep -y gnome-control-center
 toolbox run -c lux-settings sudo dnf install -y cargo rust rustfmt clippy git patch
@@ -70,6 +73,8 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
 | Appearance | light or dark style | Accent color: Lux's `gtk.css` sets it. Background: `lux-shell` draws its own | |
 | Dock | icon size, magnification, hiding | | |
+| Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off | | |
+| Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |
 | Apps | default apps; per app: open, details, files and links, storage, required permissions | Permissions (search, notifications, background, screenshots, wallpaper, sounds, shortcuts, camera, microphone, location) and "not sandboxed": not checked one by one with Lux's portals yet, or GNOME Shell's. Global Shortcuts, Removable Media: GNOME Shell | |
 | Printers | add and remove (password), options, jobs, details, default printer | | |
 | System | Software Updates, shown only when GNOME Software is installed | Remote Desktop: GNOME's. Secure Shell: not one of Lux's pages | |

@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+use crate::ini;
+
 const GROUP: &str = "dock";
 
 const BROWSER: &str = "brave-origin.desktop";
@@ -150,18 +152,13 @@ impl Config {
 }
 
 fn path() -> PathBuf {
-    glib::user_config_dir().join("lux").join("dock.ini")
+    ini::path("dock.ini")
 }
 
 /// Call `changed` when the file changes, whoever wrote it, for as long as the
 /// monitor returned is kept.
 pub fn watch(changed: impl Fn() + 'static) -> Option<gio::FileMonitor> {
-    let monitor = gio::File::for_path(path())
-        .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
-        .inspect_err(|err| eprintln!("lux-dock: watching {}: {err}", path().display()))
-        .ok()?;
-    monitor.connect_changed(move |_, _, _, _| changed());
-    Some(monitor)
+    ini::watch(&path(), changed)
 }
 
 #[cfg(test)]

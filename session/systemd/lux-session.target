@@ -11,7 +11,7 @@ Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 Wants=lux-shell.service lux-dock.service lux-notifications.service lux-vicinae.service lux-polkit.service lux-idle.service
 Wants=lux-rfkill.service
-Wants=lux-bridge.service
+Wants=lux-bridge.service lux-idle-reload.path
 # The user's and the system's apps that open at login (XDG autostart), which
 # systemd turns into units. They wait for lux-tray.
 Wants=lux-tray.service xdg-desktop-autostart.target
