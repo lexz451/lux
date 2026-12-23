@@ -13,9 +13,10 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   to work, delete its line.
 - `patches/0003`: links `pages/` and adds its pages to the sidebar.
 - `patches/0004`: Appearance starts from Lux's wallpaper, not GNOME's.
-- `patches/0005`: a group of Lux's on GNOME's Sound page: sample rate, buffer size
-  and what is in use (`pages/src/sound.rs`). WirePlumber holds the two
-  (`session/sound/`); where it doesn't know them, the group is hidden.
+- `patches/0005`: a group of Lux's on GNOME's Sound page: sample rate, buffer
+  size, the Pro Audio profile and what is in use (`pages/src/sound.rs`,
+  `pro_audio.rs`). WirePlumber holds the first two (`session/sound/`); where it
+  doesn't know them, the group is hidden.
 - `pages/`: the Dock, Lock Screen and Screen Capture pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
@@ -75,7 +76,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Wi-Fi | on/off, networks and their options, saved and hidden networks, sharing by QR code, hotspot; Airplane Mode (needs `lux-rfkill.service`) | | |
 | Network | wired, VPN and Bluetooth connections, with all their options | Proxy: GLib and most browsers follow it only when the desktop is GNOME | |
 | Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
-| Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, what is in use | Alert Sound: nothing plays it | |
+| Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
 | Appearance | light or dark style; accent color; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | | the accent color, for apps and Vicinae |
 | Dock | icon size, magnification, hiding | | |

@@ -1290,8 +1290,16 @@ WirePlumber 0.5.19, and measured in a VM with stand-ins for sound cards.
     command center, or `powerprofilesctl launch -p performance PROGRAM`, which
     goes back by itself. Doing that automatically needs a measurement on real
     hardware first.
-  - *Pro Audio profile:* a choice in Settings > Sound > Configuration, not the
-    default: it has no volume of the hardware's and no names for its channels.
+  - *Pro Audio profile:* not the default: it has no volume of the hardware's and
+    no names for its channels.
+- **Pro Audio is a switch in Settings > Sound.** GNOME's Configuration row can't
+  offer it: it lists the profiles of a port, and that one has no ports. It shows
+  for the current output's card, not for the computer's own. It keeps that card
+  the default. Reading `pw-dump` brings `serde_json` to the pages, as in the
+  shell.
+- **Known limit:** the Sound page's input meter keeps its card running, so an
+  interface that both plays and records may stay at its rate until the page is
+  closed. The output's meter no longer does (`patches/0005`).
 - **Programs for musicians:** none in the image yet; Alex chooses.
 - **Alternatives:** a drop-in file written by Settings (PipeWire reads it only at
   the start, and has no `force` values in files); GSettings and `lux-bridge` (one

@@ -1,13 +1,16 @@
-//! The group Lux adds to GNOME's Sound page: sample rate, buffer size and what
-//! is in use. WirePlumber keeps the two choices and hands them to PipeWire
+//! The group Lux adds to GNOME's Sound page: sample rate, buffer size, the Pro
+//! Audio profile and what is in use. WirePlumber keeps the two choices and hands them to PipeWire
 //! (`session/sound/`); hidden where it doesn't know them.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsStr;
+use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gio, glib};
+
+use crate::pro_audio::Card;
 
 const RATE: &str = "lux.sample-rate";
 const BUFFER: &str = "lux.buffer-size";
@@ -23,6 +26,7 @@ mod imp {
     struct Rows {
         rate: adw::ComboRow,
         buffer: adw::ComboRow,
+        pro: adw::SwitchRow,
         in_use: gtk::Label,
     }
 
@@ -32,6 +36,10 @@ mod imp {
         /// What the menus list.
         rates: RefCell<Vec<u32>>,
         buffers: RefCell<Vec<u32>>,
+        /// The output's, if it has a Pro Audio profile.
+        card: RefCell<Option<Card>>,
+        /// The output the page shows.
+        output: RefCell<String>,
         /// While the menus are filled.
         loading: Cell<bool>,
         /// `pw-top`, while the page is in sight.
@@ -78,6 +86,20 @@ mod imp {
                 "Shorter has less delay, but may crackle",
                 BUFFER,
             );
+            let pro = adw::SwitchRow::builder()
+                .title("Pro Audio")
+                .subtitle("Every channel of the output device by itself, for audio interfaces")
+                .visible(false)
+                .build();
+            let weak = self.downgrade();
+            pro.connect_active_notify(move |row| {
+                if let Some(this) = weak.upgrade()
+                    && !this.loading.get()
+                {
+                    this.switch_pro(row.is_active());
+                }
+            });
+            group.add(&pro);
             let in_use = gtk::Label::builder().css_classes(["dim-label"]).build();
             let row = adw::ActionRow::builder().title("In Use Now").build();
             row.add_suffix(&in_use);
@@ -85,6 +107,7 @@ mod imp {
             let _ = self.rows.set(Rows {
                 rate,
                 buffer,
+                pro,
                 in_use,
             });
             // Before the group is in sight, which is when `map` comes.
@@ -96,6 +119,8 @@ mod imp {
         fn map(&self) {
             self.parent_map();
             self.load();
+            // The profile may have changed too.
+            self.output.take();
             self.follow();
         }
 
@@ -159,6 +184,41 @@ mod imp {
             });
         }
 
+        async fn load_card(&self) {
+            let card = Card::current(&run(&["pw-dump"]).await);
+            if let Some(rows) = self.rows.get() {
+                self.loading.set(true);
+                rows.pro.set_visible(card.is_some());
+                rows.pro
+                    .set_active(card.as_ref().is_some_and(|card| card.on));
+                self.loading.set(false);
+            }
+            self.card.replace(card);
+        }
+
+        fn switch_pro(&self, on: bool) {
+            let Some(card) = self.card.take() else {
+                return;
+            };
+            let weak = self.downgrade();
+            glib::spawn_future_local(async move {
+                let was_input = card.is_input(&run(&["pw-dump"]).await);
+                let command = card.switch(on);
+                run(&command.each_ref().map(String::as_str)).await;
+                // Its new outputs and inputs take a moment.
+                glib::timeout_future(Duration::from_millis(500)).await;
+                let dump = run(&["pw-dump"]).await;
+                let output = card.first(&dump, "Audio/Sink");
+                let input = card.first(&dump, "Audio/Source").filter(|_| was_input);
+                for node in output.into_iter().chain(input) {
+                    run(&["wpctl", "set-default", &node.to_string()]).await;
+                }
+                if let Some(this) = weak.upgrade() {
+                    this.load_card().await;
+                }
+            });
+        }
+
         /// Keep "In Use Now" up to date with `pw-top`, which prints every second.
         fn follow(&self) {
             let argv = ["pw-top", "--batch-mode"].map(OsStr::new);
@@ -186,7 +246,8 @@ mod imp {
                         continue;
                     }
                     let sink = run(&["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"]).await;
-                    let used = node_name(&sink).and_then(|sink| in_use(&table, sink));
+                    let sink = node_name(&sink).unwrap_or_default();
+                    let used = in_use(&table, sink);
                     table.clear();
                     let Some(this) = weak.upgrade() else {
                         break;
@@ -194,6 +255,10 @@ mod imp {
                     if let Some(rows) = this.rows.get() {
                         rows.in_use
                             .set_label(used.as_deref().unwrap_or("Nothing is playing"));
+                    }
+                    if *this.output.borrow() != sink {
+                        this.output.replace(sink.to_owned());
+                        this.load_card().await;
                     }
                 }
             });

@@ -18,6 +18,7 @@ mod dock_config;
 mod ini;
 mod lock;
 mod lock_config;
+mod pro_audio;
 mod sound;
 mod widgets;
 
