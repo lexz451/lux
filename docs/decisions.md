@@ -1181,3 +1181,57 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
 - **`/opt`:** Brave installs there. On `fedora-bootc` that is a normal folder of
   the image, read-only while it runs, so it needs no change. Brave doesn't
   write there.
+
+## 2026-12-23 · Our own login screen, in Lux's Wayfire
+
+- **Decision:** `lux-greeter` (`shell/src/greeter/`) replaces gtkgreet as the
+  login screen of the image, over greetd as before. A program of the shell's
+  crate: it shares D-Bus, logind, keyboard layouts and the handling of screens
+  with the shell. Changes "greetd and gtkgreet as the login screen, for now".
+- **The lock screen's look, from the same file:** it loads the CSS
+  `theme/generate.py` writes for gtklock, and its widgets have the names of
+  `session/lock/lock.ui`. A change to one shows in both.
+- **Light, with the blue accent color and Lux's wallpaper:** that is the lock
+  screen of a new user. The login screen runs as greetd's own user and must not
+  read anyone's home. A copy could work later: Settings hands the picture to
+  AccountsService, which already keeps the users' portraits where everyone can
+  read them.
+- **Everything on every screen,** with one text in all the fields. Nothing has
+  to move when a screen goes or comes back, which is what cost the lock screen
+  its password field.
+- **Lux's Wayfire, not cage,** for `lux-displays`: cage has no scale of its own.
+  With settings of its own (`share/lux/greeter.ini`): no plugin that starts
+  programs or handles windows, no key bindings. Ctrl+Alt+F2 to F6 stay, for a
+  text login, which asks for a password too.
+- **greetd's protocol by hand,** some 60 lines: the framing was there already for
+  Wayfire, and `greetd_ipc` (GPL-3.0-only, last release in June 2024) would add
+  serde's macros and more for four messages. The stable side: the protocol
+  hasn't changed in years.
+- **The password goes to PAM's first secret question only.** All others are shown
+  and answered one by one, so codes from a phone work. An expired password can't be changed there:
+  Fedora's greetd (0.10.3) refuses it without asking for a new one, which its
+  newer source does. The login screen points to the text login, which asks.
+- **Fallbacks, in `lux-login`:** three crashes of the greeter, or a Wayfire that
+  ends or shows nothing for 40 seconds twice, lead to gtkgreet in cage; if that
+  fails, to greetd's text login; if greetd fails, to a plain console login. They
+  hold until the next logout, which tries lux-greeter again.
+- **Alternatives:** ReGreet (GTK4 and maintained, but another look, and in cage);
+  tuigreet (text); styling gtkgreet (it takes CSS, but no layout as gtklock does).
+
+## 2026-12-23 · Plymouth's own engine for the startup screen
+
+- **Decision:** a theme for Plymouth's `two-step` engine: "Lux" in Adwaita Sans
+  and a spinner, on black, at startup, shutdown and restart. The stable side: it
+  asks for the disk's password, and Fedora uses the same engine.
+- **No logo:** there is none for Lux yet. The name is text, drawn when the image
+  is built. The spinner and the password field are Plymouth's; its watermark,
+  Fedora's logo on Fedora, stays out: Lux isn't an official Fedora.
+- **GRUB's menu is hidden** (`bootupd/grub2-static/configs.d/05_lux.cfg`), and
+  with it the lines that name Fedora. F4 in the first second shows it, to
+  start the version before an update. Disks made before keep the menu.
+- **Costs:** the initramfs is made again when the image is built, and grows from
+  116 to 278 MB. Most of that is firmware for graphics cards, 105 MB for Nvidia's
+  alone. Leaving it out would risk the screen of those computers.
+- **Alternatives:** the `script` engine (free layout, but the password prompt
+  would be our own code); the `bgrt` theme (keeps the computer maker's logo, and
+  shows Fedora's).
