@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::image::Picture;
 use crate::notification::{App, Notification, Timeout};
+use crate::reply::Reply;
 use crate::store::MAX;
 
 /// Changes when the file does; another one's is not read.
@@ -155,6 +156,7 @@ fn write(item: &Notification) -> Value {
         "title": item.title,
         "body": item.body,
         "actions": item.actions,
+        "reply": item.reply.as_ref().map(|reply| [&reply.label, &reply.placeholder]),
         "default": item.has_default,
         "critical": item.critical,
         "resident": item.resident,
@@ -206,6 +208,12 @@ fn read_one(item: &Value, there: &HashSet<String>) -> Option<Notification> {
                 Some((part(0)?, part(1)?))
             })
             .collect(),
+        reply: item["reply"].as_array().and_then(|reply| {
+            Some(Reply {
+                label: reply.first()?.as_str()?.to_owned(),
+                placeholder: reply.get(1)?.as_str()?.to_owned(),
+            })
+        }),
         has_default: flag("default"),
         critical: flag("critical"),
         timeout: match item["expires"].as_u64() {
@@ -233,7 +241,8 @@ mod tests {
     }
 
     fn item(id: u32, sender: &str) -> Notification {
-        let mut item = notify("app", &["default", "Open", "a", "Reply"], vec![], 900);
+        let actions = ["default", "Open", "a", "Reply", "inline-reply", "Answer"];
+        let mut item = notify("app", &actions, vec![], 900);
         item.id = id;
         item.sender = sender.into();
         item.time = 1_700_000_000;
@@ -251,6 +260,8 @@ mod tests {
         assert_eq!(back[0].timeout, Timeout::After(Duration::from_millis(900)));
         assert_eq!(back[0].time, 1_700_000_000);
         assert!(back[0].has_default);
+        assert_eq!(back[0].reply, item(7, "").reply);
+        assert!(back[0].reply.is_some());
         // The second one's program is gone.
         assert!(back[0].live && !back[1].live);
     }

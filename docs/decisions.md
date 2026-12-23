@@ -1761,3 +1761,18 @@ measurements, the tested rules and the state of each change.
   starts that didn't run for 10 seconds, and is dropped after two.
 - **Alternative:** only in memory of another process (gone at the next login, and one
   more process to keep running).
+
+## 2026-12-23 · Replying from a notification
+
+- **Decision:** `lux-notifications` offers `inline-reply`, which isn't in the
+  freedesktop specification but in KDE's server: an action of that name, the hint
+  `x-kde-reply-placeholder-text`, and the signal `NotificationReplied`.
+- **Why:** Brave Origin, Lux's default browser, uses it when it's offered, so web chats
+  can be answered; tried with a web page. Programs with KDE's notification library
+  (KDE Connect, NeoChat) should too, not tried.
+- **How it looks:** a Reply button like the others, in the banner and the pane, that
+  puts a one-line field in the buttons' place.
+- **The keyboard** goes to the banners only when Reply is pressed, and a click
+  elsewhere gives it away again. A banner with an open field stays.
+- **What is typed** outlives a new version of the notification, if that can be
+  answered too. It's never in the file with the kept notifications.

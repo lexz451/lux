@@ -14,6 +14,7 @@ mod image;
 mod markup;
 mod notification;
 mod pane;
+mod reply;
 mod server;
 mod store;
 mod style;

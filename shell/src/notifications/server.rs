@@ -46,6 +46,10 @@ const XML: &str = r#"
       <arg name="id" type="u"/>
       <arg name="action_key" type="s"/>
     </signal>
+    <signal name="NotificationReplied">
+      <arg name="id" type="u"/>
+      <arg name="text" type="s"/>
+    </signal>
     <signal name="ActivationToken">
       <arg name="id" type="u"/>
       <arg name="activation_token" type="s"/>
@@ -54,11 +58,12 @@ const XML: &str = r#"
 </node>
 "#;
 
-const CAPABILITIES: [&str; 5] = [
+const CAPABILITIES: [&str; 6] = [
     "actions",
     "body",
     "body-markup",
     "icon-static",
+    "inline-reply",
     "persistence",
 ];
 
@@ -137,6 +142,11 @@ pub fn invoked(connection: &gio::DBusConnection, id: u32, key: &str, token: Opti
         emit(connection, "ActivationToken", (id, token));
     }
     emit(connection, "ActionInvoked", (id, key));
+}
+
+/// The answer to a message (reply.rs).
+pub fn replied(connection: &gio::DBusConnection, id: u32, text: &str) {
+    emit(connection, "NotificationReplied", (id, text));
 }
 
 fn emit(connection: &gio::DBusConnection, signal: &str, parameters: impl ToVariant) {
