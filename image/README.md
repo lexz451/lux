@@ -78,6 +78,12 @@ It always shows Lux's own picture, darkened by a fixed 54%.
   Ctrl+Alt+F3 always gives a text login. An expired password can only be
   changed there.
 
+- **From here to the desktop** there's no gap: with the right password only the
+  picture stays, `lux-login --done` keeps the graphics card open for 15 seconds, so that
+  the kernel doesn't go back to its black console when this Wayfire ends, and the
+  session's Wayfire starts with the same picture (`lux-curtain`,
+  `compositor/README.md`).
+
 ```sh
 journalctl -b -t lux-greeter         # the login screen, its Wayfire, lux-login
 journalctl -b -u greetd              # the login itself

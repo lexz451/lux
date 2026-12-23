@@ -1574,3 +1574,29 @@ measurements, the tested rules and the state of each change.
   `image/check-copies.sh` follows the Containerfile's own lines in an empty folder,
   with `cargo check` in place of the builds, and lays out the files with empty
   programs. **Alternative:** building the image in CI (many minutes and gigabytes).
+
+## 2026-12-23 · From the login screen to the desktop without a gap
+
+- **What showed before:** black from 0.07 s after Enter to 0.9 (1.3 with nothing in the
+  file cache), Wayfire's fade from black, then the wallpaper, the panel and the dock one
+  by one. Now the login screen's picture stays until all are drawn, then fades
+  to the desktop. No black frame in the VM's recordings (about 220 a second).
+- **Between the two compositors** the last picture can stay: the kernel only goes
+  back to its black console when nobody has the graphics card open. `lux-login --done`
+  leaves a `sleep` that has, for 15 s, as greetd's user. **Alternatives:** ending it
+  when the session's Wayfire has the screen (that user can't see it); Plymouth in
+  between (another program that has to take the screen and give it back).
+- **In the session,** `lux-curtain` covers every screen from the first frame. It's in
+  Wayfire's config backend, an interface made to be replaced: Wayfire's plugins come
+  after it has turned the screens on, and left about 0.1 s of black. **Alternatives:** a
+  layer-shell window (later still, and the panel could come first); a patch
+  for Wayfire (to keep up with each release).
+- **It ends by its own clock:** when all three are there, 1 s after the last one
+  that came, or 4 s after Wayfire's start. Apps that open at login appear with the
+  fade.
+- **Cost:** the finished desktop comes 0.26 s later, the time of the fade: 1.54 s after
+  Enter instead of 1.28, and 2.38 instead of 2.11 at the first login. While it's up the
+  picture takes 4 bytes a pixel of the screen, about 33 MB on a 4K one, and nothing
+  afterwards.
+- **Only real hardware can show** whether a monitor flickers when the session's
+  Wayfire takes over, and how NVIDIA's driver and a second graphics card do.

@@ -73,8 +73,7 @@ pub fn open(
     name: &str,
     services: &Rc<Services>,
 ) -> Screen {
-    let background = background::window(app);
-    background.set_monitor(Some(monitor));
+    let background = background::window(app, monitor);
     // The panes and menus of another screen; those of this one cover it, or
     // take the click.
     let click = gtk::GestureClick::new();
@@ -90,7 +89,6 @@ pub fn open(
         }
     ));
     background.add_controller(click);
-    background.present();
 
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();

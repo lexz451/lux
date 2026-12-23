@@ -24,7 +24,9 @@ systemd user units and the Wayfire config.
   autostart, Super+Space for Vicinae (the launcher) and
   Super+Enter for Ptyxis, the terminal. Wayfire's defaults
   cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
-  Alt+Tab to switch windows.
+  Alt+Tab to switch windows. The login screen's picture stays until the
+  desktop is drawn: `lux-curtain`, which `lux-session` sets up
+  (`compositor/README.md`).
 - `portals/`: which program answers the desktop portals' requests
   (`lux-portals.conf`), `lux-bridge` as the one for the accent color
   and the light or dark style (`lux.portal` and its D-Bus service file), and

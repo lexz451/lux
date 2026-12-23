@@ -5,7 +5,8 @@
 //! `picture-uri-dark` in dark style), scaled to cover the output. Without one,
 //! or when it can't be read, it shows Lux's own wallpaper
 //! (`assets/wallpaper.jpg`, built into the binary). Behind it is a gradient
-//! from `style.rs`, seen until the picture is there.
+//! from `style.rs`, seen where the picture has transparent parts, or takes
+//! longer than `PATIENCE`.
 //!
 //! The user's file is decoded in a process of its own, `lux-shell
 //! decode-wallpaper FILE`. Some files keep GTK's image loader busy forever, and
@@ -56,9 +57,15 @@ const UNREACHABLE: u8 = 3;
 /// A file being written changes many times.
 const WAIT: Duration = Duration::from_millis(300);
 
-pub fn window(app: &adw::Application) -> gtk::ApplicationWindow {
+/// How long the desktop waits for its picture before it shows the gradient: no
+/// longer than lux-curtain (compositor/plugins/) waits for it at login.
+const PATIENCE: Duration = Duration::from_secs(1);
+
+/// The background of a screen. It shows itself once it has its picture.
+pub fn window(app: &adw::Application, monitor: &gdk::Monitor) -> gtk::ApplicationWindow {
     let window = gtk::ApplicationWindow::new(app);
     window.init_layer_shell();
+    window.set_monitor(Some(monitor));
     window.set_namespace(Some("lux-background"));
     window.set_layer(Layer::Background);
     for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
@@ -74,6 +81,36 @@ pub fn window(app: &adw::Application) -> gtk::ApplicationWindow {
     window.set_child(Some(&picture));
 
     WINDOWS.with(|wallpaper| wallpaper.add(&picture));
+    // Not before there's a picture, or the gradient would flash up at login.
+    // One that takes long, from a network folder, isn't waited for.
+    if picture.paintable().is_some() {
+        window.present();
+        return window;
+    }
+    let shown = picture.connect_paintable_notify(glib::clone!(
+        #[weak]
+        window,
+        move |_| {
+            if !window.is_visible() {
+                window.present();
+            }
+        }
+    ));
+    glib::timeout_add_local_once(
+        PATIENCE,
+        glib::clone!(
+            #[weak]
+            window,
+            #[weak]
+            picture,
+            move || {
+                picture.disconnect(shown);
+                if !window.is_visible() {
+                    window.present();
+                }
+            }
+        ),
+    );
     window
 }
 

@@ -88,3 +88,25 @@ plugged in, so nothing jumps.
 - A nested Wayfire's window has no physical size, so it stays at 1.
 - The screen's resolution counts when it's plugged in: after changing the mode
   of a running screen, its scale stays until the next login.
+
+## lux-curtain
+
+From the login screen to the desktop without a gap. The login screen's picture,
+darkened as there, is each screen's first frame and covers everything until the
+wallpaper, the panel and the dock are drawn on every screen. Then it fades out in
+250 ms, or goes at once with animations off, and frees the picture.
+
+- It isn't in `wayfire.ini`'s list of plugins. Wayfire turns its screens on,
+  black, before it loads those. So this one is loaded as Wayfire's config
+  backend (`WAYFIRE_DEFAULT_CONFIG_BACKEND`), which comes before the screens, and
+  passes everything on to Wayfire's own backend. `session/lux-session` sets it up;
+  nested, there is none.
+- **Only when Wayfire starts.** A crashed panel or dock doesn't bring it back,
+  and a screen plugged in meanwhile gets none.
+- **When it goes:** once `lux-background`, `lux-panel` and `lux-dock` have a window
+  on each screen (each shows its window only when it's drawn). 1 second after the last
+  one that came, when another is missing. 4 seconds after Wayfire's start, fade
+  included, whatever happens.
+- It takes no input, so keys and clicks reach what's below. The lock screen
+  is above it and ends it. Apps that open at login appear with the fade.
+- Without a readable picture it's a plain dark color.
