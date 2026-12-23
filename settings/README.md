@@ -26,7 +26,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
-  `data/wallpapers.xml` lists Lux's wallpaper on the Appearance page.
+  `data/wallpapers.xml` lists Lux's wallpapers on the Appearance page, and
+  `data/backgrounds/README.md` says where they come from.
 
 ## Build
 

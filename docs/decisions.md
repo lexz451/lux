@@ -1707,3 +1707,15 @@ measurements, the tested rules and the state of each change.
   a slow folder holds up nothing.
 - **Alternatives:** at the top, where the sliders and tiles would jump; in the
   notification pane, as GNOME has it (further from the volume).
+
+## 2026-12-23 · Six more wallpaper pictures, beside the settings app
+
+- **Decision:** two pairs for light and dark (Dunes, Waves) and two single ones (Desert,
+  Valley), chosen by Alex from thirteen. They are files of the settings app
+  (`settings/pages/data/backgrounds/`, 6 MB), not built into the shell, which has
+  only the one it starts with.
+- **Why these:** CC0 photos, as the first one, with their sources recorded there.
+- **One per monitor: no.** The shell has one picture in memory for all screens and
+  measures the panel's text color from it, and GNOME's page and setting know only one.
+- **Alternatives:** the Unsplash of today (its license is its own, no longer CC0); GNOME's
+  own wallpapers (CC BY-SA, and GNOME's look).
