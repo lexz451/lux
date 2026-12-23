@@ -1601,21 +1601,6 @@ measurements, the tested rules and the state of each change.
 - **Only real hardware can show** whether a monitor flickers when the session's
   Wayfire takes over, and how NVIDIA's driver and a second graphics card do.
 
-## 2026-12-23 · The dock's trash leaves the work to Files
-
-- **Decision:** the dock shows whether something is in the trash, from GVfs
-  (`trash:///`, every drive's). Files opens it, asks before emptying it, and moves
-  dropped files there, over its own D-Bus interface
-  (`org.gnome.Nautilus.FileOperations2`).
-- **Why:** Files already has the question, the progress, undo, and an answer for files
-  on a drive that has no trash. It's on the image, and the dock pins it.
-- **Hiding it:** `trash=false` in `dock.ini`, or the dock's menu. It isn't one of the
-  apps that Super+1 to 9 count.
-- **Costs:** without Files, only the icon works. Without GVfs there's no trash, so the
-  nested session has none.
-- **Alternatives:** GIO alone (a question, progress and errors of our own); a desktop
-  file for the trash as a pinned app (one icon for full and empty, no menu).
-
 ## 2026-12-23 · Flatpak programs don't get the compositor's own controls
 
 - **Decision:** Wayfire's `security-context-v1` plugin is on, with a longer
@@ -1687,3 +1672,23 @@ measurements, the tested rules and the state of each change.
   frames a second copied into memory, nothing while nobody captures.
 - **Alternatives:** the backends of GNOME, KDE and COSMIC (each needs its own
   compositor); a patch for Wayfire (to keep up with each release).
+
+## 2026-12-23 · Window previews are the dock's own, a picture a second
+
+- **Decision:** resting on an app's icon for 0.4 s shows its windows as small
+  pictures (`shell/src/dock/previews.rs`), also minimized ones and those of other
+  workspaces. A click goes to the window, the button on it closes it.
+- **How:** Wayfire's IPC lists the windows and tells which one a picture belongs to
+  (`lux-capture/identifier`), never the title: two windows may have the same one. The
+  dock copies one window after the other through ext-image-copy-capture and scales it
+  down while reading it, so there is one full-size copy at a time.
+- **A new picture each second, not a live one:** a capture that stays open makes Wayfire
+  copy the window at full size each time it draws.
+- **The picture never delays the card,** which opens with the app's icon and keeps it if
+  the window can't be captured.
+- **Cost**, headless with a graphics card and ten 4K windows: 19 ms for a picture; while
+  open 5% of a core for the dock and 8% for Wayfire, 4 MB and 30 MB of memory; nothing
+  when closed.
+- **Hiding them:** `previews=false` in `dock.ini`, or the dock's menu.
+- **Alternatives:** `lux-capture/view` (a full-size file for each picture); a Wayfire
+  plugin that draws them (live for free, but a pane, its text and buttons in C++).
