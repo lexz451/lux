@@ -85,9 +85,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   (`image/README.md`). Still open: aarch64, real hardware, updating an
   installed system.
 - The login screen (`lux-greeter`, which looks like the lock screen) and the
-  startup screen (Plymouth): done 2026-12-23. Still open: the user's own
-  wallpaper on the login screen, turning its screens off after a while,
-  fingerprints, a screen reader, trying both on real hardware.
+  startup screen (Plymouth): done 2026-12-23, with the screens off after a while.
+  Still open: the user's own wallpaper on the login screen, fingerprints,
+  trying both on real hardware.
 - A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
   button on the login screen alone would leave a blind user without one afterwards.
   - Orca on the image: 18 packages with speech and braille, 22 MB to download, 93 MB

@@ -12,6 +12,7 @@ pub mod luminance;
 pub mod monitors;
 pub mod pictures;
 pub mod scope;
+pub mod screen;
 pub mod shared;
 pub mod shift;
 pub mod shortcuts;
