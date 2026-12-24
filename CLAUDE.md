@@ -32,7 +32,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   the screen on for apps. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
-- **Password prompts and lock screen:** mate-polkit (`lux-polkit`), gtklock
+- **Password prompts and lock screen:** `lux-polkit` (GTK4, polkit's agent), gtklock
   and swayidle (`session/lux-lock`), only in the real session. Nested, they
   must never reach the host's login session.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
@@ -81,7 +81,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## Repo layout
 
-- `shell/`: panel, OSD, dock, notifications, screen capture and the image's
+- `shell/`: panel, OSD, dock, notifications, screen capture, password window and the image's
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
@@ -115,7 +115,7 @@ apply the same on every machine.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
   `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
-  `mate-polkit`, `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
+  `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
   `wf-recorder` and `xdg-desktop-portal-wlr` from Fedora, and `vicinae` from
   its COPR (`quadratech188/vicinae`); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
@@ -307,7 +307,7 @@ step run by Alex since sudo needs a password:
 ```sh
 sudo dnf copr enable quadratech188/vicinae
 sudo dnf install wlroots yyjson dbus-tools wayland-logout ptyxis gtk4-layer-shell \
-  mate-polkit adw-gtk3-theme gtklock swayidle grim wl-clipboard wf-recorder \
+  adw-gtk3-theme gtklock swayidle grim wl-clipboard wf-recorder \
   xdg-desktop-portal-wlr vicinae
 sudo useradd -m luxdev && sudo passwd luxdev
 ```

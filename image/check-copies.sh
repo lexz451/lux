@@ -65,7 +65,7 @@ for stage in shell settings; do
             ;;
         *lux-image-install*)
             mkdir -p shell/target/release apps/build/prefix/bin
-            for program in shell dock notifications capture bridge greeter; do
+            for program in shell dock notifications capture bridge greeter polkit; do
                 touch "shell/target/release/lux-$program"
             done
             "$work/context/image/stage/lux-image-install" "$work/out"
