@@ -203,12 +203,17 @@ impl Pane {
             return;
         };
         self.hold(false);
-        let banners = self.rows.cards();
-        for (_, card) in &banners {
-            card.settle();
+        // Opened again before it was gone: they are seen here.
+        self.waiting.take();
+        // Not the cards of a pane that was still fading away.
+        if below {
+            let banners = self.rows.cards();
+            for (_, card) in &banners {
+                card.settle();
+            }
+            let ids: Vec<u32> = banners.iter().map(|(item, _)| item.id).collect();
+            center.bring_up(&ids);
         }
-        let ids: Vec<u32> = banners.iter().map(|(item, _)| item.id).collect();
-        center.bring_up(&ids);
         self.expanded.borrow_mut().clear();
         self.known.replace(center.items());
         self.window.window.set_title(Some("Notification Center"));
