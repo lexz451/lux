@@ -18,6 +18,7 @@ systemd user units and the Wayfire config.
   `lux-bridge` applies the mouse, touchpad and keyboard settings, passes the
   accent color to apps and Vicinae, and keeps the screen on for apps that ask.
   `lux-tray` holds back the apps that open at login until the tray is up.
+  `lux-ibus` runs IBus, only for who types with an input method. See below.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
@@ -85,6 +86,35 @@ teaches the shortcut, which Lux's own first-start setup will have to do
 Its theme menu also has a fault (0.31.2): in light style it says "Lux Dark",
 and picking that keeps the launcher dark in light style. For who did that in an
 earlier Lux: remove `theme` from `~/.config/vicinae/settings.json`.
+
+## Typing Chinese, Japanese and Korean
+
+IBus does it, on the image (`image/packages`); without IBus installed a session just
+has the keyboard layouts. Input methods are chosen in Settings > Keyboard and
+switched as layouts are, with Super+Shift+Space or the panel's button.
+
+- **Nothing runs without one.** When there is an input method in the list,
+  `lux-bridge` loads two Wayfire plugins, `input-method-v1` and `lux-input-method`
+  (`compositor/README.md`), and starts `lux-ibus.service`. They aren't in
+  `wayfire.ini`, and mustn't be: with `input-method-v1` loaded, GTK 4 leaves accents typed
+  with dead keys to the input method, and without IBus they'd be lost.
+- **Taking the last one out of the list** leaves IBus running until the next login, for
+  the same reason.
+- **Letters** come from the keyboard layout, also while typing pinyin: a German one has
+  Z and Y where they are on its keys. `lux-bridge` gives IBus the
+  layout's own engine first and the input method after it, because IBus takes the letters
+  from the last plain engine. A layout IBus has no engine for types pinyin with US letters.
+- **Passwords:** the lock screen's never reaches IBus. In other password fields IBus
+  passes the letters on as they are.
+- **X11 programs** show the candidates at the bottom of their window, not at the text cursor.
+  Some find IBus only by `XMODIFIERS` or `QT_IM_MODULES`, which `lux-session` sets
+  when an input method is in the list: from the next login after choosing the first.
+- `21_lux-ibus.gschema.override` has Lux's defaults for IBus's own settings.
+
+```sh
+systemctl --user status lux-ibus      # runs?
+ibus engine                           # which one is on
+```
 
 ## Crash recovery
 

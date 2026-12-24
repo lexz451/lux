@@ -99,14 +99,17 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Users | picture, name, password, fingerprint, automatic login, administrator, language, add and remove (mostly password) | | |
 | About | device name (password), system and hardware details, GNOME's donate link | GNOME version | |
 | Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |
-| Keyboard | input sources: add, remove, order, view (needs `tecla`); key repeat, its speed and delay; shortcuts (a page of Lux's own): change, turn off, reset; alternate characters key, compose key | Input methods (left out of the build, `-Dibus=false`): IBus doesn't run on Lux. A source per window: Mutter's. Shortcuts for own commands: only in `wayfire.ini` | |
-| Displays | for each screen: on or off, resolution, refresh rate, scale, upside down; where they are beside each other. After Apply it asks to keep them, or the old ones come back in 20 seconds | Night Light: nothing on Lux makes the screen warmer yet. Primary display: the panel and dock are on every screen. Mirroring: Wayfire stretches the picture, and that screen stays on when locked. Portrait: a bug in Wayfire (`docs/roadmap.md`) | |
+| Keyboard | input sources, keyboard layouts and input methods (IBus and its engines, such as Pinyin, Anthy and Hangul): add, remove, order, view (needs `tecla`), an input method's own settings; key repeat, its speed and delay; shortcuts (a page of Lux's own): change, turn off, reset; alternate characters key, compose key | A source per window: Mutter's. Shortcuts for own commands: only in `wayfire.ini` | |
+| Displays | for each screen: on or off, resolution, refresh rate, scale, upside down; where they are beside each other; with several screens, join or mirror them (offered when they have a resolution in common; no upside down while mirroring). After Apply it asks to keep them, or the old ones come back in 20 seconds. Night Light (needs `wlsunset`): on or off, hours, color temperature; the colors change at once at the hour, and a new temperature shows only at night | Night Light's schedule choice: there is no location, so the hours always count. Primary display: the panel and dock are on every screen. Portrait: a bug in Wayfire (`docs/roadmap.md`) | |
 | Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
 
 `lux-bridge` passes the Mouse & Touchpad and Keyboard options on to Wayfire
 (`shell/src/bridge/input.rs`; what else it follows is in `session/README.md`).
+Night Light is its `wlsunset` (`shell/src/bridge/night_light.rs`).
 The Displays page asks it too (`shell/src/bridge/displays.rs`), and the
 `lux-displays` plugin applies and keeps time (`compositor/README.md`).
+It also drives IBus for input methods (`shell/src/bridge/input_method.rs`). Opening
+the Keyboard page starts IBus, if it's installed, to list them.
 The accent color reaches apps through it too (`shell/src/bridge/accent.rs`).
 `lux-shell` reads the background itself (`shell/src/background.rs`).
 

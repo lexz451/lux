@@ -14,7 +14,7 @@
 # about this session. In the user manager only while the session runs.
 session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
     XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_DATA_DIRS QT_QPA_PLATFORMTHEME
-    WAYFIRE_CONFIG_FILE LUX_SESSION LANG PATH"
+    WAYFIRE_CONFIG_FILE LUX_SESSION LANG PATH XMODIFIERS QT_IM_MODULES"
 
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
@@ -51,6 +51,12 @@ export XDG_SESSION_CLASS="${XDG_SESSION_CLASS:-user}"
 # Qt programs take GTK3's colors, font and icons, and follow the light or dark
 # style while they run. On a desktop Qt doesn't know, it wouldn't look.
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-gtk3}"
+
+# For who types with an input method (lux-ibus.service): X11 programs find IBus by
+# these. On Wayland they don't need any; Qt programs still try that first.
+case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
+*"('ibus',"*) export XMODIFIERS=@im=ibus QT_IM_MODULES="wayland;ibus" ;;
+esac
 
 # Tells lux-shell it runs in a real session, so its power menu may call
 # logind. Nested runs leave it unset and never touch the host's power.

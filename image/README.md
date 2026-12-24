@@ -140,6 +140,13 @@ the panel's tray.
 In a VM PipeWire doesn't go below 1024 samples by itself, but a size chosen in
 Settings holds.
 
+## Typing Chinese, Japanese and Korean
+
+IBus with one input method each: Intelligent Pinyin, Anthy and Hangul, 233 MiB
+together. How it runs is in `session/README.md`. Others from Fedora, such as
+`ibus-rime`, `ibus-mozc` or `ibus-libzhuyin`, need an image of one's own with
+the package added. Not on the login screen.
+
 ## The base system
 
 - The system in `/usr` and `/opt` can't be changed while it runs. Updates come

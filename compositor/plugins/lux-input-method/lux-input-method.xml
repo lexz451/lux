@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-input-method">
+		<_short>Lux input method</_short>
+		<_long>Tells the input method in time that a field is for a password, and keeps IBus's list of candidates for X11 programs from taking the keyboard. Needs input-method-v1.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>

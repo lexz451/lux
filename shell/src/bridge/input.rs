@@ -107,8 +107,7 @@ impl Input {
 
     fn options(&self) -> Options {
         let (mouse, touchpad, keyboard) = (&self.mouse, &self.touchpad, &self.keyboard);
-        let sources = layouts::all(&self.layouts);
-        let (layout, variant) = layouts::xkb(sources.get(layouts::active(&self.layouts)));
+        let (layout, variant) = layouts::xkb(layouts::layout(&self.layouts).as_ref());
         let xkb_options = self.layouts.strv("xkb-options");
         let flag = |settings: &gio::Settings, key: &str| settings.boolean(key).to_string();
         let number = |settings: &gio::Settings, key: &str| settings.double(key).to_string();

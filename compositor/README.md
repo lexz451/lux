@@ -125,6 +125,34 @@ nothing jumps.
   size.
 - A nested Wayfire's window has no physical size, so it stays at 1.
 
+## lux-input-method
+
+What Wayfire's own `input-method-v1` plugin lacks for IBus, which types Chinese,
+Japanese and Korean. Neither is in `wayfire.ini`'s list: they're loaded while
+Wayfire runs, only for who has an input method, and stay until the end of the
+session, also when they're taken off the list. The order doesn't matter.
+
+- **Passwords.** Wayfire tells the input method that a field is in use, but what
+  kind of field only when the program says something more. The first letter of a
+  password was composed as text by then, and lost. The plugin announces the
+  program's last word (the text input's `commit`) once more right after it enables
+  the field, so the kind arrives before any key. Also when IBus starts again while a
+  field is in use.
+- **X11 programs.** IBus shows its candidates for them in a window of its own, which
+  would take the keyboard. The plugin gives that window (app ID `ibus-ui-gtk3`, without
+  a parent) no view, only its picture above the others: it's not in the dock or the
+  overview, and has no title bar, animation or focus. It's at the bottom center of the
+  window that's typed in, because X11 programs tell nobody on Wayland where their
+  text cursor is.
+
+It relies on Wayfire 0.11: that `input-method-v1` listens to a text input's `commit`
+and sends the kind of field then (`handle_text_input_v3_commit`), that it hears of a
+new text input before this plugin does, and on `view_pre_map_signal`. **At a new
+release,** load `input-method-v1` alone, turn on pinyin and type a password as soon as
+its field has the focus. If all of it arrives, ten times in GTK 3, GTK 4 and a
+browser, the first part isn't needed anymore. Then do the same with this plugin, and
+type pinyin in an X11 program.
+
 ## lux-shortcuts
 
 Tells Settings which keys were pressed, to set a shortcut with them: Wayfire takes

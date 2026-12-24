@@ -1,5 +1,5 @@
-//! The panel's keyboard layout button, there only with more than one layout:
-//! it shows the active one, and a click switches to the next, as
+//! The panel's keyboard layout button, there only with more than one layout or
+//! input method: it shows the active one, and a click switches to the next, as
 //! Super+Shift+Space does (session/wayfire.ini). lux-bridge does the switching.
 
 use gtk::prelude::*;
@@ -31,6 +31,6 @@ pub fn button() -> gtk::Button {
     );
     show(&settings);
     settings.connect_changed(None, move |settings, _| show(settings));
-    button.connect_clicked(move |_| layouts::switch(&settings));
+    button.connect_clicked(move |_| layouts::switch(&settings, false));
     button
 }
