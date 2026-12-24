@@ -1938,3 +1938,5 @@ measurements, the tested rules and the state of each change.
 - **faillock,** which is off on the image, wouldn't stop a finger.
 - **Limits:** the lock screen doesn't say that a finger works, and gtklock lists each
   of the reader's messages. A finger doesn't open the keyring.
+- **Enrolling is in Settings > Users,** with a patch: GNOME shows it only with a setting
+  that GDM brings.
