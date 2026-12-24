@@ -12,12 +12,19 @@ use lux_shell::clock_format::{self, twelve_hours};
 use lux_shell::layouts;
 use lux_shell::logind::{self, ACTIONS, Can};
 
+use crate::backdrop;
 use crate::login::{Field, Login, Who};
 use crate::people::Person;
 
 /// What the lock screen's CSS doesn't have. What stands on the picture itself has
 /// white text and dark fills, in both styles, as the picture is darkened.
 pub const CSS: &str = "
+.lux-veil {
+  background: #000000;
+}
+.lux-veil {
+  background: #000000;
+}
 .lux-face:not(.lux-card),
 .lux-plain,
 .lux-corner > button,
@@ -107,6 +114,7 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
 
     let (time, (body, entry)) = (time(), body(login));
     let overlay = gtk::Overlay::new();
+    overlay.set_child(Some(&backdrop::view(login)));
     overlay.add_overlay(&time);
     overlay.add_overlay(&body);
     // The time at the top, and who and the password 11/18 down, as in
@@ -152,6 +160,18 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     entry.set_position(-1);
     window.present();
     window
+}
+
+/// Take everything away but the picture.
+pub fn leave_picture(window: &gtk::Window) {
+    let overlay = window.child().and_downcast::<gtk::Overlay>();
+    let Some(overlay) = overlay else { return };
+    let picture = overlay.child();
+    let mut child = overlay.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        widget.set_visible(Some(&widget) == picture.as_ref());
+    }
 }
 
 /// The date and time, as gtklock's: without AM or PM. No user's choice yet, so

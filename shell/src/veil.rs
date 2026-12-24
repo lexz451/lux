@@ -5,10 +5,10 @@
 //! screen locks. Which screens there will be then nobody knows, and how a
 //! picture is cropped depends on their shape: so it's measured for the usual
 //! ones, and the darkest value counts. Without a value the lock screen takes one
-//! that does for any picture (`VEIL` in theme/generate.py), as the login screen
-//! always does.
+//! that does for any picture (`VEIL` in theme/generate.py). The login screen
+//! measures the user's picture the same way when it shows it.
 
-use lux_shell::luminance::{Area, Picture, measure};
+use crate::luminance::{Area, Picture, measure};
 
 /// 16:9 in several sizes, 16:10, 3:2, 4:3, 5:4, ultrawide, and upright, in
 /// logical pixels.
@@ -83,8 +83,8 @@ pub fn percent(picture: &Picture) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::luminance::contrast;
     use gtk::gdk_pixbuf::Pixbuf;
-    use lux_shell::luminance::contrast;
 
     fn gray(value: u8) -> Option<u32> {
         let picture = Picture {
