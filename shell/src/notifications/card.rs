@@ -1,6 +1,7 @@
 //! A notification as a card: who sent it and when, its title and a line of
 //! its text, and small buttons to expand and to close it. Expanded, it shows
-//! the whole text and its actions. Banners and the pane both use it.
+//! the whole text and its actions. A banner is one, and stays the same one when
+//! the pane opens.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -26,10 +27,9 @@ const PICTURE: i32 = 40;
 /// Where a card is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
-    /// On the pane's surface, expanded with its button.
+    /// In the pane: expanded with its button.
     Pane,
-    /// A surface of its own, expanded while the pointer or the keyboard focus
-    /// is on it.
+    /// Expanded while the pointer or the keyboard focus is on it.
     Banner,
 }
 
@@ -53,10 +53,125 @@ pub struct Card {
     pub time: gtk::Label,
     /// The field for an answer, open or not.
     pub reply: Option<Field>,
+    parts: Rc<Parts>,
 }
 
-/// `more`: how many others are stacked under this one. Then expanding is up
-/// to the caller: it shows the others. `draft`: an answer the user is writing.
+/// What changes in a card.
+struct Parts {
+    card: gtk::Box,
+    main: gtk::Button,
+    expand: gtk::Button,
+    close: gtk::Button,
+    body: Option<gtk::Label>,
+    /// The body's text, as Pango markup.
+    markup: String,
+    actions: Option<gtk::Revealer>,
+    app: String,
+    /// What a screen reader says.
+    spoken: String,
+    critical: bool,
+    /// There's more to see than when it isn't expanded.
+    hides_some: bool,
+    place: Cell<Place>,
+    open: Cell<bool>,
+    more: Cell<usize>,
+}
+
+impl Card {
+    /// How many others are stacked under this one.
+    pub fn more(&self) -> usize {
+        self.parts.more.get()
+    }
+
+    /// Stack so many others under it. Then the button to expand and a click
+    /// are up to the caller: they show the others.
+    pub fn set_more(&self, more: usize) {
+        let before = self.more();
+        if before != more {
+            self.parts.set_more(more);
+            if more == 0 && self.parts.critical {
+                self.parts.show(true);
+            }
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.parts.open.get()
+    }
+
+    /// Show one line, or all of it.
+    pub fn show(&self, all: bool) {
+        self.parts.show(all);
+    }
+
+    /// It was a banner and is in the pane now. It stays as it is, with the
+    /// pointer on it or not, and gets the button to expand.
+    pub fn settle(&self) {
+        self.parts.place.set(Place::Pane);
+        self.parts.update_expand();
+    }
+}
+
+impl Parts {
+    /// One line, or all of it.
+    fn show(&self, all: bool) {
+        self.set_open(all);
+        self.update_expand();
+    }
+
+    fn set_open(&self, all: bool) {
+        self.open.set(all);
+        if let Some(body) = &self.body {
+            body.set_wrap(all);
+            body.set_lines(if all { 10 } else { 1 });
+            if all {
+                body.set_markup(&self.markup);
+            } else {
+                body.set_markup(&self.markup.replace('\n', " "));
+            }
+        }
+        if let Some(actions) = &self.actions {
+            actions.set_reveal_child(all);
+        }
+    }
+
+    fn update_expand(&self) {
+        let more = self.more.get() > 0;
+        let less = self.open.get() && !more;
+        self.expand.set_icon_name(if less {
+            "pan-up-symbolic"
+        } else {
+            "pan-down-symbolic"
+        });
+        set_label(&self.expand, if less { "Show Less" } else { "Show More" });
+        let in_pane = self.place.get() == Place::Pane;
+        self.expand
+            .set_visible(in_pane && (more || self.hides_some));
+    }
+
+    fn set_more(&self, more: usize) {
+        self.more.set(more);
+        // The others' edges peek out under it, two at most.
+        for (class, on) in [("one-behind", more == 1), ("two-behind", more > 1)] {
+            if on {
+                self.card.add_css_class(class);
+            } else {
+                self.card.remove_css_class(class);
+            }
+        }
+        if more > 0 {
+            let spoken = format!("{}. {more} more, press to show them", self.spoken);
+            set_label(&self.main, &spoken);
+            set_label(&self.close, &format!("Clear {}", self.app));
+        } else {
+            set_label(&self.main, &self.spoken);
+            set_label(&self.close, "Close");
+        }
+        self.update_expand();
+    }
+}
+
+/// `more`: see `Card::set_more`. `draft`: an answer the user is writing.
 pub fn new(
     item: &Notification,
     more: usize,
@@ -119,25 +234,12 @@ pub fn new(
     if !plain.is_empty() {
         spoken = format!("{spoken}. {plain}");
     }
-    if more > 0 {
-        spoken = format!("{spoken}. {more} more, press to show them");
-    }
-    set_label(&main, &spoken);
 
     let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     card.add_css_class("lux-card");
-    card.add_css_class(match place {
-        Place::Pane => "lux-fill",
-        Place::Banner => "lux-surface",
-    });
+    card.add_css_class("lux-surface");
     if item.critical {
         card.add_css_class("critical");
-    }
-    // The others' edges peek out under it, two at most.
-    match more {
-        0 => {}
-        1 => card.add_css_class("one-behind"),
-        _ => card.add_css_class("two-behind"),
     }
     card.set_size_request(WIDTH, -1);
     card.append(&main);
@@ -158,7 +260,7 @@ pub fn new(
             }
         }
     ));
-    let actions = (item.live && more == 0).then(|| actions(item, draft, Rc::new(act)));
+    let actions = item.live.then(|| actions(item, draft, Rc::new(act)));
     let (actions, field) = match actions {
         Some(actions) => (Some(actions.root), actions.field),
         None => (None, None),
@@ -189,57 +291,42 @@ pub fn new(
     root.set_child(Some(&clamp));
     root.add_overlay(&buttons);
 
-    // One line, or all of it.
-    let markup = item.body.clone();
-    let show = Rc::new(glib::clone!(
-        #[weak]
-        expand,
-        move |all: bool| {
-            if let Some(body) = &body {
-                body.set_wrap(all);
-                body.set_lines(if all { 10 } else { 1 });
-                if all {
-                    body.set_markup(&markup);
-                } else {
-                    body.set_markup(&markup.replace('\n', " "));
-                }
-            }
-            if let Some(actions) = &actions {
-                actions.set_reveal_child(all);
-            }
-            expand.set_icon_name(if all {
-                "pan-up-symbolic"
-            } else {
-                "pan-down-symbolic"
-            });
-            set_label(&expand, if all { "Show Less" } else { "Show More" });
-        }
-    ));
-    let open = item.critical || field.as_ref().is_some_and(Field::is_open);
-    show(open && more == 0);
     let hides_some = item.live && (!item.actions.is_empty() || item.reply.is_some())
         || plain.contains('\n')
         || main.create_pango_layout(Some(&plain)).pixel_size().0 > room;
-    expand.set_visible(more > 0 || hides_some);
-    if more == 0 && hides_some {
-        let all = Rc::new(Cell::new(open));
-        match place {
-            Place::Pane => {
-                expand.connect_clicked(move |_| {
-                    all.set(!all.get());
-                    show(all.get());
-                });
-            }
-            Place::Banner => {
-                expand.set_visible(false);
-                if !item.critical {
-                    let field = field.clone();
-                    while_in_use(&root, move |on| {
-                        show(on || field.as_ref().is_some_and(Field::is_open));
-                    });
-                }
-            }
+    let parts = Rc::new(Parts {
+        card,
+        main: main.clone(),
+        expand: expand.clone(),
+        close: close.clone(),
+        body,
+        markup: item.body.clone(),
+        actions,
+        app: item.app.name.clone(),
+        spoken,
+        critical: item.critical,
+        hides_some,
+        place: Cell::new(place),
+        open: Cell::new(false),
+        more: Cell::new(0),
+    });
+    let writing = field.as_ref().is_some_and(Field::is_open);
+    parts.set_open(writing || item.critical && more == 0);
+    parts.set_more(more);
+    let weak = Rc::downgrade(&parts);
+    expand.connect_clicked(move |_| {
+        if let Some(parts) = weak.upgrade().filter(|parts| parts.more.get() == 0) {
+            parts.show(!parts.open.get());
         }
+    });
+    if place == Place::Banner && hides_some && !item.critical {
+        let (weak, field) = (Rc::downgrade(&parts), field.clone());
+        while_in_use(&root, move |on| {
+            let banner = |parts: &Rc<Parts>| parts.place.get() == Place::Banner;
+            if let Some(parts) = weak.upgrade().filter(banner) {
+                parts.show(on || field.as_ref().is_some_and(Field::is_open));
+            }
+        });
     }
     delete_closes(&root, &close);
     Card {
@@ -249,6 +336,7 @@ pub fn new(
         close,
         time,
         reply: field,
+        parts,
     }
 }
 

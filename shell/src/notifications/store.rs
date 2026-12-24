@@ -16,7 +16,9 @@ pub struct Store {
 
 /// An app's notifications, newest first.
 pub struct Group {
+    /// The app's.
     pub key: String,
+    alone: bool,
     pub items: Vec<Notification>,
 }
 
@@ -95,15 +97,29 @@ impl Store {
         Some(self.items.remove(at))
     }
 
-    /// By app: the app with the newest notification first.
-    pub fn groups(&self) -> Vec<Group> {
+    /// Make these the newest, in this order: the banners on the screen, which
+    /// the pane shows where they are.
+    pub fn bring_up(&mut self, ids: &[u32]) {
+        for id in ids.iter().rev() {
+            if let Some(item) = self.remove(*id) {
+                self.items.push(item);
+            }
+        }
+    }
+
+    /// By app: the app with the newest notification first. One that is
+    /// `alone` is a group of its own.
+    pub fn groups(&self, alone: impl Fn(&Notification) -> bool) -> Vec<Group> {
         let mut groups: Vec<Group> = Vec::new();
         for item in self.items.iter().rev() {
-            match groups.iter_mut().find(|group| group.key == item.app.key) {
+            let alone = alone(item);
+            let same = |group: &&mut Group| !alone && !group.alone && group.key == item.app.key;
+            match groups.iter_mut().find(same) {
                 Some(group) => group.items.push(item.clone()),
                 None => groups.push(Group {
                     key: item.app.key.clone(),
                     items: vec![item.clone()],
+                    alone,
                 }),
             }
         }
@@ -122,7 +138,7 @@ mod tests {
 
     fn layout(store: &Store) -> Vec<(String, Vec<u32>)> {
         let ids = |group: &Group| group.items.iter().map(|item| item.id).collect();
-        let groups = store.groups();
+        let groups = store.groups(|_| false);
         groups.iter().map(|g| (g.key.clone(), ids(g))).collect()
     }
 
@@ -134,6 +150,31 @@ mod tests {
         }
         let expected = [("c", vec![4]), ("a", vec![3, 1]), ("b", vec![2])];
         assert_eq!(layout(&store), expected.map(|(k, ids)| (k.to_owned(), ids)));
+    }
+
+    #[test]
+    fn one_alone_is_a_group_of_its_own() {
+        let mut store = Store::new(1);
+        for app in ["a", "a", "b", "a"] {
+            store.add(from(app), 0);
+        }
+        let groups = store.groups(|item| item.id == 2);
+        let ids = groups
+            .iter()
+            .map(|g| g.items.iter().map(|i| i.id).collect());
+        let ids: Vec<Vec<u32>> = ids.collect();
+        assert_eq!(ids, [vec![4, 1], vec![3], vec![2]]);
+    }
+
+    #[test]
+    fn banners_come_first_as_they_are_shown() {
+        let mut store = Store::new(1);
+        for app in ["a", "b", "c", "d"] {
+            store.add(from(app), 0);
+        }
+        store.bring_up(&[1, 3, 9]);
+        let order: Vec<u32> = store.items().iter().rev().map(|item| item.id).collect();
+        assert_eq!(order, [1, 3, 4, 2]);
     }
 
     #[test]

@@ -137,6 +137,9 @@ State: **built**.
 - The calendar is GTK's, which always shows six weeks. Five rows need a
   calendar of our own: do that with L-14, not here.
 - *Check:* tiles unavailable, on, open and under the keyboard, at 167%.
+- The notification pane has no surface around it any more: each card, "Clear All"
+  and the calendar is one (`decisions.md`, "The notification pane as separate
+  groups").
 
 ### L-04 One surface for the whole shell
 
