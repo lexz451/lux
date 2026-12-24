@@ -9,17 +9,20 @@
 mod banners;
 mod card;
 mod center;
+mod edges;
 mod history;
 mod image;
 mod markup;
 mod notification;
 mod pane;
 mod reply;
+mod rows;
 mod server;
 mod sound;
 mod store;
 mod style;
 mod timers;
+mod window;
 
 use adw::prelude::*;
 use gtk::{gio, glib};

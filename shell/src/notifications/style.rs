@@ -2,6 +2,9 @@
 //! (`lux_shell::surface`).
 
 const CSS: &str = "
+.lux-dot {
+  background: rgb(0 0 0 / 1%);
+}
 .lux-card-main {
   padding: 9px 12px 10px 12px;
   background: none;
@@ -29,57 +32,53 @@ const CSS: &str = "
   min-width: 56px;
 }
 
-/* The whole card, also with its actions under what is clicked (card.rs). */
-.lux-card.hovered {
-  background-color: var(--lux-fill-hover);
-}
-.lux-card.pressed {
-  background-color: var(--lux-fill-active);
-}
-
-/* The next cards in a stack, behind the first: its own shape as a shadow,
-   narrower and further down. A shadow isn't drawn under the card, which is
-   see-through. The second is also under the first, which makes that one the
-   stronger of the two. */
+/* A card is a surface by itself, over whatever the desktop shows. The next
+   ones in a stack are behind it: its own shape as a shadow, narrower and
+   further down, each a little darker. A shadow isn't drawn under the card,
+   which is see-through. */
 .lux-card {
-  --outline: 0 0 transparent;
-  --behind: 0 0 transparent;
-  box-shadow: var(--outline), var(--behind);
+  --outline: var(--lux-edge);
+  --second: 0 0 transparent;
+  --third: 0 0 transparent;
+  box-shadow: var(--outline), var(--second), var(--third), var(--lux-shadow);
+  transition: box-shadow 150ms ease-out, margin-bottom 150ms ease-out;
 }
 .lux-card.critical {
   --outline: inset 0 0 0 1.5px var(--error-bg-color);
 }
-.lux-card.one-behind {
-  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 5%, transparent);
+.lux-card.one-behind,
+.lux-card.two-behind {
+  --second: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 10%, var(--lux-surface));
   margin-bottom: 6px;
 }
 .lux-card.two-behind {
-  --behind: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 2%, transparent),
-    0 20px 0 -8px color-mix(in srgb, var(--window-fg-color) 3%, transparent);
+  --third: 0 20px 0 -8px color-mix(in srgb, var(--window-fg-color) 20%, var(--lux-surface));
   margin-bottom: 12px;
 }
-/* A banner: the shared surface, never a stack. */
-.lux-card.lux-surface {
-  --outline: var(--lux-edge);
-  --behind: var(--lux-shadow);
-  background-color: var(--lux-surface);
-}
-.lux-card.lux-surface.critical {
-  --outline: inset 0 0 0 1.5px var(--error-bg-color);
-}
-.lux-card.lux-surface.hovered {
+/* The whole card, also with its actions under what is clicked (card.rs). */
+.lux-card.hovered,
+.lux-button.lux-surface:hover {
   background-image: image(var(--lux-fill));
 }
-.lux-card.lux-surface.pressed {
+.lux-card.pressed,
+.lux-button.lux-surface:active {
   background-image: image(var(--lux-fill-hover));
 }
+
+.lux-button.lux-surface {
+  background-color: var(--lux-surface);
+  border-radius: var(--lux-card-radius);
+}
+.lux-title {
+  padding: 8px 8px 8px 16px;
+}
 .lux-empty {
-  padding: 18px;
+  padding: 16px;
+  color: color-mix(in srgb, currentColor 75%, transparent);
 }
 
 .lux-calendar {
-  background: none;
-  color: inherit;
+  padding: 8px;
   border: none;
 }
 .lux-calendar > header {
@@ -108,9 +107,9 @@ const CSS: &str = "
   min-width: 0;
   min-height: 28px;
   padding: 0;
-  /* As wide as high: 12px, of a seventh of the pane, which is 52 or 53. Less
+  /* As wide as high: 12px, of a seventh of the calendar, which is 50. Less
      with Large Text, or the calendar would widen the pane. */
-  margin: 0 calc(26px - 0.955rem);
+  margin: 0 calc(25px - 0.955rem);
   border-radius: var(--lux-button-radius);
 }
 .lux-calendar > grid > label.day-name,

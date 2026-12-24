@@ -1920,6 +1920,27 @@ measurements, the tested rules and the state of each change.
   would override. After the user picked one, no new hold until all such
   programs have ended.
 
+## 2026-12-23 · The notification pane as separate groups
+
+- **Decision:** the notification pane has no surface around it. Each notification or
+  stack, "Clear All" and the calendar is a surface by itself, as on macOS. This
+  changes "one surface" (`visual-changes.md`, L-03 and L-04) for this pane only: the
+  command center stays as it is.
+- **A banner becomes the top card.** Banners and the pane are one list in one window,
+  so it doesn't move, and an answer being typed goes on. Several from one app fold into
+  their stack; one with an answer in it stands alone.
+- **The window only grows down.** When its width or corner changes, Wayfire moves it a
+  frame before the program has drawn the new size, and the banner would jump. So a
+  second, empty window catches the clicks beside it. While only banners show, the
+  height is a whole number of the screen's pixels, or fractional scales blur the text.
+- **No notifications:** a card that says so, above the calendar, that can't be clicked.
+- **Low screens:** the calendar scrolls with the list when there isn't room for both.
+- **Measured,** 50 notifications of 50 apps: the first picture after 35 ms, as before;
+  with a banner showing after 40 ms instead of 33, but all in place after 175 ms
+  instead of 254. Nothing runs while it's open and still, or closed.
+- **Alternatives:** two windows with the banner handed over (a frame with both or
+  neither); one window over the whole screen (jumps as it grows to the left).
+
 ## 2026-12-23 · The user's wallpaper on the login screen
 
 - **Decision:** `lux-shell` leaves a copy of the picture in `/var/lib/lux/login`, the
