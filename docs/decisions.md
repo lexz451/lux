@@ -1940,3 +1940,29 @@ measurements, the tested rules and the state of each change.
   instead of 254. Nothing runs while it's open and still, or closed.
 - **Alternatives:** two windows with the banner handed over (a frame with both or
   neither); one window over the whole screen (jumps as it grows to the left).
+
+## 2026-12-23 · The user's wallpaper on the login screen
+
+- **Decision:** `lux-shell` leaves a copy of the picture in `/var/lib/lux/login`, the
+  same JPEG as for the lock screen. The login screen shows it once that person is
+  chosen. Lux's own picture chosen, or one that can't be read: no copy. Changes
+  "Our own login screen", which thought of AccountsService: that has no field for it.
+- **Who sees it:** whoever is in front of the computer sees the wallpaper of everyone
+  listed there, before anyone has logged in, and at first that of the last one who
+  did. Alex agreed to that. Over the file system nobody but its owner, root and the
+  login screen: the folder can't be listed, and new files in it get the group `greetd`
+  and no rights for others (mode 3753).
+- **For a typed name** it's always Lux's: the picture would tell that there is such an
+  account.
+- **What a user could do there:** fill the disk, as in `/var/tmp`, or take another
+  one's file name first, which costs that one the picture here.
+- **The login screen trusts none of it:** an ordinary file, no link, that belongs to the
+  account it's named after, of 32 MB at most. It's decoded as every wallpaper is, by a
+  process that can be ended, and only as a JPEG. The darkening is measured there too.
+- **To the desktop without a jump:** the login screen passes the file and the
+  darkening on to the session through greetd, for `lux-curtain`.
+- **Only on the image:** without the folder nothing is written.
+- **Alternatives:** a folder all can read (no simpler); reading the home (closed to
+  others, and should stay so).
+- **`libc`** is a direct dependency now, for the flags that open the file. GTK's crates
+  had it already.

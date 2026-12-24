@@ -4,8 +4,10 @@
 //! lux-login, which has another login screen for that.
 //!
 //! It runs before anyone has logged in, as a user of its own that can't read
-//! anyone's home: the wallpaper and colors are Lux's.
+//! anyone's home: the colors are Lux's, and the wallpaper is a copy that the
+//! user's session left for it (backdrop.rs), or Lux's.
 
+mod backdrop;
 mod conversation;
 mod greetd;
 mod login;
@@ -22,7 +24,7 @@ use adw::prelude::*;
 use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
 use lux_shell::monitors::PerMonitor;
-use lux_shell::{layouts, surface};
+use lux_shell::{decode, layouts, surface};
 
 use crate::greetd::Greetd;
 use crate::login::Login;
@@ -33,6 +35,10 @@ const FONT: &str = "Adwaita Sans 11";
 type Running = (Rc<Login>, Rc<PerMonitor<gtk::Window>>, ApplicationHoldGuard);
 
 fn main() -> glib::ExitCode {
+    // The process that decodes a user's picture.
+    if let Some(code) = decode::decoder(|_, _| {}) {
+        return code;
+    }
     let greetd = match Greetd::connect() {
         Ok(greetd) => greetd,
         Err(err) => {
@@ -85,6 +91,8 @@ async fn start(app: &adw::Application, greetd: Greetd) -> (Rc<Login>, Rc<PerMoni
     let people = people::all().await;
     let login = Login::new(app, greetd, people, sessions::all(), layouts);
 
+    // The first picture there is to see is the right one.
+    login.picture_ready().await;
     let rest = Rest::start();
     // For lux-login: this login screen works.
     let ready = RefCell::new(std::env::var_os("LUX_GREETER_READY").map(PathBuf::from));

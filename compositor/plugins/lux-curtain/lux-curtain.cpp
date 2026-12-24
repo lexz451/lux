@@ -10,6 +10,8 @@
  * lux-session sets it up, with the environment:
  *   WAYFIRE_DEFAULT_CONFIG_BACKEND  this file, next to Wayfire's own
  *   LUX_CURTAIN                     the picture, a JPEG
+ *   LUX_CURTAIN_VEIL                by how many percent it's darkened, if not
+ *                                   by as much as Lux's own
  *   LUX_CURTAIN_AT_ONCE             if set, no fade: animations are off
  *
  * Only when Wayfire starts: not again when one of Lux's programs starts later,
@@ -67,8 +69,9 @@ constexpr int LIMIT_MS = 4000;
 // missing or broken shouldn't cost the whole limit.
 constexpr int OTHERS_MS = 1000;
 
-// VEIL in theme/generate.py, which darkens the login screen.
-constexpr double VEIL = 0.54;
+// VEIL in theme/generate.py, which darkens Lux's own picture on the login
+// screen, in percent.
+constexpr int VEIL = 54;
 // Without the picture: its average, darkened.
 const wf::color_t PLAIN = {0.067, 0.110, 0.161, 1.0};
 
@@ -131,7 +134,7 @@ bool decode_jpeg(FILE *file, const std::vector<wf::dimensions_t>& sizes, picture
     return true;
 }
 
-picture_t load(const std::string& path, const std::vector<wf::dimensions_t>& sizes)
+picture_t load(const std::string& path, int veil, const std::vector<wf::dimensions_t>& sizes)
 {
     picture_t picture;
     if (FILE *file = fopen(path.c_str(), "rbe"))
@@ -144,7 +147,7 @@ picture_t load(const std::string& path, const std::vector<wf::dimensions_t>& siz
         fclose(file);
     }
 
-    constexpr int light = (1.0 - VEIL) * 256 + 0.5;
+    const int light = (100 - veil) * 256 / 100.0 + 0.5;
     for (auto& value : picture.pixels)
     {
         value = value * light >> 8;
@@ -475,12 +478,15 @@ class lux_curtain_t : public wf::config_backend_t
             // glibc's own start value, but fixed: after freeing something as large
             // as the picture, it would keep more of what Wayfire frees later.
             mallopt(M_MMAP_THRESHOLD, 128 * 1024);
-            picture = std::async(load, std::string(path), screen_sizes());
+            auto veil = getenv("LUX_CURTAIN_VEIL");
+            picture = std::async(load, std::string(path),
+                veil ? std::clamp(atoi(veil), 0, 100) : VEIL, screen_sizes());
         }
 
         fade_ms = getenv("LUX_CURTAIN_AT_ONCE") ? 0 : FADE_MS;
         // Not for the programs that Wayfire starts.
         unsetenv("LUX_CURTAIN");
+        unsetenv("LUX_CURTAIN_VEIL");
         unsetenv("LUX_CURTAIN_AT_ONCE");
     }
 

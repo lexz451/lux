@@ -3,7 +3,9 @@
 use std::cell::{Cell, RefCell};
 use std::process::Command;
 use std::rc::Rc;
-use std::time::Duration;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -12,10 +14,12 @@ use lux_shell::logind::{self, Action};
 use lux_shell::shared::Shared;
 use lux_shell::wayfire;
 
+use crate::backdrop::{self, Backdrop};
 use crate::conversation::{Conversation, Next};
 use crate::greetd::{Greetd, Request};
 use crate::people::{Memory, Person};
 use crate::sessions::Session;
+use crate::view;
 
 /// How long PAM's words stay when the login goes on after them ("Your password
 /// expires in 3 days").
@@ -24,6 +28,10 @@ const READING: Duration = Duration::from_secs(3);
 /// After this, what a window was told to show is on the screen: two or three
 /// frames.
 const DRAWN: Duration = Duration::from_millis(50);
+
+/// How long the login screen waits at its start for the picture of the one who's
+/// chosen, before it shows Lux's own.
+const PATIENCE: Duration = Duration::from_secs(1);
 
 /// A longer question than this doesn't fit in the text field, and is shown
 /// below it too.
@@ -75,6 +83,10 @@ pub struct Login {
     /// there when a screen goes and comes back.
     pub typed: gtk::PasswordEntryBuffer,
     pub state: Rc<Shared<State>>,
+    /// The wallpaper of the one who's chosen, or None for Lux's own.
+    pub backdrop: Rc<Shared<Option<Backdrop>>>,
+    /// Ends the decoding, when someone else is chosen. None when it's done.
+    decoding: RefCell<Option<Arc<AtomicBool>>>,
     /// While PAM waits for an answer.
     conversation: RefCell<Option<Conversation>>,
     done: Cell<bool>,
@@ -105,6 +117,8 @@ impl Login {
                 notice: String::new(),
                 session: 0,
             }),
+            backdrop: Shared::new(None),
+            decoding: RefCell::default(),
             conversation: RefCell::default(),
             done: Cell::new(false),
         });
@@ -144,7 +158,8 @@ impl Login {
         }
     }
 
-    fn show(&self, who: Who) {
+    fn show(self: &Rc<Self>, who: Who) {
+        self.load_backdrop(&who);
         self.typed.set_text("");
         let last = self.user(&who).and_then(|user| self.memory.session(&user));
         let session = self
@@ -160,6 +175,39 @@ impl Login {
             notice: String::new(),
             session: session.unwrap_or(0),
         });
+    }
+
+    /// Lux's own for a typed name: a picture would tell that the account exists.
+    fn load_backdrop(self: &Rc<Self>, who: &Who) {
+        if let Some(cancel) = self.decoding.take() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        let person = match who {
+            Who::Listed(index) => self.people.get(*index).cloned(),
+            _ => None,
+        };
+        let Some(person) = person else {
+            return self.backdrop.set(None);
+        };
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.decoding.replace(Some(Arc::clone(&cancel)));
+        let this = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            let backdrop = backdrop::load(person, Arc::clone(&cancel)).await;
+            // Not once a session starts either: it begins with what is shown.
+            if !cancel.load(Ordering::Relaxed) {
+                this.decoding.replace(None);
+                this.backdrop.set(backdrop);
+            }
+        });
+    }
+
+    /// Until the first picture is there, or takes too long.
+    pub async fn picture_ready(&self) {
+        let start = Instant::now();
+        while self.decoding.borrow().is_some() && start.elapsed() < PATIENCE {
+            glib::timeout_future(Duration::from_millis(10)).await;
+        }
     }
 
     /// The next one in the list, or the one before.
@@ -268,9 +316,19 @@ impl Login {
             self.change(|state| state.notice = messages.to_owned());
             glib::timeout_future(READING).await;
         }
+        // What is shown now stays, until the desktop has taken over.
+        if let Some(cancel) = self.decoding.take() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        let mut env = session.env.clone();
+        if let Some(backdrop) = self.backdrop.get()
+            && session.id == lux_shell::APP_ID
+        {
+            env.extend(backdrop.env());
+        }
         let request = Request::Start {
             command: session.command.clone(),
-            env: session.env.clone(),
+            env,
         };
         match self.call(&request).await {
             crate::greetd::Reply::Success => {
@@ -292,9 +350,7 @@ impl Login {
     /// ends: lux-login sees to that.
     async fn leave(&self) {
         for window in self.app.windows() {
-            if let Some(content) = window.child() {
-                content.set_visible(false);
-            }
+            view::leave_picture(&window);
         }
         glib::timeout_future(DRAWN).await;
         let ended = std::env::var_os("LUX_LOGIN")
@@ -395,6 +451,7 @@ mod tests {
             user: user.into(),
             name: user.into(),
             picture: None,
+            uid: None,
         };
         let people = [person("ada"), person("bob")];
         let last = |user: &str| Some(user.to_owned());
