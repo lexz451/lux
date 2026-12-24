@@ -1905,3 +1905,17 @@ measurements, the tested rules and the state of each change.
 - **Checked** in the VM, with a key, the mouse and a click on a button. Not on a real
   monitor.
 - **Alternatives:** swayidle, as in the session (it can't keep the key from the field).
+
+## 2026-12-23 · Full processor speed for music waits for a real interface
+
+- **Decision:** not built yet. If Balanced crackles with Guitarix on a real
+  interface, this is how, as tried in the VM:
+- **What tells:** a node in PipeWire with `client.api = "jack"` in the state
+  "running", as Guitarix has. A WirePlumber script can note it in a state file, and
+  `lux-bridge` watch that. Programs that use ALSA or PulseAudio aren't seen.
+- **What switches:** `HoldProfile` of power-profiles-daemon. The profile from before
+  comes back when the program that holds it lets go or ends. A profile the user picks
+  meanwhile ends the hold, and stays (tried with the daemon's fake driver).
+- **Limits to build in:** only when plugged in. Not over Power Saver, which a hold
+  would override. After the user picked one, no new hold until all such
+  programs have ended.
