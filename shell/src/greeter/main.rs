@@ -9,6 +9,7 @@
 
 mod backdrop;
 mod conversation;
+mod finger;
 mod greetd;
 mod login;
 mod people;

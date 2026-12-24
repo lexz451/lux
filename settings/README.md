@@ -22,6 +22,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   capped in lightness (`theme/README.md`).
 - `patches/0008`: key repeat on the Keyboard page, from GNOME's Accessibility
   page, which is left out.
+- `patches/0011`: the Fingerprint row on the Users page without GDM, whose setting
+  GNOME asks first. It's there when there's a reader.
 - `pages/`: the Dock, Lock Screen, Screen Capture and Startup Apps pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,

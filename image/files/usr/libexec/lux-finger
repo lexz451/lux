@@ -1,0 +1,13 @@
+#!/bin/sh
+# What etc/pam.d/lux-finger asks. pam_exec runs it, as root for the login screen
+# and as the user for the lock screen.
+#
+#   lux-finger enrolled   whether $PAM_USER has a finger enrolled, and there's a reader
+#   lux-finger typed      whether there's a password on the standard input
+set -u
+case "${1:-}" in
+typed) [ "$(tr -d '\0' | wc -c)" -gt 0 ] ;;
+# fprintd's folder isn't for the login screen's SELinux domain.
+enrolled) timeout 2 fprintd-list "${PAM_USER:-}" 2>/dev/null | grep -q '^ - #' ;;
+*) exit 2 ;;
+esac

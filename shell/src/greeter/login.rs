@@ -16,6 +16,7 @@ use lux_shell::wayfire;
 
 use crate::backdrop::{self, Backdrop};
 use crate::conversation::{Conversation, Next};
+use crate::finger;
 use crate::greetd::{Greetd, Request};
 use crate::people::{Memory, Person};
 use crate::sessions::Session;
@@ -69,6 +70,8 @@ pub struct State {
     pub notice: String,
     /// Where in `sessions`.
     pub session: usize,
+    /// Whether the chosen one can log in with a finger too.
+    pub finger: bool,
 }
 
 pub struct Login {
@@ -116,6 +119,7 @@ impl Login {
                 field: Field::Name,
                 notice: String::new(),
                 session: 0,
+                finger: false,
             }),
             backdrop: Shared::new(None),
             decoding: RefCell::default(),
@@ -158,6 +162,20 @@ impl Login {
         }
     }
 
+    /// Not for a typed name: it would tell that there's such an account.
+    fn look_for_finger(self: &Rc<Self>) {
+        let who = self.state.get().who;
+        let Who::Listed(_) = who else { return };
+        let Some(user) = self.user(&who) else { return };
+        let this = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            let enrolled = finger::enrolled(&user).await;
+            if this.state.get().who == who {
+                this.change(|state| state.finger = enrolled);
+            }
+        });
+    }
+
     fn show(self: &Rc<Self>, who: Who) {
         self.load_backdrop(&who);
         self.typed.set_text("");
@@ -174,7 +192,9 @@ impl Login {
             who,
             notice: String::new(),
             session: session.unwrap_or(0),
+            finger: false,
         });
+        self.look_for_finger();
     }
 
     /// Lux's own for a typed name: a picture would tell that the account exists.
@@ -253,7 +273,8 @@ impl Login {
             }
             Field::Password => {
                 if let Some(user) = self.user(&state.who) {
-                    let (conversation, request) = Conversation::begin(&user, &typed);
+                    let password = (!typed.is_empty() || state.finger).then_some(&*typed);
+                    let (conversation, request) = Conversation::begin(&user, password);
                     self.go_on(conversation, request);
                 }
             }
@@ -278,7 +299,11 @@ impl Login {
             let failed = loop {
                 let reply = this.call(&request).await;
                 match conversation.on_reply(reply) {
-                    Next::Send(next) => request = next,
+                    Next::Send(next) => {
+                        // Already now: the reader waits for a finger.
+                        this.change(|state| state.notice = conversation.messages());
+                        request = next;
+                    }
                     Next::Ask { secret, text } => {
                         this.change(|state| {
                             state.notice = conversation.messages();

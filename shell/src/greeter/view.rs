@@ -249,10 +249,18 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
             }
         }
     });
+    // How a finger does it, for who has one enrolled.
+    let hint = gtk::Label::new(Some("Or press Enter to use your fingerprint"));
+    hint.set_widget_name("warning-label");
+    login.state.show_on(&hint, |hint, state| {
+        let empty = state.field == Field::Password && state.notice.is_empty();
+        hint.set_visible(state.finger && empty);
+    });
     // Room for both, so that the field stays where it is when they show.
     let said = gtk::Box::new(gtk::Orientation::Vertical, 0);
     said.set_widget_name("said");
     said.append(&notice);
+    said.append(&hint);
     said.append(&caps_lock(&entry));
     body.append(&said);
 

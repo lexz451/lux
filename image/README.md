@@ -168,15 +168,31 @@ then `systemctl suspend`. `image/vm.sh monitor system_powerdown` is the power
 button and wakes it. With `echo devices > /sys/power/pm_test` first, the kernel wakes up
 by itself after 5 seconds.
 
+## Fingerprints
+
+With a finger enrolled in Settings > Users, Enter on the empty password field of the
+login screen or the lock screen asks for it, for 10 seconds and three tries. The
+login screen says so below the field. A typed password works as always and never
+waits for the reader. sudo and the password window ask for the password only, and so
+does the first program that needs the keyring after such a login: a finger can't
+open it.
+
+`files/etc/pam.d/lux-finger` explains the steps; `greetd` and `gtklock` beside it
+include it. They replace Fedora's files: compare them with
+`/usr/lib/pam.d/greetd` and gtklock's own when those change.
+
+To try it without a reader, in the VM as root: libfprint has a virtual one, with
+`FP_VIRTUAL_DEVICE=/run/fpvirt/sock` in fprintd's environment, `RuntimeDirectory=fpvirt`
+and `semanage permissive -a fprintd_t`. It takes `SCAN name` on that socket while it
+waits for a finger.
+
 ## For the next steps
 
 - **Login screen:** Users > Automatic Login in Settings writes GDM's settings, so
   it does nothing here; greetd has `initial_session` for that. PAM's questions
-  and messages are shown as they come, so a fingerprint reader works once its PAM
-  module is in, but only after Enter: the login begins there.
+  and messages are shown as they come.
 - **Installer or first start:** the image has no user, UTC as its time zone, and
   English only (`glibc-langpack-en`, `files/etc/locale.conf`).
-- **Fonts:** none yet for Chinese, Japanese and Korean.
 - **Flatpak** is there, without Flathub. Flatpak apps don't see `gtk.css`.
 - **Wine and Proton:** nothing here stands in the way, and Fedora has Wine and the
   32-bit graphics drivers. None are in.

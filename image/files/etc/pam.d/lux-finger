@@ -1,0 +1,12 @@
+#%PAM-1.0
+# A fingerprint for the login and lock screens, which include this before the
+# password's own steps. Enter on the empty field asks for it, only for who has a
+# finger enrolled and while there's a reader. A typed password never waits for the
+# reader. An empty one that asked for the reader never gets to the password's
+# steps: there it would count as a wrong one, or let in who has none. Without a
+# finger or a reader all is as without this file, down to who isn't asked.
+auth  [success=ignore default=3]  pam_exec.so quiet /usr/libexec/lux-finger enrolled
+auth  [success=2 default=ignore]  pam_exec.so quiet expose_authtok /usr/libexec/lux-finger typed
+# In system-auth too, which a finger that matches skips.
+auth  required                    pam_env.so
+auth  [success=done default=die]  pam_fprintd.so max-tries=3 timeout=10
