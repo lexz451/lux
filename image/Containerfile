@@ -3,7 +3,7 @@
 #
 # Everything Lux builds itself is built in stages of their own, by the same
 # scripts as in the toolboxes, so no build tool ends up in the image. Nothing
-# here names an architecture. Only x86_64 was tried.
+# here names an architecture. Tried on x86_64 and aarch64, in a VM.
 
 ARG FEDORA=45
 

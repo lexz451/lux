@@ -52,7 +52,7 @@ qemu() {
         machine=q35 display=virtio-vga
         code=/usr/share/edk2/ovmf/OVMF_CODE.fd vars=/usr/share/edk2/ovmf/OVMF_VARS.fd
         ;;
-    aarch64) # Not tried yet.
+    aarch64)
         machine=virt display=virtio-gpu-pci
         code=/usr/share/edk2/aarch64/QEMU_EFI-pflash.raw vars=/usr/share/edk2/aarch64/QEMU_EFI-qemuvars-pflash.raw
         ;;
