@@ -146,6 +146,11 @@ Settings holds.
   with a new image.
 - Off, unlike in `fedora-bootc`: SSH, and the timer that installs an update and
   restarts the computer by itself.
+- Updating was tried in the VM (aarch64) with `bootc switch --transport oci-archive FILE`,
+  from a file `podman save` made, so without a registry. Home folders, settings, users and changed
+  files in `/etc` stay, and `bootc rollback` goes back to the version before. Each
+  version has an `/etc` of its own: what changes there after an update, a new user
+  too, is gone after going back, while that user's home folder stays.
 - The VM's disk is installed with `bcvk`, which runs `bootc install` in a small
   VM of its own. `vm.sh` takes it from Fedora's repository and doesn't install
   it.
@@ -158,7 +163,7 @@ Settings holds.
 Real hardware (aarch64 was tried in a VM too; a Mac needs Asahi's kernel),
 real graphics (the VM draws in software), hearing sound (the VM's
 sound card shows up), low delay on a real interface, MIDI devices, Wi-Fi, Bluetooth, printing, and
-updating an installed system to a newer image. Suspend works
+an update that brings a new kernel or packages, or comes from a registry. Suspend works
 only as `s2idle` (below). The disk password was tried with a
 second encrypted disk, not with an encrypted system: with GRUB's files on that
 same partition, as `bcvk` makes it, one wouldn't start.

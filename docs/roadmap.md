@@ -82,8 +82,10 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 - A first image: done 2026-12-23. `image/Containerfile` puts all of Lux on
   `fedora-bootc`, and it starts in a VM to a login screen and a working session
-  (`image/README.md`), on x86_64 and aarch64. Still open: real hardware, updating an
-  installed system, and Macs, which come last (Alex, 2026-12-23).
+  (`image/README.md`), on x86_64 and aarch64. Updating an installed
+  system and going back: tried in a VM 2026-12-23, with a small change. Still open:
+  real hardware, an update with a new kernel, and Macs, which come last (Alex,
+  2026-12-23).
 - The login screen (`lux-greeter`, which looks like the lock screen) and the
   startup screen (Plymouth): done 2026-12-23, with the screens off after a while, the
   user's own wallpaper on the login screen, and fingerprints there and on the lock
@@ -109,7 +111,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:
   - Brave's terms on preinstalling it.
-  - Where updates come from (`bootc switch`), and trying one.
+  - Where updates come from (`bootc switch`), and trying one from there.
   - An installer that creates a user. The image has none.
   - Sleep when idle on battery: today the screen locks and goes dark, and the
     computer stays on.
