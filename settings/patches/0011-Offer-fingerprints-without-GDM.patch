@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Wed, 23 Dec 2026 19:35:39 -0500
+Subject: [PATCH] Offer fingerprints without GDM
+
+The setting that can turn them off comes with GDM. Without it, go by whether
+there's a reader.
+---
+ panels/system/users/cc-user-page.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/panels/system/users/cc-user-page.c b/panels/system/users/cc-user-page.c
+index caa4c6c..81403c6 100644
+--- a/panels/system/users/cc-user-page.c
++++ b/panels/system/users/cc-user-page.c
+@@ -348,8 +348,8 @@ update_fingerprint_row_state (CcUserPage *self, GParamSpec *spec, CcFingerprintM
+     gboolean visible = FALSE;
+ 
+     visible = (act_user_get_uid (self->user) == getuid ()
+-               && (self->login_screen_settings
+-                   && g_settings_get_boolean (self->login_screen_settings, "enable-fingerprint-authentication")));
++               && (!self->login_screen_settings
++                   || g_settings_get_boolean (self->login_screen_settings, "enable-fingerprint-authentication")));
+     gtk_widget_set_visible (GTK_WIDGET (self->fingerprint_row), visible);
+     if (!visible)
+         return;

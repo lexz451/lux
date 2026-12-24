@@ -1,6 +1,7 @@
-//! A pane at the right edge of the screen, under the panel: the
-//! notifications' and the command center. It opens and closes like the menus
-//! of GNOME Shell's panel.
+//! A pane at the right edge of the screen, under the panel: the command
+//! center. It opens and closes like the menus of GNOME Shell's panel. The
+//! notifications' pane does the same in a window of its own
+//! (notifications/window.rs).
 //!
 //! Its window covers the screen under the panel, invisible, to catch the
 //! click outside that closes it. A popover can't do that: on Wayfire it gets
@@ -329,7 +330,7 @@ impl SidePane {
 
 /// Compiling shaders leaves over 100 MB of freed memory that the C library
 /// would keep for itself.
-fn give_back_memory() {
+pub fn give_back_memory() {
     unsafe extern "C" {
         fn malloc_trim(keep: usize) -> std::ffi::c_int;
     }

@@ -20,17 +20,21 @@ pub enum Next {
     Failed(String),
 }
 
-/// `password` is what the user typed before PAM asked. It's the answer to the
-/// first secret question only.
+/// `password` is what the user typed before PAM asked, or empty for a
+/// fingerprint. It's the answer to the first secret question only.
 pub struct Conversation {
     password: Option<String>,
+    /// Nothing typed: what PAM says is about the finger.
+    finger: bool,
     messages: Vec<String>,
 }
 
 impl Conversation {
-    pub fn begin(user: &str, password: &str) -> (Conversation, Request) {
+    /// Without a password PAM's question is shown.
+    pub fn begin(user: &str, password: Option<&str>) -> (Conversation, Request) {
         let conversation = Conversation {
-            password: (!password.is_empty()).then(|| password.to_owned()),
+            password: password.map(str::to_owned),
+            finger: password == Some(""),
             messages: Vec::new(),
         };
         (conversation, Request::Create(user.to_owned()))
@@ -40,7 +44,11 @@ impl Conversation {
         match reply {
             Reply::Success => Next::Ready,
             Reply::Message(text) => {
-                self.messages.push(text.trim().to_owned());
+                // A fingerprint reader says the same for each attempt: once, and
+                // last.
+                let text = text.trim();
+                self.messages.retain(|message| message != text);
+                self.messages.push(text.to_owned());
                 Next::Send(Request::Answer(None))
             }
             Reply::Question { secret, text } => match self.password.take_if(|_| secret) {
@@ -52,6 +60,10 @@ impl Conversation {
                 "This password has expired. To set a new one, press Ctrl+Alt+F3 \
                  and log in there, then come back with Ctrl+Alt+F1."
                     .into(),
+            ),
+            // Not what to do with the finger, now that the reader is off.
+            Reply::Error { wrong: true, .. } if self.finger => Next::Failed(
+                (self.messages.pop()).unwrap_or("Your fingerprint couldn't be read.".into()),
             ),
             // PAM's own words say more than "wrong": the account is locked,
             // the new password is too short.
@@ -103,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_password_is_all_it_takes() {
-        let (mut login, first) = Conversation::begin("me", "secret");
+        let (mut login, first) = Conversation::begin("me", Some("secret"));
         assert_eq!(first, Request::Create("me".into()));
         assert_eq!(login.on_reply(secret("Password:")), send("secret"));
         assert_eq!(login.on_reply(Reply::Success), Next::Ready);
@@ -111,13 +123,32 @@ mod tests {
 
     #[test]
     fn a_user_without_a_password_is_let_in() {
-        let (mut login, _) = Conversation::begin("me", "");
+        let (mut login, _) = Conversation::begin("me", None);
         assert_eq!(login.on_reply(Reply::Success), Next::Ready);
     }
 
     #[test]
+    fn nothing_typed_is_an_answer_for_a_fingerprint() {
+        let (mut login, _) = Conversation::begin("me", Some(""));
+        assert_eq!(login.on_reply(secret("Password:")), send(""));
+        for text in ["Swipe", "No match", "Swipe"] {
+            login.on_reply(Reply::Message(text.into()));
+        }
+        assert_eq!(login.messages(), "No match\nSwipe");
+        login.on_reply(Reply::Message("No match".into()));
+        assert_eq!(login.on_reply(wrong()), Next::Failed("No match".into()));
+        // Without one, PAM's question is shown.
+        let (mut login, _) = Conversation::begin("me", None);
+        let asked = Next::Ask {
+            secret: true,
+            text: "Password:".into(),
+        };
+        assert_eq!(login.on_reply(secret("Password:")), asked);
+    }
+
+    #[test]
     fn a_wrong_password_is_said_plainly() {
-        let (mut login, _) = Conversation::begin("me", "no");
+        let (mut login, _) = Conversation::begin("me", Some("no"));
         login.on_reply(secret("Password:"));
         let failed = Next::Failed("Wrong password. Try again.".into());
         assert_eq!(login.on_reply(wrong()), failed);
@@ -125,7 +156,7 @@ mod tests {
 
     #[test]
     fn what_pam_says_explains_the_failure() {
-        let (mut login, _) = Conversation::begin("me", "no");
+        let (mut login, _) = Conversation::begin("me", Some("no"));
         let message = Reply::Message("The account is locked. ".into());
         assert_eq!(login.on_reply(message), Next::Send(Request::Answer(None)));
         login.on_reply(secret("Password:"));
@@ -139,7 +170,7 @@ mod tests {
             secret,
             text: text.into(),
         };
-        let (mut login, _) = Conversation::begin("me", "old");
+        let (mut login, _) = Conversation::begin("me", Some("old"));
         // One that's shown as it's typed never gets the password.
         let code = Reply::Question {
             secret: false,
@@ -160,7 +191,7 @@ mod tests {
 
     #[test]
     fn an_expired_password_says_where_to_change_it() {
-        let (mut login, _) = Conversation::begin("me", "old");
+        let (mut login, _) = Conversation::begin("me", Some("old"));
         let expired = Reply::Error {
             wrong: true,
             text: "authentication error: pam_acct_mgmt: NEW_AUTHTOK_REQD".into(),
@@ -173,7 +204,7 @@ mod tests {
 
     #[test]
     fn other_errors_are_told() {
-        let (mut login, _) = Conversation::begin("me", "x");
+        let (mut login, _) = Conversation::begin("me", Some("x"));
         let error = Reply::Error {
             wrong: false,
             text: "no PAM".into(),

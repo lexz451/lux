@@ -171,6 +171,9 @@ The text is always white, on a picture darkened for it. How much, in percent,
 (`shell/src/veil.rs`). Locking never waits for that: without the file, or with
 nonsense in it, it's 54%, enough for a white picture.
 
+On the image, Enter on the empty field asks for a fingerprint, for who has one
+enrolled (`image/README.md`). Not in the dev session, whose PAM file is Fedora's.
+
 Whatever is wrong with these files, there's a field to type the password in. A
 broken style leaves GTK's look; when the layout can't be prepared, `lux-lock`
 starts gtklock with its plain look at once.

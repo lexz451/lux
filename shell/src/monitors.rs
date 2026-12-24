@@ -83,6 +83,11 @@ pub fn named(name: &str) -> Option<gdk::Monitor> {
     listed(&all()?).into_iter().find(is_it)
 }
 
+/// Any screen, if there is one.
+pub fn first() -> Option<gdk::Monitor> {
+    listed(&all()?).into_iter().next()
+}
+
 fn all() -> Option<gio::ListModel> {
     gdk::Display::default().map(|display| display.monitors())
 }

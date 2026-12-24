@@ -22,8 +22,10 @@ nodejs
 pulseaudio-utils
 ptyxis
 
-# The lock screen (with its PAM file), screenshots.
+# The lock screen, fingerprints for it and the login screen
+# (files/etc/pam.d/lux-finger), screenshots.
 gtklock
+fprintd-pam
 swayidle
 grim
 wl-clipboard

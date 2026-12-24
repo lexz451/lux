@@ -4,9 +4,11 @@
 
 pub mod clock_format;
 pub mod dbus;
+pub mod decode;
 pub mod frames;
 pub mod ini;
 pub mod layouts;
+pub mod login_picture;
 pub mod logind;
 pub mod luminance;
 pub mod monitors;
@@ -19,6 +21,7 @@ pub mod shortcuts;
 pub mod side_pane;
 pub mod surface;
 pub mod toplevels;
+pub mod veil;
 pub mod wayfire;
 
 /// The one place the app ID lives. Change it here if the codename changes.
