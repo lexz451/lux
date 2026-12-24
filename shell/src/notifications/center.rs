@@ -12,7 +12,6 @@ use gtk::{gio, glib};
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::{DND_ACTION, PANE_ACTION};
 
-use crate::banners::Banners;
 use crate::card::Act;
 use crate::history;
 use crate::notification::{Notification, Timeout};
@@ -40,7 +39,6 @@ pub struct Center {
     /// A change waits to be stored, or it's too early.
     unsaved: Cell<bool>,
     timers: Rc<Timers>,
-    banners: OnceCell<Rc<Banners>>,
     pane: OnceCell<Rc<Pane>>,
     pane_open: gio::SimpleAction,
     do_not_disturb: gio::SimpleAction,
@@ -73,7 +71,6 @@ impl Center {
                         center.time_is_up(id);
                     }
                 }),
-                banners: OnceCell::new(),
                 pane: OnceCell::new(),
                 pane_open: gio::SimpleAction::new_stateful(
                     PANE_ACTION,
@@ -91,7 +88,6 @@ impl Center {
             }
         });
         this.restore();
-        let _ = this.banners.set(Banners::new(app, &this));
         let _ = this.pane.set(Pane::new(app, &this));
 
         this.pane_open.connect_activate(glib::clone!(
@@ -99,10 +95,7 @@ impl Center {
             this,
             move |_, screen| match screen.and_then(|screen| screen.str()) {
                 None | Some("") => this.pane().close(),
-                Some(screen) => {
-                    this.banners().hide_all();
-                    this.pane().toggle(screen);
-                }
+                Some(screen) => this.pane().toggle(screen),
             }
         ));
         app.add_action(&this.pane_open);
@@ -139,10 +132,6 @@ impl Center {
         });
     }
 
-    fn banners(&self) -> &Rc<Banners> {
-        self.banners.get().expect("set in new")
-    }
-
     fn pane(&self) -> &Rc<Pane> {
         self.pane.get().expect("set in new")
     }
@@ -152,8 +141,28 @@ impl Center {
         self.pane_open.set_state(&screen.to_variant());
     }
 
-    pub fn groups(&self) -> Vec<Group> {
-        self.store.borrow().groups()
+    pub fn groups(&self, alone: impl Fn(&Notification) -> bool) -> Vec<Group> {
+        self.store.borrow().groups(alone)
+    }
+
+    pub fn items(&self) -> HashMap<u32, Notification> {
+        let store = self.store.borrow();
+        let items = store.items().iter();
+        items.map(|item| (item.id, item.clone())).collect()
+    }
+
+    pub fn ids(&self) -> Vec<u32> {
+        let store = self.store.borrow();
+        store.items().iter().rev().map(|item| item.id).collect()
+    }
+
+    pub fn get(&self, id: u32) -> Option<Notification> {
+        self.store.borrow().get(id).cloned()
+    }
+
+    /// The pane opens, with these as banners on the screen.
+    pub fn bring_up(&self, ids: &[u32]) {
+        self.store.borrow_mut().bring_up(ids);
     }
 
     /// A new notification, or a new version of the one called `replaces`.
@@ -170,16 +179,16 @@ impl Center {
             self.drafts.borrow_mut().remove(&id);
         }
         let writing =
-            self.draft(id).is_some() && (self.pane().is_open() || self.banners().is_writing(id));
+            self.draft(id).is_some() && (self.pane().is_open() || self.pane().is_writing(id));
         if let Some(lifetime) = lifetime.filter(|_| !writing) {
             self.timers.start(id, lifetime);
         }
         if self.pane().is_open() {
             self.pane().refresh();
         } else if critical || !self.quiet() {
-            self.banners().show(&Notification { id, ..new });
+            self.pane().show_banner(&Notification { id, ..new });
         } else {
-            self.banners().hide(id);
+            self.pane().hide_banner(id);
         }
         id
     }
@@ -210,7 +219,7 @@ impl Center {
     fn forget(&self, old: &Notification, reason: Reason) {
         self.timers.stop(old.id);
         self.drafts.borrow_mut().remove(&old.id);
-        self.banners().hide(old.id);
+        self.pane().hide_banner(old.id);
         if old.live {
             server::closed(&self.connection, old.id, reason);
         }
@@ -225,7 +234,7 @@ impl Center {
             self.close(id, Reason::Expired);
             return;
         }
-        self.banners().hide(id);
+        self.pane().hide_banner(id);
         // Its own time limit: it ended for the app, and stays as history.
         if matches!(timeout, Timeout::After(_)) {
             if let Some(item) = self.store.borrow_mut().get_mut(id) {
@@ -279,7 +288,7 @@ impl Center {
         }
         if item.resident {
             self.drafts.borrow_mut().remove(&id);
-            self.banners().hide(id);
+            self.pane().hide_banner(id);
             self.pane().refresh();
         } else {
             self.close(id, Reason::Dismissed);
@@ -313,7 +322,7 @@ impl Center {
             self.close(id, Reason::Dismissed);
         }
         if !item.resident || action.is_none() {
-            self.banners().hide(id);
+            self.pane().hide_banner(id);
             self.pane().close();
         }
     }

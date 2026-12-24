@@ -11,7 +11,7 @@ use lux_shell::pictures::{MAX_SIDE, fit, from_file};
 
 /// Longest side of the copy kept: sharp at 2x where it's drawn (card.rs).
 const KEEP: i32 = 96;
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Picture {
     Icon(gio::Icon),
     Pixels(Pixbuf),

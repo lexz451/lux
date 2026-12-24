@@ -29,7 +29,7 @@ pub enum Timeout {
     After(Duration),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Notification {
     /// Set by the store.
     pub id: u32,
@@ -62,7 +62,7 @@ pub struct Notification {
 }
 
 /// Who sent it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct App {
     /// Notifications with the same key are one group.
     pub key: String,

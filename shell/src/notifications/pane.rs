@@ -1,89 +1,127 @@
-//! The pane, one surface under the date (`lux_shell::side_pane`): the
-//! notifications by app as cards, a button that clears them, and a calendar.
+//! The pane under the date: the notifications by app, a button that clears
+//! them, and a calendar. Each is a surface by itself, with the desktop between
+//! them. The banners (`banners.rs`) are the same list in the same window
+//! (`window.rs`): one that shows as the pane opens is its top card.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
-use lux_shell::side_pane::{Change, SidePane};
-use lux_shell::surface::{GAP, PADDING};
+use lux_shell::PANEL_HEIGHT;
+use lux_shell::shift::Shift;
+use lux_shell::surface::{GAP, PADDING, REVEAL};
 
-use crate::card::{self, Card, Place};
+use crate::card::{self, Act, Card, Place};
 use crate::center::Center;
+use crate::edges::Edges;
 use crate::notification::{Notification, ago};
 use crate::reply::Field;
+use crate::rows::{Key, Motion, Row, Rows};
 use crate::server::Reason;
 use crate::store::Group;
+use crate::window::{Change, State, Window};
+
+/// Under the last banner, for its shadow.
+const SHADOW: i32 = 18;
+/// The least room for the notifications. On a screen too low for that and the
+/// calendar, the calendar scrolls with them.
+const LEAST: i32 = 160;
 
 pub struct Pane {
-    side: Rc<SidePane>,
-    list: gtk::Box,
+    pub window: Rc<Window>,
+    pub rows: Rc<Rows>,
+    /// Banners to show when the pane is gone from the window.
+    pub waiting: RefCell<Vec<u32>>,
+    pub center: Weak<Center>,
+    scroll: gtk::ScrolledWindow,
+    edges: Edges,
+    /// What scrolls: the rows, and on a low screen the calendar.
+    scrolled: gtk::Box,
+    /// What the pane has below the rows.
+    below: Shift,
+    bottom: gtk::Box,
     clear: gtk::Button,
     calendar: gtk::Calendar,
     /// Groups that show all their notifications.
     expanded: RefCell<HashSet<String>>,
-    /// The cards there are, top to bottom, with when they came.
-    cards: RefCell<Vec<(Notification, Card)>>,
+    /// The notifications there were at the last change of the list.
+    known: RefCell<HashMap<u32, Notification>>,
     refresh_waits: Cell<bool>,
     /// Runs while it's open (`keep_times`).
     times: RefCell<Option<glib::SourceId>>,
-    center: Weak<Center>,
 }
 
 impl Pane {
     pub fn new(app: &adw::Application, center: &Rc<Center>) -> Rc<Pane> {
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        list.set_margin_start(PADDING);
-        list.set_margin_end(PADDING);
-        // The first card brings the gap above it.
-        list.set_margin_top(PADDING - GAP);
+        let clear = button("Clear All");
+        clear.add_css_class("lux-surface");
+        clear.set_halign(gtk::Align::End);
+        clear.set_margin_end(GAP);
+        clear.set_margin_top(GAP);
+
+        let calendar = gtk::Calendar::new();
+        calendar.add_css_class("lux-calendar");
+        calendar.add_css_class("lux-surface");
+        calendar.set_margin_start(GAP);
+        calendar.set_margin_end(GAP);
+        calendar.set_margin_top(GAP);
+        calendar.set_margin_bottom(PADDING);
+        card::set_label(&calendar, "Calendar");
+
+        let bottom = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        bottom.append(&clear);
+        bottom.append(&calendar);
+        let below = Shift::new(&bottom);
+        below.set_visible(false);
+
+        let scrolled = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let scroll = gtk::ScrolledWindow::new();
         scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
         scroll.set_propagate_natural_height(true);
         scroll.set_vexpand(true);
         // Not a stop of its own for Tab when nothing in it is.
         scroll.set_focusable(false);
-        scroll.set_child(Some(&list));
-
-        let clear = button("Clear All");
-        clear.set_halign(gtk::Align::End);
-        clear.set_margin_end(PADDING);
-        clear.set_margin_top(GAP);
-
-        let calendar = gtk::Calendar::new();
-        calendar.add_css_class("lux-calendar");
-        calendar.set_margin_start(PADDING);
-        calendar.set_margin_end(PADDING);
-        calendar.set_margin_top(PADDING);
-        calendar.set_margin_bottom(PADDING);
-        card::set_label(&calendar, "Calendar");
+        scroll.set_child(Some(&scrolled));
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(&scroll);
-        content.append(&clear);
-        content.append(&calendar);
+        let edges = Edges::new(&scroll);
+        content.append(&edges);
+        content.append(&below);
 
-        let this = Rc::new(Pane {
-            side: SidePane::new(
-                app,
-                "lux-notification-center",
-                "Notification Center",
-                &content,
-            ),
-            list,
-            clear,
-            calendar,
-            expanded: RefCell::default(),
-            cards: RefCell::default(),
-            refresh_waits: Cell::new(false),
-            times: RefCell::default(),
-            center: Rc::downgrade(center),
+        let this = Rc::new_cyclic(|weak: &Weak<Pane>| {
+            let weak = weak.clone();
+            let rows = Rows::new(move || {
+                if let Some(this) = weak.upgrade() {
+                    this.window.hide_banners();
+                    // The pointer can't leave a window that's gone.
+                    this.hold(false);
+                }
+            });
+            rows.list.set_margin_bottom(SHADOW);
+            scrolled.append(&rows.list);
+            Pane {
+                window: Window::new(app, &content),
+                rows,
+                waiting: RefCell::default(),
+                center: Rc::downgrade(center),
+                scroll,
+                edges,
+                scrolled,
+                below,
+                bottom,
+                clear,
+                calendar,
+                expanded: RefCell::default(),
+                known: RefCell::default(),
+                refresh_waits: Cell::new(false),
+                times: RefCell::default(),
+            }
         });
         let weak = Rc::downgrade(&this);
-        this.side.connect_changed(move |change| {
+        this.window.connect_changed(move |change| {
             if let Some(this) = weak.upgrade() {
                 this.changed(change);
             }
@@ -91,40 +129,53 @@ impl Pane {
         let weak = Rc::downgrade(center);
         this.clear.connect_clicked(move |_| {
             if let Some(center) = weak.upgrade() {
-                for id in center.groups().iter().flat_map(ids) {
+                for id in center.ids() {
                     center.close(id, Reason::Dismissed);
                 }
             }
         });
+        let pointer = gtk::EventControllerMotion::new();
+        let weak = Rc::downgrade(&this);
+        pointer.connect_contains_pointer_notify(move |pointer| {
+            if let Some(this) = weak.upgrade() {
+                let banners = this.window.state() == State::Banners;
+                this.hold(banners && pointer.contains_pointer());
+            }
+        });
+        this.rows.list.add_controller(pointer);
         this.move_with_arrows();
-        this.side.prepare();
+        this.window.prepare();
         this
     }
 
     pub fn is_open(&self) -> bool {
-        self.side.is_open()
+        self.window.is_open()
     }
 
     /// Open on the screen with this name, or close if that's where it is.
     pub fn toggle(&self, screen: &str) {
-        self.side.toggle(screen);
+        self.window.toggle(screen);
     }
 
     pub fn close(&self) {
-        self.side.close();
+        self.window.close();
+    }
+
+    /// Banners' times don't run out while the pointer is on them.
+    fn hold(&self, hold: bool) {
+        if let Some(center) = self.center.upgrade() {
+            center.hold(hold);
+        }
     }
 
     fn changed(self: &Rc<Self>, change: Change) {
         match change {
-            Change::Opening => {
-                self.expanded.borrow_mut().clear();
-                self.build();
-                if let Ok(today) = glib::DateTime::now_local() {
-                    self.calendar.set_date(&today);
-                }
-            }
+            Change::Opening { below } => self.fill(below),
             Change::Opened => {
-                self.focus_card(0);
+                // Go on writing.
+                if self.writing().is_none() {
+                    self.focus_card(0);
+                }
                 self.tell();
                 self.keep_times();
             }
@@ -134,7 +185,68 @@ impl Pane {
                 }
                 self.tell();
             }
-            Change::Closed => self.clear(),
+            Change::Closed => {
+                self.rows.clear();
+                self.rows.list.set_margin_bottom(SHADOW);
+                self.edges.set_whole(true);
+                self.below.set_visible(false);
+                self.window.window.set_title(Some("Notifications"));
+                self.show_waiting();
+            }
+        }
+    }
+
+    /// The pane opens. With `below`, banners show, and the rest comes in
+    /// below them.
+    fn fill(self: &Rc<Self>, below: bool) {
+        let Some(center) = self.center.upgrade() else {
+            return;
+        };
+        self.hold(false);
+        // Opened again before it was gone: they are seen here.
+        self.waiting.take();
+        // Also those of banners that were on another screen.
+        let shown = self.rows.cards();
+        for (_, card) in &shown {
+            card.settle();
+        }
+        // Not the cards of a pane that was still fading away.
+        if below {
+            let ids: Vec<u32> = shown.iter().map(|(item, _)| item.id).collect();
+            center.bring_up(&ids);
+        }
+        self.expanded.borrow_mut().clear();
+        self.known.replace(center.items());
+        self.window.window.set_title(Some("Notification Center"));
+        self.rows.list.set_margin_bottom(0);
+        self.edges.set_whole(false);
+        self.place_calendar();
+        if let Ok(today) = glib::DateTime::now_local() {
+            self.calendar.set_date(&today);
+        }
+        self.below.set_visible(true);
+        self.below.set_hidden(if below { 1.0 } else { 0.0 });
+        if below {
+            self.below.reveal(true, REVEAL, || {});
+        }
+        self.arrange(|_, comes| match (below, comes) {
+            (false, _) => Motion::None,
+            (true, true) => Motion::Reveal,
+            (true, false) => Motion::Fade,
+        });
+        self.scroll.vadjustment().set_value(0.0);
+    }
+
+    /// Below the list, or at its end on a low screen.
+    fn place_calendar(&self) {
+        let height = self.window.height().unwrap_or(i32::MAX);
+        let (_, calendar, _, _) = self.calendar.measure(gtk::Orientation::Vertical, -1);
+        let (_, clear, _, _) = self.clear.measure(gtk::Orientation::Vertical, -1);
+        let fits = height.saturating_sub(PANEL_HEIGHT + calendar + clear) >= LEAST;
+        let place = if fits { &self.bottom } else { &self.scrolled };
+        if self.calendar.parent().as_ref() != Some(place.upcast_ref()) {
+            self.calendar.unparent();
+            place.append(&self.calendar);
         }
     }
 
@@ -145,7 +257,9 @@ impl Pane {
             this.update_times();
             glib::ControlFlow::Continue
         });
-        self.times.replace(Some(timer));
+        if let Some(old) = self.times.replace(Some(timer)) {
+            old.remove();
+        }
     }
 
     /// Show what changed, once for any number of changes at a time.
@@ -157,14 +271,14 @@ impl Pane {
         glib::timeout_add_local_once(Duration::from_millis(16), move || {
             this.refresh_waits.set(false);
             if this.is_open() {
-                this.rebuild();
+                this.update();
             }
         });
     }
 
     fn tell(&self) {
         if let Some(center) = self.center.upgrade() {
-            center.pane_changed(&self.side.open_on().unwrap_or_default());
+            center.pane_changed(&self.window.open_on().unwrap_or_default());
         }
     }
 
@@ -173,13 +287,15 @@ impl Pane {
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
         keys.connect_key_pressed(move |_, key, _, _| {
+            let Some(this) = weak.upgrade().filter(|this| this.is_open()) else {
+                return glib::Propagation::Proceed;
+            };
             let by = match key {
                 gdk::Key::Down => 1,
                 gdk::Key::Up => -1,
-                // Before the pane itself gets it, and closes.
+                // Before the window itself gets it, and closes the pane.
                 gdk::Key::Escape => {
-                    let field = weak.upgrade().and_then(|this| this.writing());
-                    let Some(field) = field else {
+                    let Some(field) = this.writing() else {
                         return glib::Propagation::Proceed;
                     };
                     field.stop();
@@ -187,63 +303,91 @@ impl Pane {
                 }
                 _ => return glib::Propagation::Proceed,
             };
-            match weak.upgrade() {
-                Some(this) if this.move_focus(by) => glib::Propagation::Stop,
-                _ => glib::Propagation::Proceed,
+            if this.move_focus(by) {
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
             }
         });
-        self.side.window.add_controller(keys);
+        self.window.window.add_controller(keys);
     }
 
-    // ------------------------------------------------------------ cards
+    // ------------------------------------------------------------- rows
 
-    /// Build the list again, and keep the focus where it was.
-    fn rebuild(self: &Rc<Self>) {
-        let focus = gtk::prelude::GtkWindowExt::focus(&self.side.window);
+    /// Show what there is now: what's new slides in, what's done with slides
+    /// out, and the focus stays where it was.
+    fn update(self: &Rc<Self>) {
+        let Some(center) = self.center.upgrade() else {
+            return;
+        };
+        let focus = self.focus();
         let at = focus.as_ref().and_then(|focus| {
-            let cards = self.cards.borrow();
-            let at = cards
-                .iter()
-                .position(|(_, card)| focus.is_ancestor(&card.root))?;
+            let cards = self.rows.cards();
+            let on = |(_, card): &(Notification, Card)| focus.is_ancestor(&card.root);
+            let at = cards.iter().position(on)?;
             Some((at, cards[at].0.id))
         });
         let writing = self.writing().is_some();
-        let in_list = focus.is_none_or(|focus| focus.is_ancestor(&self.list));
-        self.build();
-        if in_list {
-            let same = at.and_then(|(_, id)| {
-                let cards = self.cards.borrow();
-                cards.iter().position(|(item, _)| item.id == id)
-            });
+        let in_list = focus.is_none_or(|focus| focus.is_ancestor(&self.rows.list));
+
+        let known = self.known.replace(center.items());
+        let now = self.known.borrow().clone();
+        self.arrange(|row, comes| {
+            let Key::Card(id) = &row.key else {
+                return Motion::Fade;
+            };
+            let done = if comes {
+                known.get(id) != now.get(id)
+            } else {
+                !now.contains_key(id)
+            };
+            if done { Motion::Slide } else { Motion::Fade }
+        });
+
+        // What had the focus may be gone, or built again.
+        let still = self.focus().is_some_and(|focus| focus.is_mapped());
+        if in_list && !(still && self.in_shown_card()) {
+            let cards = self.rows.cards();
+            let same = at.and_then(|(_, id)| cards.iter().position(|(item, _)| item.id == id));
             self.focus_card(same.or(at.map(|(at, _)| at)).unwrap_or(0));
             // Go on writing.
-            let field = same.and_then(|at| self.cards.borrow()[at].1.reply.clone());
+            let field = same.and_then(|at| cards[at].1.reply.clone());
             if let Some(field) = field.filter(|field| writing && field.is_open()) {
                 field.focus();
             }
         }
     }
 
+    /// Whether the focus is in a card that isn't on its way out.
+    fn in_shown_card(&self) -> bool {
+        let focus = self.focus();
+        let cards = self.rows.cards();
+        focus.is_some_and(|focus| cards.iter().any(|(_, card)| focus.is_ancestor(&card.root)))
+    }
+
+    fn focus(&self) -> Option<gtk::Widget> {
+        gtk::prelude::GtkWindowExt::focus(&self.window.window)
+    }
+
     /// The field for an answer that has the focus.
     fn writing(&self) -> Option<Field> {
-        let cards = self.cards.borrow();
-        let mut fields = cards.iter().filter_map(|(_, card)| card.reply.as_ref());
-        fields.find(|field| field.has_focus()).cloned()
+        let cards = self.rows.cards();
+        let mut fields = cards.into_iter().filter_map(|(_, card)| card.reply);
+        fields.find(|field| field.has_focus() && field.is_open())
     }
 
     /// From a card to the next or the one before, instead of whichever
     /// button is nearest. False outside the cards, or past the first or last.
     fn move_focus(&self, by: isize) -> bool {
-        let focus = gtk::prelude::GtkWindowExt::focus(&self.side.window);
-        let next = focus.and_then(|focus| {
-            let cards = self.cards.borrow();
+        let cards = self.rows.cards();
+        let next = self.focus().and_then(|focus| {
             let mut cards = cards.iter();
             let at = cards.position(|(_, card)| focus.is_ancestor(&card.root))?;
             at.checked_add_signed(by)
         });
         match next {
-            Some(at) if at < self.cards.borrow().len() => {
-                self.side.window.set_focus_visible(true);
+            Some(at) if at < cards.len() => {
+                self.window.window.set_focus_visible(true);
                 self.focus_card(at);
                 true
             }
@@ -253,155 +397,211 @@ impl Pane {
 
     /// Focus the card at this place, or the last one.
     fn focus_card(&self, at: usize) {
-        let card = {
-            let cards = self.cards.borrow();
-            let at = at.min(cards.len().saturating_sub(1));
-            cards.get(at).map(|(_, card)| card.main.clone())
-        };
-        match card {
-            Some(card) => card.grab_focus(),
+        let cards = self.rows.cards();
+        let at = at.min(cards.len().saturating_sub(1));
+        match cards.get(at) {
+            Some((_, card)) => card.main.grab_focus(),
             None => self.calendar.grab_focus(),
         };
     }
 
-    fn clear(&self) {
-        self.cards.borrow_mut().clear();
-        while let Some(child) = self.list.first_child() {
-            self.list.remove(&child);
-        }
+    /// The groups, as they're shown: one with an answer the user is writing
+    /// isn't in a stack, where it would be out of sight.
+    fn groups(&self) -> Vec<Group> {
+        let expanded = self.expanded.borrow();
+        self.center.upgrade().map_or(Vec::new(), |center| {
+            center
+                .groups(|item| !expanded.contains(&item.app.key) && center.draft(item.id).is_some())
+        })
     }
 
-    fn build(self: &Rc<Self>) {
-        self.clear();
-        let Some(center) = self.center.upgrade() else {
-            return;
-        };
-        let groups = center.groups();
+    /// Bring the rows in line with the notifications.
+    fn arrange(self: &Rc<Self>, motion: impl Fn(&Row, bool) -> Motion) {
+        let groups = self.groups();
         self.clear.set_visible(!groups.is_empty());
-        if groups.is_empty() {
-            let empty = gtk::Label::new(Some("No Notifications"));
-            empty.add_css_class("lux-dim");
-            empty.add_css_class("lux-empty");
-            self.list.append(&empty);
-            return;
-        }
+        let mut wanted = Vec::new();
+        let mut items: HashMap<u32, (&Notification, usize)> = HashMap::new();
         for group in &groups {
-            // Also one with an answer the user is writing: in a stack it would
-            // be out of sight.
-            let writing = group
-                .items
-                .iter()
-                .any(|item| center.draft(item.id).is_some());
-            let open = writing || self.expanded.borrow().contains(&group.key);
-            if group.items.len() > 1 && open {
-                self.add_open_group(group);
+            let more = group.items.len() - 1;
+            if more > 0 && self.expanded.borrow().contains(&group.key) {
+                wanted.push(Key::Title(group.key.clone()));
+                for item in &group.items {
+                    wanted.push(Key::Card(item.id));
+                    items.insert(item.id, (item, 0));
+                }
             } else {
-                self.add_stack(group);
+                // The newest, with the edges of the others under it.
+                wanted.push(Key::Card(group.items[0].id));
+                items.insert(group.items[0].id, (&group.items[0], more));
+            }
+        }
+        if groups.is_empty() {
+            wanted.push(Key::Empty);
+        }
+
+        let make = |key: &Key| match key {
+            Key::Card(id) => {
+                let (item, more) = items[id];
+                Row::of_card(item, self.card(item, more, Place::Pane, true))
+            }
+            Key::Title(app) => {
+                let name = items.values().find(|(item, _)| item.app.key == *app);
+                let name = name.map_or("", |(item, _)| &item.app.name);
+                Row::new(key.clone(), &self.title(app, name))
+            }
+            Key::Empty => {
+                let empty = gtk::Label::new(Some("No Notifications"));
+                empty.add_css_class("lux-empty");
+                empty.add_css_class("lux-surface");
+                Row::new(Key::Empty, &empty)
+            }
+        };
+        self.rows.arrange(&wanted, make, motion);
+
+        // The rows that stayed.
+        for row in self.rows.shown() {
+            let shown = row.card.borrow().clone();
+            let Some((old, card)) = shown else { continue };
+            let Some((item, more)) = items.get(&old.id).copied() else {
+                continue;
+            };
+            if old != *item {
+                let open = card.is_open();
+                let card = self.card(item, more, Place::Pane, true);
+                if open && more == 0 {
+                    card.show(true);
+                }
+                row.set_card(item, card);
+            } else {
+                card.set_more(more);
             }
         }
         self.update_times();
     }
 
-    /// One notification, or several of an app as a stack: the newest one
-    /// with the edges of others under it.
-    fn add_stack(self: &Rc<Self>, group: &Group) {
-        let more = group.items.len() - 1;
-        let card = self.add_card(&group.items[0], more);
-        if more == 0 {
-            return;
-        }
-        let weak = Rc::downgrade(self);
-        let key = group.key.clone();
-        let expand = move |_: &gtk::Button| {
-            if let Some(this) = weak.upgrade() {
-                this.expanded.borrow_mut().insert(key.clone());
-                this.rebuild();
-            }
-        };
-        card.main.connect_clicked(expand.clone());
-        card.expand.connect_clicked(expand);
-    }
+    // ------------------------------------------------------------ cards
 
-    fn add_open_group(self: &Rc<Self>, group: &Group) {
+    /// Over an app's notifications when they aren't stacked.
+    fn title(self: &Rc<Self>, key: &str, name: &str) -> gtk::Box {
         let less = button("Show Less");
         let weak = Rc::downgrade(self);
-        let key = group.key.clone();
+        let app = key.to_owned();
         less.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() {
-                this.expanded.borrow_mut().remove(&key);
-                this.rebuild();
+                this.expanded.borrow_mut().remove(&app);
+                this.update();
             }
         });
         let clear = button("Clear");
-        let name = &group.items[0].app.name;
         card::set_label(&clear, &format!("Clear {name}"));
-        self.on_click_close(&clear, ids(group));
-        self.list.append(&header(name, &[less, clear]));
-        for item in &group.items {
-            self.add_card(item, 0);
-        }
-    }
-
-    fn add_card(self: &Rc<Self>, item: &Notification, more: usize) -> Card {
-        let id = item.id;
-        let center = self.center.clone();
-        let click = move || {
-            if let Some(center) = center.upgrade() {
-                center.invoke(id, None);
-            }
-        };
-        let center = self.center.clone();
-        let draft = center.upgrade().and_then(|center| center.draft(id));
-        let card = card::new(item, more, Place::Pane, draft.as_ref(), move |act| {
-            if let Some(center) = center.upgrade() {
-                center.act(id, act);
+        let weak = Rc::downgrade(self);
+        let app = key.to_owned();
+        clear.connect_clicked(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.close_all(|group| group.key == app);
             }
         });
-        card.root.set_margin_top(GAP);
-        if more == 0 {
-            card.main.connect_clicked(move |_| click());
-            card::set_label(&card.close, "Close");
-            self.on_click_close(&card.close, vec![id]);
-        } else {
-            card::set_label(&card.close, &format!("Clear {}", item.app.name));
-            let (center, key) = (self.center.clone(), item.app.key.clone());
-            card.close.connect_clicked(move |_| {
-                if let Some(center) = center.upgrade() {
-                    let groups = center.groups();
-                    for id in groups.iter().filter(|g| g.key == key).flat_map(ids) {
-                        center.close(id, Reason::Dismissed);
-                    }
-                }
-            });
-        }
-        self.list.append(&card.root);
-        self.cards.borrow_mut().push((item.clone(), card.clone()));
+        title(name, &[less, clear])
+    }
+
+    pub fn banner(self: &Rc<Self>, item: &Notification, writing: bool) -> Card {
+        let card = self.card(item, 0, Place::Banner, writing);
+        card.time.set_label("now");
         card
     }
 
-    fn on_click_close(&self, button: &gtk::Button, ids: Vec<u32>) {
-        let center = self.center.clone();
-        button.connect_clicked(move |_| {
-            if let Some(center) = center.upgrade() {
-                for id in &ids {
-                    center.close(*id, Reason::Dismissed);
-                }
+    /// `write`: with an answer the user is writing, open its field.
+    fn card(self: &Rc<Self>, item: &Notification, more: usize, place: Place, write: bool) -> Card {
+        let id = item.id;
+        let draft = self.center.upgrade().and_then(|center| center.draft(id));
+        let weak = Rc::downgrade(self);
+        let open = draft.as_ref().filter(|_| write);
+        let card = card::new(item, more, place, open, move |act| {
+            if let Some(this) = weak.upgrade() {
+                this.act(id, act);
             }
         });
+        if let (Some(field), Some(draft)) = (&card.reply, &draft) {
+            field.set_draft(draft);
+        }
+        let weak = Rc::downgrade(self);
+        card.main.connect_clicked(move |_| {
+            if let Some(this) = weak.upgrade()
+                && !this.expand(id)
+                && let Some(center) = this.center.upgrade()
+            {
+                center.invoke(id, None);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        card.expand.connect_clicked(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.expand(id);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        card.close.connect_clicked(move |_| {
+            let Some(this) = weak.upgrade() else { return };
+            if this.stack(id).is_some() {
+                this.close_all(|group| group.items[0].id == id);
+            } else if let Some(center) = this.center.upgrade() {
+                center.close(id, Reason::Dismissed);
+            }
+        });
+        card
+    }
+
+    /// The app of the stack this card is the top of.
+    fn stack(&self, id: u32) -> Option<String> {
+        let row = self.rows.find(id)?;
+        let shown = row.card.borrow();
+        let (item, card) = shown.as_ref()?;
+        (card.more() > 0).then(|| item.app.key.clone())
+    }
+
+    /// Show all of a stack. False if this card isn't one.
+    fn expand(self: &Rc<Self>, id: u32) -> bool {
+        let Some(app) = self.stack(id) else {
+            return false;
+        };
+        self.expanded.borrow_mut().insert(app);
+        self.update();
+        true
+    }
+
+    fn close_all(&self, which: impl Fn(&Group) -> bool) {
+        let Some(center) = self.center.upgrade() else {
+            return;
+        };
+        for group in self.groups().iter().filter(|group| which(group)) {
+            for item in &group.items {
+                center.close(item.id, Reason::Dismissed);
+            }
+        }
+    }
+
+    /// A button of a card was pressed.
+    fn act(self: &Rc<Self>, id: u32, act: Act) {
+        self.act_in_banner(id, &act);
+        let Some(center) = self.center.upgrade() else {
+            return;
+        };
+        let before = center.draft(id).is_some();
+        center.act(id, act);
+        // It leaves its stack, or goes back.
+        if center.draft(id).is_some() != before {
+            self.refresh();
+        }
     }
 
     fn update_times(&self) {
         let Ok(now) = glib::DateTime::now_local() else {
             return;
         };
-        for (item, card) in self.cards.borrow().iter() {
+        for (item, card) in self.rows.cards() {
             card.time.set_label(&ago(item.time, &now));
         }
     }
-}
-
-fn ids(group: &Group) -> Vec<u32> {
-    group.items.iter().map(|item| item.id).collect()
 }
 
 fn button(text: &str) -> gtk::Button {
@@ -410,23 +610,22 @@ fn button(text: &str) -> gtk::Button {
     button
 }
 
-/// A title with buttons at the end.
-fn header(title: &str, buttons: &[gtk::Button]) -> gtk::Box {
+/// A name with buttons at the end.
+fn title(name: &str, buttons: &[gtk::Button]) -> gtk::Box {
     let label = gtk::Label::builder()
-        .label(title)
+        .label(name)
         .accessible_role(gtk::AccessibleRole::Heading)
         .ellipsize(gtk::pango::EllipsizeMode::End)
+        .xalign(0.0)
+        .hexpand(true)
         .build();
     label.add_css_class("heading");
-    label.set_margin_start(12);
-    let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    space.set_hexpand(true);
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
-    header.set_margin_top(GAP);
-    header.append(&label);
-    header.append(&space);
+    let title = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
+    title.add_css_class("lux-title");
+    title.add_css_class("lux-surface");
+    title.append(&label);
     for button in buttons {
-        header.append(button);
+        title.append(button);
     }
-    header
+    title
 }

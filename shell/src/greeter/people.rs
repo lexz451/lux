@@ -21,6 +21,7 @@ pub struct Person {
     /// The one people read, "Alex Doe".
     pub name: String,
     pub picture: Option<gdk::Texture>,
+    pub uid: Option<u32>,
 }
 
 /// Everyone who can log in, by name. Empty when nobody can be listed.
@@ -101,6 +102,9 @@ fn listed(properties: &glib::Variant) -> Option<Person> {
         name: if name.is_empty() { user.clone() } else { name },
         user,
         picture: None,
+        uid: dbus::dict_get(properties, "Uid")
+            .and_then(|uid| uid.get::<u64>())
+            .and_then(|uid| uid.try_into().ok()),
     })
 }
 

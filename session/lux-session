@@ -126,7 +126,9 @@ fi
 # drawn. It fades away, or with animations off goes at once.
 if [ -e "$compositor/lib64/wayfire/liblux-curtain.so" ]; then
     WAYFIRE_DEFAULT_CONFIG_BACKEND=$compositor/lib64/wayfire/liblux-curtain.so
-    export LUX_CURTAIN="$prefix/share/lux/lock/wallpaper.jpg"
+    # lux-greeter names the user's own picture, and how much it's darkened
+    # (LUX_CURTAIN_VEIL), when it showed that one.
+    export LUX_CURTAIN="${LUX_CURTAIN:-$prefix/share/lux/lock/wallpaper.jpg}"
     [ "$(gsettings get org.gnome.desktop.interface enable-animations)" != false ] ||
         export LUX_CURTAIN_AT_ONCE=1
 fi

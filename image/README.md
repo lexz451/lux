@@ -65,8 +65,12 @@ greetd does the login and starts `lux-login` (`files/usr/libexec/`) when nobody
 is logged in. That runs `lux-greeter` (`shell/src/greeter/`) in a Wayfire of its
 own, with the few settings in `files/usr/share/lux/greeter.ini`, as the user
 `greetd`. It looks like the lock screen because it loads the same generated CSS.
-It always shows Lux's own picture, darkened by a fixed 54%.
+Behind it is the wallpaper of the person who's chosen, as on their lock screen.
 
+- **The wallpaper** is a copy in `/var/lib/lux/login`, which `lux-shell` leaves there
+  whenever it loads the picture. Users can't list the folder or open each other's
+  copies. Lux's own picture shows, darkened by a fixed 54%, for a typed name and when
+  there's no copy or something is wrong with it: `journalctl` below says what.
 - **Who** is listed comes from AccountsService. Up and down in the password field,
   or a click, choose someone. Last time's person and their desktop are kept in
   `/var/lib/greetd/.local/share/lux-greeter.ini`.
@@ -84,7 +88,7 @@ It always shows Lux's own picture, darkened by a fixed 54%.
 - **From here to the desktop** there's no gap: with the right password only the
   picture stays, `lux-login --done` keeps the graphics card open for 15 seconds, so that
   the kernel doesn't go back to its black console when this Wayfire ends, and the
-  session's Wayfire starts with the same picture (`lux-curtain`,
+  session's Wayfire starts with the same picture, which `lux-greeter` names (`lux-curtain`,
   `compositor/README.md`).
 
 ```sh
@@ -189,7 +193,6 @@ waits for a finger.
   and messages are shown as they come.
 - **Installer or first start:** the image has no user, UTC as its time zone, and
   English only (`glibc-langpack-en`, `files/etc/locale.conf`).
-- **Fonts:** none yet for Chinese, Japanese and Korean.
 - **Flatpak** is there, without Flathub. Flatpak apps don't see `gtk.css`.
 - **Wine and Proton:** nothing here stands in the way, and Fedora has Wine and the
   32-bit graphics drivers. None are in.

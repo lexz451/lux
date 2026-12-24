@@ -117,8 +117,8 @@ keys that are one already, so Settings can't see them. It adds
 
 ## lux-curtain
 
-From the login screen to the desktop without a gap. The login screen's picture,
-darkened as there, is each screen's first frame and covers everything until the
+From the login screen to the desktop without a gap. The login screen's picture, the
+user's or Lux's, darkened as there, is each screen's first frame and covers everything until the
 wallpaper, the panel and the dock are drawn on every screen. Then it fades out in
 250 ms, or goes at once with animations off, and frees the picture.
 
