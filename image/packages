@@ -70,6 +70,9 @@ alsa-sof-firmware
 qpwgraph
 guitarix
 
+# Night light (lux-bridge).
+wlsunset
+
 # Network, Bluetooth, power, printers: the services behind the command center
 # and the settings app.
 NetworkManager-wifi

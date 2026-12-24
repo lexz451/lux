@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstring>
 
 static constexpr double MIN_SCALE = 0.5, MAX_SCALE = 4;
 // No screen is larger, and sums of a few stay far from overflowing.
@@ -110,6 +111,11 @@ bool lux::settings_t::set(const std::string& key, const std::string& value, bool
         return wanted && (*wanted >= MIN_SCALE) && (*wanted <= MAX_SCALE) && take(scale, wanted);
     }
 
+    if ((key == "mode") && wayfire && !value.rfind("mirror ", 0))
+    {
+        return set("mirror", trim(value.substr(strlen("mirror "))));
+    }
+
     if (key == "mode")
     {
         return take(mode, parse_mode(value));
@@ -130,6 +136,11 @@ bool lux::settings_t::set(const std::string& key, const std::string& value, bool
         return ((value == "true") || (value == "false")) && take(off, std::optional(value == "true"));
     }
 
+    if (key == "mirror")
+    {
+        return !trim(value).empty() && take(mirror, std::optional(trim(value)));
+    }
+
     return false;
 }
 
@@ -141,6 +152,7 @@ void lux::settings_t::fill(const settings_t& other)
     fill(position, other.position);
     fill(transform, other.transform);
     fill(off, other.off);
+    fill(mirror, other.mirror);
 }
 
 // Our own few lines and not Wayfire's parser, which takes a # anywhere for a
@@ -227,6 +239,57 @@ std::vector<bool> lux::lit(const std::vector<wish_t>& screens)
     }
 
     return result;
+}
+
+std::vector<size_t> lux::pictures(std::vector<picture_t> screens)
+{
+    std::vector<size_t> result;
+    for (size_t i = 0; i < screens.size(); i++)
+    {
+        size_t at = i;
+        std::vector<bool> seen(screens.size(), false);
+        while (screens[at].mirror && screens[*screens[at].mirror].lit)
+        {
+            seen[at] = true;
+            const size_t next = *screens[at].mirror;
+            if (seen[next])
+            {
+                // A circle. The first of its screens breaks it, for the others too.
+                size_t first = next;
+                for (size_t in = *screens[next].mirror; in != next; in = *screens[in].mirror)
+                {
+                    first = std::min(first, in);
+                }
+
+                screens[first].mirror.reset();
+                at = first;
+                break;
+            }
+
+            at = next;
+        }
+
+        result.push_back(screens[at].turned || !screens[i].lit ? i : at);
+    }
+
+    return result;
+}
+
+std::optional<size_t> lux::same_shape(const std::vector<resolution_t>& modes, resolution_t picture)
+{
+    std::optional<size_t> best;
+    auto area = [] (const resolution_t& mode) { return (int64_t)mode.width * mode.height; };
+    for (size_t i = 0; i < modes.size(); i++)
+    {
+        // By a hundredth they may differ: 1366x768 isn't quite 16:9.
+        const double a = (double)modes[i].width * picture.height, b = (double)picture.width * modes[i].height;
+        if ((std::abs(a - b) <= b / 100) && (!best || (area(modes[i]) > area(modes[*best]))))
+        {
+            best = i;
+        }
+    }
+
+    return best;
 }
 
 bool lux::fits_together(const std::vector<box_t>& screens)

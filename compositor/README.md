@@ -80,11 +80,11 @@ options.
 ## lux-displays
 
 Gives every screen the user's settings from `~/.config/lux/displays.ini`
-(`session/README.md` explains the file): scale, mode, place, turned or off. Without
-a scale there, it gets one that suits its size and resolution, where Wayfire's
-would be 1. It acts before the first
-frame at login and in the same step in which Wayfire adds a screen that's
-plugged in, so nothing jumps.
+(`session/README.md` explains the file): scale, mode, place, turned, off, or the
+picture of another screen. Without a scale there, it gets one that suits its size
+and resolution, where Wayfire's would be 1. It acts before the first frame at
+login and in the same step in which Wayfire adds a screen that's plugged in, so
+nothing jumps.
 
 - `scale.cpp` chooses, as Mutter does: as large as on an unscaled screen with
   100 dots per inch, or 135 under 20 inches (laptops), rounded to a scale from
@@ -93,9 +93,33 @@ plugged in, so nothing jumps.
   fewer than 1200 lines, such as 1080p. No Wayfire types in it; `test.cpp`
   tests it with real screens' sizes, as part of `meson test`.
 - `settings.cpp` reads the file, and holds the rules for all screens together:
-  one is always lit, and none are apart. Tested in the same way.
+  one is always lit, none are apart, and whose picture each one shows. Tested in
+  the same way.
+- **Mirroring** is Wayfire's own. `mirror = eDP-1` in a screen's section, or the
+  other monitor's name, gives it that screen's picture; `mirror = none` its own. Of
+  its other settings only `off` and `mode` count then. Without a mode it gets the
+  largest one in the shape of the picture, because Wayfire stretches it to the whole
+  screen.
+  - A screen has its own picture again while the other one is unplugged, off, under a
+    closed lid or turned (Wayfire would copy it upside down), and when screens name
+    themselves or each other in a circle: the first of them by connector breaks it.
+    Of a chain, all show the last one's.
+  - The mirrored screen's pointer is drawn into its picture, so that the others show
+    it. The others go dark and light up with it, as when locked. Programs don't see
+    them as screens.
+  - If the other one is unplugged while all are dark, the screen lights up.
+  - Night light doesn't reach a screen that shows another's picture: Wayfire sets
+    those colors only for screens with their own. Read in its source, not seen on a
+    real monitor.
+  - In a nested session, closing the window of the mirrored screen freezes Wayfire:
+    wlroots waits there for an answer from the desktop around it. To try unplugging,
+    run Wayfire with `WLR_BACKENDS=headless`, and add and remove screens over its IPC
+    (`wayfire/create-headless-output`, `wayfire/destroy-headless-output`).
 - For the Displays page, by way of `lux-bridge`, it adds `lux-displays/list`, `try`,
-  `keep` and `reload` to Wayfire's IPC. The clock that brings the old settings back
+  `keep` and `reload` to Wayfire's IPC. `try` takes the file's words, also
+  `"mirror"`, and refuses a picture the screen can't show. In `list`, `"mirror"` is the
+  connector of the screen whose picture it shows, `""` for its own; `x` and `y` are
+  then that screen's. The clock that brings the old settings back
   is here, so they come back also if Settings or `lux-bridge` ends.
 - Wayfire's log has a line for each screen it changes, with its connector and
   size.

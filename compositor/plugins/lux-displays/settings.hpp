@@ -22,10 +22,14 @@ struct settings_t
     /** Wayfire's names: "normal", "180", "flipped"... */
     std::optional<std::string> transform;
     std::optional<bool> off;
+    /** The screen whose picture it shows, by connector or monitor name.
+     * "none" for its own. */
+    std::optional<std::string> mirror;
 
     /** Set one from its text. False, and nothing changes, if it isn't valid.
      * Quarter turns only count from wayfire.ini, @wayfire: Wayfire 0.11 draws
-     * nothing that has blur on a screen turned like that (docs/roadmap.md). */
+     * nothing that has blur on a screen turned like that (docs/roadmap.md).
+     * Wayfire's own "mode = mirror DP-1" is a mirror from there too. */
     bool set(const std::string& key, const std::string& value, bool wayfire = false);
     /** Take what isn't set here from @other. */
     void fill(const settings_t& other);
@@ -47,6 +51,28 @@ struct wish_t
 
 /** Which screens are lit. Always at least one, if there is any. */
 std::vector<bool> lit(const std::vector<wish_t>& screens);
+
+struct picture_t
+{
+    bool lit;
+    /** Not upright. Wayfire would copy its picture as it is, turned. */
+    bool turned;
+    /** Which of the screens it's to mirror, if that one is there. */
+    std::optional<size_t> mirror;
+};
+
+/** For each screen the one whose picture it shows, itself for its own. That one
+ * is lit and always has its own: of a circle, the first screen does. */
+std::vector<size_t> pictures(std::vector<picture_t> screens);
+
+struct resolution_t
+{
+    int width, height;
+};
+
+/** The largest of @modes in the shape of @picture, the first of those. Wayfire
+ * stretches a mirrored picture to the whole screen. */
+std::optional<size_t> same_shape(const std::vector<resolution_t>& modes, resolution_t picture);
 
 struct box_t
 {

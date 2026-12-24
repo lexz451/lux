@@ -5,19 +5,23 @@ Subject: [PATCH] Set up displays through Lux
 
 The Displays page asks lux-bridge instead of Mutter, under Lux's own name on
 D-Bus. After Apply it asks whether to keep the settings; Lux's compositor goes
-back by itself without an answer. Night light, the primary display and mirroring
-do nothing on Lux, so they're hidden.
+back by itself without an answer. The primary display does nothing on Lux, so
+it is hidden. Mirroring is offered when all screens have a resolution in common,
+without rotation: Wayfire stretches the picture. Night light is by the hours
+only: lux-bridge does it, and there is no location.
 ---
  panels/display/cc-display-arrangement.c    |   3 +-
  panels/display/cc-display-config-manager.c |  15 +--
- panels/display/cc-display-config.c         |   5 +-
- panels/display/cc-display-panel.c          |  11 +-
- panels/display/cc-display-settings.c       |   5 +-
+ panels/display/cc-display-config.c         |  13 ++-
+ panels/display/cc-display-config.h         |   1 +
+ panels/display/cc-display-panel.c          |  15 ++-
+ panels/display/cc-display-settings.c       |   9 +-
+ panels/display/cc-night-light-page.c       |   2 +
  panels/display/lux-keep-display.c          | 114 +++++++++++++++++++++
  panels/display/lux-keep-display.h          |  11 ++
  panels/display/meson.build                 |   1 +
- shell/lux-hidden.c                         |  12 ++-
- 9 files changed, 159 insertions(+), 18 deletions(-)
+ shell/lux-hidden.c                         |   9 +-
+ 11 files changed, 174 insertions(+), 19 deletions(-)
  create mode 100644 panels/display/lux-keep-display.c
  create mode 100644 panels/display/lux-keep-display.h
 
@@ -78,7 +82,7 @@ index 6cff2b8..baa9baf 100644
      }
  
 diff --git a/panels/display/cc-display-config.c b/panels/display/cc-display-config.c
-index 88df162..6bcfcac 100644
+index 88df162..65d307b 100644
 --- a/panels/display/cc-display-config.c
 +++ b/panels/display/cc-display-config.c
 @@ -18,6 +18,7 @@
@@ -100,8 +104,35 @@ index 88df162..6bcfcac 100644
      if (error)
          g_warning ("Could not create DisplayConfig proxy: %s", error->message);
  
+@@ -1798,6 +1799,14 @@ cc_display_config_apply (CcDisplayConfig *self, GError **error)
+     return config_apply (self, CC_DISPLAY_CONFIG_METHOD_PERSISTENT, error);
+ }
+ 
++gboolean
++cc_display_config_get_supports_mirroring (CcDisplayConfig *self)
++{
++    g_return_val_if_fail (CC_IS_DISPLAY_CONFIG (self), FALSE);
++
++    return self->supports_mirroring;
++}
++
+ gboolean
+ cc_display_config_is_cloning (CcDisplayConfig *self)
+ {
+diff --git a/panels/display/cc-display-config.h b/panels/display/cc-display-config.h
+index 6b37b88..39eb280 100644
+--- a/panels/display/cc-display-config.h
++++ b/panels/display/cc-display-config.h
+@@ -103,6 +103,7 @@ gboolean cc_display_config_is_applicable (CcDisplayConfig *config);
+ gboolean cc_display_config_equal (CcDisplayConfig *config, CcDisplayConfig *other);
+ gboolean cc_display_config_apply (CcDisplayConfig *config, GError **error);
+ gboolean cc_display_config_is_cloning (CcDisplayConfig *config);
++gboolean cc_display_config_get_supports_mirroring (CcDisplayConfig *config);
+ void cc_display_config_set_cloning (CcDisplayConfig *config, gboolean clone);
+ GList *cc_display_config_generate_cloning_modes (CcDisplayConfig *config);
+ 
 diff --git a/panels/display/cc-display-panel.c b/panels/display/cc-display-panel.c
-index eb2ddb3..bd59c5e 100644
+index eb2ddb3..3359fdc 100644
 --- a/panels/display/cc-display-panel.c
 +++ b/panels/display/cc-display-panel.c
 @@ -37,6 +37,7 @@
@@ -112,7 +143,18 @@ index eb2ddb3..bd59c5e 100644
  
  #define PANEL_PADDING 32
  #define SECTION_PADDING 32
-@@ -878,12 +879,16 @@ apply_current_configuration (CcDisplayPanel *self)
+@@ -730,7 +731,9 @@ rebuild_ui (CcDisplayPanel *self)
+             type = CC_DISPLAY_CONFIG_JOIN;
+ 
+         gtk_widget_set_visible (self->display_settings_group, type == CC_DISPLAY_CONFIG_JOIN);
+-        gtk_widget_set_visible (self->display_multiple_displays, TRUE);
++        /* Lux: no choice without a resolution that all screens have. */
++        gtk_widget_set_visible (self->display_multiple_displays,
++                                cc_display_config_get_supports_mirroring (self->current_config));
+         gtk_widget_set_visible (self->arrangement_row, type == CC_DISPLAY_CONFIG_JOIN);
+ 
+         if (type == CC_DISPLAY_CONFIG_CLONE)
+@@ -878,12 +881,16 @@ apply_current_configuration (CcDisplayPanel *self)
      /* re-read the configuration */
      on_screen_changed (self);
  
@@ -133,10 +175,21 @@ index eb2ddb3..bd59c5e 100644
  
  static void
 diff --git a/panels/display/cc-display-settings.c b/panels/display/cc-display-settings.c
-index f63732b..2ad6c70 100644
+index f63732b..faa12ea 100644
 --- a/panels/display/cc-display-settings.c
 +++ b/panels/display/cc-display-settings.c
-@@ -408,8 +408,9 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
+@@ -105,6 +105,10 @@ on_auto_orientation_changed_cb (CcDisplaySettings *self)
+ static gboolean
+ should_show_rotation (CcDisplaySettings *self)
+ {
++    /* Lux: a turned screen's picture can't be shown on another. */
++    if (cc_display_config_is_cloning (self->config))
++        return FALSE;
++
+     return cc_display_monitor_supports_rotation (self->selected_output, CC_DISPLAY_ROTATION_90 | CC_DISPLAY_ROTATION_180
+                                                                             | CC_DISPLAY_ROTATION_270);
+ }
+@@ -408,8 +412,9 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
  
      if (should_show_rotation (self)) {
          guint i;
@@ -148,6 +201,19 @@ index f63732b..2ad6c70 100644
          CcDisplayRatio ratio;
  
          if (width > height) {
+diff --git a/panels/display/cc-night-light-page.c b/panels/display/cc-night-light-page.c
+index c2cf278..0e1f0cb 100644
+--- a/panels/display/cc-night-light-page.c
++++ b/panels/display/cc-night-light-page.c
+@@ -141,6 +141,8 @@ dialog_update_state (CcNightLightPage *self)
+         /* only allow automatic if location is enabled */
+         location_enabled = g_settings_get_boolean (self->settings_location, "enabled");
+         automatic = automatic && location_enabled;
++        /* Lux: always the hours, whatever the setting says. */
++        automatic = FALSE;
+ 
+         gtk_widget_set_sensitive (self->box_manual, enabled && !automatic);
+ 
 diff --git a/panels/display/lux-keep-display.c b/panels/display/lux-keep-display.c
 new file mode 100644
 index 0000000..b4459d1
@@ -298,7 +364,7 @@ index 39d0ee8..6a2ae52 100644
  
  sources += gnome.compile_resources(
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
-index 97ce462..5571a4f 100644
+index 97ce462..91e26bf 100644
 --- a/shell/lux-hidden.c
 +++ b/shell/lux-hidden.c
 @@ -14,8 +14,8 @@
@@ -312,18 +378,15 @@ index 97ce462..5571a4f 100644
  
  /* Page, then the widget's name in the page's .blp. "group:" hides the whole
   * group the widget is in, for groups that have no name. */
-@@ -30,6 +30,14 @@ static const struct {
+@@ -30,6 +30,11 @@ static const struct {
      { "power", "suspend_on_ac_group" },
      { "power", "suspend_notice_group" },
  
-+    /* Nothing on Lux makes the screen warmer yet. */
-+    { "display", "group:night_light_row" },
 +    /* Lux's panel and dock are on every screen, and none is the first. */
 +    { "display", "primary_display_row" },
-+    /* Wayfire stretches a mirrored picture, and can't turn that screen off
-+     * when locked. */
-+    { "display", "group:config_type_switcher_row" },
-+
++    /* Night light from sunset to sunrise needs the location, which
++     * gnome-settings-daemon finds. */
++    { "display", "schedule_type_row" },
      /* Nothing plays alert sounds: Wayfire has no system bell. */
      { "sound", "alert_sound_row" },
  

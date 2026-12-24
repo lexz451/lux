@@ -329,6 +329,10 @@ off = false
   or leave a gap count for nothing: the screens are then side by side.
   `transform` is `normal`, `180`, `flipped` or `180_flipped`; no quarter turns
   (`docs/roadmap.md`, "Known bugs").
+- `mirror = eDP-1` shows the picture of another screen, by its connector or its
+  monitor's name; `mirror = none` is its own. Only `off` and `mode` count beside it.
+  While the other one is unplugged, off, under a closed lid or turned, the screen has
+  its own picture.
 - One screen always stays on. One with `off = true` comes back when the last
   other one is unplugged or its lid closes.
 - A monitor's name is what Settings writes there when something is changed. A part

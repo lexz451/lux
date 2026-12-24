@@ -8,18 +8,18 @@
 
 use std::collections::BTreeSet;
 
-use gtk::{gio, glib};
-use wayland_client::backend::WaylandError;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
 use wayland_client::{
-    Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop, event_created_child,
+    Connection, Dispatch, Proxy, QueueHandle, delegate_noop, event_created_child,
 };
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
 };
+
+use crate::wayland_source;
 
 type Error = Box<dyn std::error::Error>;
 
@@ -110,33 +110,9 @@ impl Toplevels {
         queue.roundtrip(&mut state)?;
         state.report(&on_change);
 
-        // Watch the connection from the GLib main loop through a GSocket on a
-        // duplicate of its fd, so GIO never closes the connection's own fd.
-        let socket = gio::Socket::from_fd(conn.backend().poll_fd().try_clone_to_owned()?)?;
-        let source = gio::prelude::SocketExtManual::create_source(
-            &socket,
-            glib::IOCondition::IN | glib::IOCondition::ERR | glib::IOCondition::HUP,
-            None::<&gio::Cancellable>,
-            Some("lux window states"),
-            glib::Priority::DEFAULT,
-            move |_, condition| {
-                if condition.intersects(glib::IOCondition::ERR | glib::IOCondition::HUP) {
-                    eprintln!("lux: window states: lost the Wayland connection");
-                    return glib::ControlFlow::Break;
-                }
-                match read(&conn, &mut queue, &mut state) {
-                    Ok(()) => {
-                        state.report(&on_change);
-                        glib::ControlFlow::Continue
-                    }
-                    Err(err) => {
-                        eprintln!("lux: window states: {err}");
-                        glib::ControlFlow::Break
-                    }
-                }
-            },
-        );
-        source.attach(None);
+        wayland_source::attach("window states", conn, queue, state, move |state| {
+            state.report(&on_change);
+        })?;
         Ok(toplevels)
     }
 
@@ -166,21 +142,6 @@ impl Toplevels {
             eprintln!("lux: window request: {err}");
         }
     }
-}
-
-/// Read what's waiting on the socket (it's readable, so this doesn't block),
-/// handle it, and send any replies.
-fn read(conn: &Connection, queue: &mut EventQueue<State>, state: &mut State) -> Result<(), Error> {
-    if let Some(guard) = queue.prepare_read() {
-        match guard.read() {
-            Ok(_) => {}
-            Err(WaylandError::Io(err)) if err.kind() == std::io::ErrorKind::WouldBlock => {}
-            Err(err) => return Err(err.into()),
-        }
-    }
-    queue.dispatch_pending(state)?;
-    conn.flush()?;
-    Ok(())
 }
 
 /// A window as of its last `done` event, and with what was sent since.
