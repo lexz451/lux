@@ -270,7 +270,10 @@ pub fn decode(path: &Path) -> Result<Pixbuf, String> {
     Ok(pixbuf.apply_embedded_orientation().unwrap_or(pixbuf))
 }
 
-/// The size is checked when the loader knows it, before it decodes.
+/// How every JPEG begins.
+const JPEG: [u8; 3] = [0xff, 0xd8, 0xff];
+
+/// Only a JPEG. The size is checked when the loader knows it, before it decodes.
 fn decode_open(file: impl Read, most: u64) -> Result<Pixbuf, String> {
     let mut bytes = Vec::new();
     let read = file.take(most + 1).read_to_end(&mut bytes);
@@ -278,7 +281,11 @@ fn decode_open(file: impl Read, most: u64) -> Result<Pixbuf, String> {
     if bytes.len() as u64 > most {
         return Err("the file is too large".into());
     }
-    let loader = PixbufLoader::with_type("jpeg").map_err(|err| err.to_string())?;
+    // The loader itself goes by the content, whatever type it's asked for.
+    if !bytes.starts_with(&JPEG) {
+        return Err("not a JPEG".into());
+    }
+    let loader = PixbufLoader::new();
     let refused = std::rc::Rc::new(std::cell::Cell::new(false));
     let refuse = std::rc::Rc::clone(&refused);
     loader.connect_size_prepared(move |loader, width, height| {
@@ -397,7 +404,9 @@ mod tests {
         let picture = decode_open(open(), size).unwrap();
         assert_eq!(picture.width(), decode(&file).unwrap().width());
         assert!(decode_open(open(), size - 1).is_err());
-        assert!(decode_open(&b"not a picture"[..], 100).is_err());
+        let png = b"\x89PNG\r\n\x1a\n";
+        assert_eq!(decode_open(&png[..], 100).unwrap_err(), "not a JPEG");
+        assert!(decode_open(&JPEG[..], 100).is_err());
         assert!(decode_open(&b""[..], 100).is_err());
     }
 

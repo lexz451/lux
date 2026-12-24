@@ -35,18 +35,21 @@ if [ "${1:-}" = --done ]; then
     exec wayland-logout
 fi
 
+say() { echo "lux-login: $*" | systemd-cat -t lux-greeter -p warning; }
+
 if [ "${1:-}" = --inside ]; then
     run=$(cat "$state/run")
     # A crash of lux-greeter alone: Wayfire is still fine, so only that again.
     for _ in 1 2 3; do
         # It ends well only when it couldn't call --done.
-        if lux-greeter; then
+        # Wayfire throws away what the programs it starts print.
+        if systemd-cat -t lux-greeter lux-greeter; then
             exec "$me" --done
         fi
         sleep 0.5
         # Wayfire is what ended, and the next one may be there already.
         [ "$(cat "$state/run")" = "$run" ] || exit 1
-        echo "lux-login: lux-greeter ended without a login" >&2
+        say "lux-greeter ended without a login"
     done
     touch "$state/crashed"
     exec wayland-logout
@@ -77,8 +80,6 @@ greeter() {
     kill "$watch" 2>/dev/null
     [ -e "$state/done" ]
 }
-
-say() { echo "lux-login: $*" | systemd-cat -t lux-greeter -p warning; }
 
 # greetd ends this when the computer shuts down: no other login screen then.
 child=
