@@ -1894,6 +1894,32 @@ measurements, the tested rules and the state of each change.
   candidates appears, also with scaling; that the lock screen's password never goes
   through the input method; that Lux's shortcuts work while typing.
 
+## 2026-12-23 · The login screen turns its screens off
+
+- **Decision:** after 5 minutes without input, GNOME's default, with the code that
+  `lux-shell screen off` has. A thread of `lux-greeter` waits for it.
+- **The key or click that wakes them does nothing else,** and a held key doesn't
+  repeat into the field. Moving the mouse only wakes them.
+- **What was typed before stays** in the field.
+- **Limit:** a screen plugged in while the others are dark is on.
+- **Checked** in the VM, with a key, the mouse and a click on a button. Not on a real
+  monitor.
+- **Alternatives:** swayidle, as in the session (it can't keep the key from the field).
+
+## 2026-12-23 · Full processor speed for music waits for a real interface
+
+- **Decision:** not built yet. If Balanced crackles with Guitarix on a real
+  interface, this is how, as tried in the VM:
+- **What tells:** a node in PipeWire with `client.api = "jack"` in the state
+  "running", as Guitarix has. A WirePlumber script can note it in a state file, and
+  `lux-bridge` watch that. Programs that use ALSA or PulseAudio aren't seen.
+- **What switches:** `HoldProfile` of power-profiles-daemon. The profile from before
+  comes back when the program that holds it lets go or ends. A profile the user picks
+  meanwhile ends the hold, and stays (tried with the daemon's fake driver).
+- **Limits to build in:** only when plugged in. Not over Power Saver, which a hold
+  would override. After the user picked one, no new hold until all such
+  programs have ended.
+
 ## 2026-12-23 · The user's wallpaper on the login screen
 
 - **Decision:** `lux-shell` leaves a copy of the picture in `/var/lib/lux/login`, the
@@ -1917,3 +1943,5 @@ measurements, the tested rules and the state of each change.
 - **Only on the image:** without the folder nothing is written.
 - **Alternatives:** a folder all can read (no simpler); reading the home (closed to
   others, and should stay so).
+- **`libc`** is a direct dependency now, for the flags that open the file. GTK's crates
+  had it already.

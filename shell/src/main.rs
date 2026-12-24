@@ -15,7 +15,6 @@ mod osd;
 mod panel;
 mod power;
 mod recording;
-mod screen;
 mod sharing;
 mod style;
 mod tray;
@@ -27,7 +26,7 @@ use adw::prelude::*;
 use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
 use lux_shell::monitors::PerMonitor;
-use lux_shell::{APP_ID, dbus, own_settings, real_session, shared};
+use lux_shell::{APP_ID, dbus, own_settings, real_session, screen, shared};
 
 use crate::panel::{Screen, Services};
 

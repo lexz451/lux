@@ -22,9 +22,6 @@ pub const CSS: &str = "
 .lux-veil {
   background: #000000;
 }
-.lux-veil {
-  background: #000000;
-}
 .lux-face:not(.lux-card),
 .lux-plain,
 .lux-corner > button,

@@ -79,15 +79,16 @@ fn file(folder: &Path, user: &str) -> Option<PathBuf> {
 /// put one there under any name. It may wait for the disk.
 pub fn open(path: &Path, uid: u32) -> io::Result<File> {
     let refuse = |why: &str| Err(io::Error::other(why));
-    // Not a link, which could lead to a file only the login screen may read.
-    let named = path.symlink_metadata()?;
-    if !named.is_file() {
-        return refuse("not a file");
-    }
-    let file = File::open(path)?;
+    // Not a link, which could lead to a file only the login screen may read, and
+    // without waiting for the other end of a pipe. What it is, only the opened
+    // file says: the name may stand for another one by then.
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)?;
     let opened = file.metadata()?;
-    if (opened.dev(), opened.ino()) != (named.dev(), named.ino()) {
-        return refuse("replaced meanwhile");
+    if !opened.is_file() {
+        return refuse("not a file");
     }
     if opened.uid() != uid {
         return refuse("another user's");
@@ -121,6 +122,11 @@ mod tests {
         let link = folder.join("link.jpg");
         std::os::unix::fs::symlink(&copy, &link).unwrap();
         assert!(open(&link, uid).is_err());
+        // Without waiting for someone to write to it.
+        let pipe = folder.join("pipe.jpg");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        assert_eq!(open(&pipe, uid).unwrap_err().to_string(), "not a file");
 
         // One that's too large leaves none.
         File::create(&one).unwrap().set_len(LARGEST + 1).unwrap();
