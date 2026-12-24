@@ -64,14 +64,15 @@ Built nested in the host's desktop session, in `lux-dev`.
   screen sharing, default apps. Sharing one window works, and the panel shows
   every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
-  in `displays.ini`. A Displays page: done 2026-12-23. Still open: turning a
-  screen sideways ("Known bugs"), mirroring, night light.
+  in `displays.ini`. A Displays page: done 2026-12-23. Mirroring and night light:
+  done 2026-12-24. Still open: turning a screen sideways ("Known bugs"), and looking
+  at both on real screens, night light's colors first.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
-- Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22. Still
-  open: typing Chinese, Japanese and Korean (`decisions.md`, "A font for Chinese,
-  Japanese and Korean"). Shortcuts page: done 2026-12-23.
+- Mouse, touchpad and keyboard settings (`lux-bridge`): done 2026-12-22.
+  Shortcuts page: done 2026-12-23. Typing Chinese, Japanese and Korean, with IBus:
+  done 2026-12-24, on the image. Still open: trying it with a real keyboard.
 - Real-session tests as the separate `luxdev` user, never the main account.
 - Host changes for it: the `luxdev` user, the session's runtime packages and
   the session `.desktop` file (the list is in the root `CLAUDE.md`).
@@ -91,6 +92,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   user's own wallpaper on the login screen, and fingerprints there and on the lock
   screen. Still open: trying all of it on real hardware, with a real fingerprint
   reader too.
+- Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen").
+  Still open: trying it on a laptop.
 - A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
   button on the login screen alone would leave a blind user without one afterwards.
   - Orca on the image: 18 packages with speech and braille, 22 MB to download, 93 MB
@@ -113,8 +116,6 @@ Built nested in the host's desktop session, in `lux-dev`.
   - Brave's terms on preinstalling it.
   - Where updates come from (`bootc switch`), and trying one from there.
   - An installer that creates a user. The image has none.
-  - Sleep when idle on battery: today the screen locks and goes dark, and the
-    computer stays on.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`. To solve with it:
   - A guitar or a gamepad doesn't count as input, so the screen locks while
