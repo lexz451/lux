@@ -55,9 +55,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Crash recovery: the panel, the dock, the notifications and Vicinae run as
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
   Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
-- Password prompts (mate-polkit) and the lock screen (gtklock, swayidle):
-  written 2026-12-22, with a Lock Screen page in Settings. Still open: an agent
-  of our own with libadwaita.
+- Password prompts (`lux-polkit`, our own since 2026-12-23) and the lock screen
+  (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,

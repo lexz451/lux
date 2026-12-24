@@ -22,8 +22,7 @@ nodejs
 pulseaudio-utils
 ptyxis
 
-# Password prompts, the lock screen (with its PAM file), screenshots.
-mate-polkit
+# The lock screen (with its PAM file), screenshots.
 gtklock
 swayidle
 grim

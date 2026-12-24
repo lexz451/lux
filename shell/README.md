@@ -142,6 +142,23 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   kept in memory in a nested one.
 - Its look is the shared one of `src/surface.rs`.
 
+## lux-polkit
+
+The password window (`src/polkit/`), polkit's agent for the session. Only in a real
+Lux session: nested, it would take the requests of the host's.
+
+- polkit says what for and who may answer. Its own helper checks the password with
+  PAM (`helper.rs`); this never decides anything. PAM may ask more than once.
+- One request has the window, the others wait. Each is cancelled on its own, and goes
+  when its program withdraws it. Only polkit itself can ask or withdraw.
+- The message comes from polkit's files, but may hold words of the program that asks:
+  it's plain text, without line breaks, and cut. Details names that program by its file, from the
+  process polkit names, and the action.
+- The window is an overlay with the keyboard to itself. The lock screen is over it
+  and takes the keys; afterwards it's still there.
+- The password goes from GTK's protected memory to the helper's input, and is
+  overwritten. It's in no argument and no log.
+
 ## lux-capture
 
 Screenshots and recordings (`src/capture/`), a fourth program. It isn't kept

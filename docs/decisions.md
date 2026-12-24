@@ -1919,3 +1919,22 @@ measurements, the tested rules and the state of each change.
 - **Limits to build in:** only when plugged in. Not over Power Saver, which a hold
   would override. After the user picked one, no new hold until all such
   programs have ended.
+
+## 2026-12-23 · Our own password window, in place of mate-polkit
+
+- **Decision (Alex):** `lux-polkit`, a program of its own in GTK4 that looks like the
+  lock screen's field on Lux's dialogs. `mate-polkit` leaves the image and the packages
+  for `luxdev`, where it can be uninstalled.
+- **polkit's helper checks the password,** as for every agent. A mistake here can't
+  let anyone in.
+- **D-Bus by hand:** it's two methods and one call, fewer than another C library and
+  its binding would be worth.
+- **What is believed:** only polkit's calls. The message is shown as plain text and
+  cut. The program under Details is the file of the process that polkit names, not a
+  name it gave itself. For pkexec that is the program that ran it.
+- **One window at a time,** the others wait. polkit restarting ends all of them.
+- **The password starts the attempt.** PAM isn't asked before, so what it says
+  first, such as that an account is locked, comes after Enter.
+- **Only in a real session,** as the lock screen: nested it would answer for the host's.
+- **Alternatives:** mate-polkit with Lux's GTK3 theme (looks foreign, takes no
+  keyboard for itself); libadwaita's alert dialog (needs a window under it).

@@ -13,7 +13,7 @@ systemd user units and the Wayfire config.
 - `systemd/`: `lux-session.target` and a unit each for the panel
   (`lux-shell`), the dock (`lux-dock`), the notifications
   (`lux-notifications`) and Vicinae's server. See below.
-  `lux-polkit` (mate-polkit) shows the password window when an app asks for
+  `lux-polkit` (`shell/README.md`) shows the password window when an app asks for
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
   `lux-bridge` applies the mouse, touchpad and keyboard settings, passes the
   accent color to apps and Vicinae, and keeps the screen on for apps that ask.
@@ -51,10 +51,9 @@ The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 (Wayfire links to both), `dbus-tools` (without it only a gray screen shows:
 `lux-session` can't start the panel and the rest), `gtk4-layer-shell`,
 `wayland-logout` and `ptyxis`.
-The install command is in the root `CLAUDE.md`. The password window needs
-`mate-polkit` and `adw-gtk3-theme`, the lock screen `gtklock` (which brings
-its PAM file, `/etc/pam.d/gtklock`) and `swayidle`; without them the session
-runs, but can't ask for a password or lock.
+The install command is in the root `CLAUDE.md`. The lock screen needs `gtklock`
+(which brings its PAM file, `/etc/pam.d/gtklock`), `adw-gtk3-theme` and
+`swayidle`; without them the session runs, but can't lock.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before

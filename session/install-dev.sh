@@ -15,6 +15,7 @@ dock_bin=shell/target/debug/lux-dock
 notifications_bin=shell/target/debug/lux-notifications
 capture_bin=shell/target/debug/lux-capture
 bridge_bin=shell/target/debug/lux-bridge
+polkit_bin=shell/target/debug/lux-polkit
 satty=apps/build/prefix
 theme=theme/build
 compositor=compositor/build/prefix
@@ -27,7 +28,7 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$theme/gtk-4.0/gtk.css" "$theme/wayfire/lux-decoration.ini" \
     "$theme/vicinae/lux.json" "$theme/gtklock/light.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
@@ -47,6 +48,7 @@ as_user -m 755 "$dock_bin" "$home/.local/bin/lux-dock"
 as_user -m 755 "$notifications_bin" "$home/.local/bin/lux-notifications"
 as_user -m 755 "$capture_bin" "$home/.local/bin/lux-capture"
 as_user -m 755 "$bridge_bin" "$home/.local/bin/lux-bridge"
+as_user -m 755 "$polkit_bin" "$home/.local/bin/lux-polkit"
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.
 if [ -e "$satty/bin/satty" ]; then

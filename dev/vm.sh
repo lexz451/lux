@@ -91,7 +91,6 @@ packages:
   - gtk4
   - libadwaita
   - gtk4-layer-shell
-  - mate-polkit
   - adw-gtk3-theme
   - gtklock
   - swayidle
@@ -175,7 +174,7 @@ wait_ready() {
 
 deploy() {
     set -- shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications \
-        shell/target/debug/lux-capture shell/target/debug/lux-bridge
+        shell/target/debug/lux-capture shell/target/debug/lux-bridge shell/target/debug/lux-polkit
     for f in "$@" theme/build/gtk-4.0/gtk.css compositor/build/prefix/bin/wayfire; do
         [ -e "$f" ] || die "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)"
     done

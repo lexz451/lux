@@ -1,6 +1,6 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
-//! `lux-bridge` (bridge/) and `lux-greeter` (greeter/).
+//! `lux-bridge` (bridge/), `lux-greeter` (greeter/) and `lux-polkit` (polkit/).
 
 pub mod clock_format;
 pub mod dbus;
