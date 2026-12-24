@@ -7,6 +7,7 @@
 //! anyone's home: the wallpaper and colors are Lux's.
 
 mod conversation;
+mod finger;
 mod greetd;
 mod login;
 mod people;

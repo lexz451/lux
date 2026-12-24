@@ -1919,3 +1919,22 @@ measurements, the tested rules and the state of each change.
 - **Limits to build in:** only when plugged in. Not over Power Saver, which a hold
   would override. After the user picked one, no new hold until all such
   programs have ended.
+
+## 2026-12-23 · Fingerprints on the login and lock screens
+
+- **Decision (Alex):** `fprintd-pam` on the image, with fprintd and libfprint (2 MB).
+  Password first; Enter on the empty field asks for the finger. PAM lines of our own
+  for greetd and gtklock only. sudo and polkit stay with the password.
+- **Not authselect's `with-fingerprint`:** it puts the reader first, everywhere, so
+  a typed password would wait until the reader gives up.
+- **An empty Enter that asked for the reader ends there,** whatever the reader says.
+  It never reaches the password's steps, where faillock would count it, or an
+  account without a password would let anyone in.
+- **Without a reader or an enrolled finger** all is as before. That includes that
+  Fedora's `nullok` lets an account without a password in at the login screen.
+- **The login screen says so only for the people it lists,** not for a typed name,
+  which would tell that the account exists. For that its user may ask fprintd who has
+  a finger enrolled (a polkit rule); enrolling takes another right.
+- **faillock,** which is off on the image, wouldn't stop a finger.
+- **Limits:** the lock screen doesn't say that a finger works, and gtklock lists each
+  of the reader's messages. A finger doesn't open the keyring.
