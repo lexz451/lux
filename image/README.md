@@ -73,6 +73,9 @@ It always shows Lux's own picture, darkened by a fixed 54%.
 - **Desktops** are the files in `/usr/share/wayland-sessions`. The choice shows
   only when there are several, and so does the keyboard layout's button
   (Super+Shift+Space works too). The layouts are the system's (`localectl`).
+- **The screens go dark** after 5 minutes without input. A key, a click or the mouse
+  turns them on; that key isn't typed and that click presses nothing. To try it:
+  `LUX_LOGIN_SCREEN_OFF`, in seconds, in `lux-login`.
 - **If it fails:** after three crashes, or when nothing shows for 40 seconds twice,
   gtkgreet comes up; if that fails too, a login on the text console.
   Ctrl+Alt+F3 always gives a text login. An expired password can only be

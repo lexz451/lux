@@ -2,9 +2,11 @@
 //! wlr-output-power-management. session/lux-lock turns a locked screen off
 //! with it after a while. `screen off` stays until the next input and turns
 //! them on again: swayidle would forget to, if something starts holding off
-//! idle while they are dark.
+//! idle while they are dark. The login screen, which has no swayidle, turns
+//! them off itself (`rest`).
 
 use std::error::Error;
+use std::time::Duration;
 
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_seat::WlSeat;
@@ -52,6 +54,34 @@ pub fn run(on: bool) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Turn the screens off whenever there was no input for this long, and on at
+/// the next. `tell` hears of it: true before they go dark, false once they're
+/// on. Only returns when it can't go on.
+pub fn rest(after: Duration, tell: impl Fn(bool)) -> Result<(), Box<dyn Error>> {
+    let connection = Connection::connect_to_env()?;
+    let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
+    let handle = queue.handle();
+    let mut state = State::default();
+    let notifier: ExtIdleNotifierV1 = globals.bind(&handle, 2..=2, ())?;
+    let seat: WlSeat = globals.bind(&handle, 1..=1, ())?;
+    let after = u32::try_from(after.as_millis())?;
+    notifier.get_input_idle_notification(after, &seat, &handle, ());
+    loop {
+        while !state.idle {
+            queue.blocking_dispatch(&mut state)?;
+        }
+        tell(true);
+        set_power(&globals, &handle, Mode::Off)?;
+        state.input = false;
+        while !state.input {
+            queue.blocking_dispatch(&mut state)?;
+        }
+        set_power(&globals, &handle, Mode::On)?;
+        queue.roundtrip(&mut state)?;
+        tell(false);
+    }
+}
+
 fn set_power(
     globals: &GlobalList,
     handle: &QueueHandle<State>,
@@ -72,6 +102,7 @@ fn set_power(
 
 #[derive(Default)]
 struct State {
+    idle: bool,
     input: bool,
 }
 
@@ -84,8 +115,13 @@ impl Dispatch<ExtIdleNotificationV1, ()> for State {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let ext_idle_notification_v1::Event::Resumed = event {
-            state.input = true;
+        match event {
+            ext_idle_notification_v1::Event::Idled => state.idle = true,
+            ext_idle_notification_v1::Event::Resumed => {
+                state.idle = false;
+                state.input = true;
+            }
+            _ => {}
         }
     }
 }

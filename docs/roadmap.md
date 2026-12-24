@@ -85,9 +85,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   (`image/README.md`). Still open: aarch64, real hardware, updating an
   installed system.
 - The login screen (`lux-greeter`, which looks like the lock screen) and the
-  startup screen (Plymouth): done 2026-12-23. Still open: the user's own
-  wallpaper on the login screen, turning its screens off after a while,
-  fingerprints, a screen reader, trying both on real hardware.
+  startup screen (Plymouth): done 2026-12-23, with the screens off after a while.
+  Still open: the user's own wallpaper on the login screen, fingerprints, a screen
+  reader, trying both on real hardware.
 - From the login screen to the desktop without a gap: done 2026-12-23, in a VM. To
   look at on real hardware: whether the screen flickers when the session's Wayfire
   takes it over, NVIDIA's driver, two graphics cards.
