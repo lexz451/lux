@@ -155,8 +155,8 @@ Settings holds.
 
 ## Not tried
 
-aarch64 (nothing names an architecture, and `vm.sh` has settings for it), real
-hardware, real graphics (the VM draws in software), hearing sound (the VM's
+Real hardware (aarch64 was tried in a VM too; a Mac needs Asahi's kernel),
+real graphics (the VM draws in software), hearing sound (the VM's
 sound card shows up), low delay on a real interface, MIDI devices, Wi-Fi, Bluetooth, printing, and
 updating an installed system to a newer image. Suspend works
 only as `s2idle` (below). The disk password was tried with a
