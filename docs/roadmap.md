@@ -88,6 +88,17 @@ Built nested in the host's desktop session, in `lux-dev`.
   startup screen (Plymouth): done 2026-12-23. Still open: the user's own
   wallpaper on the login screen, turning its screens off after a while,
   fingerprints, a screen reader, trying both on real hardware.
+- A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
+  button on the login screen alone would leave a blind user without one afterwards.
+  - Orca on the image: 18 packages with speech and braille, 22 MB to download, 93 MB
+    installed. While on, about 130 MB of memory with the speech.
+  - Its keys: on Wayland Orca gets the keyboard only through
+    `org.freedesktop.a11y.Manager` on the session bus, which Wayfire hasn't. Without
+    it, its own commands and reading typed keys shouldn't work (by the code). A
+    Wayfire plugin could offer it.
+  - The switch in the session: nothing in Lux starts Orca. Its `orca.service` could.
+  - The button on the login screen, whose session has an accessibility bus already,
+    and sound for the user `greetd` (not tried).
 - From the login screen to the desktop without a gap: done 2026-12-23, in a VM. To
   look at on real hardware: whether the screen flickers when the session's Wayfire
   takes it over, NVIDIA's driver, two graphics cards.
@@ -110,7 +121,9 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
   (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
   and Bluetooth headset, and full processor speed by itself while a musician's
-  program runs. qpwgraph and Guitarix are in the image. See `decisions.md`.
+  program runs: Alex first tries Guitarix on a real interface with Balanced
+  (`decisions.md`, "Full processor speed for music waits for a real interface").
+  qpwgraph and Guitarix are in the image. See `decisions.md`.
 - Build and test only in a VM: `image/build.sh`, then `image/vm.sh`.
 
 ## Phase 4 · Own repo and installer (only if people use the spin)
