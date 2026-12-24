@@ -205,13 +205,14 @@ impl Pane {
         self.hold(false);
         // Opened again before it was gone: they are seen here.
         self.waiting.take();
+        // Also those of banners that were on another screen.
+        let shown = self.rows.cards();
+        for (_, card) in &shown {
+            card.settle();
+        }
         // Not the cards of a pane that was still fading away.
         if below {
-            let banners = self.rows.cards();
-            for (_, card) in &banners {
-                card.settle();
-            }
-            let ids: Vec<u32> = banners.iter().map(|(item, _)| item.id).collect();
+            let ids: Vec<u32> = shown.iter().map(|(item, _)| item.id).collect();
             center.bring_up(&ids);
         }
         self.expanded.borrow_mut().clear();
