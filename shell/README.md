@@ -43,9 +43,9 @@ own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 `dev/README.md`).
 
-The command center and the notification pane are the same kind of window
-(`src/side_pane.rs`): Escape or a click anywhere else closes them, opening one
-closes the other, and each opens once off the screen after the program
+The command center (`src/side_pane.rs`) and the notification pane
+(`src/notifications/window.rs`) behave the same: Escape or a click anywhere else closes
+them, opening one closes the other, and each opens once off the screen after the program
 starts, so that the first opening is smooth. They share their look with the banners, the
 OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
 and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
@@ -116,8 +116,12 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   critical ones stay.
 - The pane (`pane.rs`) opens from the date: notifications by app, newest
   first, several of one app as a stack that its arrow opens, and a calendar.
-  Escape, a click outside or the date closes it. Up and Down go through the
-  cards, Enter runs one, Delete closes it.
+  Escape, a click outside or between the cards, or the date closes it. Up and
+  Down go through the cards, Enter runs one, Delete closes it.
+- Banners and the pane are one list (`rows.rs`) in one window (`window.rs`),
+  which grows down to the bottom of the screen as the pane opens. So a banner
+  that shows stays where it is and is the pane's top card. A second, empty window
+  catches the clicks beside it.
 - At most 100 are kept (`store.rs`); an app that sends more only
   pushes out its own. When an app's own time limit runs out the app is told
   (reason 1) and the notification stays in the pane without its actions.

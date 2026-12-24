@@ -1,6 +1,6 @@
 //! The look the notification pane, the command center, the banners, the OSD,
 //! Lux's dialogs and lux-capture share, with Adwaita's corners, shadow and
-//! curves: one nearly opaque surface that Wayfire blurs what's behind ([blur]
+//! curves: a nearly opaque surface that Wayfire blurs what's behind ([blur]
 //! in session/wayfire.ini, by layer-shell namespace), with cards, rows and
 //! buttons on it as light fills of the text color. Every size, color and shape
 //! they have in common is here. Text sizes are in rem, for Large Text.
