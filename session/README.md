@@ -158,7 +158,8 @@ instead.
 ## Lock screen
 
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
-It also locks when idle and always before the computer sleeps. The locker is
+It also locks when idle and always before the computer sleeps, which on battery it
+does by itself. The locker is
 gtklock, styled by `theme/generate.py` for light and dark, with
 `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a
@@ -188,7 +189,13 @@ on-battery=300
 on-mains=600
 # A locked screen turns off after this long without input.
 screen-off=30
+# On battery, a locked computer goes to sleep after this long without input.
+sleep-on-battery=900
 ```
+
+Plugged in it never sleeps by itself. Unplugged after that time, it does within a
+minute. It only sleeps once locked: with `on-battery=0`, only after you lock it. If it
+wakes and nobody is there, it sleeps again after the same time.
 
 The Lock Screen page in Settings writes this file. `lux-idle-reload.path`
 restarts `lux-idle` whenever it changes, whoever wrote it.
@@ -196,7 +203,8 @@ restarts `lux-idle` whenever it changes, whoever wrote it.
 Video players and web pages that ask for it hold the lock off, as does
 `systemd-inhibit --what=idle`; `systemd-inhibit --list` shows who does. Apps ask
 Wayfire, or `org.freedesktop.ScreenSaver` on D-Bus, which is `lux-bridge`. They also keep a locked screen
-from going dark.
+from going dark and the computer from sleeping, as does
+`systemd-inhibit --what=sleep` for the sleep alone.
 
 **If the locker crashes** the screen stays locked and a new one comes up
 within a second, with a plain look. If only Wayfire's crash picture stays,

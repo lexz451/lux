@@ -12,6 +12,7 @@ use crate::widgets::{self, ChoiceRow};
 
 /// In seconds.
 const LOCK: &[u32] = &[60, 120, 180, 300, 600, 900, 1800, 3600, 0];
+const SLEEP: &[u32] = &[300, 600, 900, 1800, 3600, 7200, 0];
 const SCREEN_OFF: &[u32] = &[10, 30, 60, 120, 300, 600, 0];
 
 mod imp {
@@ -25,6 +26,7 @@ mod imp {
         on_battery: ChoiceRow,
         on_mains: ChoiceRow,
         screen_off: ChoiceRow,
+        sleep_on_battery: ChoiceRow,
     }
 
     #[derive(Default)]
@@ -78,6 +80,9 @@ mod imp {
                 screen_off: row("Turn Off Screen", SCREEN_OFF, |config, s| {
                     config.screen_off = s;
                 }),
+                sleep_on_battery: row("On Battery", SLEEP, |config, s| {
+                    config.sleep_on_battery = s;
+                }),
             };
 
             let lock = adw::PreferencesGroup::builder()
@@ -87,16 +92,29 @@ mod imp {
                      the computer sleeps.",
                 )
                 .build();
-            rows.on_battery.row.set_visible(has_battery());
+            let battery = has_battery();
+            rows.on_battery.row.set_visible(battery);
             lock.add(&rows.on_battery.row);
             lock.add(&rows.on_mains.row);
+
+            // It waits for the lock: with a shorter time here, the computer
+            // sleeps once it has locked.
+            let sleep = adw::PreferencesGroup::builder()
+                .title("Automatic Sleep")
+                .description(
+                    "Sleeps after this long without input, but not before the screen is \
+                     locked. Plugged in, the computer doesn\u{2019}t sleep by itself.",
+                )
+                .visible(battery)
+                .build();
+            sleep.add(&rows.sleep_on_battery.row);
 
             let locked = adw::PreferencesGroup::builder()
                 .title("While Locked")
                 .build();
             locked.add(&rows.screen_off.row);
 
-            widgets::set_groups(&*self.obj(), &[&lock, &locked]);
+            widgets::set_groups(&*self.obj(), &[&lock, &sleep, &locked]);
             let _ = self.rows.set(rows);
         }
 
@@ -109,6 +127,7 @@ mod imp {
             rows.on_battery.set(config.on_battery);
             rows.on_mains.set(config.on_mains);
             rows.screen_off.set(config.screen_off);
+            rows.sleep_on_battery.set(config.sleep_on_battery);
             self.loading.set(false);
         }
 
