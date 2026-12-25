@@ -2074,11 +2074,13 @@ measurements, the tested rules and the state of each change.
 
 - **Decision (Alex):** the image comes without Flatpak, and apps are chosen from
   native packages, Fedora's first. Nothing on the image needs it, and it takes 14 MB
-  with what only it uses.
+  with what only it uses. **Changed 2026-12-25 (Alex):** from Fedora, another repository
+  or built by Lux. Flathub is only a list to find apps in.
 - **Users can always install any RPM package they want (Alex).** It's a condition for the
   base system, not an extra. The image's system part can't be changed while it runs, so
   whether an image can meet it is open: `rpm-ostree install` is on it, but wasn't tried.
-- **What it costs:** apps that are only on Flathub are out.
+- **What it costs:** apps that are only on Flathub are out. **Not since that change:** Lux
+  can build them.
 - **What stays:** the rules for sandboxed programs in `session/wayfire.ini` and the
   override in `lux-session`. They do nothing without Flatpak, and are there for who
   installs it.
