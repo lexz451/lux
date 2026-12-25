@@ -51,9 +51,10 @@ BOOT_FREE = 300 << 20  # this much of /boot stays free for the next kernel
 DAILY = 3  # how many of the daily snapshots stay
 UNFINISHED = "unfinished: going back to "
 MESSAGE = Path("/run/lux-back.message")  # profile.sh shows it in each new shell, and --notify on the desktop
-# What dnf and software centers have downloaded: hundreds of MB, which every snapshot
-# would keep, since it is taken after the download. Subvolumes of their own aren't in it.
-DOWNLOADS = (Path("/var/cache/libdnf5"), Path("/var/cache/PackageKit"))
+# What dnf and software centers have downloaded, also for changes made while restarting:
+# hundreds of MB, or gigabytes for a new Fedora, which every snapshot would keep, since
+# it is taken after the download. Subvolumes of their own aren't in it.
+DOWNLOADS = (Path("/var/cache/libdnf5"), Path("/var/lib/dnf/offline"), Path("/var/cache/PackageKit"))
 
 CONFIG = STORE = None  # btrfs-patrol's settings and snapshots, from main()
 
