@@ -340,8 +340,10 @@ sudo session/install-dev.sh
   passes tests before it's on by default.
 - Alex's priorities come first. If nothing ready-made does the job, propose
   building it, with what that takes. "Wait" is never the whole answer.
-- Look beyond Fedora's packages, at upstream and new projects too. Lux builds what isn't
-  packaged itself, as it does Wayfire and Satty.
+- **Always search for apps beyond what Fedora offers:** upstream projects, new ones,
+  Flathub's catalog as a list to find them in, GitHub, GNOME's and KDE's GitLab. A choice made from
+  Fedora's packages alone isn't finished. Lux builds what isn't packaged itself, as
+  it does Wayfire and Satty.
 - New, unmerged or unfinished is a reason to test something, not to reject it.
 - When a decision is made or changed, add an entry to `docs/decisions.md`
   (date, decision, why, alternatives) and update this file if it affects the
