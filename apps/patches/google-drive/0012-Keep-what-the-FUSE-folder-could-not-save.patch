@@ -3,15 +3,16 @@ From: Lux <lux@localhost>
 Date: Fri, 25 Dec 2026 14:29:43 -0500
 Subject: [PATCH] Keep what the FUSE folder could not save
 
-Programs that don't know gvfs write through its folder in /run/user. FUSE lets
-gvfs finish the upload only after the program was told that all went well. If
-it failed then, the text was lost, and "mv" had deleted the only copy already.
+Programs that don't know gvfs write through its folder in /run/user. They are told
+in close() if the upload failed (the patch before this one), but a shell doesn't
+look at that for its own "echo >", many programs neither, and some end without
+closing. The text was lost then, without a word.
 
 So what comes from there is also written to a file here until Google has it. If
 the upload fails, that file goes to "Not saved on Google Drive" in the home
-folder, and a notification says so. After a crash or the end of the session that
-happens at the next start. It takes as much room here as the file is large, for as
-long as the upload takes.
+folder, and a notification says so, also when the program did. After a crash or the
+end of the session that happens at the next start. It takes as much room here as the
+file is large, for as long as the upload takes.
 
 Upstream: can be offered on its own, but gvfs may rather want an answer for all of
 its backends.
@@ -20,7 +21,7 @@ its backends.
  1 file changed, 142 insertions(+)
 
 diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
-index 2c6784e..4878008 100644
+index 2c6784e..12ece9a 100644
 --- a/daemon/gvfsbackendgoogle.c
 +++ b/daemon/gvfsbackendgoogle.c
 @@ -27,11 +27,15 @@
@@ -74,10 +75,10 @@ index 2c6784e..4878008 100644
 + * @wh: its new handle
 + * @error: return location
 + *
-+ * A program that writes through gvfs's FUSE folder is told that all went well
-+ * when it closes the file, before Google has it: release() of FUSE can't fail.
-+ * mv removes its original then. So what comes from there is kept here as well
-+ * until the upload has ended, and for good if it fails.
++ * Not every program that writes through gvfs's FUSE folder hears that its file
++ * could not be saved: only close() says so, which many don't look at, and some
++ * end without it. So what comes from there is kept here as well until the
++ * upload has ended, and for good if it fails.
 + */
 +static gboolean
 +open_copy (GVfsBackendGoogle   *self,
