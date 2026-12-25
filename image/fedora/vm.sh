@@ -5,6 +5,8 @@
 #   image/fedora/vm.sh              start it in a window
 #   image/fedora/vm.sh headless     start it without a window, in the background
 #   image/fedora/vm.sh install      install Fedora again, on an empty disk
+#   image/fedora/vm.sh packages     put btrfs-patrol and lux-back into the running system
+#                                   (build them first: image/fedora/lux-back/build.sh)
 #   image/fedora/vm.sh ssh ...      a shell, or a command, in it as the user "test"
 #   image/fedora/vm.sh copy F... TO copy files into it
 #   image/fedora/vm.sh wait         wait until it answers
@@ -153,6 +155,13 @@ if lines:
 PYTHON
 }
 
+packages() {
+    [ -e "$dir/rpms" ] || die "no packages yet: image/fedora/lux-back/build.sh"
+    vm_ssh rm -rf /tmp/rpms
+    vm_copy "$dir/rpms" /tmp
+    vm_ssh "sudo -S -p '' sh -c 'dnf -y install /tmp/rpms/*.rpm && lux-back setup'" < "$dir/password"
+}
+
 wait_off() {
     tries=0
     while running; do
@@ -176,6 +185,7 @@ case "${1:-}" in
     fi
     ;;
 install) install_fedora ;;
+packages) packages ;;
 ssh) shift; vm_ssh "$@" ;;
 copy)
     shift
@@ -192,5 +202,5 @@ cut) running || die "the VM isn't running"; kill -9 "$(cat "$pidfile")"; wait_of
 save) is_off; qemu-img snapshot -c "${2:?a name}" "$disk" ;;
 reset) is_off; qemu-img snapshot -a "${2:?a name}" "$disk" ;;
 saved) qemu-img snapshot -l -U "$disk" ;;
-*) sed -n '5,18s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '5,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

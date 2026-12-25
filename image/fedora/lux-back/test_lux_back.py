@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from btrfs_patrol.config import parse
 from btrfs_patrol.snapshots import Snapshot, SnapshotStore
@@ -21,6 +22,7 @@ sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("lux_back", PROGRAM)
 lux = importlib.util.module_from_spec(importlib.util.spec_from_loader("lux_back", loader))
 loader.exec_module(lux)
+WHOLE = dict(vars(lux))
 
 ID = "0ef325d9959d417a83d87af23eb56c2a"
 OLD, NEW = "7.2.11-300.fc45.aarch64", "7.3.9-300.fc45.aarch64"
@@ -39,6 +41,7 @@ class Case(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.top = Path(folder.name)
+        vars(lux).update(WHOLE)
         lux.BOOT = self.top / "boot"
         lux.MENU = lux.BOOT / "loader/entries"
         lux.SPARES = lux.BOOT / "lux-back"
@@ -47,6 +50,11 @@ class Case(unittest.TestCase):
         lux.CONFIG = parse({})
         lux.STORE = SnapshotStore(self.top / "store")
         lux.settle_boot = lambda: None
+
+    def replace(self, owner, name, function):
+        patch = mock.patch.object(owner, name, function)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def install(self, kernel):
         for name in lux.FILES:
@@ -107,8 +115,15 @@ class Spares(Case):
             self.assertEqual((lux.BOOT / name.format(OLD)).read_text(), f"{name} {OLD}")
         self.assertEqual((lux.MENU / f"{ID}-{OLD}.conf").read_text(), NORMAL.format(OLD))
 
+    def test_not_when_boot_would_get_full(self):
+        self.install(OLD)
+        self.replace(lux.shutil, "disk_usage", lambda path: mock.Mock(free=lux.BOOT_FREE))
+        lux.save_spare(OLD)
+        self.assertEqual(list(lux.SPARES.iterdir()), [])
+        self.assertTrue(lux.can_start(OLD))
+
     def test_only_what_a_snapshot_needs_stays(self):
-        lux.os.uname = lambda: type("U", (), {"release": NEW})
+        self.replace(lux.os, "uname", lambda: mock.Mock(release=NEW))
         self.install(OLD), self.install(NEW)
         lux.save_spare(OLD), lux.save_spare(NEW)
         self.snapshot(1, OLD, OLD)
@@ -118,6 +133,28 @@ class Spares(Case):
         lux.write_menu()
         self.assertFalse(lux.normal_entry(OLD, lux.SPARES))
         self.assertTrue(lux.normal_entry(NEW, lux.SPARES))
+
+
+class Default(Case):
+    def choice(self, default):
+        """What the start menu's default becomes, on a system with OLD whole and NEW without an initramfs."""
+        self.install(OLD), self.install(NEW)
+        (lux.BOOT / f"initramfs-{NEW}.img").unlink()
+        lux.broken_kernels = lambda: [NEW]
+        lux.choose_kernel = lambda root, preferred: OLD
+        lux.default_entry = lambda: default
+        chosen = [default]
+        lux.set_default = chosen.append
+        lux.check_default()
+        return chosen[-1]
+
+    def test_a_broken_a_removed_and_a_snapshot_become_the_running_kernel(self):
+        for default in (f"{ID}-{NEW}", f"{ID}-7.1.1-1.fc45.aarch64", "Lux-back-3"):
+            self.assertEqual(self.choice(default), f"{ID}-{OLD}")
+
+    def test_a_whole_one_and_another_system_stay(self):
+        for default in (f"{ID}-{OLD}", f"{ID}-0-rescue", "osprober-efi-1234-ABCD", ""):
+            self.assertEqual(self.choice(default), default)
 
 
 class Menu(Case):
@@ -144,7 +181,7 @@ options root=UUID=12 rd.luks.uuid=luks-3 quiet ro rootflags=compress=zstd:1,subv
 
     def test_which_snapshot_was_started(self):
         cmdline = self.top / "cmdline"
-        lux.rollback.PROC_CMDLINE = cmdline
+        self.replace(lux.rollback, "PROC_CMDLINE", cmdline)
         cmdline.write_text("root=UUID=12 ro rootflags=compress=zstd:1,subvol=snapshots/12/snapshot\n")
         self.assertEqual(lux.started_snapshot(), 12)
         cmdline.write_text("root=UUID=12 ro rootflags=subvol=root\n")
@@ -173,24 +210,34 @@ class Dnf(Case):
 class Room(Case):
     def setUp(self):
         super().setUp()
-        self.deleted, self.space = [], 100
+        self.deleted, self.space = [], lux.CRITICAL + 1
         lux.STORE.delete = lambda number: (self.deleted.append(number), lux.STORE.path(number).rename(self.top / f"x{number}"))
         lux.free = lambda: self.space if len(self.deleted) < 2 else lux.MIN_FREE
-        lux.rollback.PROC_CMDLINE = Path("/proc/version")
-        lux.subprocess.run = lambda *a, **k: None
+        self.install(OLD)
+        lux.in_use = lambda: None
+        self.replace(lux.subprocess, "run", lambda *a, **k: None)
 
     def test_oldest_go_until_there_is_room(self):
-        for number in (1, 2, 3, 4):
+        for number in (1, 2, 3, 4, 5, 6, 7):
             self.snapshot(number, OLD, OLD)
         info = lux.STORE.path(1) / "info.json"
         info.write_text(json.dumps(json.loads(info.read_text()) | {"keep": True}))
         lux.tidy()
         self.assertEqual(self.deleted, [2, 3])
 
-    def test_the_newest_stays(self):
-        self.snapshot(1, OLD, OLD)
+    def test_the_newest_three_stay(self):
+        for number in (1, 2, 3, 4):
+            self.snapshot(number, OLD, OLD)
         lux.tidy()
-        self.assertEqual(self.deleted, [])
+        self.assertEqual(self.deleted, [1])
+
+    def test_only_the_newest_stays_when_it_is_critical(self):
+        self.space = 0
+        lux.free = lambda: self.space
+        for number in (1, 2, 3):
+            self.snapshot(number, OLD, OLD)
+        lux.tidy()
+        self.assertEqual(self.deleted, [1, 2])
 
     def test_three_daily_ones_stay(self):
         lux.free = lambda: lux.MIN_FREE
