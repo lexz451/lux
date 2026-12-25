@@ -74,7 +74,7 @@ guitarix
 wlsunset
 
 # Typing Chinese, Japanese and Korean (session/systemd/lux-ibus.service). The gtk
-# ones are for GTK programs on X11 and in Flatpaks.
+# ones are for GTK programs on X11.
 ibus
 ibus-panel
 ibus-gtk3
@@ -122,7 +122,6 @@ loupe
 papers
 decibels
 showtime
-flatpak
 gvfs-fuse
 gvfs-mtp
 gvfs-smb
