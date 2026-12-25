@@ -12,10 +12,13 @@ if not os.path.exists("/run/.containerenv") or os.path.exists("/run/.toolboxenv"
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
+sys.path.insert(0, os.path.dirname(__file__))
+import fakedav
 
 MOUNT = "google-drive://tester@example.com/"
 URI = MOUNT + "My Drive"
-FUSE = os.environ["XDG_RUNTIME_DIR"] + "/gvfs/google-drive:host=example.com,user=tester/My Drive"
+GVFS = os.environ["XDG_RUNTIME_DIR"] + "/gvfs"
+FUSE = GVFS + "/google-drive:host=example.com,user=tester/My Drive"
 FOLDER, DOC = "application/vnd.google-apps.folder", "application/vnd.google-apps.document"
 SHORTCUT = "application/vnd.google-apps.shortcut"
 MB = 1 << 20
@@ -58,7 +61,7 @@ def content(fid):
 
 
 def settle():
-    """FUSE answers before an upload is done: wait until the server had nothing to do for a moment."""
+    """Who ends without closing a file isn't waited for: wait until the server had nothing to do for a moment."""
     before = None
     while True:
         log = [e for e in ctl("/log") if "what" in e]
@@ -486,19 +489,179 @@ def t_upload():
             case("gio move onto the drive (%s), %s: the file here stays" % (name, label), r[0] != 0 and filesha("/tmp/p") == sha(data), (r, named("p")))
     ctl("/reset"); start(); local("p", new); r = sh(["gio", "move", "/tmp/p", URI + "/"]); settle()
     case("gio move onto the drive: there, and gone here", r[0] == 0 and not os.path.exists("/tmp/p") and content(named("p")[0]["id"]) == sha(new), r)
-    # mv has deleted its original by the time an upload through FUSE fails: a copy has to stay.
-    shutil.rmtree(KEPT, ignore_errors=True); told = notifications()
-    for i, name in enumerate(("p", "2 p")):
-        ctl("/reset"); start(); local("p", new); rule("^PUT /upload", times=20, cut_after=MB); r = sh(["mv", "/tmp/p", FUSE + "/"]); until(lambda: r[0] or len(told) == i + 1)
-        case("mv onto the drive through FUSE, the upload fails: mv says so, or a copy is kept and told about",
-             filesha("/tmp/p") == sha(new) if r[0] else filesha(KEPT + "/" + name) == sha(new) and len(told) == i + 1, (r, os.path.exists("/tmp/p"), bool(named("p")), told))
-    ctl("/reset"); start(); local("p", new); rule("^PUT /upload", rate=MB // 2); r = sh(["mv", "/tmp/p", FUSE + "/"]); time.sleep(1); sh("pkill -9 -x gvfsd-google"); start()
-    case("mv onto the drive through FUSE, the backend is killed: a copy is kept at the next start", filesha(KEPT + "/3 p") == sha(new), (r, os.path.exists(KEPT) and os.listdir(KEPT)))
+    # Who writes through FUSE is told in close(), and a copy stays for those who don't look.
+    shutil.rmtree(KEPT, ignore_errors=True); told = notifications(); kept = []
+    def failed(name, command, want, says):
+        ctl("/reset"); start(); local("p", new); rule("^PUT /upload", times=20, cut_after=1); r = sh(command); kept.append(name); until(lambda: len(told) == len(kept))
+        return bool(r[0]) == says and filesha("/tmp/p") == sha(new) and filesha(KEPT + "/" + name) == sha(want) and len(told) == len(kept) and not named(name.split()[-1]), (r, told[-1:], os.path.exists("/tmp/p"), names(KEPT) if os.path.exists(KEPT) else None)
+    case("mv onto the drive through FUSE, the upload fails: mv says so and keeps its file", *failed("p", ["mv", "/tmp/p", FUSE + "/"], new, True))
+    case("a second time: a copy is kept beside the first, and told about", *failed("2 p", ["mv", "/tmp/p", FUSE + "/"], new, True))
+    case("the shell itself doesn't look: a copy is kept and told about", *failed("e", "echo text > '%s/e'" % FUSE, "text\n", False))
+    case("a program ends without closing: a copy is kept and told about", *failed("w", ["python3", "-c", "import os, sys; os.write(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT), b'text'); os._exit(0)", FUSE + "/w"], "text", False))
+    ctl("/reset"); start(); local("p", new); rule("^PUT /upload", rate=MB // 2); p = subprocess.Popen(["mv", "/tmp/p", FUSE + "/"], stderr=subprocess.DEVNULL); time.sleep(1.5); sh("pkill -9 -x gvfsd-google"); r = p.wait(); start()
+    case("mv onto the drive through FUSE, the backend is killed: mv says so, and a copy is kept at the next start", r != 0 and filesha("/tmp/p") == sha(new) == filesha(KEPT + "/3 p"), (r, names(KEPT)))
     ctl("/reset"); start(); local("p", new); r = sh(["mv", "/tmp/p", FUSE + "/"]); settle()
     case("mv onto the drive through FUSE: no copy is left when it worked", content(named("p")[0]["id"]) == sha(new) and not names(os.path.expanduser("~/.local/share/gvfs-google-drive")), r)
     kept = names(KEPT)
     ctl("/reset"); start(); local("p", new); rule("^POST /upload", times=20, status=503); r = sh(["mv", "/tmp/p", FUSE + "/"]); settle()
     case("mv onto the drive through FUSE, the upload can't start: mv says so and keeps its file", r[0] != 0 and filesha("/tmp/p") == sha(new) and names(KEPT) == kept, r)
+
+
+class Place:
+    """A folder of gvfs's FUSE folder, and what the server behind it has."""
+    def __init__(self, name):
+        self.name = name
+        self.share = "smb"
+
+    @property
+    def dir(self):
+        return {"Drive": FUSE, "WebDAV": GVFS + "/dav:host=localhost,port=8080,ssl=false", "SMB": GVFS + "/smb-share:server=localhost,share=" + self.share}[self.name]
+
+    def mount(self):
+        # Again each time: Fedora's WebDAV backend (gvfs 1.62.0) crashes when the connection breaks while it sends.
+        def there():
+            sh(["gio", "mount", "-a", {"WebDAV": "dav://localhost:8080/", "SMB": "smb://localhost/" + self.share}[self.name]])
+            return os.path.isdir(self.dir)
+        if self.name != "Drive":
+            until(there)
+
+    def fresh(self, **files):
+        """Only these files."""
+        if self.name == "Drive":
+            ctl("/reset")
+            for n, text in files.items():
+                put(n, "1" + n, text)
+            start()
+        elif self.name == "WebDAV":
+            fakedav.fault["now"] = None; fakedav.files.clear(); fakedav.files.update({n: t.encode() for n, t in files.items()})
+        else:
+            sh("chmod -R u+rwX /var/smb; rm -rf /var/smb/* /var/smb/.[a-z]*")
+            for n, t in files.items():
+                open("/var/smb/" + n, "w").write(t)
+        # FUSE's memory of what was there lasts a second.
+        time.sleep(1.1); self.share = "smb"; self.mount(); os.listdir(self.dir)
+
+    def fail(self, when, size, old):
+        if self.name == "Drive":
+            full = {"status": 403, "reason": "storageQuotaExceeded"}
+            rule({"start": "^(POST|PATCH) /upload"}.get(when, "^PUT /upload"), times=99, **({"cut_after": size // 2} if when == "middle" else full))
+        elif self.name == "WebDAV":
+            fakedav.fault["now"] = when
+        elif when == "start":
+            os.chmod("/var/smb/" + old, 0o444); os.chmod("/var/smb", 0o555)
+        elif when == "middle":
+            open("/var/smb/.full", "wb").write(b"x" * (30 * MB - size // 2))
+        else:
+            open("/var/sticky/" + old, "w").write("old text"); self.share = "sticky"; self.mount()
+
+    def has(self, name):
+        if self.name == "Drive":
+            f = named(name)
+            return content(f[0]["id"]) if len(f) == 1 else None
+        if self.name == "WebDAV":
+            return sha(fakedav.files[name]) if name in fakedav.files else None
+        return filesha("/var/%s/%s" % (self.share, name))
+
+
+PIECES = """import os, sys
+f = open(sys.argv[1], "wb"); data = open("/tmp/p", "rb").read()
+for i in range(0, len(data), 1 << 20): f.write(data[i:i + (1 << 20)])
+%sf.close()"""
+# What writes /tmp/p to "%s". The last number: does the program tell when it could not be saved?
+PROGRAMS = {
+    "cp": ("cp /tmp/p '%s'", 1), "mv": ("mv /tmp/p '%s'", 1), "cat >": ("cat /tmp/p > '%s'", 1),
+    "three programs in one >": ("{ head -c 1000000; head -c 1000000; cat; } < /tmp/p > '%s'", 0),
+    "echo > (the shell itself)": ("echo \"$(cat /tmp/text)\" > '%s'", 0),
+    "rsync": ("rsync /tmp/p '%s'", 1),
+    "dd": ("dd if=/tmp/p of='%s' bs=1M", 1), "dd conv=fsync": ("dd if=/tmp/p of='%s' bs=1M conv=fsync", 1),
+    "python, in pieces": ("python3 -c '" + PIECES % "" + "' '%s'", 1), "python with fsync": ("python3 -c '" + PIECES % "f.flush(); os.fsync(f.fileno()); " + "' '%s'", 1)}
+
+
+def t_fuse():
+    """What a program without gvfs is told when its file could not be saved."""
+    fakedav.start()
+    data = os.urandom(5 * MB); text = "text\n" * 4000
+    for where_ in os.environ.get("PLACES", "Drive WebDAV SMB").split():
+        place = Place(where_)
+        for how, (command, tells) in PROGRAMS.items():
+            want = sha(text) if "echo" in how else sha(data)
+            wrong = []
+            for when in (None, "start", "middle", "end"):
+                for name in ("old", "new"):
+                    if where_ == "SMB" and when == "end" and name == "new":
+                        continue
+                    local("p", data); local("text", text.rstrip("\n")); place.fresh(old="old text")
+                    if when:
+                        place.fail(when, want[0], "old")
+                    r = sh(command % (place.dir + "/" + name)); settle() if where_ == "Drive" else time.sleep(0.2)
+                    has, gone = place.has(name), not os.path.exists("/tmp/p")
+                    # rsync wants to set permissions, which these places don't have, and complains when all is saved.
+                    fine = r[0] == 0 or "failed to set permissions" in r[1] and "failed to set permissions" not in r[1].splitlines()[-1]
+                    good = fine and has == want if when is None else has != want and not gone and (r[0] != 0 or not tells)
+                    if where_ == "Drive" and when:
+                        # mv takes away what is in its way first: it is in the trash then.
+                        good = good and (has is None if name == "new" else has == sha("old text") or how == "mv" and where("1old") == ["trash"])
+                    wrong += [] if good else [(name, when, r, has)]
+            what = "%s: %s, whole or not at all, and " % (where_, how) + ("the program says so" if tells else "the shell doesn't look")
+            (case if where_ == "Drive" else say)(what, not wrong, wrong or "")
+
+
+def t_descriptors():
+    """A file is saved at the last close(), not at the first one, and errors reach whoever can still hear them."""
+    data = os.urandom(3 * MB); more = os.urandom(MB)
+    fakedav.start()
+    for where_ in os.environ.get("PLACES", "Drive WebDAV SMB").split():
+        place = Place(where_); adds = where_ == "SMB"
+        def after(name):
+            settle() if where_ == "Drive" else time.sleep(0.3)
+            return place.has(name)
+        def check(what, good, detail):
+            (case if where_ == "Drive" else say)("%s: %s" % (where_, what), bool(good), detail)
+        def run(code):
+            """Python code with the file's name in f, and p() to write what is in /tmp/p, /tmp/more or a text."""
+            return sh(["python3", "-c", "import os, subprocess, sys, time\nf = %r\nT = os.O_CREAT | os.O_TRUNC\ndef p(fd, x):\n    x = open(x, 'rb').read()\n    while x: x = x[os.write(fd, x):]\n%s" % (place.dir + "/f", code)])
+        local("p", data); local("more", more)
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); b = os.dup(a); os.close(a); p(b, '/tmp/p'); c = os.dup(b); os.close(b); p(c, '/tmp/more'); os.close(c)")
+        check("copies of a descriptor, closed one by one while it is written", r[0] == 0 and after("f") == sha(data + more), (r, place.has("f")))
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); c = subprocess.Popen('sleep 1; cat /tmp/p; sleep 1; cat /tmp/more', shell=True, stdout=a); os.close(a); sys.exit(c.wait())")
+        check("a child goes on writing after its parent closed the file", r[0] == 0 and after("f") == sha(data + more), (r, place.has("f")))
+        place.fresh(f="old text"); sh("(sleep 2; cat /tmp/p) > '%s/f' 2> /dev/null &" % place.dir); time.sleep(3.5)
+        check("a child goes on writing after its parent ended", after("f") == sha(data), place.has("f"))
+        place.fresh(f="old text"); r = sh("exec 3> '%s/f'; cat /tmp/p >&3; cat /tmp/more >&3; exec 3>&-" % place.dir)
+        check("exec 3> in a script", r[0] == 0 and after("f") == sha(data + more), (r, place.has("f")))
+        place.fresh(f="old text"); r = run("r = os.open(f, os.O_RDONLY); os.read(r, 3); a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/p'); os.close(r); p(a, '/tmp/more'); os.close(a)")
+        check("the program had it open for reading too", r[0] == 0 and after("f") == sha(data + more), (r, place.has("f")))
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/p'); r = subprocess.run(['cat', f], stdout=subprocess.DEVNULL).returncode\ntry: p(a, '/tmp/more'); os.close(a); print('saved')\nexcept OSError as e: print(e)")
+        good = after("f") == sha(data + more) if where_ != "WebDAV" else "saved" not in r[1]
+        check("another program reads it meanwhile: " + ("all is there" if where_ != "WebDAV" else "the writer gets an error"), good, (r, place.has("f")))
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/p'); os.fsync(a); now = 1\ntry: p(a, '/tmp/more'); os.close(a); print('saved')\nexcept OSError as e: print(e)")
+        check("writing on after fsync: " + ("works" if adds else "an error, with what was there at the fsync"), after("f") == (sha(data + more) if adds else sha(data)) and ("saved" in r[1]) == adds, (r, place.has("f")))
+        place.fresh(f="old text"); r = sh("cat /tmp/more >> '%s/f'" % place.dir)
+        check(">>" + ("" if adds else " isn't possible, and says so"), after("f") == sha(b"old text" + more) if adds else r[0] != 0 and after("f") == sha("old text"), (r, place.has("f")))
+        place.fresh(f="old text"); r = sh("sed -i s/old/new/ '%s/f'" % place.dir)
+        check("sed -i", r[0] == 0 and after("f") == sha("new text"), (r, place.has("f")))
+        for when in ("start", "middle", "end"):
+            place.fresh(f="old text")
+            if where_ == "SMB" and when != "start":
+                continue
+            place.fail(when, 8, "f"); r = sh("sed -i s/old/new/ '%s/f'" % place.dir)
+            check("sed -i, refused at the %s: it says so" % when, r[0] != 0 and after("f") == sha("old text"), (r, place.has("f")))
+        for name in ("f", "new"):
+            place.fresh(f="old text"); r = sh(": > '%s/%s'" % (place.dir, name))
+            check(": > %s: an empty file" % name, r[0] == 0 and after(name) == sha(""), (r, place.has(name)))
+        for i in range(60):
+            os.makedirs("/tmp/many", exist_ok=True); local("many/%d" % i, "file %d" % i)
+        place.fresh(); r = sh("cp /tmp/many/* '%s/'" % place.dir, 120)
+        check("cp of 60 small files", r[0] == 0 and all(after(str(i)) == sha("file %d" % i) for i in (0, 31, 59)), r)
+        print("     ", r[2], "s")
+
+
+def t_right():
+    """An account that was added before the sign-in asked for Drive."""
+    ctl("/reset"); start(); sh(["gio", "mount", "-u", MOUNT], 10)
+    rule("^GET /drive/v3/drives", times=99, status=403, reason="insufficientPermissions", domain="global", message="Request had insufficient authentication scopes."); r = sh(["gio", "mount", MOUNT])
+    say("an account without the right to Drive: the message says to add it again", r[0] != 0 and "add it again" in r[1], r)
+    ctl("/reset"); start()
 
 
 def t_hang():

@@ -28,4 +28,4 @@ set -- /lux/apps/tests/google-drive/session.sh "$@"
 # /dev/fuse and SYS_ADMIN are for gvfs's folder, which is a mount of its own.
 exec podman run --rm --name "$name" --network none --memory 1500m --cpus 4 \
     --device /dev/fuse --cap-add SYS_ADMIN --security-opt label=disable \
-    -v "$PWD:/lux/apps" -e CI=1 -e "SANITIZE=$sanitize" -e "HTTP1=${HTTP1:-}" --entrypoint "" "$@"
+    -v "$PWD:/lux/apps" -e CI=1 -e "SANITIZE=$sanitize" -e "HTTP1=${HTTP1:-}" -e "PLACES=${PLACES:-}" --entrypoint "" "$@"

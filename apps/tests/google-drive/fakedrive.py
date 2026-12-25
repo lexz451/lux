@@ -217,7 +217,9 @@ class API(http.server.BaseHTTPRequestHandler):
                 return self.token()
             if host.startswith(("drive-thirdparty", "lh3")):
                 return self.answer(404, raw=b"", ctype="text/plain")
-            if "upload_id" not in self.q and self.headers.get("Authorization", "")[7:] not in tokens["good"]:
+            # GNOME Online Accounts puts it into the address when an account is added.
+            token = self.headers.get("Authorization", "")[7:] or self.q.get("access_token")
+            if "upload_id" not in self.q and token not in tokens["good"]:
                 self.body()
                 return self.fail(401, "authError", "Invalid Credentials")
             if path == "/oauth2/v2/userinfo":
