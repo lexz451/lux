@@ -33,6 +33,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   the screen on for apps. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
+- **Ending the session:** the power button, Ctrl+Alt+Backspace, the power menu and the
+  launcher ask, then the apps are asked to close (`shell/src/power.rs`). The panel holds
+  logind's lock on the power button, only in the real session. There must always be a way
+  to log out, also with a stuck app or without the panel.
 - **Password prompts and lock screen:** `lux-polkit` (GTK4, polkit's agent), gtklock
   and swayidle (`session/lux-lock`), only in the real session. Nested, they
   must never reach the host's login session.

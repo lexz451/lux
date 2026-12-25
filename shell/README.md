@@ -24,11 +24,14 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     The power page (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
     through `wayland-logout`. When a program blocks one (an inhibitor), its
-    row says so, and choosing it shows who and why and asks. Power actions
-    only act when `LUX_SESSION=1`, which `session/lux-session` sets; nested
-    they only print what they would do. Dark style also acts when
-    `LUX_NESTED=1`, which `dev/nested.sh` sets: that session has its own
-    settings. Run any other way, it only prints too.
+    row says so, and choosing it shows who and why and asks. All but Suspend have the
+    apps close first, and wait for them (`src/closing.rs`). The power button
+    (`src/power_key.rs`), Ctrl+Alt+Backspace (`lux-shell leave`) and the launcher
+    (`lux-shell log-out`, `restart` and `power-off`) open the same questions.
+    Suspend, Restart and Power Off only act when `LUX_SESSION=1`, which
+    `session/lux-session` sets; nested they only print what they would do. Dark
+    style also acts when `LUX_NESTED=1`, which `dev/nested.sh` sets: that session
+    has its own settings. Run any other way, it only prints too.
   - the clock (`src/clock.rs`), a button that opens the notification pane.
     `src/notifications.rs` reaches `lux-notifications` for it.
 

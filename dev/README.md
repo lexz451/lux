@@ -48,8 +48,10 @@ How the nested session is kept apart from the host desktop:
 - Apps started with `dev/in-nested.sh` can't ask the settings portal, as it
   runs in the session's own user namespace: they stay light and blue. Lux's own
   programs, and apps opened from the dock or Vicinae, follow the settings.
-- `LUX_SESSION` stays unset, so the power menu only prints what it would do,
-  and do not disturb is only kept in memory.
+- `LUX_SESSION` stays unset, so Suspend, Restart and Power Off only print what they
+  would do, the power button stays the host's, and do not disturb is only kept in
+  memory. Restart and Power Off do close the apps in the session first, and Log Out
+  ends it.
 - The command center's other controls act on your machine for real, nested
   too: volume, screen and keyboard brightness, Wi-Fi, Bluetooth, power mode
   and airplane mode share the host's audio, backlights and system services.

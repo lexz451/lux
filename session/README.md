@@ -68,7 +68,9 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 | Super+Ctrl+Escape | stop recording |
 
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
-Out is in the command center's power menu.
+Out is in the command center's power menu. The power button asks before it turns the
+computer off, and Ctrl+Alt+Backspace before it logs out; pressed again, it does at once.
+The apps are asked to close first: those with unsaved work show their own question.
 
 Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
 `brave-preferences.json` in place as the start of a new profile, and leaves an
@@ -191,7 +193,7 @@ instead.
 
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
 It also locks when idle and always before the computer sleeps, which on battery it
-does by itself. The locker is
+does by itself, and on the lock screen at a press of the power button. The locker is
 gtklock, styled by `theme/generate.py` for light and dark, with
 `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a

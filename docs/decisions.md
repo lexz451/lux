@@ -1555,7 +1555,8 @@ measurements, the tested rules and the state of each change.
 - **Asking before the apps end:** Log Out, Restart and Power Off ask when a
   window is open, minimized and on other workspaces too. No question with none
   open. If a program blocks it as well, it's one dialog. It doesn't wait
-  for apps to save: Wayland has no way to ask them.
+  for apps to save. (The reason given here, that Wayland has no way to ask them, was
+  wrong. Since 2026-12-25 they are asked: "The apps close before the session ends".)
 - **`~/.config/lux` always exists.** Without it GIO looks for a watched file
   only every 4 seconds, which was the dock's delay: 0 to 4 seconds, and under 0.2 with
   the folder there.
@@ -2169,3 +2170,63 @@ measurements, the tested rules and the state of each change.
   degrees had it before). The login screen stays upright.
 - **Alternatives:** wait for the release; build Wayfire's main branch (60 more changes,
   and plugins may have to follow).
+
+## 2026-12-25 · The power button and Ctrl+Alt+Backspace ask first
+
+- **Decision (Alex):** the power button opens the Power Off question. Before, logind turned
+  the computer off at once, with all that was open. On the lock screen, where no question
+  can be seen, a press lets the computer sleep. Ctrl+Alt+Backspace, which ended the
+  session at once, opens the Log Out question; pressed again while that is open, it ends it.
+- **The panel does it,** as it shows the question: it holds logind's `handle-power-key`
+  lock and has Wayfire tell it about the key over IPC. When it dies, both go with it: the
+  button turns the computer off by itself again, until the panel is back, seconds later.
+- **Asleep, and for 2 seconds after waking, a press does nothing:** it's the one that
+  woke the computer. On PCs the kernel sends a key then ("Fixes from a review of main").
+- **Always a way out:** Ctrl+Alt+Backspace runs `lux-shell leave`, a process of its own. It
+  ends the session when the panel is gone, or hasn't answered after 5 seconds. As before,
+  it does nothing on the lock screen.
+- **These questions come with no app open too:** a key is pressed by mistake more easily
+  than a menu's row.
+- **The launcher's Log Out, Reboot and Power Off** open Lux's questions, set in Vicinae's
+  settings (`theme/generate.py`). Its own would have ended the apps without asking them.
+- **Tried** in a container with systemd, logind and greetd of its own, with Wayfire's
+  test plugin for the keys and a stand-in for the sleep: all of the above, the panel
+  killed, stopped and gone, and powering off to the end. No real button and no real sleep.
+- **Limits:** on a text console (Ctrl+Alt+F3) of a running session the button likely does
+  nothing, as the lock holds there too. Holding it down until the computer cuts the power
+  isn't Lux's and still works. Vicinae's Soft Reboot is still its own.
+- **Way back:** in `session/wayfire.ini`, without `exit = none` the key is Wayfire's again.
+  For the button, leave out `power_key::run` in `shell/src/main.rs`.
+- **Alternatives:** `lux-bridge` holding the lock (while the panel is gone the button would do
+  nothing); a key binding in `wayfire.ini` (it outlives the panel); `HandlePowerKey=ignore` for
+  logind (on the login screen too, and with nothing to fall back on).
+
+## 2026-12-25 · The apps close before the session ends
+
+- **Decision (Alex):** after Log Out, Restart or Power Off is chosen, every window is asked
+  to close, as with its close button, and it goes on once they are gone. An app with unsaved
+  work shows its own question. KDE does the same since Plasma 6.
+- **After 2 seconds** a card names the apps that are still there, with Cancel and Close
+  Anyway. Not after 10: with a question open nothing happens by itself. When the last
+  window closes, it goes on, also from the card.
+- **The app's question comes to the front,** from another workspace and minimized too, one
+  app after the other. A click on a name brings that app's window: one that doesn't answer could
+  hide another's question.
+- **The card stays out of the way:** below the panel, or above the dock when the window in
+  front is high up. It takes no keyboard, so what is typed goes to the app.
+- **Asked once each.** Windows that open later aren't: they are most likely the questions.
+- **Closed apps stay closed after Cancel,** and the card says so. Nothing can open them
+  again as they were.
+- **Always a way out:** Close Anyway, or Ctrl+Alt+Backspace for Log Out. If the windows
+  can't be asked, a question says so and offers it at once.
+- **Tried** in the same container: gnome-text-editor with unsaved text (saved from its
+  question), foot, GTK 3 programs with a question window, one of them on X11, one that
+  ignores the request, one that is stopped, a slow one, six at once, minimized, on another
+  workspace, and none.
+- **Limits:** a libadwaita app whose question is still open from before a Cancel closes that
+  question at the next request; close its window by hand then, or answer it first. A
+  program without a window isn't asked: systemd ends it, as before. If powering off needs
+  a password, that is asked after the apps have closed.
+- **Alternatives:** asking the apps first, then the user (closed apps for a wrong click);
+  ending what is left after a time (loses the work of who went for a coffee); the session
+  protocols of X11 and GNOME (more to build, and only for programs that speak them).

@@ -60,6 +60,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
+- The power button and Ctrl+Alt+Backspace ask first, and the apps are asked to close
+  before the session ends: done 2026-12-25. Still open: trying a real power button, and
+  waking a laptop with it.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Sharing one window works, and the panel shows
   every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
