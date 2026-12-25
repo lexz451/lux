@@ -2336,9 +2336,9 @@ measurements, the tested rules and the state of each change.
   passwords in the password store, and a calendar with a password of its own stopped updating.
   One from Online Accounts went on. `lux-session` stops these services too now.
 - **Cost:** about 450 MB on the image, 140 of them the apps; the rest is Evolution Data Server
-  and two versions of WebKitGTK, since that server's own windows still use the GTK 3 one. 185 MB
-  of memory from the login on, before anything is opened: Penguin Mail waiting in the tray
-  60, Evolution Data Server 125. To settle before they're on for everyone.
+  and WebKitGTK, in two versions because that server's package needs both. 185 MB of memory
+  from the login on, before anything is opened: Penguin Mail waiting in the tray 60,
+  Evolution Data Server 125. To settle before they're on for everyone.
 - **Tried** in containers and a VM (aarch64), with local servers. **Not tried:** any real account,
   x86_64, and the whole preview image built in one go.
 - **Before it's on for everyone** also: Open-Meteo's terms (free for non-commercial use only),
