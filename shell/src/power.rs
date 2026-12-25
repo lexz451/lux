@@ -18,7 +18,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -33,11 +33,16 @@ const LOG_OUT: &str = "Log Out";
 const END_ACTION: &str = "end";
 /// How long the panel may take to answer: it can be busy when the session starts.
 const ANSWER: Duration = Duration::from_secs(5);
+/// A second Ctrl+Alt+Backspace sooner than this is still the first: nobody has
+/// read the question yet.
+const READ: Duration = Duration::from_secs(1);
+
+/// What is asked about or waits for the apps, its window, and since when.
+type Open = (&'static str, glib::WeakRef<gtk::Window>, Instant);
 
 thread_local! {
-    /// What is asked about or waits for the apps, one at a time, and its window.
-    static OPEN: RefCell<Option<(&'static str, glib::WeakRef<gtk::Window>)>> =
-        const { RefCell::new(None) };
+    /// One at a time.
+    static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
 }
 
 /// The power page's rows. `close` closes the command center.
@@ -134,17 +139,17 @@ fn close_apps(name: &'static str, then: Rc<dyn Fn()>) {
 
 /// Remember this window, and close the last one.
 fn keep(name: &'static str, window: gtk::Window) {
-    let last = OPEN.replace(Some((name, window.downgrade())));
-    if let Some(last) = last.and_then(|(_, last)| last.upgrade()) {
+    let last = OPEN.replace(Some((name, window.downgrade(), Instant::now())));
+    if let Some(last) = last.and_then(|(_, last, _)| last.upgrade()) {
         last.destroy();
     }
 }
 
-/// The question or the card that is open.
-fn open() -> Option<&'static str> {
+/// The question or the card that is open, and for how long.
+fn open() -> Option<(&'static str, Duration)> {
     OPEN.with_borrow(|open| {
-        let (name, window) = open.as_ref()?;
-        window.upgrade().map(|_| *name)
+        let (name, window, since) = open.as_ref()?;
+        window.upgrade().map(|_| (*name, since.elapsed()))
     })
 }
 
@@ -171,9 +176,13 @@ pub fn install(app: &adw::Application) {
     let action = gio::SimpleAction::new(END_ACTION, Some(glib::VariantTy::STRING));
     action.connect_activate(|_, word| {
         match word.and_then(|word| word.str()) {
-            // The second press, or no patience with the apps.
-            Some("leave") if open() == Some(LOG_OUT) => log_out_now(),
-            Some("leave" | "log-out") => ask(LOG_OUT, true, Rc::new(log_out_now)),
+            Some("leave") => match open() {
+                Some((LOG_OUT, open)) if open < READ => {}
+                // The second press, or no patience with the apps.
+                Some((LOG_OUT, _)) => log_out_now(),
+                _ => ask(LOG_OUT, true, Rc::new(log_out_now)),
+            },
+            Some("log-out") => ask(LOG_OUT, true, Rc::new(log_out_now)),
             Some("restart") => drop(glib::spawn_future_local(ask_for(logind::RESTART))),
             Some("power-off") => drop(glib::spawn_future_local(ask_for(logind::POWER_OFF))),
             _ => {}
