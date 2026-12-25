@@ -71,7 +71,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   settings, for every program to follow. Real-time priority for users is in the
   image only. Each setting has a measured reason in `docs/decisions.md`.
 - **Apps:** native packages only, from Fedora first. No Flatpak on the image, and
-  none suggested to users.
+  none suggested to users. Users can always install any RPM package they want: choose
+  nothing that stops that.
 - **Planned for the image, not started:** Wine and Proton ready to use for
   games and programs. Don't choose anything that would get in their way.
 - **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`

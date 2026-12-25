@@ -209,8 +209,9 @@ waits for a finger.
   and messages are shown as they come.
 - **Installer or first start:** the image has no user, UTC as its time zone, and
   English only (`glibc-langpack-en`, `files/etc/locale.conf`).
-- **More apps:** no Flatpak (`docs/decisions.md`). How users add native ones to the
-  image isn't decided: `rpm-ostree install` is there, not tried yet.
+- **More apps:** no Flatpak, and users must be able to install any RPM package
+  (`docs/decisions.md`). How, on an image, isn't settled: `rpm-ostree install` is there,
+  not tried yet.
 - **Wine and Proton:** nothing here stands in the way, and Fedora has Wine and the
   32-bit graphics drivers. None are in.
 - **Wine and sound:** what WineASIO needs is there: PipeWire's JACK library,
