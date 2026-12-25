@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 16:00:14 -0500
+Subject: [PATCH] Tell about new Gmail mail from Online Accounts
+
+A Google account from GNOME Online Accounts is read over IMAP. A new message
+came into the list without a word: the notification asks whether the message is
+in the inbox by its folder's role, and Gmail's messages were made with the
+labels alone. Now both are set, by the same function as everywhere else.
+
+Upstream: yes, as it is, with its test.
+---
+ sync/src/services/imap/gmail/listing.rs |  2 +-
+ sync/src/tests/imap/gmail.rs            | 13 +++++++++++++
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/sync/src/services/imap/gmail/listing.rs b/sync/src/services/imap/gmail/listing.rs
+index 664a3038..284ec0b9 100644
+--- a/sync/src/services/imap/gmail/listing.rs
++++ b/sync/src/services/imap/gmail/listing.rs
+@@ -532,7 +532,7 @@ impl<I: ImapApi, S: Submit> Imap<I, S> {
+                     );
+                     meta.id = gmail.id();
+                     meta.thread_id = gmail.thread_id();
+-                    meta.held = mailrs_gmail::labels::memberships(&all);
++                    mailrs_gmail::labels::set_label_ids(&mut meta, &all);
+                     left.retain(|l| *l != id);
+                     found.located.insert(meta.id.clone(), at);
+                     found.metas.push(meta);
+diff --git a/sync/src/tests/imap/gmail.rs b/sync/src/tests/imap/gmail.rs
+index 7de53132..e1c5406a 100644
+--- a/sync/src/tests/imap/gmail.rs
++++ b/sync/src/tests/imap/gmail.rs
+@@ -92,6 +92,19 @@ async fn ids_and_threads_are_the_hex_of_gmails_numbers() {
+     );
+ }
+ 
++#[tokio::test]
++async fn new_mail_in_the_inbox_is_announced() {
++    let h = gmail_on(FakeImap::gmail()).await;
++    h.bootstrap().await;
++    let mail = message("a", "Kites", "");
++    let id = h.imap.deliver_gmail(&["\\Inbox"], mail, days_ago(0));
++    h.sync.incremental().await.unwrap();
++    assert!(h.drain().iter().any(|e| matches!(
++        e,
++        mailrs_domain::ChangeEvent::NewMail { message_ids, .. } if *message_ids == [hex(id)]
++    )));
++}
++
+ #[tokio::test]
+ async fn a_message_trashed_elsewhere_keeps_its_id_and_moves_to_trash() {
+     let imap = FakeImap::gmail();

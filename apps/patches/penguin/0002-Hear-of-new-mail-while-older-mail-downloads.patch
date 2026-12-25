@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 16:00:14 -0500
+Subject: [PATCH] Hear of new mail while older mail downloads
+
+New mail is noticed by a connection that waits for the server's word (IDLE).
+Nobody listened to it while the app was busy in the background, and it began too
+late to tell of what came before: with "Download Recent Inbox Messages" on, one that
+arrived in the first minutes after adding an account was shown and announced up
+to five minutes later, or fifteen with the window closed.
+
+Upstream: yes, as it is.
+---
+ sync/src/engine.rs | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/sync/src/engine.rs b/sync/src/engine.rs
+index 33b5a0b5..ec0650b4 100644
+--- a/sync/src/engine.rs
++++ b/sync/src/engine.rs
+@@ -451,6 +451,11 @@ async fn run_account(
+                         // Somebody asked for a refresh, which still wants
+                         // history before the next page.
+                         _ = poke.notified() => next_poll = Instant::now(),
++                        // New mail does not wait for old mail to load.
++                        () = &mut watch => {
++                            next_poll = Instant::now();
++                            watch.set(mail.watch());
++                        }
+                     }
+                     continue;
+                 }

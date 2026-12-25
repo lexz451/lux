@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 16:00:14 -0500
+Subject: [PATCH] Keep a copy of an open message on this computer
+
+A draft was only on the server: after a crash or behind a dead connection, all
+that was typed since the last save was gone. Now each open message is also
+written to ~/.local/share/penguin-mail/drafts within five seconds of a change,
+with its attachments, and goes from there once the server or the outbox has it,
+or it is discarded. What a crash leaves there opens again with the next window.
+
+A message to be encrypted isn't written there, since it would be readable, nor
+is one that waits for its hour.
+
+Upstream: yes, as it is. Its one text, "Unsaved changes", is there already.
+---
+ app/src/app.rs                    |   1 +
+ app/src/app/composing.rs          |  26 ++++++-
+ app/src/ui/composer/local_copy.rs | 113 ++++++++++++++++++++++++++++++
+ app/src/ui/composer/mod.rs        |  28 ++++++++
+ client/src/settings/mod.rs        |   2 +-
+ 5 files changed, 167 insertions(+), 3 deletions(-)
+ create mode 100644 app/src/ui/composer/local_copy.rs
+
+diff --git a/app/src/app.rs b/app/src/app.rs
+index d00b9c97..46b633d9 100644
+--- a/app/src/app.rs
++++ b/app/src/app.rs
+@@ -632,6 +632,7 @@ impl App {
+         self.window_opened();
+         window.present();
+         window.run_demo_script();
++        glib::spawn_future_local(Rc::clone(self).reopen_left());
+         if let Some(aside) = self.settings_broken.borrow_mut().take() {
+             let name = aside
+                 .file_name()
+diff --git a/app/src/app/composing.rs b/app/src/app/composing.rs
+index c2ccc2ba..53c181bd 100644
+--- a/app/src/app/composing.rs
++++ b/app/src/app/composing.rs
+@@ -7,10 +7,11 @@ use std::rc::Rc;
+ 
+ use gtk::prelude::*;
+ 
++use mailrs_domain::translate::gettext;
+ use mailrs_domain::{Account, AccountId};
+ 
+ use super::App;
+-use crate::ui::composer::{Composer, Remembered, Writing};
++use crate::ui::composer::{Composer, Remembered, Writing, local_copy};
+ use mailrs_client::compose::Draft;
+ use mailrs_client::settings::{AccountUse, Change};
+ 
+@@ -218,13 +219,34 @@ impl App {
+                 app.composers
+                     .borrow_mut()
+                     .retain(|open| !Rc::ptr_eq(open, &closed));
+-                drop(closed);
+                 app.window_closed();
++                // A message on its way is safe once the outbox has it.
++                gtk::glib::spawn_future_local(async move {
++                    app.stored().await;
++                    closed.local_copy.remove();
++                });
+             });
+         });
+         Some(composer)
+     }
+ 
++    /// Opens the messages again that were being written when an earlier
++    /// run ended, and that no server or outbox has.
++    pub(super) async fn reopen_left(self: Rc<Self>) {
++        self.accounts_loaded().await;
++        for (path, draft) in local_copy::all() {
++            let open = |c: &Rc<Composer>| c.local_copy.is_at(&path);
++            if self.composers.borrow().iter().any(open) {
++                continue;
++            }
++            if let Some(composer) = self.open_composer(draft, Signature::AsWritten) {
++                composer.local_copy.take_over(path);
++                composer.mark_unsaved();
++                composer.toast(&gettext("Unsaved changes"));
++            }
++        }
++    }
++
+     /// `draft`, with the signature when `signature` asks for it.
+     pub(super) fn signed_when(&self, draft: Draft, signature: Signature) -> Draft {
+         match signature {
+diff --git a/app/src/ui/composer/local_copy.rs b/app/src/ui/composer/local_copy.rs
+new file mode 100644
+index 00000000..dcfcb193
+--- /dev/null
++++ b/app/src/ui/composer/local_copy.rs
+@@ -0,0 +1,113 @@
++//! A copy on this computer of the message a window is writing. The server
++//! keeps the draft, so words it has not got yet, after a crash or behind a
++//! dead connection, were in the window alone. The copy goes once the
++//! server or the outbox has the message, or the writer lets go of it.
++
++use std::cell::{Cell, RefCell};
++use std::path::{Path, PathBuf};
++use std::sync::{LazyLock, mpsc};
++
++use gtk::glib;
++use mailrs_client::compose::{Draft, OutgoingAttachment};
++use mailrs_client::settings::write_atomic;
++
++type Job = Box<dyn FnOnce() + Send>;
++
++/// Writes on a thread of its own, one after the other.
++static DISK: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
++    let (jobs, queue) = mpsc::channel::<Job>();
++    std::thread::spawn(move || queue.into_iter().for_each(|job| job()));
++    jobs
++});
++
++pub struct LocalCopy {
++    path: RefCell<PathBuf>,
++    /// The window's count of edits when it was last written.
++    edits: Cell<Option<u64>>,
++    /// The attachments as last written. They have a file of their own, so
++    /// typing does not write a large one again and again.
++    files: RefCell<Vec<OutgoingAttachment>>,
++}
++
++impl LocalCopy {
++    pub fn new() -> LocalCopy {
++        LocalCopy {
++            path: RefCell::new(folder().join(format!("{}.json", glib::uuid_string_random()))),
++            edits: Cell::new(None),
++            files: RefCell::default(),
++        }
++    }
++
++    pub fn holds(&self, edits: u64) -> bool {
++        self.edits.get() == Some(edits)
++    }
++
++    pub fn keep(&self, mut draft: Draft, edits: u64) {
++        self.edits.set(Some(edits));
++        let files = std::mem::take(&mut draft.attachments);
++        let before = self.files.replace(files.clone());
++        let path = self.path.borrow().clone();
++        let _ = DISK.send(Box::new(move || {
++            let kept = match before == files {
++                true => Ok(()),
++                false => write(&path.with_extension("files"), &files),
++            };
++            if let Err(err) = kept.and_then(|()| write(&path, &draft)) {
++                tracing::warn!(error = %err, "could not keep a copy of an open message");
++            }
++        }));
++    }
++
++    pub fn remove(&self) {
++        if self.edits.take().is_none() {
++            return;
++        }
++        self.files.take();
++        let path = self.path.borrow().clone();
++        let gone = move || {
++            let _ = std::fs::remove_file(&path);
++            let _ = std::fs::remove_file(path.with_extension("files"));
++        };
++        // At once, since the app may be about to quit, and again after a
++        // write that is still under way.
++        gone();
++        let _ = DISK.send(Box::new(gone));
++    }
++
++    /// Goes on with the copy at `path`, which an earlier run left.
++    pub fn take_over(&self, path: PathBuf) {
++        self.path.replace(path);
++        self.edits.set(Some(u64::MAX));
++    }
++
++    pub fn is_at(&self, path: &Path) -> bool {
++        *self.path.borrow() == path
++    }
++}
++
++fn folder() -> PathBuf {
++    mailrs_sync::config::data_dir()
++        .unwrap_or_default()
++        .join("drafts")
++}
++
++fn write(path: &Path, what: &impl serde::Serialize) -> std::io::Result<()> {
++    write_atomic(path, &serde_json::to_string(what)?)
++}
++
++/// The copies on this computer: those of open windows, and those an
++/// earlier run left.
++pub fn all() -> Vec<(PathBuf, Draft)> {
++    let files = std::fs::read_dir(folder()).into_iter().flatten().flatten();
++    files
++        .map(|file| file.path())
++        .filter(|path| path.extension().is_some_and(|e| e == "json"))
++        .filter_map(|path| {
++            let mut draft: Draft = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
++            if let Ok(files) = std::fs::read(path.with_extension("files")) {
++                draft.attachments = serde_json::from_slice(&files).unwrap_or_default();
++            }
++            Some((path, draft))
++        })
++        .collect()
++}
+diff --git a/app/src/ui/composer/mod.rs b/app/src/ui/composer/mod.rs
+index 0a37e643..326065e4 100644
+--- a/app/src/ui/composer/mod.rs
++++ b/app/src/ui/composer/mod.rs
+@@ -14,6 +14,7 @@ mod editor;
+ mod files;
+ #[cfg(test)]
+ pub(crate) mod fixes;
++pub mod local_copy;
+ mod pictures;
+ mod recipients;
+ mod removals;
+@@ -31,6 +32,7 @@ use gtk::{gdk, gio, glib};
+ use mailrs_store::templates::Template;
+ 
+ use self::editor::Editor;
++use self::local_copy::LocalCopy;
+ use self::recipients::Recipients;
+ use self::saving::Saving;
+ use self::work::Work;
+@@ -421,6 +423,8 @@ pub struct Composer {
+     /// The draft save running now, which the close dialog waits for or
+     /// discards.
+     saving: Saving,
++    /// What the window holds, on this computer as well until it is saved.
++    pub local_copy: LocalCopy,
+     /// The Send button's content, which reads "Sending…" while a send builds.
+     send_content: adw::ButtonContent,
+     attach: gtk::Button,
+@@ -952,6 +956,7 @@ impl Composer {
+             holding: Cell::new(false),
+             work: Work::default(),
+             saving: Saving::default(),
++            local_copy: LocalCopy::new(),
+             send_content,
+             attach: attach.clone(),
+             on_send: Box::new(on_send),
+@@ -990,6 +995,7 @@ impl Composer {
+         let weak = Rc::downgrade(&composer);
+         glib::timeout_add_local(AUTOSAVE_TICK, move || match weak.upgrade() {
+             Some(c) => {
++                c.keep_local_copy();
+                 c.autosave_tick();
+                 glib::ControlFlow::Continue
+             }
+@@ -2550,6 +2556,7 @@ impl Composer {
+                     // one.
+                     if this.edits.get() == edits {
+                         this.dirty.set(false);
++                        this.local_copy.remove();
+                     }
+                     this.fails.set(0);
+                     this.fail_told.set(false);
+@@ -2631,6 +2638,27 @@ impl Composer {
+         self.save_collected(draft, Save::Quiet);
+     }
+ 
++    /// Keeps the message on this computer while the server lacks its last
++    /// words. One that is to go out encrypted is not written down readable,
++    /// and a scheduled one goes at its hour as it was.
++    fn keep_local_copy(&self) {
++        let edits = self.edits.get();
++        if !self.dirty.get()
++            || self.locked.get()
++            || self.holding.get()
++            || self.closing.get()
++            || self.core.demo
++            || self.local_copy.holds(edits)
++        {
++            return;
++        }
++        let Some(draft) = self.collect() else { return };
++        match self.is_blank() || self.secret.get() || draft.encrypt {
++            true => self.local_copy.remove(),
++            false => self.local_copy.keep(draft, edits),
++        }
++    }
++
+     /// Deletes drafts this composer made that the writer discarded, or
+     /// that the message left behind by moving to another sender.
+     fn delete_drafts(&self, gone: saving::Gone) {
+diff --git a/client/src/settings/mod.rs b/client/src/settings/mod.rs
+index 65d1d1d6..a56094ab 100644
+--- a/client/src/settings/mod.rs
++++ b/client/src/settings/mod.rs
+@@ -20,7 +20,7 @@ mod signatures;
+ 
+ pub use accounts::{AccountChoice, AccountDefaults, AccountUse, accounts_for, preferred_calendar};
+ pub use change::{AiChange, Change, Effect, Effects, Setting};
+-pub use file::{Opened, Saver};
++pub use file::{Opened, Saver, write_atomic};
+ pub use sidebar::reorder_siblings;
+ pub use sidebar::{FavoriteMailbox, SidebarLayout};
+ pub use signatures::SignatureMode;
