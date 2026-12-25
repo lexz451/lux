@@ -15,11 +15,11 @@ is one that waits for its hour.
 Upstream: yes, as it is. Its one text, "Unsaved changes", is there already.
 ---
  app/src/app.rs                    |   1 +
- app/src/app/composing.rs          |  26 ++++++-
+ app/src/app/composing.rs          |  32 ++++++++-
  app/src/ui/composer/local_copy.rs | 113 ++++++++++++++++++++++++++++++
  app/src/ui/composer/mod.rs        |  28 ++++++++
  client/src/settings/mod.rs        |   2 +-
- 5 files changed, 167 insertions(+), 3 deletions(-)
+ 5 files changed, 173 insertions(+), 3 deletions(-)
  create mode 100644 app/src/ui/composer/local_copy.rs
 
 diff --git a/app/src/app.rs b/app/src/app.rs
@@ -35,10 +35,14 @@ index d00b9c97..46b633d9 100644
              let name = aside
                  .file_name()
 diff --git a/app/src/app/composing.rs b/app/src/app/composing.rs
-index c2ccc2ba..53c181bd 100644
+index c2ccc2ba..2d058860 100644
 --- a/app/src/app/composing.rs
 +++ b/app/src/app/composing.rs
-@@ -7,10 +7,11 @@ use std::rc::Rc;
+@@ -4,13 +4,15 @@
+ //! rules live in one place.
+ 
+ use std::rc::Rc;
++use std::time::{Duration, Instant};
  
  use gtk::prelude::*;
  
@@ -51,7 +55,7 @@ index c2ccc2ba..53c181bd 100644
  use mailrs_client::compose::Draft;
  use mailrs_client::settings::{AccountUse, Change};
  
-@@ -218,13 +219,34 @@ impl App {
+@@ -218,13 +220,39 @@ impl App {
                  app.composers
                      .borrow_mut()
                      .retain(|open| !Rc::ptr_eq(open, &closed));
@@ -71,6 +75,11 @@ index c2ccc2ba..53c181bd 100644
 +    /// run ended, and that no server or outbox has.
 +    pub(super) async fn reopen_left(self: Rc<Self>) {
 +        self.accounts_loaded().await;
++        // The main window takes longer to come up, and would cover them.
++        let end = Instant::now() + Duration::from_secs(3);
++        while self.window().is_some_and(|w| !w.is_active()) && Instant::now() < end {
++            gtk::glib::timeout_future(Duration::from_millis(50)).await;
++        }
 +        for (path, draft) in local_copy::all() {
 +            let open = |c: &Rc<Composer>| c.local_copy.is_at(&path);
 +            if self.composers.borrow().iter().any(open) {
