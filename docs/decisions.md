@@ -711,7 +711,7 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   grim takes the pictures, wl-copy keeps them on the clipboard, wf-recorder
   records and Satty edits. A key starts it and it isn't kept running. A
   screenshot is saved and copied at once; an edit replaces it and is copied
-  again.
+  again. **Changed 2026-12-25:** see "An edited screenshot is a file of its own".
 - **Our own overlay, not slurp:** slurp can't have a toolbar, a sound menu or
   the shell's look. About 700 lines of GTK, part of which the toolbar
   needs anyway. The cutting-edge side of 60/40; grim, wl-copy and wf-recorder are
@@ -2231,3 +2231,16 @@ measurements, the tested rules and the state of each change.
 - **Alternatives:** asking the apps first, then the user (closed apps for a wrong click);
   ending what is left after a time (loses the work of who went for a coffee); the session
   protocols of X11 and GNOME (more to build, and only for programs that speak them).
+
+## 2026-12-25 · An edited screenshot is a file of its own
+
+- **Decision (Alex):** Satty saves the edit beside the original, "Screenshot … (edited).png",
+  and that one is shown and copied. Editing it again gives "(edited) (2)". Closing Satty
+  without saving leaves the original alone, on the clipboard too.
+- **Why:** an edit replaced the only original, and what was on the screen often can't be
+  taken again.
+- **Tried** in a container with the real Satty: saving, copying, editing again, drawing,
+  and closing without saving. Its Save As wasn't tried: another name or folder there is
+  only saved, as before, not shown.
+- **Cost:** two files after an edit.
+- **Alternative:** the original in the trash (one file left, but the way back is hidden).

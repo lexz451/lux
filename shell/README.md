@@ -178,9 +178,9 @@ running: a key starts it, and it ends once there's nothing left to show.
   `session/wayfire.ini`.
 - A screenshot (`shot.rs`: grim, or the `lux-capture` plugin for a window) is
   saved and copied. `thumbnail.rs` shows it at the bottom right: click to edit
-  it in Satty, drag it into an app, or leave it. An edit replaces the file and
-  is copied again. Satty comes from `apps/build-satty.sh`; without it the
-  picture opens in the default viewer.
+  it in Satty, drag it into an app, or leave it. An edit is saved beside the
+  original, with "(edited)" in its name, and is then the one shown and copied. Satty
+  comes from `apps/build-satty.sh`; without it the picture opens in the default viewer.
 - A recording (`recorder.rs`) is wf-recorder's, VP9 in WebM. The panel shows
   its time and stops it (`src/recording.rs`), through the GApplication action
   `recording`, which goes away with the process. If wf-recorder dies the
