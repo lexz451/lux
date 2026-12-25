@@ -39,7 +39,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   to log out, also with a stuck app or without the panel.
 - **Password prompts and lock screen:** `lux-polkit` (GTK4, polkit's agent), gtklock
   and swayidle (`session/lux-lock`), only in the real session. Nested, they
-  must never reach the host's login session.
+  must never reach the host's login session. Lux builds gtklock itself, as
+  `lux-gtklock`, because Fedora ships an older release. Fedora's stays installed beside
+  it: it brings the PAM file and takes over when Lux's fails.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
@@ -93,7 +95,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
-  package (Satty, the screenshot editor)
+  package (Satty, the screenshot editor) or has only an older release of (gtklock)
 - `compositor/`: Wayfire build script, patches and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units,
@@ -129,7 +131,8 @@ apply the same on every machine.
   Fedora, and `vicinae` from
   its COPR (`quadratech188/vicinae`); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
-  file and the current build in place.
+  file and the current build in place. Fedora's `gtklock` is there for its PAM file and
+  a library, and in case Lux's own build of it fails.
 - Nested Vicinae must never reach a Vicinae on the host: the toolbox shares
   the host's `XDG_RUNTIME_DIR`, where its socket lives. Run it through
   `dev/bin/vicinae` (`dev/README.md`).
@@ -158,7 +161,7 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
   adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
-  wlsunset gnome-settings-daemon
+  wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -175,7 +178,7 @@ tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
 reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
 `pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
 GTK 3 theme stands on. `wlsunset` is night light, and `gnome-settings-daemon` is
-only there for its settings.
+only there for its settings. The last three build gtklock.
 
 ### Setting up another machine
 
@@ -248,6 +251,13 @@ minute; optional):
 
 ```sh
 apps/build-satty.sh
+```
+
+Build gtklock, the lock screen's program (once, a few seconds; without it `luxdev`'s
+session uses Fedora's older one):
+
+```sh
+apps/build-gtklock.sh
 ```
 
 Build the settings app, optional, in its own toolbox `lux-settings` (see
@@ -348,7 +358,7 @@ sudo session/install-dev.sh
 - **Always search for apps beyond what Fedora offers:** upstream projects, new ones,
   Flathub's catalog as a list to find them in, GitHub, GNOME's and KDE's GitLab. A choice made from
   Fedora's packages alone isn't finished. Lux builds what isn't packaged itself, as
-  it does Wayfire and Satty.
+  it does Wayfire, Satty and gtklock.
 - New, unmerged or unfinished is a reason to test something, not to reject it.
 - When a decision is made or changed, add an entry to `docs/decisions.md`
   (date, decision, why, alternatives) and update this file if it affects the

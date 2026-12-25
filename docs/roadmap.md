@@ -57,7 +57,13 @@ Built nested in the host's desktop session, in `lux-dev`.
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
   Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (`lux-polkit`, our own since 2026-12-23) and the lock screen
-  (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings.
+  (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings. gtklock
+  5.0.1, built by Lux: done 2026-12-25.
+- **Next: a lock screen of Lux's own in GTK4.** gtklock's author says that 5.x is probably
+  its last release. `lux-greeter` already has the look, gtk4-layer-shell can lock a session,
+  and there is a crate for it (`gtk4-session-lock`). It could also say that a finger
+  works, which gtklock can't. gtklock stays as what it falls back to. Before it's the
+  default: wrong passwords, crashes, sleep, and monitors unplugged while locked.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - The power button and Ctrl+Alt+Backspace ask first, and the apps are asked to close

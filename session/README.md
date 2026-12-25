@@ -54,7 +54,9 @@ The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 `wayland-logout` and `ptyxis`.
 The install command is in the root `CLAUDE.md`. The lock screen needs `gtklock`
 (which brings its PAM file, `/etc/pam.d/gtklock`), `adw-gtk3-theme` and
-`swayidle`; without them the session runs, but can't lock.
+`swayidle`; without them the session runs, but can't lock. Run
+`apps/build-gtklock.sh` before `install-dev.sh` for the newer gtklock the image has;
+without it, or when it can't start, Fedora's locks the screen.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before
@@ -194,8 +196,8 @@ instead.
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
 It also locks when idle and always before the computer sleeps, which on battery it
 does by itself, and on the lock screen at a press of the power button. The locker is
-gtklock, styled by `theme/generate.py` for light and dark, with
-`lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
+gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py` for light and
+dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a
 copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jpg`,
 so that the lock comes up at once whatever the original is. Without it, it's
@@ -241,7 +243,7 @@ from going dark and the computer from sleeping, as does
 `systemd-inhibit --what=sleep` for the sleep alone.
 
 **If the locker crashes** the screen stays locked and a new one comes up
-within a second, with a plain look. If only Wayfire's crash picture stays,
+within a second, with a plain look. After a second crash it's Fedora's gtklock. If only Wayfire's crash picture stays,
 press Super+L. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
 as the same user and run `systemctl --user start lux-lock`; the last resort
 is `loginctl terminate-session <id>`, which ends the session and its apps.

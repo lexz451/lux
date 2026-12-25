@@ -627,7 +627,8 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   picked. Many monitors drop off for a second when they wake; Wayfire stands in
   a placeholder screen, gtklock moves the field there, and it was gone with
   the placeholder. gtklock 5 fixes that, but Fedora has 4.0.0. With several
-  screens gtklock still hides the field on the ones it leaves.
+  screens gtklock still hides the field on the ones it leaves. **Changed
+  2026-12-25:** see "gtklock 5.0.1, built by Lux".
 - **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
   before sleep has no setting.
 - **Wayfire's idle plugin** no longer starts its cube screensaver after an
@@ -2244,3 +2245,32 @@ measurements, the tested rules and the state of each change.
   only saved, as before, not shown.
 - **Cost:** two files after an edit.
 - **Alternative:** the original in the trash (one file left, but the way back is hidden).
+
+## 2026-12-25 · gtklock 5.0.1, built by Lux
+
+- **Decision (Alex):** the lock screen runs gtklock 5.0.1, built by `apps/build-gtklock.sh`,
+  on the image and for `luxdev`. Fedora has 4.0.0, from 2024. The cutting-edge side.
+- **Fedora's package stays beside it,** so Lux's is called `lux-gtklock`. The package brings the
+  PAM file both use, a library and the translations. And it's the way back: `lux-lock`
+  takes it when Lux's is missing, can't start or has crashed twice. The first crash still
+  brings the plain look. On the host nothing changes in the list of packages.
+- **What 5.0 changes:** it no longer uses freed memory when the monitor in use goes away.
+  New are a command to run when idle, a preview that any password unlocks (Lux uses
+  neither), and SIGUSR1 to unlock; SIGTERM, which `lux-lock --unlock` sends, still does. Layout and
+  style files are as before.
+- **One new rule in the style:** when the field moves to another screen, gtklock adds an eye
+  to show the password, which does nothing in Lux's layout. It's hidden.
+- **Tried** in a container with a session of its own: wrong and right password, unlocking by
+  command, three crashes in a row, Lux's build missing and without one of its libraries, a
+  stopped unit, the screen in use unplugged with half of the password typed (it moves along),
+  the only screen gone and back, both many times, and the lock before a stand-in for sleep.
+  No real monitor, sleep or fingerprint reader, and the whole image wasn't built with it.
+- **Limits:** if the screen goes away just while a wrong password is checked, its dots stay in
+  the field, or gtklock crashes and comes back plain. 4.0.0 crashes there too. A module for
+  gtklock 4, from a user's own gtklock settings, stops 5 from starting: Fedora's then
+  takes over after about a second, too late for a lock right before sleep. Fedora
+  packages no such module.
+- **It's a stopgap:** its author calls 5.0.0 "probably the last gtklock release" and takes no
+  more changes. Next is a locker of Lux's own in GTK4 (`roadmap.md`).
+- **Alternatives:** Lux's build under gtklock's own name, without the package (nothing to fall
+  back on, and who installs the package on the image gets a conflict); staying with 4.0.0.
