@@ -71,7 +71,8 @@ jobs:
         run: >
           shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
           session/lux-session session/lux-lock compositor/build.sh settings/build.sh
-          apps/build-satty.sh apps/build-google-drive.sh apps/tests/google-drive/*.sh image/build.sh image/check-copies.sh image/vm.sh image/stage/* image/files/usr/libexec/*
+          apps/build-satty.sh apps/build-google-drive.sh apps/google-drive/run apps/tests/google-drive/*.sh
+          image/build.sh image/check-copies.sh image/vm.sh image/stage/* image/files/usr/libexec/*
 
       # Not built: that takes minutes, and its many packages.
       - name: Settings patches
