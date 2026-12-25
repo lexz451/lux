@@ -50,6 +50,7 @@ NEEDED = 20 << 20  # going back needs no more than this
 BOOT_FREE = 300 << 20  # this much of /boot stays free for the next kernel
 DAILY = 3  # how many of the daily snapshots stay
 UNFINISHED = "unfinished: going back to "
+MESSAGE = Path("/run/lux-back.message")  # profile.sh shows it in each new shell
 
 CONFIG = STORE = None  # btrfs-patrol's settings and snapshots, from main()
 
@@ -342,6 +343,7 @@ def finish(plan, top):
         retire_kernel(kernel)
     write_menu()
     change().unlink(missing_ok=True)
+    MESSAGE.unlink(missing_ok=True)
     note().unlink()
     os.sync()
     return old
@@ -425,6 +427,7 @@ def check_dnf(first):
 def after_dnf():
     """dnf says "Complete!" also when the initramfs of a new kernel couldn't be made."""
     change().unlink(missing_ok=True)
+    MESSAGE.unlink(missing_ok=True)
     check_default()
     settle_boot()
     for kernel in broken_kernels():
@@ -463,9 +466,8 @@ def started():
         if change().exists():
             message = ("The last change to the installed packages was cut off, so the system may be incomplete.\n"
                        f"To go back to before that change: sudo lux-back {change().read_text().strip()}")
-    if message:  # the text console shows it above "login:"
-        Path("/run/issue.d").mkdir(exist_ok=True)
-        Path("/run/issue.d/lux-back.issue").write_text(message + "\n\n")
+    if message:
+        MESSAGE.write_text(message + "\n")
 
 
 def setup():
@@ -501,7 +503,9 @@ def main(arguments):
                   "lux-back NUMBER         go back to a snapshot; with --yes it doesn't ask first\n"
                   "lux-back list           list the snapshots\n"
                   "lux-back delete NUMBER  delete one; with --yes it doesn't ask first\n"
-                  "lux-back setup          make the first settings, once")
+                  "lux-back setup          make the first settings, once\n\n"
+                  "If the computer doesn't start, switch it off and on, tapping F8. Choose the newest\n"
+                  "snapshot in the menu, log in, and run: sudo lux-back")
             return
     if os.geteuid():
         raise Problem("run it with sudo")

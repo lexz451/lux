@@ -2,9 +2,6 @@
 Description=Finish going back to a snapshot, and keep a copy of the kernel that started
 RequiresMountsFor=/.snapshots /boot
 ConditionPathIsMountPoint=/.snapshots
-# The text console shows its message.
-Wants=getty-pre.target
-Before=getty-pre.target
 
 [Service]
 Type=oneshot

@@ -12,6 +12,7 @@ Source3:        zz-lux-back.actions
 Source4:        daily.conf
 Source5:        config.toml
 Source6:        test_lux_back.py
+Source7:        profile.sh
 
 BuildArch:      noarch
 BuildRequires:  btrfs-patrol = 0.8.0
@@ -40,6 +41,7 @@ install -Dpm 0644 %{SOURCE1} -t %{buildroot}%{_unitdir}
 install -Dpm 0644 %{SOURCE2} %{SOURCE3} -t %{buildroot}%{_sysconfdir}/dnf/libdnf5-plugins/actions.d
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/btrfs-patrol-snapshot.service.d/lux-back.conf
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/btrfs-patrol/config.toml
+install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/profile.d/lux-back.sh
 
 %check
 %{python3} %{SOURCE6} %{SOURCE0}
@@ -55,5 +57,6 @@ install -Dpm 0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/btrfs-patrol/config.toml
 %{_unitdir}/lux-back.service
 %{_unitdir}/btrfs-patrol-snapshot.service.d/
 %{_sysconfdir}/dnf/libdnf5-plugins/actions.d/*lux-back.actions
+%{_sysconfdir}/profile.d/lux-back.sh
 %dir %{_sysconfdir}/btrfs-patrol
 %config(noreplace) %{_sysconfdir}/btrfs-patrol/config.toml
