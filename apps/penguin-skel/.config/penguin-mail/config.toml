@@ -1,0 +1,3 @@
+# The newest messages of the inbox, whole, for reading them offline.
+[sync]
+body_prefetch_count = 300

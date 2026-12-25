@@ -1,0 +1,10 @@
+# Lux's defaults for Penguin Mail; Preferences changes them. Senders' logos
+# would come from the internet, holiday looks don't fit the desktop, and Lux
+# brings the updates.
+show_logos = false
+check_for_updates = false
+
+[seasonal]
+touches = false
+colour = false
+motion = false
