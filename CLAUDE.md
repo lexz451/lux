@@ -70,6 +70,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   programs. Settings > Sound stores its rate and buffer size as WirePlumber
   settings, for every program to follow. Real-time priority for users is in the
   image only. Each setting has a measured reason in `docs/decisions.md`.
+- **Apps:** native packages only, from Fedora first. No Flatpak on the image, and
+  none suggested to users.
 - **Planned for the image, not started:** Wine and Proton ready to use for
   games and programs. Don't choose anything that would get in their way.
 - **Naming:** app ID `io.github.lexz451.Lux`. Binaries are prefixed `lux-`

@@ -2063,3 +2063,15 @@ measurements, the tested rules and the state of each change.
 - **Decision (Alex):** `wlsunset`, IBus and its three engines join the host packages
   for `luxdev`. Night light's colors and typing on a real keyboard can only be tried
   on real hardware. Without them the session works, and lacks just these two.
+
+## 2026-12-25 · No Flatpak, native packages first
+
+- **Decision (Alex):** the image comes without Flatpak, and apps are chosen from
+  native packages, Fedora's first. Nothing on the image needs it, and it takes 14 MB
+  with what only it uses.
+- **What it costs:** apps that are only on Flathub are out. And the image's system part
+  can't be changed while it runs, so there has to be another way for users to add
+  apps. That is open. `rpm-ostree install` is on the image, but wasn't tried with it.
+- **What stays:** the rules for sandboxed programs in `session/wayfire.ini` and the
+  override in `lux-session`. They do nothing without Flatpak, and are there for who
+  installs it.
