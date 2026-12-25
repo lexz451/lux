@@ -116,7 +116,9 @@ apply the same on every machine.
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
   `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
   `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
-  `wf-recorder` and `xdg-desktop-portal-wlr` from Fedora, and `vicinae` from
+  `wf-recorder`, `xdg-desktop-portal-wlr`, `wlsunset`, and `ibus` with `ibus-panel`,
+  `ibus-gtk3`, `ibus-gtk4`, `ibus-libpinyin`, `ibus-anthy` and `ibus-hangul` from
+  Fedora, and `vicinae` from
   its COPR (`quadratech188/vicinae`); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
   file and the current build in place.
@@ -310,7 +312,8 @@ step run by Alex since sudo needs a password:
 sudo dnf copr enable quadratech188/vicinae
 sudo dnf install wlroots yyjson dbus-tools wayland-logout ptyxis gtk4-layer-shell \
   adw-gtk3-theme gtklock swayidle grim wl-clipboard wf-recorder \
-  xdg-desktop-portal-wlr vicinae
+  xdg-desktop-portal-wlr vicinae wlsunset \
+  ibus ibus-panel ibus-gtk3 ibus-gtk4 ibus-libpinyin ibus-anthy ibus-hangul
 sudo useradd -m luxdev && sudo passwd luxdev
 ```
 
