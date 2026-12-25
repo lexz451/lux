@@ -1,0 +1,23 @@
+#!/bin/sh
+# Finish the three preview apps (apps/README.md) once their files are in /usr: what
+# they need from Fedora, and what every image does once for all of its files. As
+# root, in image/Containerfile's last stage or the VM of image/vm.sh.
+set -eu
+
+# Din reads and stores calendars through Evolution Data Server; the next four are
+# for its Python. evolution-ews-core is for Microsoft's accounts: only a weak
+# dependency, so it has to be named. Penguin Mail shows messages with WebKitGTK.
+dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
+    evolution-data-server evolution-ews-core \
+    gobject-introspection libical-glib python3-lxml python3-pyyaml \
+    webkitgtk6.0
+
+# Penguin Mail reads its defaults only from the user's own folder.
+cp -r /usr/share/penguin-mail/skel/. /etc/skel/
+
+glib-compile-schemas /usr/share/glib-2.0/schemas
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor
+update-desktop-database -q
+
+# Stop here, not at a user's desk, when a library is missing.
+! ldd /usr/bin/penguin-mail /usr/bin/kiwi-weather | grep 'not found'
