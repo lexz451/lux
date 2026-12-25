@@ -1,0 +1,22 @@
+ar تم التحديث قبل %s
+de Vor %s aktualisiert
+el Ενημερώθηκε πριν από %s
+es Actualizado hace %s
+et Uuendatud %s tagasi
+fi Päivitetty %s sitten
+fr Mis à jour il y a %s
+ga Nuashonraithe %s ó shin
+it Aggiornato %s fa
+ja %s前に更新
+kk %s бұрын жаңартылды
+ko %s 전에 업데이트됨
+lt Atnaujinta prieš %s
+lv Atjaunināts pirms %s
+nb Oppdatert for %s siden
+nl %s geleden bijgewerkt
+pl Zaktualizowano %s temu
+pt_BR Atualizado há %s
+sv Uppdaterad för %s sedan
+uk Оновлено %s тому
+vi Cập nhật %s trước
+zh_CN %s前更新
