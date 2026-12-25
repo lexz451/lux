@@ -100,5 +100,16 @@ install -m 644 pages/data/backgrounds/*.jpg "$share/lux-settings/backgrounds/"
 mkdir -p "$share/gnome-background-properties"
 sed "s|@FOLDER@|$prefix/share/lux-settings/backgrounds|" pages/data/wallpapers.xml \
     > "$share/gnome-background-properties/lux.xml"
+# Apps open the accounts page by names of GNOME Settings: on D-Bus
+# (patches/0012), or by its desktop file. Only on the image, which doesn't have
+# it: elsewhere these would stand in the way of its own.
+if [ "$target" = --usr ]; then
+    sed 's/^Name=.*/Name=org.gnome.Settings/' \
+        "$share/dbus-1/services/io.github.lexz451.Lux.Settings.service" \
+        > "$share/dbus-1/services/org.gnome.Settings.service"
+    sed 's/^Exec=.*/Exec=lux-settings online-accounts/' \
+        "$share/lux-settings/pages/gnome-online-accounts-panel.desktop" \
+        > "$share/applications/gnome-online-accounts-panel.desktop"
+fi
 glib-compile-schemas "$share/glib-2.0/schemas"
 echo "built: $DESTDIR$prefix/bin/lux-settings"
