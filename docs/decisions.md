@@ -2183,11 +2183,17 @@ measurements, the tested rules and the state of each change.
   the computer off at once, with all that was open. On the lock screen, where no question
   can be seen, a press lets the computer sleep. Ctrl+Alt+Backspace, which ended the
   session at once, opens the Log Out question; pressed again while that is open, it ends it.
+  Not within its first second: two quick presses are a slip of the finger, and nobody has
+  read the question by then.
 - **The panel does it,** as it shows the question: it holds logind's `handle-power-key`
   lock and has Wayfire tell it about the key over IPC. When it dies, both go with it: the
   button turns the computer off by itself again, until the panel is back, seconds later.
 - **Asleep, and for 2 seconds after waking, a press does nothing:** it's the one that
   woke the computer. On PCs the kernel sends a key then ("Fixes from a review of main").
+- **The same while all screens are dark, and for 2 seconds after:** the press lights them,
+  as any key does, and the next one counts. Without this, someone who pressed it to see the
+  lock screen sent the computer to sleep. The panel learns it as night light does, through
+  wlr-output-management.
 - **Always a way out:** Ctrl+Alt+Backspace runs `lux-shell leave`, a process of its own. It
   ends the session when the panel is gone, or hasn't answered after 5 seconds. As before,
   it does nothing on the lock screen.
@@ -2198,9 +2204,12 @@ measurements, the tested rules and the state of each change.
 - **Tried** in a container with systemd, logind and greetd of its own, with Wayfire's
   test plugin for the keys and a stand-in for the sleep: all of the above, the panel
   killed, stopped and gone, and powering off to the end. No real button and no real sleep.
+  Dark screens: one, two, and one of two switched off for good, which doesn't count.
 - **Limits:** on a text console (Ctrl+Alt+F3) of a running session the button likely does
-  nothing, as the lock holds there too. Holding it down until the computer cuts the power
-  isn't Lux's and still works. Vicinae's Soft Reboot is still its own.
+  nothing, as the lock holds there too. The same while the panel is frozen, not crashed:
+  its lock stays, and nothing restarts it. A systemd watchdog would, if it's ever seen.
+  Holding the button down until the computer cuts the power isn't Lux's and still works, and
+  so does Ctrl+Alt+Backspace. Vicinae's Soft Reboot is still its own.
 - **Way back:** in `session/wayfire.ini`, without `exit = none` the key is Wayfire's again.
   For the button, leave out `power_key::run` in `shell/src/main.rs`.
 - **Alternatives:** `lux-bridge` holding the lock (while the panel is gone the button would do
@@ -2217,11 +2226,14 @@ measurements, the tested rules and the state of each change.
   window closes, it goes on, also from the card.
 - **The app's question comes to the front,** from another workspace and minimized too, one
   app after the other. A click on a name brings that app's window: one that doesn't answer could
-  hide another's question.
-- **The card stays out of the way:** below the panel, or above the dock when the window in
-  front is high up. It takes no keyboard, so what is typed goes to the app. The
+  hide another's question. If it's in front already, the click asks it again.
+- **The card stays out of the way:** above the dock, or below the panel when the window in
+  front is low. Browsers ask at the top of their window and most other apps in its middle,
+  so what counts is a point between the two. At first it was the middle alone, and the
+  card covered Brave's question. It takes no keyboard, so what is typed goes to the app. The
   launcher is closed first: it would stay over the questions.
-- **Asked once each.** Windows that open later aren't: they are most likely the questions.
+- **Asked once each,** and again only by that click. Windows that open later aren't: they are
+  most likely the questions.
 - **Closed apps stay closed after Cancel,** and the card says so. Nothing can open them
   again as they were.
 - **Always a way out:** Close Anyway, or Ctrl+Alt+Backspace for Log Out. If the windows
@@ -2229,11 +2241,16 @@ measurements, the tested rules and the state of each change.
 - **Tried** in the same container: gnome-text-editor with unsaved text (saved from its
   question), foot, GTK 3 programs with a question window, one of them on X11, one that
   ignores the request, one that is stopped, a slow one, six at once, minimized, on another
-  workspace, and none.
-- **Limits:** a libadwaita app whose question is still open from before a Cancel closes that
-  question at the next request; close its window by hand then, or answer it first. A
-  program without a window isn't asked: systemd ends it, as before. If powering off needs
-  a password, that is asked after the apps have closed.
+  workspace, and none. Brave with typed text and with two tabs, in a normal window and
+  maximized, and gnome-text-editor maximized: the card covers no question.
+- **Limits:** a libadwaita app whose question is still open closes that question at the next
+  request, after a Cancel on the card and a new Log Out, or at a click on its name. A click
+  on the name brings it back. A program without a window isn't asked: systemd ends it, as
+  before. If powering off needs a password, that is asked after the apps have closed.
+- **Brave asks "Close all tabs?"** for each window with more than one tab, so with Brave open
+  most logouts wait for an answer. Nothing is lost by it. `brave.enable_window_closing_confirm`,
+  set to false in `session/brave-preferences.json`, would end that (tried: typed text is
+  still asked about), but also when a window is closed by hand. Open, for Alex.
 - **Alternatives:** asking the apps first, then the user (closed apps for a wrong click);
   ending what is left after a time (loses the work of who went for a coffee); the session
   protocols of X11 and GNOME (more to build, and only for programs that speak them).

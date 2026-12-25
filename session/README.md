@@ -60,7 +60,8 @@ without it, or when it can't start, Fedora's locks the screen.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before
-`install-dev.sh`.
+`install-dev.sh`. The settings app is copied as it was last built for `luxdev`: run
+`settings/build.sh --luxdev` again after a change to it.
 
 | Keys | |
 | --- | --- |
@@ -71,7 +72,8 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu. The power button asks before it turns the
-computer off, and Ctrl+Alt+Backspace before it logs out; pressed again, it does at once.
+computer off; pressed again, it does nothing. Ctrl+Alt+Backspace asks before it logs out;
+pressed again a second later or more, it does so at once.
 The apps are asked to close first: those with unsaved work show their own question.
 
 Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
@@ -196,6 +198,7 @@ let the computer just sleep, unless told to (`/etc/UPower/UPower.conf` explains 
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
 It also locks when idle and always before the computer sleeps, which it does on the lock
 screen at a press of the power button and, if you turn that on, by itself on battery.
+While the screen is dark, a press only turns it on.
 The locker is gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py`
 for light and dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains
 its options.

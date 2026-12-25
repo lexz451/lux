@@ -160,6 +160,16 @@ Found 2026-12-25 with Wayfire 0.11.0, headless.
 - **Cause:** not found. It looks like rounding in what Wayfire draws again. Its fix for
   the edges of blur (#3114, merged) was tried and doesn't help.
 
+### A window can hang over the edge after a screen was turned
+
+Found 2026-12-25 with Wayfire 0.11.0, headless.
+
+- **What is seen:** a window on the right side of an upright screen stays where it was when the
+  screen gets narrower: Files, 880 wide, at 399 on a screen 960 wide. Its close button
+  is out of sight then. Turned back, it's where it was before.
+- **Until then:** drag it by its header bar, or close it from the dock.
+- **What could fix it:** `lux-displays` moving windows back inside after a screen changed.
+
 ### X11 programs get no file window from the portal
 
 Found 2026-12-23 with Files 51.2.
