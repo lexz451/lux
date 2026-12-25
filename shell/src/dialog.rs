@@ -14,22 +14,14 @@ pub type GoAhead<'a> = (&'a str, Box<dyn Fn()>);
 const MAX: usize = 4;
 
 /// Show the dialog. Without `go_ahead` there's only a button to close it.
-pub fn show(title: &str, text: &str, reasons: &[Blocker], go_ahead: Option<GoAhead>) {
-    let window = gtk::Window::new();
-    if let Some(app) = gio::Application::default().and_downcast::<gtk::Application>() {
-        window.set_application(Some(&app));
-    }
-    window.set_title(Some(title));
-    window.init_layer_shell();
-    window.set_namespace(Some("lux-dialog"));
-    window.add_css_class("lux-pane");
-    window.set_layer(Layer::Overlay);
+pub fn show(
+    title: &str,
+    text: &str,
+    reasons: &[Blocker],
+    go_ahead: Option<GoAhead>,
+) -> gtk::Window {
+    let (window, content) = window(title);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
-
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    content.add_css_class("lux-surface");
-    content.add_css_class("lux-dialog");
-    content.append(&label(title, "title-4", 2));
     content.append(&label(text, "lux-body", 6));
     for reason in reasons.iter().take(MAX) {
         let row = gtk::Box::new(gtk::Orientation::Vertical, 1);
@@ -74,7 +66,6 @@ pub fn show(title: &str, text: &str, reasons: &[Blocker], go_ahead: Option<GoAhe
         buttons.append(&go);
     }
     content.append(&buttons);
-    window.set_child(Some(&content));
 
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -94,16 +85,38 @@ pub fn show(title: &str, text: &str, reasons: &[Blocker], go_ahead: Option<GoAhe
     window.add_controller(keys);
     window.present();
     cancel.grab_focus();
+    window
 }
 
-fn button(text: &str) -> gtk::Button {
+/// A window over everything that has the title, and the box for the rest. It takes
+/// no keyboard yet.
+pub fn window(title: &str) -> (gtk::Window, gtk::Box) {
+    let window = gtk::Window::new();
+    if let Some(app) = gio::Application::default().and_downcast::<gtk::Application>() {
+        window.set_application(Some(&app));
+    }
+    window.set_title(Some(title));
+    window.init_layer_shell();
+    window.set_namespace(Some("lux-dialog"));
+    window.add_css_class("lux-pane");
+    window.set_layer(Layer::Overlay);
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    content.add_css_class("lux-surface");
+    content.add_css_class("lux-dialog");
+    content.append(&label(title, "title-4", 2));
+    window.set_child(Some(&content));
+    (window, content)
+}
+
+pub fn button(text: &str) -> gtk::Button {
     let button = gtk::Button::with_label(text);
     button.add_css_class("lux-button");
     button
 }
 
 /// At most `lines` long: some of the text comes from other programs.
-fn label(text: &str, class: &str, lines: i32) -> gtk::Label {
+pub fn label(text: &str, class: &str, lines: i32) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
     label.add_css_class(class);
     label.set_xalign(0.0);

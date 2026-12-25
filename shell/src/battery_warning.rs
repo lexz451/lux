@@ -1,7 +1,7 @@
 //! Warns when the battery runs low, and again when it's almost empty: once
 //! each until it charges. UPower decides when, at 20 and 5 percent unless
-//! `/etc/UPower/UPower.conf` says otherwise. At 2 percent it puts the computer
-//! to sleep or turns it off by itself, with or without us.
+//! `/etc/UPower/UPower.conf` says otherwise. At 2 percent it turns the computer
+//! off by itself, hibernated where that works, with or without us.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -157,7 +157,7 @@ fn body(level: u32, percentage: f64, seconds: i64) -> String {
     }
     text += ".";
     if level == LEVEL_CRITICAL {
-        text += " Plug it in or save your work: the computer will soon sleep or turn off.";
+        text += " Plug it in or save your work: the computer will soon turn off.";
     }
     text
 }

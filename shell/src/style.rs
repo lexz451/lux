@@ -249,6 +249,9 @@ window.lux-panel popover {
 .lux-dialog .lux-button {
   min-height: 34px;
 }
+.lux-dialog .lux-names .lux-button {
+  min-height: 26px;
+}
 .lux-dialog .destructive-action {
   background-color: var(--destructive-bg-color);
   color: var(--destructive-fg-color);

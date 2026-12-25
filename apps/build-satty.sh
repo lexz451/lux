@@ -17,9 +17,9 @@ if [ ! -e /run/.toolboxenv ] && [ -z "${CI:-}" ]; then
     exec toolbox run -c lux-dev "$PWD/build-satty.sh" "$@"
 fi
 
-[ "${1:-}" = --clean ] && rm -rf build
 prefix=$PWD/build/prefix
 src=build/src/satty
+[ "${1:-}" = --clean ] && rm -rf "$src"
 if [ ! -d "$src" ]; then
     git clone --quiet --depth 1 --branch "$SATTY_VERSION" \
         https://github.com/gabm/Satty.git "$src"

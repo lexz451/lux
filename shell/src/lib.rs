@@ -2,6 +2,7 @@
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
 //! `lux-bridge` (bridge/), `lux-greeter` (greeter/) and `lux-polkit` (polkit/).
 
+pub mod apps;
 pub mod clock_format;
 pub mod dbus;
 pub mod decode;
@@ -57,6 +58,14 @@ pub fn real_session() -> bool {
 /// run by hand) they are the host user's.
 pub fn own_settings() -> bool {
     real_session() || std::env::var("LUX_NESTED").as_deref() == Ok("1")
+}
+
+/// Whether the screen is locked (session/lux-lock).
+pub fn locked() -> bool {
+    let mut systemctl = std::process::Command::new("systemctl");
+    systemctl.args(["--user", "--quiet", "is-active", "lux-lock.service"]);
+    // Nested, it would be the host's.
+    real_session() && systemctl.status().is_ok_and(|status| status.success())
 }
 
 #[cfg(test)]

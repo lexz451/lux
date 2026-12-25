@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::logind;
 
 const NAME: &str = "org.freedesktop.ScreenSaver";
 /// The second is KDE's old one, which some apps still use.
@@ -118,7 +119,7 @@ async fn inhibit(
         request.watch = Some(watch);
     }
 
-    match logind_inhibitor(&app, &reason).await {
+    match logind::inhibit("idle", &app, &reason).await {
         Ok(inhibitor) => {
             // If the app is gone, so is its request, and the inhibitor closes.
             if let Some(request) = requests.held.borrow_mut().get_mut(&cookie) {
@@ -164,30 +165,6 @@ impl Requests {
         {
             gio::bus_unwatch_name(watch);
         }
-    }
-}
-
-async fn logind_inhibitor(app: &str, reason: &str) -> Result<OwnedFd, glib::Error> {
-    let system = gio::bus_get_future(gio::BusType::System).await?;
-    let (_, files) = system
-        .call_with_unix_fd_list_future(
-            Some("org.freedesktop.login1"),
-            "/org/freedesktop/login1",
-            "org.freedesktop.login1.Manager",
-            "Inhibit",
-            Some(&("idle", app, reason, "block").to_variant()),
-            None,
-            gio::DBusCallFlags::NONE,
-            -1,
-            None::<&gio::UnixFDList>,
-        )
-        .await?;
-    match files {
-        Some(files) => files.get(0),
-        None => Err(glib::Error::new(
-            gio::IOErrorEnum::Failed,
-            "logind sent no inhibitor",
-        )),
     }
 }
 

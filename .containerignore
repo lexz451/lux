@@ -1,7 +1,9 @@
 # What image/Containerfile may copy: only what it builds from, no build output.
 *
+!apps/build-gtklock.sh
 !apps/build-satty.sh
 !compositor/build.sh
+!compositor/patches
 !compositor/plugins
 !image/files
 !image/packages

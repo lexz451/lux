@@ -25,7 +25,7 @@ impl Default for Config {
             on_battery: 300,
             on_mains: 600,
             screen_off: 30,
-            sleep_on_battery: 900,
+            sleep_on_battery: 0,
         }
     }
 }
@@ -124,14 +124,14 @@ mod tests {
         let old = Config::default();
         let new = Config {
             on_mains: 0,
-            sleep_on_battery: 0,
+            sleep_on_battery: 900,
             ..old.clone()
         };
         let file = glib::KeyFile::new();
         new.write(&old, &file);
         assert_eq!(
             file.to_data().trim(),
-            "[lock]\non-mains=0\nsleep-on-battery=0"
+            "[lock]\non-mains=0\nsleep-on-battery=900"
         );
         assert_eq!(Config::parse(&file.to_data()), new);
     }

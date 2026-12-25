@@ -57,16 +57,26 @@ Built nested in the host's desktop session, in `lux-dev`.
   systemd user units that restart (`session/systemd/`), written 2026-12-22.
   Each app the dock or Vicinae starts has a systemd scope of its own, 2026-12-23.
 - Password prompts (`lux-polkit`, our own since 2026-12-23) and the lock screen
-  (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings.
+  (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings. gtklock
+  5.0.1, built by Lux: done 2026-12-25.
+- **Next: a lock screen of Lux's own in GTK4.** gtklock's author says that 5.x is probably
+  its last release. `lux-greeter` already has the look, gtk4-layer-shell can lock a session,
+  and there is a crate for it (`gtk4-session-lock`). It could also say that a finger
+  works, which gtklock can't. gtklock stays as what it falls back to. Before it's the
+  default: wrong passwords, crashes, sleep, and monitors unplugged while locked.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
+- The power button and Ctrl+Alt+Backspace ask first, and the apps are asked to close
+  before the session ends: done 2026-12-25. Still open: trying a real power button, and
+  waking a laptop with it.
 - Portals (`session/portals/`): done 2026-12-22. File picker, screenshots,
   screen sharing, default apps. Sharing one window works, and the panel shows
   every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. A Displays page: done 2026-12-23. Mirroring and night light:
-  done 2026-12-24. Still open: turning a screen sideways ("Known bugs"), and looking
-  at both on real screens, night light's colors first.
+  done 2026-12-24. Turning a screen sideways: done 2026-12-25. Still open: looking at
+  all three on real screens, night light's colors first, and the login screen, which
+  doesn't know how a user's screen is turned.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
@@ -92,8 +102,10 @@ Built nested in the host's desktop session, in `lux-dev`.
   user's own wallpaper on the login screen, and fingerprints there and on the lock
   screen. Still open: trying all of it on real hardware, with a real fingerprint
   reader too.
-- Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen").
-  Still open: trying it on a laptop.
+- Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen"), and off
+  by default since 2026-12-25, until Alex has seen their laptop wake from it. To try: an evening
+  with `sleep-on-battery=60`. If it wakes each time, 900 becomes the default again, in
+  `session/lux-lock` and `settings/pages/src/lock_config.rs`.
 - A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
   button on the login screen alone would leave a blind user without one afterwards.
   - Orca on the image: 18 packages with speech and braille, 22 MB to download, 93 MB
@@ -138,52 +150,25 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 ## Known bugs
 
-### Nothing with blur shows on a screen turned sideways
+### A line of a closed pane stays on a turned screen
 
-Found 2026-12-23 with Wayfire 0.11.0. We wait for Wayfire (`decisions.md`,
-"Displays page").
+Found 2026-12-25 with Wayfire 0.11.0, headless.
 
-- **What is seen:** on a screen turned by 90 or 270 degrees, everything blurred is
-  gone. Seen with the dock. The notifications, command center, OSD, dialogs and
-  launcher have the same blur, so they should be gone too. The panel and the
-  wallpaper are there, and 180 degrees works.
-- **Cause:** `render_target_aligned_orthographic_projection` in Wayfire's
-  `src/core/opengl.cpp` takes the size before the rotation, so the blur plugin
-  draws outside the screen.
-- **Fix:** not in Wayfire yet. Tried on 0.11.0, the dock is there again at 90
-  degrees:
+- **What is seen:** at scale 1.67 on a screen turned by 180 or 270 degrees, one row of
+  pixels of the command center's lower edge stays after it closes, until something
+  is drawn there again. Not upright, at 90 degrees or at scale 2.
+- **Cause:** not found. It looks like rounding in what Wayfire draws again. Its fix for
+  the edges of blur (#3114, merged) was tried and doesn't help.
 
-  ```diff
-  --- a/src/core/opengl.cpp
-  +++ b/src/core/opengl.cpp
-  @@ -366,8 +366,15 @@ glm::mat4 wf::gles::render_target_orthographic_projection(const wf::render_targe
- 
-   glm::mat4 wf::gles::render_target_aligned_orthographic_projection(const wf::render_target_t& target)
-   {
-  +    // The size before the output's transform, which gl_to_framebuffer applies.
-  +    auto size = target.get_size();
-  +    if (target.wl_transform & WL_OUTPUT_TRANSFORM_90)
-  +    {
-  +        std::swap(size.width, size.height);
-  +    }
-  +
-       return render_target_gl_to_framebuffer(target) *
-  -           glm::ortho(0.0f, (float)target.get_size().width, (float)target.get_size().height, 0.0f) *
-  +           glm::ortho(0.0f, (float)size.width, (float)size.height, 0.0f) *
-              glm::scale(glm::mat4(1.0), glm::vec3(target.scale, target.scale, 1.0)) *
-              glm::translate(glm::mat4(1.0), glm::vec3(-target.geometry.x, -target.geometry.y, 1.0));
-   }
-  ```
+### A window can hang over the edge after a screen was turned
 
-- **Is it in a new Wayfire?** Look at that function under the release's tag: it has
-  to swap width and height for a sideways `wl_transform`. Then try it: `transform = 90`
-  in an `[output:NAME]` section of `wayfire.ini`, which Lux doesn't refuse. The dock
-  is there.
-- **Once it is,** take out the refusals: `is_transform` in
-  `compositor/plugins/lux-displays/settings.cpp`, `quarter` in
-  `shell/src/bridge/displays.rs`, and the shorter list of rotations in
-  `settings/patches/0009-Set-up-displays-through-Lux.patch`, with their tests and
-  the lines in `session/README.md` and `settings/README.md`.
+Found 2026-12-25 with Wayfire 0.11.0, headless.
+
+- **What is seen:** a window on the right side of an upright screen stays where it was when the
+  screen gets narrower: Files, 880 wide, at 399 on a screen 960 wide. Its close button
+  is out of sight then. Turned back, it's where it was before.
+- **Until then:** drag it by its header bar, or close it from the dock.
+- **What could fix it:** `lux-displays` moving windows back inside after a screen changed.
 
 ### X11 programs get no file window from the portal
 

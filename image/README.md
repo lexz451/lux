@@ -27,7 +27,7 @@ building, which `podman system df` shows.
 ## What is where
 
 - `Containerfile`: three stages build Wayfire with its plugins, the shell with
-  the theme and Satty, and the settings app, with the same scripts as in the
+  the theme, Satty and gtklock, and the settings app, with the same scripts as in the
   toolboxes. The last one is `fedora-bootc` plus packages plus their results.
 - `packages`: what is installed besides the base, one name a line. Libraries
   aren't listed. `stage/lux-image-requires` finds what Lux's programs link to.
