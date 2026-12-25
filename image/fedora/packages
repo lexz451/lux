@@ -1,0 +1,90 @@
+# How the RPMs take the names in ../packages, which the image installs. One that
+# isn't here is something Lux's own programs call: lux-desktop requires it.
+#
+#   login      lux-login requires it
+#   settings   lux-settings requires it
+#   weak       lux-desktop recommends it: dnf installs it, and it can be removed
+#              or replaced without Lux going too
+#
+# A third word is what to ask for instead of that package.
+
+greetd                  login
+gtkgreet                login
+cage                    login
+plymouth                login
+plymouth-theme-spinner  login
+
+gnome-settings-daemon   settings
+gnome-online-accounts   settings
+cups-pk-helper          settings
+tecla                   settings
+
+# Apps, and what only they or some users need.
+brave-origin            weak
+ptyxis                  weak
+nautilus                weak
+gnome-text-editor       weak
+gnome-calculator        weak
+loupe                   weak
+papers                  weak
+decibels                weak
+showtime                weak
+qpwgraph                weak
+guitarix                weak
+nodejs                  weak
+pulseaudio-utils        weak
+gvfs-goa                weak
+gvfs-fuse               weak
+gvfs-mtp                weak
+gvfs-smb                weak
+desktop-file-utils      weak
+gtk-update-icon-cache   weak
+glycin-thumbnailer      weak
+xdg-user-dirs           weak
+
+# Passwords: another program may keep them. And fingerprints.
+gnome-keyring           weak
+gnome-keyring-pam       weak
+fprintd-pam             weak
+
+# Drivers, codecs and sound that people replace, with RPM Fusion's for example.
+mesa-vulkan-drivers     weak
+mesa-va-drivers         weak
+gstreamer1-plugins-good weak
+gstreamer1-plugin-libav weak
+pipewire-alsa           weak
+pipewire-jack-audio-connection-kit weak
+pipewire-pulseaudio     weak
+pipewire-gstreamer      weak
+pipewire-plugin-libcamera weak
+rtkit                   weak
+sound-theme-freedesktop weak
+alsa-ucm                weak
+alsa-sof-firmware       weak
+
+# Services. Fedora Workstation has tuned-ppd for the power modes, which can't be
+# there together with power-profiles-daemon: either will do.
+NetworkManager-wifi     weak
+NetworkManager-bluetooth weak
+wireless-regdb          weak
+firewalld               weak
+bluez                   weak
+power-profiles-daemon   weak  ppd-service
+cups                    weak
+cups-filters            weak
+
+# Languages and fonts.
+ibus                    weak
+ibus-panel              weak
+ibus-gtk3               weak
+ibus-gtk4               weak
+ibus-libpinyin          weak
+ibus-anthy              weak
+ibus-hangul             weak
+default-fonts-core-sans  weak
+default-fonts-core-serif weak
+default-fonts-core-mono  weak
+default-fonts-core-emoji weak
+default-fonts-core-math  weak
+google-noto-sans-cjk-vf-fonts weak
+glibc-langpack-en       weak

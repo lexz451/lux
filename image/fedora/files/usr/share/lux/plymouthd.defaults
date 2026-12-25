@@ -1,0 +1,7 @@
+# Fedora's /usr/share/plymouth/plymouthd.defaults with Lux's theme
+# (tmpfiles.d/lux-plymouth.conf).
+[Daemon]
+Theme=lux
+ShowDelay=0
+DeviceTimeout=8
+UseSimpledrmNoLuks=1
