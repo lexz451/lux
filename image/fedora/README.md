@@ -2,6 +2,8 @@
 
 A trial: Lux on regular Fedora 45 instead of the bootc image. Lux itself comes as
 RPM packages. The image and its decision (`docs/decisions.md`) stay as they are.
+Two parts so far, not yet tried together: Lux's packages, and [the way back](#the-way-back)
+after a bad change.
 
 ## Lux as RPM packages
 
@@ -132,3 +134,117 @@ On aarch64, on 2026-12-25, in containers of `fedora:45`:
 
 Not here: anything on a screen (login, startup, session, lock screen), a
 restart, SELinux, a fingerprint reader, `grub2-editenv`, x86_64.
+
+## The way back
+
+Before each change to the packages, by dnf or by a software center, the system
+takes a snapshot of itself. One command goes back to it, also after a new kernel,
+and also when the computer no longer starts:
+
+```sh
+sudo lux-back          # lists the snapshots and asks for a number
+sudo systemctl reboot
+```
+
+**If it doesn't start:** switch it off and on, tapping F8. Choose the newest
+"Snapshot …" in the menu, log in, and do the same. After a failed start the menu
+also comes up by itself, for a few seconds. (Esc opens it too, but a second Esc
+leaves it for a bare `grub>` prompt.)
+
+- **What goes back:** programs, settings in `/etc`, and all of `/var`, so
+  databases and virtual machines too. The system as it was is kept as one more
+  snapshot, to go forward to.
+- **What stays:** `/home`.
+- **What isn't covered:** `rpm` used directly takes no snapshot. Snapshots are on
+  the same disk and leave out `/home`, so they don't replace a backup.
+
+### Two packages
+
+`lux-back/build.sh` builds them into `.fedora-vm/rpms/` in a throwaway container,
+and runs `lux-back`'s tests.
+
+- **btrfs-patrol 0.8.0**, unchanged, from its author's release (checksum in the
+  script). It takes the snapshots, and runs as root: its code was read first, and
+  a newer version needs the same. `lux-back` uses its functions and accepts only
+  this one.
+- **`lux-back`**: a Python program with dnf hooks and a systemd unit. It adds:
+  - **A start menu entry for every snapshot**, written before dnf changes
+    anything. Without a snapshot, or without its entry, dnf stops and says why;
+    `--disable-plugin=actions` is the way around it.
+  - **Going back without a gap.** btrfs-patrol moves the system away, then puts
+    the copy in its place: a power cut in between left no system. `lux-back` makes
+    the copy first and lets the two change places in one step. Around that step
+    the start menu's default is the chosen snapshot, which finishes the job by
+    itself.
+  - **The right kernel:** one the snapshot has the modules of, as the new default.
+  - **Spare kernels** in `/boot/lux-back`: each one that has started, for as long
+    as a snapshot needs it. `/boot` itself isn't in the snapshots.
+  - **Room:** 12 snapshots instead of 50, 3 of them daily. Below 4 GB free the
+    oldest go, down to three; below 1 GB, down to one. What going back kept stays
+    until `sudo lux-back delete NUMBER`.
+
+`sudo lux-back setup`, once after installing, makes the subvolume `snapshots` with
+its line in `/etc/fstab`, and turns on the daily one. It needs the disk as
+Fedora's installer makes it: Btrfs with the subvolume `root`, and GRUB.
+
+It is Python, and GPL-3.0-or-later, because btrfs-patrol is and it uses its code.
+
+`sudo dnf remove lux-back btrfs-patrol` leaves the snapshots, their menu entries,
+`/boot/lux-back` and the line in `/etc/fstab`. Delete the snapshots before, with
+`lux-back delete`.
+
+### The test VM
+
+Regular Fedora 45, put on an empty disk by Fedora's own installer with
+`kickstart.cfg`: the disk layout of Fedora Workstation, text only.
+
+```sh
+image/fedora/lux-back/build.sh    # the two packages
+image/fedora/vm.sh install        # 6 to 10 minutes; the first start does it too
+image/fedora/vm.sh headless && image/fedora/vm.sh wait
+image/fedora/vm.sh packages       # install the two in it
+image/fedora/vm.sh ssh            # user "test", password in .fedora-vm/password
+```
+
+`image/fedora/vm.sh help` lists the rest: a window, cutting the power, and keeping
+the disk under a name to come back to.
+
+### The way back: tried, and not
+
+In this VM, on aarch64, on 2026-12-25. Each time `/home` was complete (207 files
+with checksums), and the system also started untouched the next time.
+
+- **Undo a package; a new kernel and back; a complete `dnf upgrade` (172
+  packages), back and forward again; back several times in a row:** one command
+  and one restart each.
+- **A package that breaks the start** (masked units, half an initramfs), and `rm
+  -rf` of `/usr/lib/systemd` and of `/etc`: none of them started. Rescued from the
+  menu, by typing only.
+- **Power cut before each of the 38 steps of going back** over a new kernel:
+  always a whole system, the old one up to step 13 and the chosen one from 14 on.
+  Twelve times it started the snapshot first, finished, and restarted by itself.
+- **Power cut during an update**, at three moments: the old kernel starts, a
+  message at login says what happened, and going back leaves `dnf check` clean.
+- **btrfs-patrol's own rollback, cut where no system was left:** an emergency
+  shell; rescued from the menu with the same command.
+- **No snapshot possible**, six ways (no `/.snapshots`, `/boot` full, broken
+  settings, …): dnf refuses. So do dnf5daemon and PackageKit, which software
+  centers use, with the reason (tried by their commands, not in a window).
+- **A nearly full disk:** old snapshots go first; going back works with 60 MB
+  left. At 0 bytes it says to delete files first.
+- **The daily snapshot,** by moving the clock: it comes, with its menu entry, and
+  three stay.
+- **A new `libzstd` without its `zstd`**, which breaks each new initramfs: a
+  warning, and the old kernel stays the default. The new kernel then needs `sudo
+  dnf reinstall kernel-core` after the repair.
+
+Known limits:
+
+- In a started snapshot the system can't be written to, and `auditd` fails there.
+- On a computer with a second system, going back makes Fedora the default.
+- Device tree files of a removed kernel aren't restored (some ARM computers).
+
+Not tried: a real computer, x86_64, an encrypted disk, a desktop or its login
+screen in a snapshot, Lux's packages together with this, a Fedora release upgrade,
+a `/boot` of 1 GB. QEMU keeps what the system has written, so a drive that loses
+its cache in a power cut wasn't tried either.
