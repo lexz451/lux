@@ -121,11 +121,11 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # Wayfire itself only changes with the pinned version in build.sh.
+      # Wayfire itself only changes with build.sh and the patches.
       - uses: actions/cache@v4
         with:
           path: compositor/build
-          key: compositor-f45-${{ hashFiles('compositor/build.sh') }}
+          key: compositor-f45-${{ hashFiles('compositor/build.sh', 'compositor/patches/*') }}
 
       - name: Build
         run: compositor/build.sh

@@ -19,7 +19,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   extend it with plugins in `compositor/plugins/`. Talk to it through
   standard Wayland protocols first, its IPC second. Lux builds Wayfire
   itself (the release pinned in `compositor/build.sh`) against Fedora's
-  wlroots, because Fedora ships an older release.
+  wlroots, because Fedora ships an older release. Patches for it only from
+  commits Wayfire has merged (`compositor/patches/`), until the next release.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, dock, OSD, notifications).
 - **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
   from the palette, Super+Space and the panel's Apps button toggle it, a
@@ -89,7 +90,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
   package (Satty, the screenshot editor)
-- `compositor/`: Wayfire build script and Lux's Wayfire plugins (`compositor/README.md`)
+- `compositor/`: Wayfire build script, patches and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units,
   Wayfire config and sound settings
@@ -305,8 +306,8 @@ request in a Fedora 45 container: format, clippy and tests of the shell and the
 settings pages, the theme generator, `shellcheck --severity=warning` on the
 scripts, the patches for GNOME Settings, and the compositor build with its
 tests. It doesn't build the image; `image/check-copies.sh` checks that
-`image/Containerfile` copies all that the shell, the settings pages and
-`lux-image-install` need.
+`image/Containerfile` copies all that the compositor, the shell, the settings pages
+and `lux-image-install` need.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Check that image/Containerfile copies all that Lux's own programs are built
-# from, without building the image: follow its stages "shell" and "settings" in
-# an empty folder with their own COPY lines, and only run cargo check where they
-# build. Then lay out the files with lux-image-install, with empty files in
-# place of the programs. CI runs this; it needs what builds the shell.
+# from, without building the image: follow its stages "compositor", "shell" and
+# "settings" in an empty folder with their own COPY lines, and only look at
+# what is there or run cargo check where they build. Then lay out the files with
+# lux-image-install, with empty files in place of the programs. CI runs this; it
+# needs what builds the shell.
 set -eu
 cd "$(dirname "$0")/.."
 repo=$PWD
@@ -31,7 +32,7 @@ check() {
 
 # In order: what is copied only after a build isn't there for it. Each step
 # leaves a file in done/, since a changed line here mustn't skip it unnoticed.
-for stage in shell settings; do
+for stage in compositor shell settings; do
     mkdir "$work/$stage"
     cd "$repo"
     stage "$stage" > "$work/$stage.lines"
@@ -54,6 +55,11 @@ for stage in shell settings; do
                 fi
             done
             ;;
+        *compositor/build.sh*)
+            [ "$(cd "$repo/compositor" && ls -R patches plugins)" = "$(cd compositor && ls -R patches plugins)" ] ||
+                { echo "check-copies: not all of compositor/ is copied" >&2; exit 1; }
+            touch "$work/done/compositor"
+            ;;
         *theme/generate.py*) python3 theme/generate.py ;;
         "cargo build "*shell/Cargo.toml*)
             check shell/Cargo.toml
@@ -74,7 +80,7 @@ for stage in shell settings; do
         esac
     done < "$work/$stage.lines"
 done
-for step in shell settings install; do
+for step in compositor shell settings install; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

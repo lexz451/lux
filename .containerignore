@@ -2,6 +2,7 @@
 *
 !apps/build-satty.sh
 !compositor/build.sh
+!compositor/patches
 !compositor/plugins
 !image/files
 !image/packages
