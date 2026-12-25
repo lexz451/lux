@@ -50,7 +50,7 @@ const fn fixed(option: &'static str, title: &'static str) -> Shortcut {
 }
 
 pub const LOCK: &str = "command/lock";
-pub const EXIT: &str = "core/exit";
+pub const EXIT: &str = "command/log_out";
 
 pub const GROUPS: &[(&str, &[Shortcut])] = &[
     (
@@ -419,7 +419,7 @@ fn replace(commands: &mut [wayfire::Command], wanted: &All) -> bool {
         let mut options = wanted.iter();
         let found = options.find(|(o, _)| o.strip_prefix("command/") == Some(name.as_str()));
         if let Some((option, keys)) = found
-            && *option != LOCK
+            && ![LOCK, EXIT].contains(option)
             && parse(value) != *keys
         {
             *value = text(keys);

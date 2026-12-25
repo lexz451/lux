@@ -54,11 +54,14 @@ The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 `wayland-logout` and `ptyxis`.
 The install command is in the root `CLAUDE.md`. The lock screen needs `gtklock`
 (which brings its PAM file, `/etc/pam.d/gtklock`), `adw-gtk3-theme` and
-`swayidle`; without them the session runs, but can't lock.
+`swayidle`; without them the session runs, but can't lock. Run
+`apps/build-gtklock.sh` before `install-dev.sh` for the newer gtklock the image has;
+without it, or when it can't start, Fedora's locks the screen.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before
-`install-dev.sh`.
+`install-dev.sh`. The settings app is copied as it was last built for `luxdev`: run
+`settings/build.sh --luxdev` again after a change to it.
 
 | Keys | |
 | --- | --- |
@@ -68,13 +71,17 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 | Super+Ctrl+Escape | stop recording |
 
 In the session: Super+Enter opens a terminal (Ptyxis), and Log
-Out is in the command center's power menu.
+Out is in the command center's power menu. The power button asks before it turns the
+computer off; pressed again, it does nothing. Ctrl+Alt+Backspace asks before it logs out;
+pressed again a second later or more, it does so at once.
+The apps are asked to close first: those with unsaved work show their own question.
 
 Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
 `brave-preferences.json` in place as the start of a new profile, and leaves an
 existing one alone (there: Settings > Appearance > Use GTK). The same file lets
 Google's and Microsoft's sign-in pages open Settings again without asking
-(`settings/README.md`, "Online accounts").
+(`settings/README.md`, "Online accounts"), and closes a window with several tabs
+without asking, so that logging out doesn't wait for it.
 
 ## Vicinae's first window
 
@@ -181,19 +188,21 @@ the battery charges. The levels are UPower's and hold for the whole computer:
 `PercentageLow` and `PercentageCritical` in a file of your own in
 `/etc/UPower/UPower.conf.d/` (its `README.md` explains the names).
 
-At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. By
-default it asks logind to sleep, which is a plain suspend where there is no
-hibernation, as on a standard Fedora: what isn't saved is lost when the battery
-then runs out. `CriticalPowerAction=PowerOff` there turns the computer off
-instead.
+At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. It saves the
+memory to the disk (`HybridSleep`, or else `Hibernate`) and turns the computer off where
+that isn't possible, as on a standard Fedora: what isn't saved is lost then. It doesn't
+let the computer just sleep, unless told to (`/etc/UPower/UPower.conf` explains it).
+`upower -d` shows what it will do, as `critical-action`.
 
 ## Lock screen
 
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
-It also locks when idle and always before the computer sleeps, which on battery it
-does by itself. The locker is
-gtklock, styled by `theme/generate.py` for light and dark, with
-`lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
+It also locks when idle and always before the computer sleeps, which it does on the lock
+screen at a press of the power button and, if you turn that on, by itself on battery.
+While the screen is dark, a press only turns it on.
+The locker is gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py`
+for light and dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains
+its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a
 copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jpg`,
 so that the lock comes up at once whatever the original is. Without it, it's
@@ -221,9 +230,13 @@ on-battery=300
 on-mains=600
 # A locked screen turns off after this long without input.
 screen-off=30
-# On battery, a locked computer goes to sleep after this long without input.
-sleep-on-battery=900
+# On battery, a locked computer goes to sleep after this long without input. Off by
+# default: 900 is 15 minutes.
+sleep-on-battery=0
 ```
+
+Sleep on battery is off until a laptop was seen to wake from it (`docs/roadmap.md`). Without
+it, a laptop left alone on battery runs until UPower turns it off ("Low battery").
 
 Plugged in it never sleeps by itself. Unplugged after that time, it does within a
 minute. It only sleeps once locked: with `on-battery=0`, only after you lock it. If it
@@ -239,7 +252,7 @@ from going dark and the computer from sleeping, as does
 `systemd-inhibit --what=sleep` for the sleep alone.
 
 **If the locker crashes** the screen stays locked and a new one comes up
-within a second, with a plain look. If only Wayfire's crash picture stays,
+within a second, with a plain look. After a second crash it's Fedora's gtklock. If only Wayfire's crash picture stays,
 press Super+L. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
 as the same user and run `systemctl --user start lux-lock`; the last resort
 is `loginctl terminate-session <id>`, which ends the session and its apps.
@@ -359,8 +372,8 @@ off = false
   numbers; on 3840x2160: 1, 1.25, 1.3333, 1.5, 1.6667, 2, 2.5 and 3.
 - `position` is the top left corner, in pixels after scaling. Places that overlap
   or leave a gap count for nothing: the screens are then side by side.
-  `transform` is `normal`, `180`, `flipped` or `180_flipped`; no quarter turns
-  (`docs/roadmap.md`, "Known bugs").
+  `transform` is `normal`, `90`, `180` or `270`, or one of them flipped: `flipped`,
+  `90_flipped` and so on.
 - `mirror = eDP-1` shows the picture of another screen, by its connector or its
   monitor's name; `mirror = none` is its own. Only `off` and `mode` count beside it.
   While the other one is unplugged, off, under a closed lid or turned, the screen has

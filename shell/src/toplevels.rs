@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use gtk::glib;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
@@ -79,6 +80,7 @@ impl Window {
 pub struct Toplevels {
     conn: Connection,
     seat: Option<WlSeat>,
+    source: glib::Source,
 }
 
 impl Toplevels {
@@ -89,10 +91,7 @@ impl Toplevels {
         let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
         let qh = queue.handle();
         globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(&qh, 1..=3, ())?;
-        let toplevels = Toplevels {
-            conn: conn.clone(),
-            seat: globals.bind(&qh, 1..=1, ()).ok(),
-        };
+        let seat = globals.bind(&qh, 1..=1, ()).ok();
 
         let mut state = State {
             windows: Vec::new(),
@@ -110,10 +109,16 @@ impl Toplevels {
         queue.roundtrip(&mut state)?;
         state.report(&on_change);
 
-        wayland_source::attach("window states", conn, queue, state, move |state| {
-            state.report(&on_change);
-        })?;
-        Ok(toplevels)
+        let source =
+            wayland_source::attach("window states", conn.clone(), queue, state, move |state| {
+                state.report(&on_change);
+            })?;
+        Ok(Toplevels { conn, seat, source })
+    }
+
+    /// No longer watch. Without this it goes on, also when this is dropped.
+    pub fn stop(&self) {
+        self.source.destroy();
     }
 
     /// Focus a window, bringing it back if it's minimized.

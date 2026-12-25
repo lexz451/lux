@@ -44,7 +44,8 @@ setting() {
 on_battery() { setting on-battery 300; }
 on_mains() { setting on-mains 600; }
 screen_off() { setting screen-off 30; }
-sleep_on_battery() { setting sleep-on-battery 900; }
+# Off until a laptop was seen to wake from it (docs/roadmap.md, Phase 3).
+sleep_on_battery() { setting sleep-on-battery 0; }
 
 # Running on the computer's own battery, not a mouse's or a headset's.
 discharging() {
@@ -136,11 +137,20 @@ run() {
     # then has the unit started, which is what --wait waits for.
     set -- --gtk-theme "$theme" --lock-command "systemd-notify --ready"
 
+    # Lux's own build of gtklock, a newer one (apps/build-gtklock.sh). Fedora's
+    # takes over where that is missing or can't start, as after an update of a
+    # library it needs, and when it has crashed twice.
+    crashes=$(systemctl --user show -P NRestarts "$unit") || crashes=1
+    locker=lux-gtklock
+    if [ "$crashes" -gt 1 ] || ! lux-gtklock --version >/dev/null 2>&1; then
+        ! command -v gtklock >/dev/null || locker=gtklock
+    fi
+
     # After a crash, come back without Lux's layout, picture and style: if one
     # of those is the reason, the user must still be able to unlock.
-    if [ "$(systemctl --user show -P NRestarts "$unit")" != 0 ]; then
-        echo "lux-lock: the locker crashed; starting it with its plain look" >&2
-        exec gtklock "$@" --style /dev/null
+    if [ "$crashes" != 0 ]; then
+        echo "lux-lock: the locker crashed; starting $locker with its plain look" >&2
+        exec "$locker" "$@" --style /dev/null
     fi
 
     # Lux's look, prepared apart: the screen must lock even if that goes wrong.
@@ -151,12 +161,12 @@ run() {
     set -e
     if [ "$dressed" != 0 ]; then
         echo "lux-lock: Lux's look isn't complete; starting with the plain one" >&2
-        exec gtklock "$@" --style /dev/null
+        exec "$locker" "$@" --style /dev/null
     fi
     # Without AM or PM: gtklock would show it as large as the time.
     clock=%H:%M
     [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" != "'12h'" ] || clock=%-I:%M
-    exec gtklock "$@" --layout "$files/lock.ui" --style "$files/style.css" \
+    exec "$locker" "$@" --layout "$files/lock.ui" --style "$files/style.css" \
         --time-format "$clock" --date-format '%A, %B %-d'
 }
 
