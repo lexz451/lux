@@ -4,6 +4,7 @@ mod backlight;
 mod battery;
 mod battery_warning;
 mod clock;
+mod closing;
 mod command_center;
 mod dialog;
 mod layout;

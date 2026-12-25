@@ -36,7 +36,7 @@ path = "src/polkit/main.rs"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
-adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
 gtk4-layer-shell = "0.9"
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
