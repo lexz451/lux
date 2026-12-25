@@ -65,8 +65,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   every capture (2026-12-23). Still open: the file picker for X11 programs ("Known bugs").
 - Display scale (`lux-displays`): done 2026-12-22, chosen for each screen or set
   in `displays.ini`. A Displays page: done 2026-12-23. Mirroring and night light:
-  done 2026-12-24. Still open: turning a screen sideways ("Known bugs"), and looking
-  at both on real screens, night light's colors first.
+  done 2026-12-24. Turning a screen sideways: done 2026-12-25. Still open: looking at
+  all three on real screens, night light's colors first, and the login screen, which
+  doesn't know how a user's screen is turned.
 - Settings app: a trial of a patched GNOME Settings (`settings/`), written
   2026-12-22, with Dock, Lock Screen, Screen Capture and Startup Apps pages. It
   goes on (`settings-trial.md`).
@@ -138,52 +139,15 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 ## Known bugs
 
-### Nothing with blur shows on a screen turned sideways
+### A line of a closed pane stays on a turned screen
 
-Found 2026-12-23 with Wayfire 0.11.0. We wait for Wayfire (`decisions.md`,
-"Displays page").
+Found 2026-12-25 with Wayfire 0.11.0, headless.
 
-- **What is seen:** on a screen turned by 90 or 270 degrees, everything blurred is
-  gone. Seen with the dock. The notifications, command center, OSD, dialogs and
-  launcher have the same blur, so they should be gone too. The panel and the
-  wallpaper are there, and 180 degrees works.
-- **Cause:** `render_target_aligned_orthographic_projection` in Wayfire's
-  `src/core/opengl.cpp` takes the size before the rotation, so the blur plugin
-  draws outside the screen.
-- **Fix:** not in Wayfire yet. Tried on 0.11.0, the dock is there again at 90
-  degrees:
-
-  ```diff
-  --- a/src/core/opengl.cpp
-  +++ b/src/core/opengl.cpp
-  @@ -366,8 +366,15 @@ glm::mat4 wf::gles::render_target_orthographic_projection(const wf::render_targe
- 
-   glm::mat4 wf::gles::render_target_aligned_orthographic_projection(const wf::render_target_t& target)
-   {
-  +    // The size before the output's transform, which gl_to_framebuffer applies.
-  +    auto size = target.get_size();
-  +    if (target.wl_transform & WL_OUTPUT_TRANSFORM_90)
-  +    {
-  +        std::swap(size.width, size.height);
-  +    }
-  +
-       return render_target_gl_to_framebuffer(target) *
-  -           glm::ortho(0.0f, (float)target.get_size().width, (float)target.get_size().height, 0.0f) *
-  +           glm::ortho(0.0f, (float)size.width, (float)size.height, 0.0f) *
-              glm::scale(glm::mat4(1.0), glm::vec3(target.scale, target.scale, 1.0)) *
-              glm::translate(glm::mat4(1.0), glm::vec3(-target.geometry.x, -target.geometry.y, 1.0));
-   }
-  ```
-
-- **Is it in a new Wayfire?** Look at that function under the release's tag: it has
-  to swap width and height for a sideways `wl_transform`. Then try it: `transform = 90`
-  in an `[output:NAME]` section of `wayfire.ini`, which Lux doesn't refuse. The dock
-  is there.
-- **Once it is,** take out the refusals: `is_transform` in
-  `compositor/plugins/lux-displays/settings.cpp`, `quarter` in
-  `shell/src/bridge/displays.rs`, and the shorter list of rotations in
-  `settings/patches/0009-Set-up-displays-through-Lux.patch`, with their tests and
-  the lines in `session/README.md` and `settings/README.md`.
+- **What is seen:** at scale 1.67 on a screen turned by 180 or 270 degrees, one row of
+  pixels of the command center's lower edge stays after it closes, until something
+  is drawn there again. Not upright, at 90 degrees or at scale 2.
+- **Cause:** not found. It looks like rounding in what Wayfire draws again. Its fix for
+  the edges of blur (#3114, merged) was tried and doesn't help.
 
 ### X11 programs get no file window from the portal
 

@@ -1745,7 +1745,8 @@ measurements, the tested rules and the state of each change.
   blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
   release with the fix. **Alternative:** a patch of a few lines in
   `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
-  and have to keep up with each release.
+  and have to keep up with each release. **Changed 2026-12-25:** see "Sideways
+  screens, with Wayfire's own fix".
 
 ## 2026-12-23 · Notifications are kept across restarts and logins
 
@@ -2143,3 +2144,28 @@ measurements, the tested rules and the state of each change.
   more to keep); a small service that owns GNOME Settings' name and passes calls on (one more
   program for what 60 lines do in Settings); KDE's accounts (the GNOME apps can't read
   them).
+
+## 2026-12-25 · Sideways screens, with Wayfire's own fix
+
+- **Decision (Alex):** a screen can be turned by 90 and 270 degrees, in Settings and in
+  `displays.ini`. Wayfire has merged the fix for blur there (#3171, on 2026-10-24), so
+  `compositor/build.sh` applies it to the pinned release, from `compositor/patches/`.
+- **Only what Wayfire has merged goes there.** Such a patch goes away with the next
+  release. A fix of our own would have to be kept up with every one.
+- **Why not wait:** the last releases were in August 2024, August 2025 and July 2026.
+- **It can't go wrong unnoticed:** a patch that doesn't fit exactly stops the build, also
+  one that the release has already. A changed one starts a fresh build, in CI too, and
+  `image/check-copies.sh` sees when the image's build would miss them.
+- **Mirroring stays upright.** Wayfire copies a picture as it is, so a turned screen's would
+  lie on its side. In Settings, Mirror turns the screen upright; over D-Bus, `lux-bridge`
+  refuses and says why.
+- **Tried** headless with a graphics card, at 90 and 270 degrees, scales 1, 1.67 and 2:
+  panel, dock and its previews, notifications, command center, volume, dialog, windows with
+  both kinds of title bars, screenshots and recordings. Settings: turning, going back
+  after 20 seconds, keeping it into the next session, and two screens. No real monitor.
+- **Way back:** in Settings, 20 seconds without an answer. For the patch, delete it and
+  build again.
+- **Limits:** at 1.67 a line of a closed pane can stay (`roadmap.md`, "Known bugs"; 180
+  degrees had it before). The login screen stays upright.
+- **Alternatives:** wait for the release; build Wayfire's main branch (60 more changes,
+  and plugins may have to follow).
