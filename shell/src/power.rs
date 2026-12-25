@@ -7,23 +7,32 @@
 //! What ends the apps asks first when a window is open. Log Out does too. Then
 //! the apps are asked to close (`closing`), and it goes on once they have.
 //!
+//! The power button (`power_key`), Ctrl+Alt+Backspace and the launcher always
+//! ask: a key is pressed by mistake more easily.
+//!
 //! Any program can hold them off with an inhibitor ("a download is running").
 //! Then the row says who does, and choosing it asks first, with the reasons.
 //! Going ahead skips the inhibitors that block, not those that only delay:
 //! the lock screen still comes up before the computer sleeps.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::logind::{self, ACTIONS, Action, Can};
-use lux_shell::wayfire;
+use lux_shell::{APP_ID, locked, own_settings, wayfire};
 
 use crate::command_center::{Refresh, Row};
 use crate::{closing, dialog};
 
 const LOG_OUT: &str = "Log Out";
+/// The app's action that asks for one of `WORDS`.
+const END_ACTION: &str = "end";
+/// How long the panel may take to answer: it can be busy when the session starts.
+const ANSWER: Duration = Duration::from_secs(5);
 
 thread_local! {
     /// What is asked about or waits for the apps, one at a time, and its window.
@@ -129,6 +138,83 @@ fn keep(name: &'static str, window: gtk::Window) {
     if let Some(last) = last.and_then(|(_, last)| last.upgrade()) {
         last.destroy();
     }
+}
+
+/// The question or the card that is open.
+fn open() -> Option<&'static str> {
+    OPEN.with_borrow(|open| {
+        let (name, window) = open.as_ref()?;
+        window.upgrade().map(|_| *name)
+    })
+}
+
+/// The power button was pressed. While something is open already, nothing.
+pub async fn power_key() {
+    if open().is_none() {
+        ask_for(logind::POWER_OFF).await;
+    }
+}
+
+/// Ask in any case, also when nothing would be lost.
+async fn ask_for(action: &'static Action) {
+    let can = logind::can(action).await;
+    let can_skip = !matches!(can, Ok(Can::Yes { skip: false }));
+    request(action, can_skip, true).await;
+}
+
+/// What `lux-shell` can be told to ask for: `leave` is Ctrl+Alt+Backspace
+/// (session/wayfire.ini), the others the launcher's commands (theme/generate.py).
+pub const WORDS: [&str; 4] = ["leave", "log-out", "restart", "power-off"];
+
+/// Add the app's action for them.
+pub fn install(app: &adw::Application) {
+    let action = gio::SimpleAction::new(END_ACTION, Some(glib::VariantTy::STRING));
+    action.connect_activate(|_, word| {
+        match word.and_then(|word| word.str()) {
+            // The second press, or no patience with the apps.
+            Some("leave") if open() == Some(LOG_OUT) => log_out_now(),
+            Some("leave" | "log-out") => ask(LOG_OUT, true, Rc::new(log_out_now)),
+            Some("restart") => drop(glib::spawn_future_local(ask_for(logind::RESTART))),
+            Some("power-off") => drop(glib::spawn_future_local(ask_for(logind::POWER_OFF))),
+            _ => {}
+        }
+    });
+    app.add_action(&action);
+}
+
+/// `lux-shell leave` and the like, a process of its own: have the running panel
+/// ask. When that doesn't answer, `leave` ends the session.
+pub fn tell(word: &str) -> glib::ExitCode {
+    if !own_settings() {
+        eprintln!("lux-shell: {word}: not in a Lux session, doing nothing");
+        return glib::ExitCode::FAILURE;
+    }
+    // As Wayfire's own key: the lock screen can't be left with it.
+    if locked() {
+        return glib::ExitCode::SUCCESS;
+    }
+    let answer = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).and_then(|bus| {
+        let platform = HashMap::<String, glib::Variant>::new();
+        bus.call_sync(
+            Some(APP_ID),
+            &format!("/{}", APP_ID.replace('.', "/")),
+            "org.gtk.Actions",
+            "Activate",
+            Some(&(END_ACTION, vec![word.to_variant()], platform).to_variant()),
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            ANSWER.as_millis() as i32,
+            gio::Cancellable::NONE,
+        )
+    });
+    let Err(err) = answer else {
+        return glib::ExitCode::SUCCESS;
+    };
+    eprintln!("lux-shell: {word}: no answer from the panel: {err}");
+    if word == "leave" {
+        log_out_now();
+    }
+    glib::ExitCode::FAILURE
 }
 
 pub fn can_lock() -> bool {
