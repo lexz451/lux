@@ -1,0 +1,3 @@
+# Before btrfs-patrol's own hook takes the snapshot: make room for it, and
+# remember in the plugin's variable "lux_back" which number it will have.
+pre_transaction:::enabled=host-only raise_error=1:/usr/bin/lux-back --before-dnf

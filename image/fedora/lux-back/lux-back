@@ -1,0 +1,518 @@
+#!/usr/bin/python3
+"""Put the system back as it was before a change. Run `lux-back help`.
+
+btrfs-patrol takes the snapshots, one before each change dnf makes and one a
+day, and keeps them in /.snapshots. lux-back adds what it leaves out:
+
+- an entry in the start menu for every snapshot, and no change by dnf without one;
+- going back from anywhere: from a newer kernel, from inside a snapshot that was
+  started from the menu, or after a power cut in the middle of going back;
+- spare copies, in /boot/lux-back, of the kernels that have started. /boot isn't
+  in the snapshots, so without these a damaged initramfs there breaks them too.
+
+The power may be cut at any moment, so going back never leaves the disk without
+a system that starts:
+
+1. A copy of the chosen snapshot is made next to it, and a note of the plan.
+2. The start menu's default becomes the chosen snapshot's own entry.
+3. The copy and the system change places, which Btrfs does in one step.
+4. The default becomes the kernel of the system that is now in place.
+
+A power cut before 2 starts the old system, with nothing changed. After 2 it
+starts the snapshot, where `lux-back --started` finishes the rest and restarts.
+"""
+
+import contextlib
+import filecmp
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from btrfs_patrol import btrfs, config, rollback, system
+from btrfs_patrol.errors import PatrolError as Problem
+from btrfs_patrol.snapshots import SnapshotStore
+
+BOOT = Path("/boot")
+MENU = BOOT / "loader/entries"
+SPARES = BOOT / "lux-back"
+# How our own menu entries begin. GRUB lists names in falling order, capitals after
+# the machine ID that Fedora's begin with: so Fedora's come first, and it never
+# starts a snapshot by itself.
+ENTRY = "Lux-back-"
+FILES = ("vmlinuz-{}", "initramfs-{}.img")
+MIN_FREE = 4 << 30  # below this, the oldest snapshots go
+DAILY = 3  # how many of the daily snapshots stay
+UNFINISHED = "unfinished: going back to "
+
+CONFIG = config.load() if config.resolve_path().exists() else None
+STORE = SnapshotStore(CONFIG.snapshots_dir) if CONFIG else None
+
+
+# Kernels, their files in /boot, and the start menu
+
+
+def settle_boot():
+    """Write /boot out fully. The start menu reads ext4 without its journal, so
+    what `sync` wrote only there would be missing after a power cut."""
+    os.sync()
+    if os.path.ismount(BOOT):
+        try:
+            system.run("fsfreeze", "--freeze", BOOT)
+        finally:
+            system.run("fsfreeze", "--unfreeze", BOOT)
+
+
+def copy(source, target):
+    """Copy a file so that the target is always whole, the old one or the new."""
+    new = target.with_name(target.name + ".new")
+    shutil.copy2(source, new)
+    with new.open("rb") as file:
+        os.fsync(file.fileno())
+    new.replace(target)
+
+
+def normal_entry(kernel, directory=None):
+    """Fedora's own menu entry for a kernel, or None."""
+    return next((directory or MENU).glob(f"*[0-9a-f]-{kernel}.conf"), None)
+
+
+def size(path):
+    return path.stat().st_size if path.is_file() else 0
+
+
+def boot_file(name):
+    """The spare copy of a file in /boot, or else the file itself, or None."""
+    return next((path for path in (SPARES / name, BOOT / name) if size(path)), None)
+
+
+def can_start(kernel):
+    entry = normal_entry(kernel, SPARES) or normal_entry(kernel)
+    return entry is not None and all(boot_file(name.format(kernel)) for name in FILES)
+
+
+def kernels_in(root):
+    """The kernels a system has the modules of."""
+    return {path.parent.name for path in root.glob("usr/lib/modules/*/modules.dep")}
+
+
+def by_version(kernel):
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", kernel)]
+
+
+def choose_kernel(root, preferred=None):
+    """The kernel to start a system with: the preferred one, or else its newest. None if there is none."""
+    usable = {kernel for kernel in kernels_in(root) if can_start(kernel)}
+    if preferred in usable:
+        return preferred
+    return max(usable, key=by_version, default=None)
+
+
+def save_spare(kernel):
+    """Keep a copy of a kernel that has just started."""
+    SPARES.mkdir(mode=0o700, exist_ok=True)
+    entry = normal_entry(kernel)
+    for path in [BOOT / name.format(kernel) for name in FILES] + ([entry] if entry else []):
+        spare = SPARES / path.name
+        if not spare.exists() or not filecmp.cmp(path, spare):
+            copy(path, spare)
+
+
+def restore_kernel(kernel):
+    """Make sure a kernel can be started from its normal menu entry, and return the entry's name."""
+    for name in FILES:
+        source, target = boot_file(name.format(kernel)), BOOT / name.format(kernel)
+        if source != target and not (target.exists() and filecmp.cmp(source, target, shallow=False)):
+            copy(source, target)
+    if not normal_entry(kernel):
+        spare = normal_entry(kernel, SPARES)
+        copy(spare, MENU / spare.name)
+    return normal_entry(kernel).stem
+
+
+def retire_kernel(kernel):
+    """Take a kernel the system has no modules for out of the menu; a snapshot may still need its files."""
+    if not normal_entry(kernel, SPARES) and all((BOOT / name.format(kernel)).is_file() for name in FILES):
+        save_spare(kernel)
+    # With a type, as Fedora's kernel package does it. Without one it also deletes
+    # the list of modules in the running system, which is the one being kept.
+    system.run("kernel-install", "remove", kernel, "--entry-type=type1")
+    entry = normal_entry(kernel)
+    if entry:
+        entry.unlink()
+
+
+def menu_kernels():
+    """The kernels with a normal menu entry. Not the rescue one, whose name is no version."""
+    entries = (path for path in MENU.glob("*.conf") if not path.name.startswith(ENTRY))
+    return {match[1] for match in (re.fullmatch(r"[0-9a-f]+-(\d+\..+)", path.stem) for path in entries) if match}
+
+
+def default_entry():
+    settings = system.run("grub2-editenv", "list").splitlines()
+    return next((line.partition("=")[2] for line in settings if line.startswith("saved_entry=")), "")
+
+
+def set_default(entry):
+    system.run("grub2-editenv", "-", "set", f"saved_entry={entry}")
+    settle_boot()
+
+
+def broken_kernels():
+    """The kernels in the menu that can't start this system."""
+    whole = {k for k in kernels_in(Path("/")) if all(size(BOOT / name.format(k)) for name in FILES)}
+    return sorted(menu_kernels() - whole)
+
+
+def check_default():
+    """Make sure the computer starts a whole kernel next time, the running one if its choice is broken."""
+    default = default_entry()
+    if normal_entry(default.partition("-")[2]) and default.partition("-")[2] not in broken_kernels():
+        return
+    kernel = choose_kernel(Path("/"), os.uname().release)
+    if kernel:
+        set_default(restore_kernel(kernel))
+
+
+def entry_text(normal, title, subvolume):
+    """A menu entry that starts a snapshot, made from a kernel's normal one."""
+    lines = [f"title {title}"]
+    for line in normal.splitlines():
+        key, _, value = line.partition(" ")
+        value = value.strip()
+        if key in ("linux", "initrd"):
+            for name in re.findall(r"(?:vmlinuz|initramfs)-\S+", value):
+                if (SPARES / name).exists():
+                    value = value.replace(name, f"{SPARES.name}/{name}")
+        elif key == "options":
+            flags = [f for f in ",".join(re.findall(r"rootflags=(\S+)", value)).split(",") if f and not f.startswith("subvol")]
+            words = [w for w in value.split() if w not in ("ro", "rw") and not w.startswith(("resume", "rootflags="))]
+            value = " ".join([*words, "ro", "rootflags=" + ",".join([*flags, f"subvol={subvolume}"])])
+        elif key != "version":
+            continue
+        lines.append(f"{key} {value}")
+    return "\n".join(lines) + "\n"
+
+
+def title_of(snapshot):
+    when = f"{snapshot.created:%-d %b %H:%M}"
+    what = {"dnf-pre": f"before {snapshot.description}", "timer": "daily"}.get(snapshot.kind, snapshot.description)
+    return f"Snapshot {snapshot.id}, {when}, {what}"[:100]
+
+
+def write_menu():
+    """Give every snapshot a menu entry, and drop what no snapshot needs any more.
+    Returns the snapshots without a kernel that could start them."""
+    entries, needed, stuck = {}, {os.uname().release}, []
+    for snapshot in STORE.load_all():
+        if snapshot.subvolume != config.ROOT:
+            continue
+        kernel = choose_kernel(STORE.subvolume(snapshot.id), snapshot.kernel)
+        if not kernel:
+            stuck.append(snapshot.id)
+            continue
+        needed.add(kernel)
+        normal = normal_entry(kernel, SPARES) or normal_entry(kernel)
+        subvolume = f"{CONFIG.snapshots_subvolume}/{snapshot.id}/snapshot"
+        entries[f"{ENTRY}{snapshot.id}.conf"] = entry_text(normal.read_text(), title_of(snapshot), subvolume)
+    for name, text in entries.items():
+        path = MENU / name
+        if not path.exists() or path.read_text() != text:
+            system.write_atomic(path, text)
+    for path in MENU.glob(f"{ENTRY}*"):
+        if path.name not in entries:
+            path.unlink()
+    for path in SPARES.glob("*"):
+        if not any(kernel in path.name for kernel in needed) or path.suffix == ".new":
+            path.unlink()
+    settle_boot()
+    return stuck
+
+
+# Going back
+
+
+def note():
+    """Where the plan is written while the system goes back."""
+    return STORE.directory / ".lux-back.json"
+
+
+def started_snapshot():
+    """The snapshot this system was started from in the menu, or None."""
+    found = re.search(rf"subvol=/?{re.escape(CONFIG.snapshots_subvolume)}/(\d+)/snapshot", rollback.PROC_CMDLINE.read_text())
+    return int(found[1]) if found else None
+
+
+@contextlib.contextmanager
+def whole_disk():
+    """The Btrfs disk with all its subvolumes, while no one else changes the snapshots."""
+    device = CONFIG.device or system.find_mount(Path("/"), system.read_mounts()).source
+    with STORE.lock(), system.mounted_top_level(device) as top:
+        yield top
+
+
+def freeze(snapshot_id):
+    """Make what the system was before going back read-only, unless it is still running."""
+    path = STORE.subvolume(snapshot_id)
+    if btrfs.subvolume_id(path) != btrfs.subvolume_id(Path("/")):
+        btrfs.run("property", "set", "-t", "subvol", path, "ro", "true")
+
+
+def go_back(target):
+    """Steps 1 and 2 of the four above; then finish() does the rest."""
+    kernel = choose_kernel(STORE.subvolume(target.id), target.kernel)
+    if not kernel:
+        raise Problem(f"snapshot {target.id} has no kernel that can still be started")
+    with whole_disk() as top:
+        if note().exists():
+            close_note(top)
+        restore_kernel(kernel)
+        write_menu()
+        kept = STORE.new_entry("rollback", UNFINISHED + str(target.id), keep=True)
+        try:
+            btrfs.create_snapshot(STORE.subvolume(target.id), STORE.subvolume(kept.id))
+        except BaseException:
+            STORE.remove_entry(kept.id)
+            raise
+        plan = {"to": target.id, "kept": kept.id, "kernel": kernel,
+                "new": btrfs.subvolume_id(STORE.subvolume(kept.id))}
+        system.write_atomic(note(), json.dumps(plan))
+        os.sync()
+        set_default(f"{ENTRY}{target.id}")
+        finish(plan, top)
+    return kept.id
+
+
+def in_place(plan, top):
+    """Whether the new system is already where the system belongs."""
+    root = top / CONFIG.root_subvolume
+    return root.exists() and btrfs.subvolume_id(root) == plan["new"]
+
+
+def finish(plan, top):
+    """Steps 3 and 4. Everything here can be done again after a power cut in the middle."""
+    root = top / CONFIG.root_subvolume
+    kept = top / CONFIG.snapshots_subvolume / str(plan["kept"]) / "snapshot"
+    if not root.exists():  # btrfs-patrol's own rollback was cut off here
+        kept.rename(root)
+    elif not in_place(plan, top):
+        system.run("mv", "--exchange", "--no-target-directory", kept, root)
+    os.sync()
+    if kept.exists():
+        # Subvolumes inside the system, such as systemd's var/lib/machines, aren't in snapshots: they move along.
+        inside = str(kept.relative_to(top))
+        for path in rollback.nested_subvolumes(btrfs.list_subvolumes(top), inside):
+            place = root / path
+            if place.is_dir():
+                if any(place.iterdir()):
+                    continue  # the snapshot has files there itself; both stay where they are
+                place.rmdir()
+            place.parent.mkdir(parents=True, exist_ok=True)
+            (kept / path).rename(place)
+        snapshot = STORE.load(plan["kept"])
+        snapshot.description = f"before going back to {plan['to']}"
+        snapshot.kernel = choose_kernel(kept, snapshot.kernel) or snapshot.kernel
+        STORE.save(snapshot)
+        freeze(plan["kept"])
+    elif plan["kept"] in STORE.ids():
+        STORE.remove_entry(plan["kept"])
+    set_default(restore_kernel(plan["kernel"]))
+    for kernel in menu_kernels() - kernels_in(root):
+        retire_kernel(kernel)
+    write_menu()
+    note().unlink()
+    os.sync()
+
+
+def close_note(top):
+    """Deal with a return that a power cut stopped: finish it, or forget it if it hadn't begun."""
+    plan = json.loads(note().read_text())
+    root = top / CONFIG.root_subvolume
+    if in_place(plan, top) or not root.exists() or started_snapshot() == plan["to"]:
+        finish(plan, top)
+        return
+    if plan["kept"] in STORE.ids():
+        STORE.delete(plan["kept"])
+    kernel = choose_kernel(root, os.uname().release)
+    if kernel:
+        set_default(restore_kernel(kernel))
+    note().unlink()
+
+
+# Room on the disk
+
+
+def free():
+    return shutil.disk_usage(STORE.directory).free
+
+
+def tidy():
+    """Keep few daily snapshots, and delete the oldest while the disk is nearly full.
+    The newest stays, and so does what was kept on purpose."""
+    with STORE.lock():
+        loose = [s for s in STORE.load_all() if not s.keep and s.id != started_snapshot()]
+        old = [s for s in loose if s.kind == "timer"][:-DAILY]
+        for snapshot in old:
+            STORE.delete(snapshot.id)
+        loose = [s for s in loose if s not in old]
+        while free() < MIN_FREE and len(loose) > 1:
+            snapshot = loose.pop(0)
+            print(f"lux-back: the disk is nearly full, deleting snapshot {snapshot.id}", file=sys.stderr)
+            STORE.delete(snapshot.id)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                subprocess.run(["btrfs", "subvolume", "sync", STORE.directory], stdout=subprocess.DEVNULL, timeout=60)
+        kept = [str(s.id) for s in STORE.load_all() if s.keep]
+    if free() < MIN_FREE and kept:
+        print(f"lux-back: the disk is nearly full. These older states also take room: {', '.join(kept)}."
+              " To delete one: sudo lux-back delete NUMBER", file=sys.stderr)
+
+
+# What dnf and systemd run
+
+
+def before_dnf():
+    """First of all: make room, and tell the plugin which number the next snapshot will have at least."""
+    tidy()
+    print(f"tmp.lux_back={max(STORE.ids(), default=0) + 1}")
+
+
+def check_dnf(first):
+    """After btrfs-patrol's turn: is there a snapshot, and can it be started? If not, dnf stops."""
+    newest = max(STORE.ids(), default=0)
+    if not first.isdigit() or newest < int(first) or not STORE.subvolume(newest).is_dir():
+        raise Problem("no snapshot could be made")
+    stuck = write_menu()
+    if newest in stuck:
+        raise Problem(f"snapshot {newest} has no kernel that could start it")
+    (STORE.directory / ".lux-back-change").write_text(f"{newest}\n")
+    os.sync()
+
+
+def after_dnf():
+    """dnf says "Complete!" also when the initramfs of a new kernel couldn't be made."""
+    (STORE.directory / ".lux-back-change").unlink(missing_ok=True)
+    check_default()
+    settle_boot()
+    for kernel in broken_kernels():
+        print(f"lux-back: the kernel {kernel} can't start: its initramfs or its modules are missing."
+              f" The computer starts {default_entry().partition('-')[2]} instead.", file=sys.stderr)
+
+
+def started():
+    """At every start: finish what a power cut stopped, and keep a copy of the kernel, which has just worked."""
+    snapshot, message = started_snapshot(), None
+    if note().exists():
+        plan = json.loads(note().read_text())
+        with whole_disk() as top:
+            close_note(top)
+        if snapshot == plan["to"]:
+            system.run("systemctl", "--no-block", "reboot")
+            return
+    if snapshot:
+        message = ("This is a snapshot, started from the menu: nothing you change in the system stays.\n"
+                   f"To go back to it for good: sudo lux-back {snapshot}")
+    else:
+        save_spare(os.uname().release)
+        with STORE.lock():
+            for entry in STORE.load_all():
+                if entry.description.startswith(UNFINISHED):  # cut off before there was a plan
+                    STORE.delete(entry.id)
+                elif entry.kind == "rollback":
+                    freeze(entry.id)
+            write_menu()
+        check_default()
+        change = STORE.directory / ".lux-back-change"
+        if change.exists():
+            message = ("The last change to the installed packages was cut off, so the system may be incomplete.\n"
+                       f"To put it back as it was before: sudo lux-back {change.read_text().strip()}")
+    if message:
+        Path("/run/motd.d").mkdir(exist_ok=True)
+        Path("/run/motd.d/lux-back").write_text(message + "\n")
+
+
+def setup():
+    system.run("btrfs-patrol", "setup", "--yes")
+    system.run("systemctl", "enable", "--now", "lux-back.service")
+
+
+# What people run
+
+
+def show(snapshots):
+    for s in snapshots:
+        print(f"{s.id:4}  {s.created:%a %-d %b %H:%M}  {title_of(s).split(', ', 2)[2]}")
+
+
+def ask(question):
+    print(question, end=" ", flush=True)
+    return sys.stdin.readline().strip()
+
+
+def main(arguments):
+    match arguments:
+        case ["help" | "--help" | "-h"]:
+            print("lux-back             list the snapshots and choose one to go back to\n"
+                  "lux-back NUMBER      go back to a snapshot; --yes doesn't ask first\n"
+                  "lux-back list        list the snapshots\n"
+                  "lux-back delete NUMBER\n"
+                  "lux-back setup       make the first settings, once")
+            return
+    if os.geteuid():
+        raise Problem("run it with sudo")
+    if arguments == ["setup"]:
+        setup()
+        return
+    if not STORE:
+        raise Problem("not set up yet: sudo lux-back setup")
+    system.require_mounted(STORE.directory, CONFIG.snapshots_subvolume)
+    snapshots = [s for s in STORE.load_all() if s.subvolume == config.ROOT]
+    match arguments:
+        case ["--before-dnf"]:
+            before_dnf()
+        case ["--check-dnf", first]:
+            check_dnf(first)
+        case ["--after-dnf"]:
+            after_dnf()
+        case ["--started"]:
+            started()
+        case ["--tidy"]:
+            tidy()
+            write_menu()
+        case ["list"]:
+            show(snapshots)
+        case ["delete", number]:
+            if number == str(started_snapshot()):
+                raise Problem("the system is running from this snapshot")
+            with STORE.lock():
+                STORE.delete(int(number))
+                write_menu()
+        case [] | [_] | [_, "--yes"]:
+            sure = arguments[1:] == ["--yes"]
+            if not arguments:
+                show(snapshots)
+                here = started_snapshot()
+                arguments = [ask("Go back to which number?" + (f" You started {here}." if here else ""))]
+            target = next((s for s in snapshots if str(s.id) == arguments[0]), None)
+            if not target:
+                raise Problem(f"there is no snapshot {arguments[0]!r}")
+            print(f"The system goes back to {target.created:%-d %B %H:%M}: programs, their data in /var, and settings in /etc.\n"
+                  "Files in /home stay as they are. The system as it is now is kept as one more snapshot.")
+            if not sure and ask("Go back? [y/N]").lower() not in ("y", "yes"):
+                print("Nothing was changed.")
+                return
+            kept = go_back(target)
+            print(f"Done; the system as it was is snapshot {kept}. Restart the computer now: sudo systemctl reboot")
+        case _:
+            raise Problem("unknown command; see lux-back help")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (Problem, OSError) as problem:
+        hint = ("\nNothing was changed. To let dnf work without a way back, once: add --disable-plugin=actions"
+                if sys.argv[1:2] in (["--before-dnf"], ["--check-dnf"]) else "")
+        sys.exit(f"lux-back: {problem}{hint}")
