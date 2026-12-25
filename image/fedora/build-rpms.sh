@@ -6,8 +6,8 @@
 #   image/fedora/build-rpms.sh --from-image  # take the finished programs out of the image
 #
 # From source is what the image does: the same three stages of
-# image/Containerfile. It takes several minutes and, until each stage is done, up to about
-# 4 GB.
+# image/Containerfile. It takes about 10 minutes and, until each stage is done, up to
+# 3 GB.
 #
 # --from-image is for trying out the packages. LUX_IMAGE is that image
 # (localhost/lux:latest), and LUX_SETTINGS what settings/build.sh --usr made
@@ -107,16 +107,13 @@ tar -C "$out" -cf "$out/lux-desktop.tar" lux-desktop
 cp image/fedora/lux-desktop.spec "$out/"
 rm -rf "$src"
 
-podman build --tag localhost/lux-rpmbuild - > "$out/log" 2>&1 <<CONTAINERFILE || die "see $out/log"
-FROM registry.fedoraproject.org/fedora:$FEDORA
-RUN --mount=type=tmpfs,target=/var/cache/libdnf5 dnf install -y --setopt=install_weak_deps=False \
-    rpm-build systemd-rpm-macros python3 pango adwaita-sans-fonts plymouth-theme-spinner
-CONTAINERFILE
-podman run --rm --network none --security-opt label=disable --tmpfs /root/rpmbuild \
-    -v "$PWD/$out:/work" localhost/lux-rpmbuild \
+podman run --rm --security-opt label=disable --tmpfs /root/rpmbuild --tmpfs /var/cache/libdnf5 \
+    -v "$PWD/$out:/work" "registry.fedoraproject.org/fedora:$FEDORA" sh -euxc '
+    dnf install -y --setopt=install_weak_deps=False \
+        rpm-build systemd-rpm-macros python3 pango adwaita-sans-fonts plymouth-theme-spinner
     rpmbuild -bb --define "_sourcedir /work" --define "_rpmdir /work/rpms" \
-    --define '_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' \
-    --define "lux_version $version^$commit" --define "satty_version $satty" \
-    /work/lux-desktop.spec >> "$out/log" 2>&1 || { tail -40 "$out/log" >&2; die "see $out/log"; }
+        --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" \
+        --define "lux_version $1" --define "satty_version $2" /work/lux-desktop.spec
+    ' sh "$version^$commit" "$satty" > "$out/log" 2>&1 || { tail -40 "$out/log" >&2; die "see $out/log"; }
 rm "$out/lux-desktop.tar"
 ls -sh "$out/rpms"
