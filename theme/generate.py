@@ -526,13 +526,22 @@ VICINAE_SETTINGS = {
     # Lux picked the launcher, so sending usage statistics is for the user to
     # turn on.
     "telemetry": {"system_info": False},
-    # Each app in a systemd scope of its own, as from the dock
-    # (shell/src/scope.rs). dev/reload.sh turns it off for the nested session.
-    "providers": {"applications": {"preferences": {"launchPrefix": (
-        "systemd-run --user --scope --quiet --collect --slice=app.slice"
-        " --property=PartOf=lux-session.target --property=TimeoutStopSec=5"
-        " --property=OOMPolicy=continue --"
-    )}}},
+    "providers": {
+        # Each app in a systemd scope of its own, as from the dock
+        # (shell/src/scope.rs). dev/reload.sh turns it off for the nested session.
+        "applications": {"preferences": {"launchPrefix": (
+            "systemd-run --user --scope --quiet --collect --slice=app.slice"
+            " --property=PartOf=lux-session.target --property=TimeoutStopSec=5"
+            " --property=OOMPolicy=continue --"
+        )}},
+        # Lux's own questions, which have the apps close first (shell/src/power.rs).
+        # Vicinae's would end them at once.
+        "power": {"entrypoints": {
+            entry: {"preferences": {"confirm": False, "customProgram": f"lux-shell {word}"}}
+            for entry, word in [
+                ("logout", "log-out"), ("reboot", "restart"), ("power-off", "power-off")]
+        }},
+    },
     # As the panes (shell/src/surface.rs): their font, corners and see-through
     # surface, which Wayfire blurs ([blur] in session/wayfire.ini).
     "font": {"normal": {"family": "Adwaita Sans"}},
