@@ -103,7 +103,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   screen. Still open: trying all of it on real hardware, with a real fingerprint
   reader too.
 - Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen"), and off
-  by default since 2026-12-25, until Alex has seen his laptop wake from it. To try: an evening
+  by default since 2026-12-25, until Alex has seen their laptop wake from it. To try: an evening
   with `sleep-on-battery=60`. If it wakes each time, 900 becomes the default again, in
   `session/lux-lock` and `settings/pages/src/lock_config.rs`.
 - A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
