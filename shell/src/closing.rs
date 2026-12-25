@@ -4,12 +4,13 @@
 //!
 //! When windows stay, a card names their apps and lets the user stop waiting. It
 //! brings one of those windows to the front, also a minimized one or one on
-//! another workspace, and the next when that has closed; a click on an app's name
-//! brings its window. The card must never be over the app's question: it takes
-//! no keyboard, and keeps away from the middle of the window in front.
+//! another workspace, and the next when that has closed. A click on an app's name
+//! brings its window, or asks it again if it's in front already. The card must never be
+//! over the app's question: it takes no keyboard, and keeps away from where the
+//! window in front may have it.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 use std::rc::Rc;
 use std::time::Duration;
@@ -31,8 +32,9 @@ const MAX: usize = 4;
 struct Closing {
     toplevels: OnceCell<Toplevels>,
     windows: RefCell<Vec<Window>>,
-    /// Of the windows at the start, those not asked yet.
-    unasked: RefCell<BTreeSet<u32>>,
+    /// The windows from the start that are still open, and whether they were asked.
+    /// What opened later is most likely a question: closing it would answer it.
+    asked: RefCell<BTreeMap<u32, bool>>,
     /// The window brought to the front last.
     front: Cell<Option<u32>>,
     /// Weak: what still holds a window keeps GTK from saying that it's destroyed.
@@ -57,9 +59,9 @@ pub fn start(then: Box<dyn Fn()>) -> Result<gtk::Window, Box<dyn Error>> {
     apps.set_child_spacing(6);
     apps.set_line_spacing(6);
     content.append(&apps);
-    // Or close: in libadwaita's apps a request while their question is still open,
-    // from before a Cancel, takes the question away.
-    let text = "Answer them or close their windows. Close Anyway loses unsaved work. \
+    // Nothing: in libadwaita's apps a request while their question is still open, from
+    // before a Cancel, takes it away.
+    let text = "If an app asks nothing, click its name. Close Anyway loses unsaved work. \
                 If you cancel, closed apps stay closed.";
     content.append(&dialog::label(text, "lux-dim", 4));
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 10);
@@ -74,7 +76,7 @@ pub fn start(then: Box<dyn Fn()>) -> Result<gtk::Window, Box<dyn Error>> {
     let this = Rc::new(Closing {
         toplevels: OnceCell::new(),
         windows: RefCell::default(),
-        unasked: RefCell::default(),
+        asked: RefCell::default(),
         front: Cell::new(None),
         card: card.downgrade(),
         apps,
@@ -89,8 +91,10 @@ pub fn start(then: Box<dyn Fn()>) -> Result<gtk::Window, Box<dyn Error>> {
         watching.update();
     })
     .inspect_err(|_| card.destroy())?;
-    let ids = this.windows.borrow().iter().map(Window::id).collect();
-    this.unasked.replace(ids);
+    let windows = this.windows.borrow();
+    let start = windows.iter().map(|window| (window.id(), false));
+    this.asked.replace(start.collect());
+    drop(windows);
     let _ = this.toplevels.set(toplevels.clone());
     card.connect_destroy(move |_| toplevels.stop());
 
@@ -135,13 +139,19 @@ impl Closing {
         if windows.is_empty() {
             return self.finish();
         }
+        let mut asked = self.asked.borrow_mut();
+        // Another window may get the ID of one that closed.
+        asked.retain(|id, _| windows.iter().any(|window| window.id() == *id));
         for window in &windows {
-            // A dialog goes with its window, which is the one to ask. What opens
-            // from now on is most likely a question: closing it would answer it.
-            if !window.is_child && self.unasked.borrow_mut().remove(&window.id()) {
+            // A dialog goes with its window, which is the one to ask.
+            if !window.is_child
+                && let Some(asked @ false) = asked.get_mut(&window.id())
+            {
+                *asked = true;
                 toplevels.close(window);
             }
         }
+        drop(asked);
         let Some(card) = self.card.upgrade().filter(|card| card.is_visible()) else {
             return;
         };
@@ -218,42 +228,48 @@ impl Closing {
     }
 
     /// Bring this app's newest window to the front: its question, if that is one
-    /// of its own.
+    /// of its own. If it's there already, ask it again.
     fn show(&self, name: &str) {
         let windows = self.windows.borrow();
         let window = windows.iter().rfind(|window| self.app(window) == name);
-        if let (Some(window), Some(toplevels)) = (window, self.toplevels.get()) {
+        let (Some(window), Some(toplevels)) = (window, self.toplevels.get()) else {
+            return;
+        };
+        if !window.is_active() {
             self.front.set(Some(window.id()));
             toplevels.activate(window);
+        } else if !window.is_child && self.asked.borrow().contains_key(&window.id()) {
+            toplevels.close(window);
         }
     }
 
-    /// Below the panel, or above the dock while the window in front is high up.
+    /// Above the dock, or below the panel while the window in front is low.
     fn place(&self, card: &gtk::Window) {
         let front = wayfire::windows().unwrap_or_default().into_iter().next();
-        let high = front.is_some_and(|front| {
+        let low = front.is_some_and(|front| {
             let screen = monitors::named(&front.view.output);
-            screen.is_some_and(|screen| is_high(&front.view, screen.geometry().height()))
+            screen.is_some_and(|screen| is_low(&front.view, screen.geometry().height()))
         });
-        card.set_anchor(Edge::Top, !high);
-        card.set_anchor(Edge::Bottom, high);
+        card.set_anchor(Edge::Top, low);
+        card.set_anchor(Edge::Bottom, !low);
     }
 }
 
-/// Whether the middle of the window, where apps put their questions, is so high
-/// on the screen that a card at the top could cover it.
-fn is_high(window: &wayfire::View, screen: i32) -> bool {
-    let middle = window.y + window.height / 2;
-    middle * 5 < i64::from(screen) * 2
+/// Whether a card at the bottom of the screen could cover the window's question.
+/// Browsers ask at the top of their window, most other apps in its middle: what
+/// counts is the height between those two.
+fn is_low(window: &wayfire::View, screen: i32) -> bool {
+    let question = window.y + window.height / 4;
+    question * 5 > i64::from(screen) * 2
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_high;
+    use super::is_low;
     use lux_shell::wayfire::View;
 
     #[test]
-    fn the_card_keeps_away_from_the_middle_of_the_window() {
+    fn the_card_keeps_away_from_the_question() {
         let window = |y, height| View {
             output: "eDP-1".into(),
             x: 0,
@@ -261,11 +277,14 @@ mod tests {
             width: 600,
             height,
         };
-        // Maximized, centered, and at the bottom.
-        assert!(!is_high(&window(30, 770), 800));
-        assert!(!is_high(&window(200, 400), 800));
-        assert!(!is_high(&window(500, 300), 800));
-        // A small one near the panel.
-        assert!(is_high(&window(40, 300), 800));
+        // Maximized, a browser's usual size, and a small one near the panel.
+        assert!(!is_low(&window(30, 770), 800));
+        assert!(!is_low(&window(50, 720), 800));
+        assert!(!is_low(&window(40, 300), 800));
+        // A question window in the middle, a window down to the lower edge, and a
+        // small one there.
+        assert!(is_low(&window(320, 160), 800));
+        assert!(is_low(&window(200, 600), 800));
+        assert!(is_low(&window(500, 300), 800));
     }
 }
