@@ -7,6 +7,8 @@
 #   image/fedora/vm.sh install      install Fedora again, on an empty disk
 #   image/fedora/vm.sh packages     put btrfs-patrol and lux-back into the running system
 #                                   (build them first: image/fedora/lux-back/build.sh)
+#   image/fedora/vm.sh lux          put Lux's packages into it and restart into Lux
+#                                   (build them first: image/fedora/build-rpms.sh)
 #   image/fedora/vm.sh ssh ...      a shell, or a command, in it as the user "test"
 #   image/fedora/vm.sh copy F... TO copy files into it
 #   image/fedora/vm.sh wait         wait until it answers
@@ -29,7 +31,7 @@ disk=$dir/disk.qcow2
 socket=$dir/monitor.sock
 pidfile=$dir/qemu.pid
 ssh_port=${LUX_VM_SSH_PORT:-2245} # dev/vm.sh has 2222, image/vm.sh 2223
-memory=${LUX_VM_MEMORY:-4096}
+memory=${LUX_VM_MEMORY:-6144} # with the browser open, Lux takes 3 GB
 cpus=${LUX_VM_CPUS:-4}
 arch=$(uname -m)
 tree=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/$arch/os
@@ -122,6 +124,8 @@ vm_copy() {
         -o StrictHostKeyChecking=no -o LogLevel=ERROR "$1" "test@127.0.0.1:$2"
 }
 
+as_root() { vm_ssh "sudo -S -p '' sh -c '$1'" < "$dir/password"; }
+
 wait_ssh() {
     tries=0
     until vm_ssh true 2>/dev/null; do
@@ -159,7 +163,26 @@ packages() {
     [ -e "$dir/rpms" ] || die "no packages yet: image/fedora/lux-back/build.sh"
     vm_ssh rm -rf /tmp/rpms
     vm_copy "$dir/rpms" /tmp
-    vm_ssh "sudo -S -p '' sh -c 'dnf -y install /tmp/rpms/*.rpm && lux-back setup'" < "$dir/password"
+    as_root "dnf -y install /tmp/rpms/*.rpm && lux-back setup"
+}
+
+# The steps of README.md, "Installing", for a system without a desktop. And what
+# only this VM needs: its serial port would keep Plymouth from showing, its window
+# would start at 640x480, and calendars should have the time of here.
+lux() {
+    [ -e "$here/build/rpms" ] || die "no packages yet: image/fedora/build-rpms.sh"
+    vm_ssh rm -rf /tmp/lux-rpms
+    vm_copy "$here/build/rpms" /tmp/lux-rpms
+    as_root "set -e
+        cd /tmp/lux-rpms
+        dnf -y install ./lux-repos-*.rpm
+        dnf -y install ./lux-desktop-*.rpm ./lux-settings-*.rpm ./lux-login-*.rpm ./satty-*.rpm
+        systemctl set-default graphical.target
+        grubby --update-kernel=ALL --remove-args=console \
+            --args=\"rhgb quiet console=tty0 plymouth.ignore-serial-consoles video=1280x800\"
+        dracut --force
+        timedatectl set-timezone $(timedatectl show -P Timezone)
+        systemctl reboot"
 }
 
 wait_off() {
@@ -186,6 +209,7 @@ case "${1:-}" in
     ;;
 install) install_fedora ;;
 packages) packages ;;
+lux) lux ;;
 ssh) shift; vm_ssh "$@" ;;
 copy)
     shift
@@ -202,5 +226,5 @@ cut) running || die "the VM isn't running"; kill -9 "$(cat "$pidfile")"; wait_of
 save) is_off; qemu-img snapshot -c "${2:?a name}" "$disk" ;;
 reset) is_off; qemu-img snapshot -a "${2:?a name}" "$disk" ;;
 saved) qemu-img snapshot -l -U "$disk" ;;
-*) sed -n '5,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '5,22s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
