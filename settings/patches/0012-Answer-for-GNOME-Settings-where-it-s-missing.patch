@@ -7,11 +7,13 @@ Calendar, Contacts, Geary and GNOME Online Accounts' own notifications open a
 page by asking org.gnome.Settings on D-Bus. Lux's app takes that name while it
 runs, unless GNOME Settings is installed.
 ---
- shell/cc-application.c | 43 ++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 43 insertions(+)
+ shell/cc-application.c | 59 ++++++++++++++++++++++++++++++++++++++++++
+ shell/cc-window.c      | 11 ++++++++
+ shell/cc-window.h      |  2 ++
+ 3 files changed, 72 insertions(+)
 
 diff --git a/shell/cc-application.c b/shell/cc-application.c
-index b39e079..24bf6a4 100644
+index b39e079..d429ab8 100644
 --- a/shell/cc-application.c
 +++ b/shell/cc-application.c
 @@ -22,6 +22,7 @@
@@ -31,21 +33,37 @@ index b39e079..24bf6a4 100644
  };
  
  static void cc_application_quit (GSimpleAction *simple, GVariant *parameter, gpointer user_data);
-@@ -276,6 +279,42 @@ cc_application_activate (GApplication *application)
+@@ -276,6 +279,58 @@ cc_application_activate (GApplication *application)
      gtk_window_present (GTK_WINDOW (self->window));
  }
  
-+/* Lux: these callers pass no activation token, and without one an open window stays
-+ * behind the others. One that opens comes to the front. */
++static void
++say_page_is_missing (CcApplication *self)
++{
++    AdwDialog *dialog;
++
++    dialog = adw_alert_dialog_new ("Page Not Available", "Lux Settings doesn't have the page this app asked for.");
++    adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
++    adw_dialog_present (dialog, GTK_WIDGET (self->window));
++}
++
++/* Lux: these callers pass no activation token. */
 +static void
 +launch_panel_for_gnome_settings (GSimpleAction *action, GVariant *parameter, gpointer user_data)
 +{
 +    CcApplication *self = CC_APPLICATION (user_data);
++    const char *panel_id;
 +
-+    if (self->window && !gtk_window_is_active (GTK_WINDOW (self->window)))
-+        gtk_widget_set_visible (GTK_WIDGET (self->window), FALSE);
++    if (self->window)
++        cc_window_raise (self->window);
 +
 +    launch_panel_activated (action, parameter, user_data);
++
++    /* Files asks for three pages that are left out. Once the window that just
++     * opened has its page, which closes dialogs. */
++    g_variant_get_child (parameter, 0, "&s", &panel_id);
++    if (!cc_shell_model_has_panel (self->model, panel_id))
++        g_idle_add_once ((GSourceOnceFunc) say_page_is_missing, self);
 +}
 +
 +/* Lux: Calendar, Contacts, the notifications of online accounts and others open a
@@ -74,7 +92,7 @@ index b39e079..24bf6a4 100644
  static void
  cc_application_startup (GApplication *application)
  {
-@@ -292,11 +331,15 @@ cc_application_startup (GApplication *application)
+@@ -292,11 +347,15 @@ cc_application_startup (GApplication *application)
      gtk_application_set_accels_for_action (GTK_APPLICATION (application), "app.help", help_accels);
  
      self->model = cc_shell_model_new ();
@@ -90,3 +108,38 @@ index b39e079..24bf6a4 100644
      /* Destroy the object storage cache when finalizing */
      cc_object_storage_destroy ();
  
+diff --git a/shell/cc-window.c b/shell/cc-window.c
+index 537a86c..2f0884a 100644
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -801,6 +801,17 @@ cc_window_set_search_item (CcWindow *window, const char *search)
+     gtk_editable_set_position (GTK_EDITABLE (window->search_entry), -1);
+ }
+ 
++/* Lux: to the front without an activation token. Wayfire leaves an open window
++ * behind the others without one, but one that opens comes to the front. */
++void
++cc_window_raise (CcWindow *self)
++{
++    if (!gtk_window_is_active (GTK_WINDOW (self)))
++        gtk_widget_set_visible (GTK_WIDGET (self), FALSE);
++
++    gtk_window_present (GTK_WINDOW (self));
++}
++
+ void
+ cc_window_enable_single_panel_mode (CcWindow *self)
+ {
+diff --git a/shell/cc-window.h b/shell/cc-window.h
+index 49f9c8e..43a39e3 100644
+--- a/shell/cc-window.h
++++ b/shell/cc-window.h
+@@ -38,6 +38,8 @@ gboolean cc_window_set_active_panel_from_id (CcWindow *window, const gchar *id,
+ 
+ void cc_window_set_search_item (CcWindow *window, const char *search);
+ 
++void cc_window_raise (CcWindow *self);
++
+ void cc_window_enable_single_panel_mode (CcWindow *self);
+ 
+ AdwNavigationView *cc_window_get_navigation_view (CcWindow *self);
