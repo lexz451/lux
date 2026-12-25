@@ -2247,10 +2247,12 @@ measurements, the tested rules and the state of each change.
   request, after a Cancel on the card and a new Log Out, or at a click on its name. A click
   on the name brings it back. A program without a window isn't asked: systemd ends it, as
   before. If powering off needs a password, that is asked after the apps have closed.
-- **Brave asks "Close all tabs?"** for each window with more than one tab, so with Brave open
-  most logouts wait for an answer. Nothing is lost by it. `brave.enable_window_closing_confirm`,
-  set to false in `session/brave-preferences.json`, would end that (tried: typed text is
-  still asked about), but also when a window is closed by hand. Open, for Alex.
+- **Brave doesn't ask "Close all tabs?" (Alex):** it would for each window with more than one
+  tab, so most logouts with Brave open would wait for an answer. New profiles start with
+  `brave.enable_window_closing_confirm` off (`session/brave-preferences.json`). Typed text is
+  still asked about, and the tabs came back after the next login. It doesn't ask either when a
+  window is closed by hand. Older profiles keep the question, which has its own "Don't ask me
+  again".
 - **Alternatives:** asking the apps first, then the user (closed apps for a wrong click);
   ending what is left after a time (loses the work of who went for a coffee); the session
   protocols of X11 and GNOME (more to build, and only for programs that speak them).
