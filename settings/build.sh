@@ -102,14 +102,20 @@ sed "s|@FOLDER@|$prefix/share/lux-settings/backgrounds|" pages/data/wallpapers.x
     > "$share/gnome-background-properties/lux.xml"
 # Apps open the accounts page by names of GNOME Settings: on D-Bus
 # (patches/0012), or by its desktop file. Only on the image, which doesn't have
-# it: elsewhere these would stand in the way of its own.
+# it. Not at the paths of its package: rpm-ostree adds no package that has a file of
+# the image with other contents. When both are there, D-Bus takes the package's.
 if [ "$target" = --usr ]; then
+    services=lux-settings/dbus-1/services
+    mkdir -p "$share/$services" "$share/dbus-1/session.d" "$share/applications/gnome"
     sed 's/^Name=.*/Name=org.gnome.Settings/' \
         "$share/dbus-1/services/io.github.lexz451.Lux.Settings.service" \
-        > "$share/dbus-1/services/org.gnome.Settings.service"
+        > "$share/$services/org.gnome.Settings.service"
+    echo "<busconfig><servicedir>$prefix/share/$services</servicedir></busconfig>" \
+        > "$share/dbus-1/session.d/lux-settings.conf"
+    # A folder counts as the start of the name: gnome-online-accounts-panel.desktop.
     sed 's/^Exec=.*/Exec=lux-settings online-accounts/' \
         "$share/lux-settings/pages/gnome-online-accounts-panel.desktop" \
-        > "$share/applications/gnome-online-accounts-panel.desktop"
+        > "$share/applications/gnome/online-accounts-panel.desktop"
 fi
 glib-compile-schemas "$share/glib-2.0/schemas"
 echo "built: $DESTDIR$prefix/bin/lux-settings"
