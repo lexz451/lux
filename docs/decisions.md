@@ -2057,3 +2057,9 @@ measurements, the tested rules and the state of each change.
   composes again only once it gets the focus anew.
 - **Alternatives:** Fcitx 5 (without the two faults, but 396 MiB, and Settings would
   need a list of its own); a patch for Wayfire.
+
+## 2026-12-25 · Night light and input methods in the `luxdev` session
+
+- **Decision (Alex):** `wlsunset`, IBus and its three engines join the host packages
+  for `luxdev`. Night light's colors and typing on a real keyboard can only be tried
+  on real hardware. Without them the session works, and lacks just these two.
