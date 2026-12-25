@@ -85,11 +85,10 @@ static std::optional<std::string> parse_position(const std::string& text)
     return std::to_string(*x) + "," + std::to_string(*y);
 }
 
-static bool is_transform(const std::string& text, bool quarter_turns)
+static bool is_transform(const std::string& text)
 {
     auto is = [&] (auto... names) { return ((text == names) || ...); };
-    return is("normal", "180", "flipped", "180_flipped") ||
-           (quarter_turns && is("90", "270", "90_flipped", "270_flipped"));
+    return is("normal", "90", "180", "270", "flipped", "90_flipped", "180_flipped", "270_flipped");
 }
 
 template<class T>
@@ -128,7 +127,7 @@ bool lux::settings_t::set(const std::string& key, const std::string& value, bool
 
     if (key == "transform")
     {
-        return is_transform(value, wayfire) && take(transform, std::optional(value));
+        return is_transform(value) && take(transform, std::optional(value));
     }
 
     if (key == "off")

@@ -339,19 +339,19 @@ fn change(screens: &[Screen], wanted: &[Wanted]) -> Result<Change, String> {
             settings.push(("mirror", source.section.clone()));
             return Ok((screen.clone(), settings));
         }
+        // Wayfire would copy it turned. The page always mirrors upright.
+        if *transform != 0 && monitors.len() > 1 {
+            return Err(format!(
+                "{} is turned, so no other screen can show its picture",
+                screen.name
+            ));
+        }
         // The page's are rounded.
         let scales = known.scales.iter().chain([&screen.scale]);
         let scale = scales
             .copied()
             .find(|known| same_scale(*known, *scale))
             .ok_or_else(|| format!("{} can't have the scale {scale}", screen.name))?;
-        // Wayfire 0.11 draws nothing that has blur on a screen turned by a
-        // quarter, such as the dock and dialogs. One turned in wayfire.ini
-        // stays as it is.
-        let quarter = transform % 2 == 1;
-        if quarter && *transform != screen.transform {
-            return Err(format!("{} can't be turned by a quarter", screen.name));
-        }
         let transform = TRANSFORMS
             .get(*transform as usize)
             .ok_or("not a rotation")?;
@@ -359,10 +359,8 @@ fn change(screens: &[Screen], wanted: &[Wanted]) -> Result<Change, String> {
             ("mirror", "none".into()),
             ("scale", format!("{scale:.4}")),
             ("position", format!("{x},{y}")),
+            ("transform", transform.to_string()),
         ]);
-        if !quarter {
-            settings.push(("transform", transform.to_string()));
-        }
         Ok((screen.clone(), settings))
     });
     Ok(Change {
@@ -709,6 +707,11 @@ mod tests {
             "[Maker M27 DP-1]\nmode=3840x2160@59.997\nmirror=Maker M27 eDP-1"
         );
 
+        let mut turned = both.clone();
+        turned[0].3 = 1;
+        let refused = change(&two, &turned).err().unwrap();
+        assert!(refused.starts_with("eDP-1 is turned"));
+
         // The other way around in the file: it stays so.
         two[0].mirror = "DP-1".into();
         let kept = change(&two, &both).unwrap();
@@ -748,24 +751,24 @@ mod tests {
     }
 
     #[test]
-    fn no_quarter_turns() {
+    fn turns() {
         let turned = |transform| {
             let mut wanted = want("DP-1", 0, FULL, 1.67);
             wanted.3 = transform;
             [wanted]
         };
         let mut one = [screen("DP-1", true)];
-        assert!(change(&one, &turned(1)).is_err());
-        assert!(change(&one, &turned(3)).is_err());
-        let flipped = change(&one, &turned(2)).unwrap();
-        assert_eq!(written(&flipped, ""), "[Maker M27 DP-1]\ntransform=180");
-        // Turned in wayfire.ini: other settings can still change.
+        for (transform, name) in [(1, "90"), (2, "180"), (3, "270")] {
+            let sideways = change(&one, &turned(transform)).unwrap();
+            assert_eq!(
+                written(&sideways, ""),
+                format!("[Maker M27 DP-1]\ntransform={name}")
+            );
+        }
+        assert!(change(&one, &turned(8)).is_err());
         one[0].transform = 1;
-        let kept = change(&one, &turned(1)).unwrap();
-        assert_eq!(
-            kept.data(false)["screens"]["DP-1"]["transform"],
-            Value::Null
-        );
+        let upright = change(&one, &turned(0)).unwrap();
+        assert_eq!(written(&upright, ""), "[Maker M27 DP-1]\ntransform=normal");
     }
 
     #[test]

@@ -3,7 +3,8 @@
 # compositor/build/prefix. Runs inside the lux-dev toolbox; never installs to
 # /usr. Fedora packages wlroots but not this Wayfire release, so Wayfire and
 # its small helper libraries (wf-config, wf-utils, wf-touch, wf-json) are
-# built from source against Fedora's wlroots.
+# built from source against Fedora's wlroots, with the fixes in patches/ that
+# Wayfire has merged since that release.
 #
 #   compositor/build.sh            # build what changed
 #   compositor/build.sh --clean    # start over
@@ -17,7 +18,11 @@ if [ ! -e /run/.toolboxenv ] && [ -z "${CI:-}" ]; then
     exec toolbox run -c lux-dev "$PWD/build.sh" "$@"
 fi
 
-[ "${1:-}" = --clean ] && rm -rf build
+# A fresh build whenever this script or a patch changes.
+stamp=$(cat build.sh patches/*.patch | sha256sum)
+if [ "${1:-}" = --clean ] || [ "$(cat build/stamp 2>/dev/null)" != "$stamp" ]; then
+    rm -rf build
+fi
 mkdir -p build
 # The image (image/Containerfile) builds for /usr/lib/lux-compositor.
 prefix=${LUX_COMPOSITOR_PREFIX:-$PWD/build/prefix}
@@ -30,9 +35,13 @@ if [ ! -d "$src" ]; then
     git -C "$src" submodule --quiet update --init --depth 1 \
         subprojects/wf-config subprojects/wf-utils \
         subprojects/wf-touch subprojects/wf-json
+    for patch in patches/*.patch; do
+        # It never applies one that only nearly fits.
+        git -C "$src" apply "$PWD/$patch" ||
+            { echo "build.sh: $patch doesn't fit: is it in $WAYFIRE_VERSION already?" >&2; exit 1; }
+    done
+    echo "$stamp" > build/stamp
 fi
-[ "$(git -C "$src" describe --tags)" = "$WAYFIRE_VERSION" ] ||
-    { echo "build.sh: $src isn't $WAYFIRE_VERSION; run with --clean" >&2; exit 1; }
 
 # Find the helper libraries next to the binaries ($ORIGIN), so the prefix can
 # be copied anywhere (session/install-dev.sh puts it in luxdev's home).

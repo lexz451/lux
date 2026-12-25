@@ -92,6 +92,36 @@ pub async fn record_keys() -> io::Result<Option<String>> {
     }
 }
 
+/// A key of this program's own for as long as this is kept, whatever `wayfire.ini`
+/// says. It works in the overview and on the lock screen too.
+pub struct BoundKey(gio::SocketConnection);
+
+impl BoundKey {
+    /// `keys` in Wayfire's words: "KEY_POWER".
+    pub async fn new(keys: &str) -> io::Result<BoundKey> {
+        let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+        let connection = socket.connection_factory_create_connection();
+        let bind = json!({"method": "command/register-binding",
+            "data": {"binding": keys, "exec-always": true}});
+        frames::send(&connection.output_stream(), &bind).await?;
+        let reply = frames::receive(&connection.input_stream()).await?;
+        match reply["result"] == "ok" {
+            true => Ok(BoundKey(connection)),
+            false => Err(io::Error::other(reply.to_string())),
+        }
+    }
+
+    /// Returns when it's pressed.
+    pub async fn pressed(&self) -> io::Result<()> {
+        loop {
+            let message = frames::receive(&self.0.input_stream()).await?;
+            if message["event"] == "command-binding" {
+                return Ok(());
+            }
+        }
+    }
+}
+
 /// A window on the current workspace or next to it: its position is relative
 /// to the current workspace, so one on another workspace is off the screen.
 #[derive(Clone, Debug, PartialEq)]

@@ -12,6 +12,8 @@ use lux_shell::wayfire;
 
 use crate::config::Config;
 
+const EDITED: &str = " (edited)";
+
 /// A rectangle in the layout of all screens, in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
@@ -153,6 +155,15 @@ pub fn new_file(folder: &Path, what: &str, extension: &str) -> Result<PathBuf, S
     Ok(free_name(folder, &format!("{what} {now}"), extension))
 }
 
+/// Where an edit of a screenshot goes: beside it, "Screenshot … (edited).png".
+/// Editing that one again gives "(edited) (2)".
+pub fn edited_file(file: &Path) -> PathBuf {
+    let name = file.file_stem().unwrap_or_default().to_string_lossy();
+    let name = name.split(EDITED).next().unwrap_or_default();
+    let folder = file.parent().unwrap_or(file);
+    free_name(folder, &format!("{name}{EDITED}"), "png")
+}
+
 fn free_name(folder: &Path, name: &str, extension: &str) -> PathBuf {
     let first = folder.join(format!("{name}.{extension}"));
     std::iter::once(first)
@@ -173,6 +184,13 @@ mod tests {
         assert_eq!(first, folder.join("a.png"));
         std::fs::write(&first, "").unwrap();
         assert_eq!(free_name(&folder, "a", "png"), folder.join("a (2).png"));
+
+        let edited = edited_file(&first);
+        assert_eq!(edited, folder.join("a (edited).png"));
+        std::fs::write(&edited, "").unwrap();
+        let again = folder.join("a (edited) (2).png");
+        assert_eq!(edited_file(&edited), again);
+        assert_eq!(edited_file(&first), again);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

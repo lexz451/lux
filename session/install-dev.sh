@@ -16,7 +16,7 @@ notifications_bin=shell/target/debug/lux-notifications
 capture_bin=shell/target/debug/lux-capture
 bridge_bin=shell/target/debug/lux-bridge
 polkit_bin=shell/target/debug/lux-polkit
-satty=apps/build/prefix
+apps=apps/build/prefix
 theme=theme/build
 compositor=compositor/build/prefix
 
@@ -51,19 +51,25 @@ as_user -m 755 "$bridge_bin" "$home/.local/bin/lux-bridge"
 as_user -m 755 "$polkit_bin" "$home/.local/bin/lux-polkit"
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.
-if [ -e "$satty/bin/satty" ]; then
-    as_user -m 755 "$satty/bin/satty" "$home/.local/bin/satty"
+if [ -e "$apps/bin/satty" ]; then
+    as_user -m 755 "$apps/bin/satty" "$home/.local/bin/satty"
     icons=$home/.local/share/icons
     as_user -d "$home/.local/share/applications" "$icons" "$icons/hicolor" \
         "$icons/hicolor/scalable" "$icons/hicolor/scalable/apps"
-    as_user -m 644 "$satty/share/applications/satty.desktop" "$home/.local/share/applications/"
-    as_user -m 644 "$satty/share/icons/hicolor/scalable/apps/satty.svg" "$icons/hicolor/scalable/apps/"
+    as_user -m 644 "$apps/share/applications/satty.desktop" "$home/.local/share/applications/"
+    as_user -m 644 "$apps/share/icons/hicolor/scalable/apps/satty.svg" "$icons/hicolor/scalable/apps/"
 else
     echo "no Satty: build it with apps/build-satty.sh to edit screenshots" >&2
 fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 # The lock screen: its script, layout, styles and picture.
 as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
+# Lux's own build of gtklock, if apps/build-gtklock.sh made it.
+if [ -e "$apps/bin/lux-gtklock" ]; then
+    as_user -m 755 "$apps/bin/lux-gtklock" "$home/.local/bin/lux-gtklock"
+else
+    echo "no lux-gtklock: the lock screen is Fedora's older gtklock; build it with apps/build-gtklock.sh" >&2
+fi
 as_user -m 755 session/lux-ibus "$home/.local/bin/lux-ibus"
 as_user -d "$home/.local/share/lux" "$home/.local/share/lux/lock"
 as_user -m 644 session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg \

@@ -28,7 +28,7 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -208,7 +208,7 @@ impl Capture {
     }
 
     fn show_screenshot(self: &Rc<Self>, file: PathBuf) {
-        let (this, edited) = (Rc::downgrade(self), file.clone());
+        let (this, clicked) = (Rc::downgrade(self), file.clone());
         let item = Item {
             picture: &file,
             file: &file,
@@ -216,7 +216,7 @@ impl Capture {
         };
         self.show(&item, move || {
             if let Some(this) = this.upgrade() {
-                this.edit(edited.clone());
+                this.edit(clicked.clone());
             }
         });
     }
@@ -235,16 +235,16 @@ impl Capture {
         }
     }
 
-    /// Open a screenshot in Satty. Whichever way it's saved there, it's also
-    /// copied again: Satty's own Save button doesn't.
+    /// Open a screenshot in Satty, which saves the edit beside it. Whichever way
+    /// it's saved there, it's also copied: Satty's own Save button doesn't.
     fn edit(self: &Rc<Self>, file: PathBuf) {
         let this = Rc::clone(self);
         let running = self.app.hold();
         glib::spawn_future_local(async move {
             let _running = running;
-            let before = modified(&file);
+            let edited = shot::edited_file(&file);
             // It fills in the date where the name has a %.
-            let output = file.to_string_lossy().replace('%', "%%");
+            let output = edited.to_string_lossy().replace('%', "%%");
             let args = [
                 "satty".as_ref(),
                 "--filename".as_ref(),
@@ -273,11 +273,12 @@ impl Capture {
                     return;
                 }
             }
-            if modified(&file) == before {
+            // Closed without saving.
+            if !edited.exists() {
                 return;
             }
-            match shot::copy(&file).await {
-                Ok(()) => this.show_screenshot(file),
+            match shot::copy(&edited).await {
+                Ok(()) => this.show_screenshot(edited),
                 Err(err) => this.failed("Copying the screenshot failed", &err),
             }
         });
@@ -394,12 +395,6 @@ impl Capture {
             },
         );
     }
-}
-
-fn modified(file: &Path) -> Option<SystemTime> {
-    std::fs::metadata(file)
-        .and_then(|data| data.modified())
-        .ok()
 }
 
 #[cfg(test)]

@@ -627,7 +627,8 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   picked. Many monitors drop off for a second when they wake; Wayfire stands in
   a placeholder screen, gtklock moves the field there, and it was gone with
   the placeholder. gtklock 5 fixes that, but Fedora has 4.0.0. With several
-  screens gtklock still hides the field on the ones it leaves.
+  screens gtklock still hides the field on the ones it leaves. **Changed
+  2026-12-25:** see "gtklock 5.0.1, built by Lux".
 - **Settings:** `~/.config/lux/lock.ini`, see `session/README.md`. Locking
   before sleep has no setting.
 - **Wayfire's idle plugin** no longer starts its cube screensaver after an
@@ -711,7 +712,7 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   grim takes the pictures, wl-copy keeps them on the clipboard, wf-recorder
   records and Satty edits. A key starts it and it isn't kept running. A
   screenshot is saved and copied at once; an edit replaces it and is copied
-  again.
+  again. **Changed 2026-12-25:** see "An edited screenshot is a file of its own".
 - **Our own overlay, not slurp:** slurp can't have a toolbar, a sound menu or
   the shell's look. About 700 lines of GTK, part of which the toolbar
   needs anyway. The cutting-edge side of 60/40; grim, wl-copy and wf-recorder are
@@ -959,7 +960,9 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   asks logind to sleep, or turns off a computer that can't. The screen locks
   first: swayidle's delay still counts. Without hibernation, as on a standard
   Fedora, sleep is a plain suspend, and what isn't saved is lost if the battery
-  then runs out. Open for the image: `CriticalPowerAction=PowerOff`.
+  then runs out. Open for the image: `CriticalPowerAction=PowerOff`. **Corrected
+  2026-12-25:** without hibernation UPower turns the computer off, by its own
+  `UPower.conf` and `upower -d` on a Fedora 45 laptop. Nothing is left to set.
 - **Found on the way:** the panel's battery never changed after login, as its
   D-Bus proxy was dropped. Fixed.
 - **Alternatives:** gnome-settings-daemon's power plugin (needs GNOME's session
@@ -1555,7 +1558,8 @@ measurements, the tested rules and the state of each change.
 - **Asking before the apps end:** Log Out, Restart and Power Off ask when a
   window is open, minimized and on other workspaces too. No question with none
   open. If a program blocks it as well, it's one dialog. It doesn't wait
-  for apps to save: Wayland has no way to ask them.
+  for apps to save. (The reason given here, that Wayland has no way to ask them, was
+  wrong. Since 2026-12-25 they are asked: "The apps close before the session ends".)
 - **`~/.config/lux` always exists.** Without it GIO looks for a watched file
   only every 4 seconds, which was the dock's delay: 0 to 4 seconds, and under 0.2 with
   the folder there.
@@ -1745,7 +1749,8 @@ measurements, the tested rules and the state of each change.
   blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
   release with the fix. **Alternative:** a patch of a few lines in
   `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
-  and have to keep up with each release.
+  and have to keep up with each release. **Changed 2026-12-25:** see "Sideways
+  screens, with Wayfire's own fix".
 
 ## 2026-12-23 · Notifications are kept across restarts and logins
 
@@ -2003,7 +2008,8 @@ measurements, the tested rules and the state of each change.
 ## 2026-12-24 · A computer on battery sleeps when idle
 
 - **Decision:** after 15 minutes without input, once locked. Settings > Lock Screen
-  changes the time or turns it off. Plugged in it never sleeps by itself.
+  changes the time or turns it off. Plugged in it never sleeps by itself. **Changed
+  2026-12-25:** off by default, see "Sleep on battery is off until a laptop wakes from it".
 - **`lux-lock` looks again each minute** from then until the next input. A single look
   would miss a computer unplugged later, which would run empty.
 - **Through logind's Suspend,** and not while a program holds off idle or sleep.
@@ -2068,11 +2074,13 @@ measurements, the tested rules and the state of each change.
 
 - **Decision (Alex):** the image comes without Flatpak, and apps are chosen from
   native packages, Fedora's first. Nothing on the image needs it, and it takes 14 MB
-  with what only it uses.
+  with what only it uses. **Changed 2026-12-25 (Alex):** from Fedora, another repository
+  or built by Lux. Flathub is only a list to find apps in.
 - **Users can always install any RPM package they want (Alex).** It's a condition for the
   base system, not an extra. The image's system part can't be changed while it runs, so
   whether an image can meet it is open: `rpm-ostree install` is on it, but wasn't tried.
-- **What it costs:** apps that are only on Flathub are out.
+- **What it costs:** apps that are only on Flathub are out. **Not since that change:** Lux
+  can build them.
 - **What stays:** the rules for sandboxed programs in `session/wayfire.ini` and the
   override in `lux-session`. They do nothing without Flatpak, and are there for who
   installs it.
@@ -2143,6 +2151,166 @@ measurements, the tested rules and the state of each change.
   more to keep); a small service that owns GNOME Settings' name and passes calls on (one more
   program for what 60 lines do in Settings); KDE's accounts (the GNOME apps can't read
   them).
+
+## 2026-12-25 · Sideways screens, with Wayfire's own fix
+
+- **Decision (Alex):** a screen can be turned by 90 and 270 degrees, in Settings and in
+  `displays.ini`. Wayfire has merged the fix for blur there (#3171, on 2026-10-24), so
+  `compositor/build.sh` applies it to the pinned release, from `compositor/patches/`.
+- **Only what Wayfire has merged goes there.** Such a patch goes away with the next
+  release. A fix of our own would have to be kept up with every one.
+- **Why not wait:** the last releases were in August 2024, August 2025 and July 2026.
+- **It can't go wrong unnoticed:** a patch that doesn't fit exactly stops the build, also
+  one that the release has already. A changed one starts a fresh build, in CI too, and
+  `image/check-copies.sh` sees when the image's build would miss them.
+- **Mirroring stays upright.** Wayfire copies a picture as it is, so a turned screen's would
+  lie on its side. In Settings, Mirror turns the screen upright; over D-Bus, `lux-bridge`
+  refuses and says why.
+- **Tried** headless with a graphics card, at 90 and 270 degrees, scales 1, 1.67 and 2:
+  panel, dock and its previews, notifications, command center, volume, dialog, windows with
+  both kinds of title bars, screenshots and recordings. Settings: turning, going back
+  after 20 seconds, keeping it into the next session, and two screens. No real monitor.
+- **Way back:** in Settings, 20 seconds without an answer. For the patch, delete it and
+  build again.
+- **Limits:** at 1.67 a line of a closed pane can stay (`roadmap.md`, "Known bugs"; 180
+  degrees had it before). The login screen stays upright.
+- **Alternatives:** wait for the release; build Wayfire's main branch (60 more changes,
+  and plugins may have to follow).
+
+## 2026-12-25 · The power button and Ctrl+Alt+Backspace ask first
+
+- **Decision (Alex):** the power button opens the Power Off question. Before, logind turned
+  the computer off at once, with all that was open. On the lock screen, where no question
+  can be seen, a press lets the computer sleep. Ctrl+Alt+Backspace, which ended the
+  session at once, opens the Log Out question; pressed again while that is open, it ends it.
+  Not within its first second: two quick presses are a slip of the finger, and nobody has
+  read the question by then.
+- **The panel does it,** as it shows the question: it holds logind's `handle-power-key`
+  lock and has Wayfire tell it about the key over IPC. When it dies, both go with it: the
+  button turns the computer off by itself again, until the panel is back, seconds later.
+- **Asleep, and for 2 seconds after waking, a press does nothing:** it's the one that
+  woke the computer. On PCs the kernel sends a key then ("Fixes from a review of main").
+- **The same while all screens are dark, and for 2 seconds after:** the press lights them,
+  as any key does, and the next one counts. Without this, someone who pressed it to see the
+  lock screen sent the computer to sleep. The panel learns it as night light does, through
+  wlr-output-management.
+- **Always a way out:** Ctrl+Alt+Backspace runs `lux-shell leave`, a process of its own. It
+  ends the session when the panel is gone, or hasn't answered after 5 seconds. As before,
+  it does nothing on the lock screen.
+- **These questions come with no app open too:** a key is pressed by mistake more easily
+  than a menu's row.
+- **The launcher's Log Out, Reboot and Power Off** open Lux's questions, set in Vicinae's
+  settings (`theme/generate.py`). Its own would have ended the apps without asking them.
+- **Tried** in a container with systemd, logind and greetd of its own, with Wayfire's
+  test plugin for the keys and a stand-in for the sleep: all of the above, the panel
+  killed, stopped and gone, and powering off to the end. No real button and no real sleep.
+  Dark screens: one, two, and one of two switched off for good, which doesn't count.
+- **Limits:** on a text console (Ctrl+Alt+F3) of a running session the button likely does
+  nothing, as the lock holds there too. The same while the panel is frozen, not crashed:
+  its lock stays, and nothing restarts it. A systemd watchdog would, if it's ever seen.
+  Holding the button down until the computer cuts the power isn't Lux's and still works, and
+  so does Ctrl+Alt+Backspace. Vicinae's Soft Reboot is still its own.
+- **Way back:** in `session/wayfire.ini`, without `exit = none` the key is Wayfire's again.
+  For the button, leave out `power_key::run` in `shell/src/main.rs`.
+- **Alternatives:** `lux-bridge` holding the lock (while the panel is gone the button would do
+  nothing); a key binding in `wayfire.ini` (it outlives the panel); `HandlePowerKey=ignore` for
+  logind (on the login screen too, and with nothing to fall back on).
+
+## 2026-12-25 · The apps close before the session ends
+
+- **Decision (Alex):** after Log Out, Restart or Power Off is chosen, every window is asked
+  to close, as with its close button, and it goes on once they are gone. An app with unsaved
+  work shows its own question. KDE does the same since Plasma 6.
+- **After 2 seconds** a card names the apps that are still there, with Cancel and Close
+  Anyway. Not after 10: with a question open nothing happens by itself. When the last
+  window closes, it goes on, also from the card.
+- **The app's question comes to the front,** from another workspace and minimized too, one
+  app after the other. A click on a name brings that app's window: one that doesn't answer could
+  hide another's question. If it's in front already, the click asks it again.
+- **The card stays out of the way:** above the dock, or below the panel when the window in
+  front is low. Browsers ask at the top of their window and most other apps in its middle,
+  so what counts is a point between the two. At first it was the middle alone, and the
+  card covered Brave's question. It takes no keyboard, so what is typed goes to the app. The
+  launcher is closed first: it would stay over the questions.
+- **Asked once each,** and again only by that click. Windows that open later aren't: they are
+  most likely the questions.
+- **Closed apps stay closed after Cancel,** and the card says so. Nothing can open them
+  again as they were.
+- **Always a way out:** Close Anyway, or Ctrl+Alt+Backspace for Log Out. If the windows
+  can't be asked, a question says so and offers it at once.
+- **Tried** in the same container: gnome-text-editor with unsaved text (saved from its
+  question), foot, GTK 3 programs with a question window, one of them on X11, one that
+  ignores the request, one that is stopped, a slow one, six at once, minimized, on another
+  workspace, and none. Brave with typed text and with two tabs, in a normal window and
+  maximized, and gnome-text-editor maximized: the card covers no question.
+- **Limits:** a libadwaita app whose question is still open closes that question at the next
+  request, after a Cancel on the card and a new Log Out, or at a click on its name. A click
+  on the name brings it back. A program without a window isn't asked: systemd ends it, as
+  before. If powering off needs a password, that is asked after the apps have closed.
+- **Brave doesn't ask "Close all tabs?" (Alex):** it would for each window with more than one
+  tab, so most logouts with Brave open would wait for an answer. New profiles start with
+  `brave.enable_window_closing_confirm` off (`session/brave-preferences.json`). Typed text is
+  still asked about, and the tabs came back after the next login. It doesn't ask either when a
+  window is closed by hand. Older profiles keep the question, which has its own "Don't ask me
+  again".
+- **Alternatives:** asking the apps first, then the user (closed apps for a wrong click);
+  ending what is left after a time (loses the work of who went for a coffee); the session
+  protocols of X11 and GNOME (more to build, and only for programs that speak them).
+
+## 2026-12-25 · An edited screenshot is a file of its own
+
+- **Decision (Alex):** Satty saves the edit beside the original, "Screenshot … (edited).png",
+  and that one is shown and copied. Editing it again gives "(edited) (2)". Closing Satty
+  without saving leaves the original alone, on the clipboard too.
+- **Why:** an edit replaced the only original, and what was on the screen often can't be
+  taken again.
+- **Tried** in a container with the real Satty: saving, copying, editing again, drawing,
+  and closing without saving. Its Save As wasn't tried: another name or folder there is
+  only saved, as before, not shown.
+- **Cost:** two files after an edit.
+- **Alternative:** the original in the trash (one file left, but the way back is hidden).
+
+## 2026-12-25 · gtklock 5.0.1, built by Lux
+
+- **Decision (Alex):** the lock screen runs gtklock 5.0.1, built by `apps/build-gtklock.sh`,
+  on the image and for `luxdev`. Fedora has 4.0.0, from 2024. The cutting-edge side.
+- **Fedora's package stays beside it,** so Lux's is called `lux-gtklock`. The package brings the
+  PAM file both use, a library and the translations. And it's the way back: `lux-lock`
+  takes it when Lux's is missing, can't start or has crashed twice. The first crash still
+  brings the plain look. On the host nothing changes in the list of packages.
+- **What 5.0 changes:** it no longer uses freed memory when the monitor in use goes away.
+  New are a command to run when idle, a preview that any password unlocks (Lux uses
+  neither), and SIGUSR1 to unlock; SIGTERM, which `lux-lock --unlock` sends, still does. Layout and
+  style files are as before.
+- **One new rule in the style:** when the field moves to another screen, gtklock adds an eye
+  to show the password, which does nothing in Lux's layout. It's hidden.
+- **Tried** in a container with a session of its own: wrong and right password, unlocking by
+  command, three crashes in a row, Lux's build missing and without one of its libraries, a
+  stopped unit, the screen in use unplugged with half of the password typed (it moves along),
+  the only screen gone and back, both many times, and the lock before a stand-in for sleep.
+  No real monitor, sleep or fingerprint reader, and the whole image wasn't built with it.
+- **Limits:** if the screen goes away just while a wrong password is checked, its dots stay in
+  the field, or gtklock crashes and comes back plain. 4.0.0 crashes there too. A module for
+  gtklock 4, from a user's own gtklock settings, stops 5 from starting: Fedora's then
+  takes over after about a second, too late for a lock right before sleep. Fedora
+  packages no such module.
+- **It's a stopgap:** its author calls 5.0.0 "probably the last gtklock release" and takes no
+  more changes. Next is a locker of Lux's own in GTK4 (`roadmap.md`).
+- **Alternatives:** Lux's build under gtklock's own name, without the package (nothing to fall
+  back on, and who installs the package on the image gets a conflict); staying with 4.0.0.
+
+## 2026-12-25 · Sleep on battery is off until a laptop wakes from it
+
+- **Decision (Alex):** `sleep-on-battery` is 0 by default. The setting stays in Settings >
+  Lock Screen, and who chose another time keeps it.
+- **Why:** nobody has seen a laptop wake from it, and a computer that doesn't wake loses what
+  wasn't saved. A VM on aarch64 with kernel 7.3.10 didn't. What has no way back passes tests
+  before it's on by default.
+- **Back on** once Alex's laptop wakes each time (`roadmap.md`, Phase 3).
+- **Cost:** a laptop left alone on battery stays on, with its screen off, and UPower turns it off
+  at 2 percent. Closing the lid still lets it sleep, as on any Fedora.
+- **Alternative:** a marker that notices a failed wake and turns it off (only worth it if a
+  laptop fails).
 
 ## 2026-12-25 · Google Drive in Files, from GNOME's unmerged backend, as a preview
 

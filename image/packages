@@ -23,7 +23,9 @@ pulseaudio-utils
 ptyxis
 
 # The lock screen, fingerprints for it and the login screen
-# (files/etc/pam.d/lux-finger), screenshots.
+# (files/etc/pam.d/lux-finger), screenshots. Lux's own build of gtklock is the one
+# used (apps/build-gtklock.sh): this one takes over when it fails, and is what
+# files/etc/pam.d/gtklock belongs to.
 gtklock
 fprintd-pam
 swayidle

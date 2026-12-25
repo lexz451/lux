@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lay out the shell, the theme, the session and Satty for the image, as
+# Lay out the shell, the theme, the session, Satty and gtklock for the image, as
 # session/install-dev.sh does for luxdev, but for everyone, under /usr. Runs in
 # image/Containerfile's shell stage, from the repo's root:
 #

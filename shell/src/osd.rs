@@ -33,8 +33,8 @@ pub enum Key {
     BrightnessDown,
 }
 
-pub const USAGE: &str =
-    "usage: lux-shell [volume up|down|mute | brightness up|down | screen on|off]";
+pub const USAGE: &str = "usage: lux-shell [volume up|down|mute | brightness up|down | \
+     screen on|off | leave | log-out | restart | power-off]";
 
 impl Key {
     /// "volume up", "volume down", "volume mute", "brightness up",

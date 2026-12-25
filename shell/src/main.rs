@@ -4,6 +4,7 @@ mod backlight;
 mod battery;
 mod battery_warning;
 mod clock;
+mod closing;
 mod command_center;
 mod dialog;
 mod layout;
@@ -14,6 +15,7 @@ mod notifications;
 mod osd;
 mod panel;
 mod power;
+mod power_key;
 mod recording;
 mod sharing;
 mod style;
@@ -45,6 +47,11 @@ fn main() -> glib::ExitCode {
                 glib::ExitCode::FAILURE
             }
         };
+    }
+
+    // So do these: Ctrl+Alt+Backspace ends the session when no shell answers.
+    if power::WORDS.contains(&args.as_str()) {
+        return power::tell(&args);
     }
 
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -132,6 +139,8 @@ fn command_line(
 fn start(app: &adw::Application) -> Rc<PerMonitor<Screen>> {
     style::load();
     osd::install(app);
+    power::install(app);
+    glib::spawn_future_local(power_key::run());
     let services = Rc::new(Services::new(app));
     let app = app.clone();
     PerMonitor::follow(
