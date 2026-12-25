@@ -8,14 +8,14 @@ use wayland_client::{Connection, EventQueue};
 type Error = Box<dyn std::error::Error>;
 
 /// Handle what comes on the connection for as long as it lasts, and call
-/// `after` each time. `name` is for the messages.
+/// `after` each time. `name` is for the messages. Destroy the result to end it.
 pub(crate) fn attach<S: 'static>(
     name: &'static str,
     conn: Connection,
     mut queue: EventQueue<S>,
     mut state: S,
     after: impl Fn(&mut S) + 'static,
-) -> Result<(), Error> {
+) -> Result<glib::Source, Error> {
     // Through a GSocket on a duplicate of its fd, so GIO never closes the
     // connection's own fd.
     let socket = gio::Socket::from_fd(conn.backend().poll_fd().try_clone_to_owned()?)?;
@@ -43,7 +43,7 @@ pub(crate) fn attach<S: 'static>(
         },
     );
     source.attach(None);
-    Ok(())
+    Ok(source)
 }
 
 /// Read what's waiting on the socket (it's readable, so this doesn't block),

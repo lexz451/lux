@@ -5,6 +5,7 @@
 //! the host's system bus, and must never power off the host. Elsewhere they
 //! print what they would have done.
 
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::MetadataExt;
 
 use gtk::prelude::*;
@@ -56,6 +57,9 @@ pub static ACTIONS: [Action; 3] = [
         what: "shutdown",
     },
 ];
+
+pub static RESTART: &Action = &ACTIONS[1];
+pub static POWER_OFF: &Action = &ACTIONS[2];
 
 /// A program that holds an action off: who, and why in its words.
 pub struct Blocker {
@@ -114,6 +118,59 @@ pub async fn perform(action: &Action, skip: bool) -> Result<(), glib::Error> {
     }
     let flags = gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION;
     call(&method, Some(&args), flags).await.map(|_| ())
+}
+
+/// Sleep without asking anything, not even for a password: for the lock screen,
+/// where no question can be seen. Fails when a program holds it off.
+pub async fn sleep_quietly() -> Result<(), glib::Error> {
+    if !crate::real_session() {
+        eprintln!("lux: power: would call logind Suspend, but LUX_SESSION isn't 1");
+        return Ok(());
+    }
+    let args = (false,).to_variant();
+    call("Suspend", Some(&args), gio::DBusCallFlags::NONE)
+        .await
+        .map(|_| ())
+}
+
+/// Hold `what` off ("idle", "handle-power-key") until the result is closed, as
+/// it is when the program dies.
+pub async fn inhibit(what: &str, who: &str, why: &str) -> Result<OwnedFd, glib::Error> {
+    let system = gio::bus_get_future(gio::BusType::System).await?;
+    let (_, files) = system
+        .call_with_unix_fd_list_future(
+            Some(LOGIND),
+            LOGIND_PATH,
+            MANAGER_IFACE,
+            "Inhibit",
+            Some(&(what, who, why, "block").to_variant()),
+            None,
+            gio::DBusCallFlags::NONE,
+            -1,
+            None::<&gio::UnixFDList>,
+        )
+        .await?;
+    match files {
+        Some(files) => files.get(0),
+        None => Err(glib::Error::new(
+            gio::IOErrorEnum::Failed,
+            "logind sent no inhibitor",
+        )),
+    }
+}
+
+/// Call `f` when the computer is about to sleep (true), and when it woke or the
+/// sleep failed (false), for as long as the result is kept.
+pub async fn watch_sleep(f: impl Fn(bool) + 'static) -> Result<gio::DBusProxy, glib::Error> {
+    let manager = dbus::system_proxy(LOGIND, LOGIND_PATH, MANAGER_IFACE).await?;
+    dbus::on_signal(&manager, move |name, arguments| {
+        if name == "PrepareForSleep"
+            && let Some((sleeping,)) = arguments.get()
+        {
+            f(sleeping);
+        }
+    });
+    Ok(manager)
 }
 
 /// An inhibitor in `ListInhibitors`: what, who, why, mode, user ID, process ID.

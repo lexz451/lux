@@ -104,7 +104,8 @@ pub fn watch_lit(lit: impl Fn(Instant) + 'static) -> Result<(), Box<dyn Error>> 
     queue.roundtrip(&mut lights)?;
     wayland_source::attach("screens", connection, queue, lights, move |lights| {
         lights.lit.drain(..).for_each(&lit);
-    })
+    })?;
+    Ok(())
 }
 
 /// Which screens are dark.
