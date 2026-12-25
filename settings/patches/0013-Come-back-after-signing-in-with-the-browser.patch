@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 03:12:56 -0500
+Subject: [PATCH] Come back after signing in with the browser
+
+Google's and Microsoft's sign-in ends in the browser, which covers Settings:
+its window comes to the front when that is done. Also when it failed, so that the
+message is seen.
+
+An app that asks twice to add an account gets one sign-in window. And a fault of
+GNOME Online Accounts no longer hangs Settings when animations are off.
+---
+ .../cc-online-accounts-panel.c                | 67 +++++++++++++++++++
+ 1 file changed, 67 insertions(+)
+
+diff --git a/panels/online-accounts/cc-online-accounts-panel.c b/panels/online-accounts/cc-online-accounts-panel.c
+index e9df97b..cdcbe71 100644
+--- a/panels/online-accounts/cc-online-accounts-panel.c
++++ b/panels/online-accounts/cc-online-accounts-panel.c
+@@ -31,6 +31,7 @@
+ #include "cc-online-account-row.h"
+ #include "cc-online-accounts-panel.h"
+ #include "cc-online-accounts-resources.h"
++#include "shell/cc-window.h"
+ 
+ #define GOA_API_IS_SUBJECT_TO_CHANGE
+ #define GOA_BACKEND_API_IS_SUBJECT_TO_CHANGE
+@@ -48,6 +49,13 @@ struct _CcOnlineAccountsPanel {
+     GoaClient *client;
+     GVariant *parameters;
+     GListStore *providers;
++
++    /* Lux: the last window for adding an account, and for which provider; and all
++     * windows that are open */
++    AdwDialog *add_dialog;
++    GoaProvider *add_provider;
++    GListModel *dialogs;
++    guint come_back_id;
+ };
+ 
+ CC_PANEL_REGISTER (CcOnlineAccountsPanel, cc_online_accounts_panel);
+@@ -99,6 +107,50 @@ modify_row_for_account (CcOnlineAccountsPanel *self, GoaObject *object, RowForAc
+     g_list_free (children);
+ }
+ 
++/* Lux: Google, Microsoft and others sign in with the browser, which stays in front when
++ * it's done, whether it worked or not. */
++static gboolean
++come_back_from_browser (gpointer user_data)
++{
++    CcOnlineAccountsPanel *self = user_data;
++    GtkRoot *window = gtk_widget_get_root (GTK_WIDGET (self));
++
++    self->come_back_id = 0;
++    /* Not when it closed because another page opened. */
++    if (window && !g_cancellable_is_cancelled (cc_panel_get_cancellable (CC_PANEL (self))))
++        cc_window_raise (CC_WINDOW (window));
++
++    return G_SOURCE_REMOVE;
++}
++
++static void
++on_dialog_closed (CcOnlineAccountsPanel *self)
++{
++    if (!self->come_back_id)
++        self->come_back_id = g_idle_add (come_back_from_browser, self);
++}
++
++/* Lux: a closed window is kept until all that led to it has run. With animations off GNOME
++ * Online Accounts (3.58.1) frees one while it still cancels what that window was doing,
++ * waits for itself, and Settings hangs: after signing in again, or when another page
++ * opens over two windows. */
++static void
++free_dialog_later (AdwDialog *dialog)
++{
++    g_idle_add_once (g_object_unref, g_object_ref (dialog));
++}
++
++static void
++on_dialogs_changed (GListModel *dialogs, guint position, guint removed, guint added, CcOnlineAccountsPanel *self)
++{
++    for (guint i = position; i < position + added; i++) {
++        g_autoptr(AdwDialog) dialog = g_list_model_get_item (dialogs, i);
++
++        g_signal_connect_object (dialog, "closed", G_CALLBACK (on_dialog_closed), self, G_CONNECT_SWAPPED);
++        g_signal_connect (dialog, "closed", G_CALLBACK (free_dialog_later), NULL);
++    }
++}
++
+ static void
+ show_account_cb (GoaProvider *provider, GAsyncResult *result, CcOnlineAccountsPanel *self)
+ {
+@@ -163,9 +215,16 @@ create_account (CcOnlineAccountsPanel *self, GoaProvider *provider)
+ 
+     g_return_if_fail (GOA_IS_PROVIDER (provider));
+ 
++    /* Lux: an app that asks twice gets one window. */
++    if (self->add_provider == provider && self->add_dialog && gtk_widget_get_root (GTK_WIDGET (self->add_dialog)))
++        return;
++
+     parent = gtk_widget_get_root (GTK_WIDGET (self));
+     goa_provider_add_account (provider, self->client, GTK_WIDGET (parent), cc_panel_get_cancellable (CC_PANEL (self)),
+                               (GAsyncReadyCallback) create_account_cb, self);
++
++    self->add_provider = provider;
++    g_set_weak_pointer (&self->add_dialog, adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (parent)));
+ }
+ 
+ static void
+@@ -348,6 +407,7 @@ goa_provider_get_all_cb (GObject *object, GAsyncResult *res, gpointer user_data)
+     g_autolist(GoaProvider) providers = NULL;
+     g_autolist(GoaAccount) accounts = NULL;
+     g_autoptr(GError) error = NULL;
++    GtkRoot *window;
+ 
+     /* goa_provider_get_all() doesn't have a cancellable argument, so check if
+      * the panel cancellable was triggered.
+@@ -373,6 +433,10 @@ goa_provider_get_all_cb (GObject *object, GAsyncResult *res, gpointer user_data)
+ 
+     g_signal_connect_swapped (self->client, "account-removed", G_CALLBACK (on_account_removed_cb), self);
+ 
++    window = gtk_widget_get_root (GTK_WIDGET (self));
++    self->dialogs = adw_application_window_get_dialogs (ADW_APPLICATION_WINDOW (window));
++    g_signal_connect_object (self->dialogs, "items-changed", G_CALLBACK (on_dialogs_changed), self, G_CONNECT_DEFAULT);
++
+     /* With the client ready, check if we have a pending command */
+     gtk_widget_set_sensitive (GTK_WIDGET (self), TRUE);
+ 
+@@ -459,6 +523,9 @@ cc_online_accounts_panel_finalize (GObject *object)
+     g_clear_object (&self->client);
+     g_clear_pointer (&self->parameters, g_variant_unref);
+     g_clear_object (&self->providers);
++    g_clear_weak_pointer (&self->add_dialog);
++    g_clear_object (&self->dialogs);
++    g_clear_handle_id (&self->come_back_id, g_source_remove);
+ 
+     G_OBJECT_CLASS (cc_online_accounts_panel_parent_class)->finalize (object);
+ }
