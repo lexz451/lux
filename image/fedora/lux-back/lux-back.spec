@@ -26,8 +26,8 @@ Requires:       libdnf5-plugin-actions >= 5.4
 Requires:       coreutils >= 9.5
 Requires:       grub2-tools-minimal
 Requires:       util-linux
-# To say on the desktop, too, that this is a snapshot.
-Recommends:     libnotify
+# libnotify, to say on the desktop too that this is a snapshot, isn't here: desktops
+# have it, and a system without one would get 77 packages with it.
 
 %description
 btrfs-patrol takes a snapshot before every change dnf makes. lux-back puts each
