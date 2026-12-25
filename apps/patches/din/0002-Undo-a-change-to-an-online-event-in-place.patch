@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:41:46 -0500
+Subject: [PATCH] Undo a change to an online event in place
+
+Undo deleted the event from the server and wrote it again: when Din or the
+network stopped in between, it was gone, and a server that sends invitations
+would have cancelled it for the guests. Now the event is changed back where it
+is, one step at a time, and no step leaves out anything.
+
+Upstream: can go there as it is.
+---
+ src/din/model/eds.py | 27 +++++++++++++++++++++++++--
+ 1 file changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index 618499f..a1ce641 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -1980,12 +1980,35 @@ class Backend(GObject.Object):
+         client = cal.client
+ 
+         def op() -> None:
+-            if self._stored(client, uid):
++            comps, stored = [I.Component.new_from_string(text) for text in texts], self._stored(client, uid)
++            whole = stored and comps and all(c[0].get_recurrenceid().is_null_time() for c in (stored, comps))
++            if whole and isinstance(client, ECal.Client):  # Din's own files are written in one go anyway
++                self._replace(client, uid, comps)
++                return
++            if stored:
+                 client.remove_object_sync(uid, None, ECal.ObjModType.ALL, FLAGS, None)
+-            self._put(client, [I.Component.new_from_string(text) for text in texts])
++            self._put(client, comps)
+ 
+         return op
+ 
++    def _replace(self, client: ECal.Client, uid: str, comps: list[I.Component]) -> None:
++        """On the worker: make an online event comps (the series first) in place. Deleting it first
++        would lose it if Din or the network stopped in between, and a server that sends
++        invitations would cancel it for the guests."""
++
++        def rid(comp: I.Component) -> str:
++            return ical.rid_string(comp.get_recurrenceid())
++
++        old, new = sorted(map(rid, self._stored(client, uid)[1:])), sorted(comps[1:], key=rid)
++        if old and new and rid(new[0]) > old[0]:
++            new.reverse()  # later now: the last first, so none takes the place of one still to be stored
++        for comp in new:
++            client.modify_object_sync(comp, ECal.ObjModType.THIS, FLAGS, None)
++        for one in set(old) - set(map(rid, new)):
++            client.remove_object_sync(uid, one, ECal.ObjModType.THIS, FLAGS, None)
++        # Last, as leaving out an occurrence changes the series too.
++        client.modify_object_sync(comps[0], ECal.ObjModType.ALL, FLAGS, None)
++
+     @staticmethod
+     def _stored(client, uid: str) -> list[I.Component]:
+         """On the worker: an event as its calendar has it now. What's on screen can lag

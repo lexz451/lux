@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:51:47 -0500
+Subject: [PATCH] Keep showing a series when one of its occurrences is put back
+
+Evolution Data Server says that a whole online series was removed when only a
+changed occurrence was: after another device put it back, or after "this and
+following" further on, the series or an earlier changed occurrence was missing
+in the window until Din was started again. Now Din reads what is left.
+
+Upstream: can go there as it is.
+---
+ src/din/model/eds.py | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index 4f19ab6..81dc00e 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -969,10 +969,21 @@ class Backend(GObject.Object):
+         cal.view = view
+         view.connect("objects-added", lambda _v, comps: self._store(cal, comps))
+         view.connect("objects-modified", lambda _v, comps: self._store(cal, comps))
+-        view.connect("objects-removed", lambda _v, ids: self._forget(cal, ids))
++        view.connect("objects-removed", lambda _v, ids: self._removed(cal, ids))
+         view.connect("complete", lambda *_args: self._on_complete(cal))
+         view.start()
+ 
++    def _removed(self, cal: Calendar, ids) -> None:
++        """Evolution says that a whole series is gone when only one changed occurrence is: read
++        what's left of it."""
++        series = {cid.get_uid() for cid in ids if len(cal.items.get(cid.get_uid(), ())) > 1}
++        self._forget(cal, ids)
++        for uid in series:
++            self.run(
++                lambda uid=uid: self._stored(cal.client, uid),
++                lambda left, _error: self._store(cal, left or []),
++            )
++
+     def _on_complete(self, cal: Calendar) -> None:
+         cal.loaded = True
+         self.notify("busy")
