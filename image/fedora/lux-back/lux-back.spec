@@ -1,5 +1,5 @@
 Name:           lux-back
-Version:        0.1
+Version:        0.2
 Release:        1%{?dist}
 Summary:        Go back to how the system was before a change
 
@@ -13,6 +13,7 @@ Source4:        daily.conf
 Source5:        config.toml
 Source6:        test_lux_back.py
 Source7:        profile.sh
+Source8:        lux-back.desktop
 
 BuildArch:      noarch
 BuildRequires:  btrfs-patrol = 0.8.0
@@ -25,6 +26,8 @@ Requires:       libdnf5-plugin-actions >= 5.4
 Requires:       coreutils >= 9.5
 Requires:       grub2-tools-minimal
 Requires:       util-linux
+# To say on the desktop, too, that this is a snapshot.
+Recommends:     libnotify
 
 %description
 btrfs-patrol takes a snapshot before every change dnf makes. lux-back puts each
@@ -42,6 +45,7 @@ install -Dpm 0644 %{SOURCE2} %{SOURCE3} -t %{buildroot}%{_sysconfdir}/dnf/libdnf
 install -Dpm 0644 %{SOURCE4} %{buildroot}%{_unitdir}/btrfs-patrol-snapshot.service.d/lux-back.conf
 install -Dpm 0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/btrfs-patrol/config.toml
 install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/profile.d/lux-back.sh
+install -Dpm 0644 %{SOURCE8} -t %{buildroot}%{_sysconfdir}/xdg/autostart
 
 %check
 %{python3} %{SOURCE6} %{SOURCE0}
@@ -58,5 +62,6 @@ install -Dpm 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/profile.d/lux-back.sh
 %{_unitdir}/btrfs-patrol-snapshot.service.d/
 %{_sysconfdir}/dnf/libdnf5-plugins/actions.d/*lux-back.actions
 %{_sysconfdir}/profile.d/lux-back.sh
+%{_sysconfdir}/xdg/autostart/lux-back.desktop
 %dir %{_sysconfdir}/btrfs-patrol
 %config(noreplace) %{_sysconfdir}/btrfs-patrol/config.toml

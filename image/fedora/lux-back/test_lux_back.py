@@ -248,5 +248,20 @@ class Room(Case):
         self.assertEqual(self.deleted, [2, 3])
 
 
+class Downloads(Case):
+    def test_become_subvolumes_once(self):
+        made = []
+        self.replace(lux.btrfs, "create_subvolume", lambda path: (path.mkdir(parents=True), made.append(path.name)))
+        self.replace(lux.btrfs, "is_subvolume", lambda path: path.name in made)
+        self.replace(lux.system, "run", lambda *a, **k: "")
+        lux.DOWNLOADS = (self.top / "cache/libdnf5", self.top / "cache/PackageKit")
+        lux.DOWNLOADS[0].mkdir(parents=True)
+        (lux.DOWNLOADS[0] / "old.rpm").touch()
+        lux.leave_out_downloads()
+        lux.leave_out_downloads()
+        self.assertEqual(made, ["libdnf5", "PackageKit"])
+        self.assertEqual(list(lux.DOWNLOADS[0].iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

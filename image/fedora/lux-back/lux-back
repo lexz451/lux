@@ -50,7 +50,10 @@ NEEDED = 20 << 20  # going back needs no more than this
 BOOT_FREE = 300 << 20  # this much of /boot stays free for the next kernel
 DAILY = 3  # how many of the daily snapshots stay
 UNFINISHED = "unfinished: going back to "
-MESSAGE = Path("/run/lux-back.message")  # profile.sh shows it in each new shell
+MESSAGE = Path("/run/lux-back.message")  # profile.sh shows it in each new shell, and --notify on the desktop
+# What dnf and software centers have downloaded: hundreds of MB, which every snapshot
+# would keep, since it is taken after the download. Subvolumes of their own aren't in it.
+DOWNLOADS = (Path("/var/cache/libdnf5"), Path("/var/cache/PackageKit"))
 
 CONFIG = STORE = None  # btrfs-patrol's settings and snapshots, from main()
 
@@ -438,7 +441,7 @@ def after_dnf():
 
 def started():
     """At every start: finish what a power cut stopped, and keep a copy of the kernel, which has just worked."""
-    snapshot, message = started_snapshot(), None
+    snapshot, message, command = started_snapshot(), None, "in a terminal, sudo lux-back"
     if note().exists():
         plan = json.loads(note().read_text())
         with whole_disk() as top:
@@ -447,8 +450,8 @@ def started():
             system.run("systemctl", "--no-block", "reboot")
             return
     if snapshot:
-        message = ("This is a snapshot, started from the menu: nothing you change in the system stays.\n"
-                   f"To go back to it for good: sudo lux-back {snapshot}")
+        message = ("This is a snapshot\n"
+                   f"Nothing you change in the system stays. To go back to it for good: {command} {snapshot}")
     else:
         save_spare(os.uname().release)
         with STORE.lock():
@@ -464,14 +467,31 @@ def started():
             write_menu()
         check_default()
         if change().exists():
-            message = ("The last change to the installed packages was cut off, so the system may be incomplete.\n"
-                       f"To go back to before that change: sudo lux-back {change().read_text().strip()}")
+            message = ("The last update was cut off\n"
+                       f"The system may be incomplete. To go back to before it: {command} {change().read_text().strip()}")
     if message:
         MESSAGE.write_text(message + "\n")
 
 
+def notify():
+    """The same on the desktop, for who doesn't open a terminal. It stays until it's closed."""
+    if MESSAGE.exists() and shutil.which("notify-send"):
+        title, _, text = MESSAGE.read_text().strip().partition("\n")
+        subprocess.run(["notify-send", "--urgency=critical", "--app-name=Going back", "--icon=dialog-warning", title, text])
+
+
+def leave_out_downloads():
+    for path in DOWNLOADS:
+        if path.is_dir() and btrfs.is_subvolume(path):
+            continue
+        shutil.rmtree(path, ignore_errors=True)
+        btrfs.create_subvolume(path)
+        system.run("restorecon", path)
+
+
 def setup():
     system.run("btrfs-patrol", "setup", "--yes")
+    leave_out_downloads()
     system.run("systemctl", "enable", "--now", "lux-back.service")
 
 
@@ -479,6 +499,8 @@ def setup():
 
 
 def show(snapshots):
+    if not snapshots:
+        print("There are no snapshots yet. The first comes before the next change to the installed packages.")
     for s in snapshots:
         print(f"{s.id:4}  {s.created:%a %-d %b %H:%M}  {title_of(s).split(', ', 2)[2]}")
 
@@ -507,6 +529,9 @@ def main(arguments):
                   "If the computer doesn't start, switch it off and on, tapping F8. Choose the newest\n"
                   "snapshot in the menu, log in, and run: sudo lux-back")
             return
+    if arguments == ["--notify"]:
+        notify()
+        return
     if os.geteuid():
         raise Problem("run it with sudo")
     if arguments == ["setup"]:
@@ -542,6 +567,8 @@ def main(arguments):
         case [] | [_] | [_, "--yes"]:
             if not arguments:
                 show(snapshots)
+                if not snapshots:
+                    return
                 here = started_snapshot()
                 arguments = [ask("Go back to which number?" + (f" You started {here}." if here else ""))]
             target = find(arguments[0], snapshots)
