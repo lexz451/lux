@@ -1,0 +1,35 @@
+Subject: Google Drive is off until the user switches it on
+
+Lux has Google Drive built in as a trial. Until ~/.config/lux/google-drive exists,
+which a switch in Settings > Online Accounts creates, "Files" of Google accounts is off
+as if /etc/goa.conf said so: it isn't shown, no drive is mounted, and the sign-in
+doesn't ask Google for it (0001). An /etc/goa.conf of the machine's own still counts.
+
+Upstream: can't be offered, it is Lux's own switch.
+
+--- a/src/goabackend/goaprovider.c
++++ b/src/goabackend/goaprovider.c
+@@ -438,6 +438,7 @@ goa_get_feature_alias (GoaProviderFeatures feature)
+ GKeyFile *
+ goa_util_open_goa_conf (void)
+ {
++  g_autofree gchar *switch_path = NULL;
+   GKeyFile *goa_conf;
+   GError *error = NULL;
+ 
+@@ -450,6 +451,15 @@ goa_util_open_goa_conf (void)
+       goa_conf = NULL;
+     }
+ 
++  /* Lux: Google Drive is off until the user switches it on in Settings > Online Accounts. */
++  switch_path = g_build_filename (g_get_user_config_dir (), "lux", "google-drive", NULL);
++  if (!g_file_test (switch_path, G_FILE_TEST_EXISTS))
++    {
++      if (goa_conf == NULL)
++        goa_conf = g_key_file_new ();
++      g_key_file_set_boolean (goa_conf, GOA_GOOGLE_NAME, "files", FALSE);
++    }
++
+   return goa_conf;
+ }
+ 

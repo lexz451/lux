@@ -1,0 +1,42 @@
+#!/bin/sh
+# Starts gvfsd, goa-daemon or Lux's Settings with Google Drive (apps/google-drive.md) as
+# long as Fedora's gvfs and GNOME Online Accounts are the releases it was built for.
+# After an update to others they start as Fedora has them, without Google Drive: parts
+# of two releases could crash each other.
+#
+#   run gvfsd | goa-daemon | lux-settings [ARGUMENT...]
+#   run --check    # fails if they aren't: for the image's build
+here=/usr/lib/lux-gvfs
+program=$1
+shift
+
+fits=no
+if [ "$(/usr/libexec/gvfsd --version)" = "gvfs @GVFS_VERSION@" ] &&
+    [ "$(/usr/libexec/goa-daemon --version)" = "goa-daemon @GOA_VERSION@" ]; then
+    fits=yes
+else
+    echo "Google Drive is left out: it was built for gvfs @GVFS_VERSION@ and GNOME Online Accounts @GOA_VERSION@" >&2
+fi
+
+case $program-$fits in
+--check-*) [ "$fits" = yes ]; exit ;;
+gvfsd-yes)
+    # The folder for programs that don't know gvfs: Lux's build says when a file
+    # could not be saved. Otherwise gvfsd starts Fedora's.
+    mkdir -p "$XDG_RUNTIME_DIR/gvfs"
+    "$here/libexec/gvfsd-fuse" "$XDG_RUNTIME_DIR/gvfs" -f &
+    # gvfsd looks in one folder only for what it can mount: Fedora's, and Google Drive.
+    mounts=$XDG_RUNTIME_DIR/lux-gvfs-mounts
+    rm -rf "$mounts"
+    mkdir "$mounts"
+    ln -s /usr/share/gvfs/mounts/*.mount "$here/google.mount" "$mounts"
+    export GVFS_DISABLE_FUSE=1 GVFS_MOUNTABLE_DIR="$mounts" GSETTINGS_SCHEMA_DIR="$here/schemas"
+    ;;
+goa-daemon-yes | lux-settings-yes) export LD_LIBRARY_PATH=/usr/lib/lux-goa ;;
+esac
+
+case $program in
+# Settings starts itself with this, and looks at LUX_GOOGLE_DRIVE.
+lux-settings) LUX_GOOGLE_DRIVE=$fits exec /usr/bin/lux-settings "$@" ;;
+*) exec "/usr/libexec/$program" "$@" ;;
+esac

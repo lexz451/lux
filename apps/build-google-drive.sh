@@ -1,10 +1,11 @@
 #!/bin/sh
 # Build Google Drive for Files, into apps/build/google-drive/out: gvfs's backend from
-# a merge request GNOME hasn't taken yet, and GNOME Online Accounts' library with
-# Google's "Files" switch, which Fedora leaves out. A trial, off by default:
-# google-drive.md. Runs inside the lux-settings toolbox, which has all it needs but
-# rest-devel; never installs to /usr. Both are LGPL-2.0-or-later, with the patches in
-# patches/google-drive and patches/goa. The rest of gvfs stays Fedora's.
+# a merge request GNOME hasn't taken yet, gvfs's folder for other programs, which says
+# when a file could not be saved, and GNOME Online Accounts' library with Google's
+# "Files" switch, which Fedora leaves out. A trial, off by default: google-drive.md.
+# Runs inside the lux-settings toolbox, which has all it needs but rest-devel; never
+# installs to /usr. Both are LGPL-2.0-or-later, with the patches in
+# patches/google-drive and patches/goa. The rest of both stays Fedora's.
 #
 # It can only run from /usr on the image. Never run it in your own session: it would
 # find your own Google account. The tests bring a container (tests/google-drive).
@@ -18,7 +19,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-# Both the releases Fedora 45 ships: the image checks that it still has them.
+# Both the releases Fedora 45 ships. With others, google-drive/run leaves all this out.
 GVFS_VERSION=1.62.0
 GVFS_SHA256=dd8e6c255fd3bed5eeb190b59027c88b38e63c1be0932ddce9cfeb48f3c43d0f
 GOA_VERSION=3.58.1
@@ -58,7 +59,7 @@ fi
 [ "${1:-}" = --fetch ] && exit
 
 # A fresh start whenever a release or a patch changes.
-stamp=$(cat build-google-drive.sh "$patches"/*.patch patches/goa/*.patch | sha256sum)${SANITIZE:-}
+stamp=$(cat build-google-drive.sh google-drive/* "$patches"/*.patch patches/goa/*.patch | sha256sum)${SANITIZE:-}
 [ "$(cat "$build/stamp" 2>/dev/null)" = "$stamp" ] && { echo "built: $build/out"; exit; }
 rm -rf "$build/gvfs" "$build/goa" "$build/dest" "$build/out"
 
@@ -76,7 +77,7 @@ apply() {
     done
 }
 
-# --- The backend: one program and the two libraries of gvfs it was built with ---
+# --- gvfs: two programs and the two libraries they were built with ---------------
 unpack gvfs "$GVFS_VERSION" "$build/gvfs"
 for f in gvfsbackendgoogle.c gvfsgooglefile.c gvfsgooglefile.h gvfsgoogleservice.c \
     gvfsgoogleservice.h org.gnome.system.googledrive.gschema.xml; do
@@ -91,17 +92,16 @@ meson setup "$build/gvfs/meson" "$build/gvfs" --prefix="$prefix" --libdir=lib "$
     -Dgoa=true -Dgoogle=true \
     -Dadmin=false -Dafc=false -Dafp=false -Darchive=false -Dcdda=false -Ddnssd=false \
     -Dgphoto2=false -Dhttp=false -Dmtp=false -Dnfs=false -Donedrive=false -Dsftp=false \
-    -Dsmb=false -Dudisks2=false -Dbluray=false -Dfuse=false -Dgcr=false -Dgcrypt=false \
+    -Dsmb=false -Dudisks2=false -Dbluray=false -Dfuse=true -Dgcr=false -Dgcrypt=false \
     -Dgudev=false -Dkeyring=false -Dlogind=false -Dlibusb=false -Dwsdd=false > "$build/gvfs.log"
 DESTDIR=$build/dest meson install -C "$build/gvfs/meson" --quiet >> "$build/gvfs.log"
 out=$build/out
-for f in libexec/gvfsd-google lib/gvfs/libgvfsdaemon.so lib/gvfs/libgvfscommon.so; do
+for f in libexec/gvfsd-google libexec/gvfsd-fuse lib/gvfs/libgvfsdaemon.so lib/gvfs/libgvfscommon.so; do
     install -D -m 755 "$build/dest$prefix/$f" "$out$prefix/$f"
 done
-# gvfsd only looks in Fedora's folder for this.
-install -d "$out/usr/share/gvfs/mounts"
-sed "s|@libexecdir@|$prefix/libexec|" "$build/gvfs/daemon/google.mount.in" > "$out/usr/share/gvfs/mounts/google.mount"
-install -D -m 644 -t "$out/usr/share/glib-2.0/schemas" "$build/gvfs/daemon/org.gnome.system.googledrive.gschema.xml"
+sed "s|@libexecdir@|$prefix/libexec|" "$build/gvfs/daemon/google.mount.in" > "$out$prefix/google.mount"
+install -D -m 644 -t "$out$prefix/schemas" "$build/gvfs/daemon/org.gnome.system.googledrive.gschema.xml"
+glib-compile-schemas "$out$prefix/schemas"
 install -D -m 644 -t "$out/usr/share/licenses/lux-gvfs" "$build/gvfs/COPYING"
 
 # --- GNOME Online Accounts: only the library with the providers differs ---------
@@ -112,11 +112,13 @@ meson setup "$build/goa/meson" "$build/goa" --prefix=/usr --libdir=lib64 --build
     -Dfedora=true -Dgoogle_files=true \
     -Ddocumentation=false -Dman=false -Dintrospection=false -Dvapi=false > "$build/goa.log"
 DESTDIR=$build/dest meson install -C "$build/goa/meson" --quiet >> "$build/goa.log"
-install -D -m 755 -t "$out/usr/lib64" "$build/dest/usr/lib64/libgoa-backend-1.0.so.2.0.0"
-# Off until this says otherwise: then Google isn't even asked for the right to it.
-install -d "$out/etc"
-printf '%s\n' '# Google Drive in Files, a trial. "true" and a new login switch it on; an account' \
-    '# that is there already has to be removed and added again.' '[google]' 'files=false' > "$out/etc/goa.conf"
+install -D -m 755 "$build/dest/usr/lib64/libgoa-backend-1.0.so.2.0.0" "$out/usr/lib/lux-goa/libgoa-backend-1.0.so.2"
+
+# --- How they are found: beside Fedora's files, none of which is replaced --------
+sed "s/@GVFS_VERSION@/$GVFS_VERSION/; s/@GOA_VERSION@/$GOA_VERSION/" google-drive/run > "$build/run"
+install -D -m 755 "$build/run" "$out$prefix/run"
+install -D -m 644 google-drive/gvfs-daemon.conf "$out/usr/lib/systemd/user/gvfs-daemon.service.d/lux-gvfs.conf"
+install -D -m 644 -t "$out/usr/local/share/dbus-1/services" google-drive/org.gnome.OnlineAccounts.service
 
 rm -rf "$build/dest"
 echo "$stamp" > "$build/stamp"
