@@ -1,0 +1,20 @@
+# IBus, which types Chinese, Japanese and Korean. lux-bridge starts it when an
+# input method is among the user's input sources (Settings > Keyboard), and loads
+# the Wayfire plugins it talks to first. In no target: for everyone else nothing
+# of it runs.
+[Unit]
+Description=IBus, input methods for Lux
+PartOf=lux-session.target
+After=graphical-session-pre.target
+# Never in another desktop of the same user, which runs its own.
+ConditionEnvironment=LUX_SESSION=1
+ConditionFileIsExecutable=/usr/libexec/ibus-ui-gtk3
+# A crash loop stops at the fifth start within a minute.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/env lux-ibus
+Restart=always
+RestartSec=1
+TimeoutStopSec=5

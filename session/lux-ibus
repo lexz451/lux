@@ -1,0 +1,22 @@
+#!/bin/bash
+# Runs IBus for lux-ibus.service: its daemon, then the program that shows the
+# candidates and talks to Wayfire. That one can start the daemon itself
+# (--exec-daemon), but then often misses for seconds that it's there, and what is
+# typed meanwhile comes out as plain letters.
+
+# IBus keeps the address in a file, which may be left from the last login.
+old=$(ibus address 2>/dev/null)
+
+# --replace: Settings may have had D-Bus start one already. --xim is for X11
+# programs. Without IBus's own emoji window: its keys belong to programs.
+ibus-daemon --replace --xim --panel disable --emoji-extension disable &
+daemon=$!
+until new=$(ibus address 2>/dev/null) && [[ $new == unix:* && $new != "$old" ]]; do
+    kill -0 "$daemon" 2>/dev/null || exit 1
+    sleep 0.1
+done
+/usr/libexec/ibus-ui-gtk3 --enable-wayland-im &
+
+# When one of them ends, systemd ends the other and starts both again.
+wait -n
+exit 1

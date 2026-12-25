@@ -1,8 +1,8 @@
 /*
  * Applies the user's settings for each screen, from ~/.config/lux/displays.ini:
- * scale, mode, position, turned or off. Without them a screen gets a scale that
- * suits its size and resolution (scale.cpp), where Wayfire's default is 1 for
- * all, and Wayfire's own choice for the rest.
+ * scale, mode, position, turned, off, or another's picture. Without them a
+ * screen gets a scale that suits its size and resolution (scale.cpp), where
+ * Wayfire's default is 1 for all, and Wayfire's own choice for the rest.
  *
  * Nothing on screen jumps: at login plugins load before the first frame and
  * the first app, and a screen plugged in gets its settings in the same step in
@@ -10,6 +10,9 @@
  *
  * At least one screen is always lit (settings.cpp). One that is off comes back
  * when the last other one is unplugged or its lid closes.
+ *
+ * One that shows another's picture (Wayfire's mirroring) has its own when that
+ * one is gone, off, turned or covered by its lid.
  *
  * For the Displays page, by way of lux-bridge, it adds to Wayfire's IPC:
  *
@@ -176,6 +179,13 @@ static lux::box_t box_of(const wf::output_state_t& state)
     return {state.position.get_x(), state.position.get_y(), int(width / state.scale), int(height / state.scale)};
 }
 
+// Wayfire doesn't compare a mirror's mode.
+static bool same(const wf::output_state_t& a, const wf::output_state_t& b)
+{
+    return (a == b) && ((a.source != wf::OUTPUT_IMAGE_SOURCE_MIRROR) || ((a.mode.width == b.mode.width) &&
+        (a.mode.height == b.mode.height) && (a.mode.refresh == b.mode.refresh)));
+}
+
 class lux_displays_t : public wf::plugin_interface_t
 {
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
@@ -272,8 +282,58 @@ class lux_displays_t : public wf::plugin_interface_t
     {
         lux::settings_t settings;
         wf::output_state_t state;
-        bool skip = false;
+        // The one whose picture it shows, null for its own.
+        wlr_output *mirror = nullptr;
     };
+
+    // By connector first: twins have the same name.
+    static std::optional<size_t> find_screen(const std::vector<wlr_output*>& screens, const std::string& name)
+    {
+        for (bool connector : {true, false})
+        {
+            for (size_t i = 0; i < screens.size(); i++)
+            {
+                if ((connector ? screens[i]->name : monitor_name(screens[i])) == name)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return {};
+    }
+
+    // Make @state that of a screen with the picture of @source.
+    static void show(wlr_output *output, wlr_output *source, const wf::output_state_t& picture,
+        const lux::settings_t& settings, wf::output_state_t& state)
+    {
+        state.mirror_from = source->name;
+        state.position    = position_t{};
+        // One that's dark to save power stays so until it's lit.
+        if (state.source != wf::OUTPUT_IMAGE_SOURCE_DPMS)
+        {
+            state.source = wf::OUTPUT_IMAGE_SOURCE_MIRROR;
+        }
+
+        if (settings.mode)
+        {
+            return;
+        }
+
+        std::vector<wlr_output_mode*> modes;
+        std::vector<lux::resolution_t> sizes;
+        wlr_output_mode *mode;
+        wl_list_for_each(mode, &output->modes, link)
+        {
+            modes.push_back(mode);
+            sizes.push_back({mode->width, mode->height});
+        }
+
+        if (auto best = lux::same_shape(sizes, {picture.mode.width, picture.mode.height}))
+        {
+            state.mode = *modes[*best];
+        }
+    }
 
     // What the settings make of all screens together.
     std::map<wlr_output*, screen_t> plan(const wf::output_configuration_t& current)
@@ -284,14 +344,9 @@ class lux_displays_t : public wf::plugin_interface_t
         for (auto& [output, state] : current)
         {
             auto& screen = screens[output];
-            screen.state = state;
-            // Mirrored, which only wayfire.ini can ask for. Leave it alone.
-            screen.skip = state.source == wf::OUTPUT_IMAGE_SOURCE_MIRROR;
-            if (!screen.skip)
-            {
-                screen.settings = settings_for(output, current);
-                order.push_back(output);
-            }
+            screen.state    = state;
+            screen.settings = settings_for(output, current);
+            order.push_back(output);
         }
 
         std::sort(order.begin(), order.end(), [] (auto a, auto b)
@@ -305,11 +360,13 @@ class lux_displays_t : public wf::plugin_interface_t
         }
 
         auto lit = lux::lit(wishes);
-        std::vector<lux::box_t> placed;
+        std::vector<lux::picture_t> wanted;
         for (size_t i = 0; i < order.size(); i++)
         {
             auto output = order[i];
             auto& [settings, state, _] = screens[output];
+            wanted.push_back({lit[i], settings.transform.value_or("normal") != "normal",
+                find_screen(order, settings.mirror.value_or("none"))});
             auto mode = wf::option_type::from_string<wanted_mode_t>(settings.mode.value_or("auto"));
             state.mode = find_mode(output, mode.value_or(wanted_mode_t{wf::output_config::MODE_AUTO}));
             state.transform = TRANSFORMS.at(settings.transform.value_or("normal"));
@@ -331,8 +388,18 @@ class lux_displays_t : public wf::plugin_interface_t
             {
                 state.source = wf::OUTPUT_IMAGE_SOURCE_SELF;
             }
+        }
 
-            if (!state.position.is_automatic_position())
+        auto pictures = lux::pictures(wanted);
+        std::vector<lux::box_t> placed;
+        for (size_t i = 0; i < order.size(); i++)
+        {
+            auto& [settings, state, mirror] = screens[order[i]];
+            if (pictures[i] != i)
+            {
+                mirror = order[pictures[i]];
+                show(order[i], mirror, screens[mirror].state, settings, state);
+            } else if (lit[i] && !state.position.is_automatic_position())
             {
                 placed.push_back(box_of(state));
             }
@@ -356,19 +423,17 @@ class lux_displays_t : public wf::plugin_interface_t
         auto layout  = wf::get_core().output_layout.get();
         auto current = layout->get_current_configuration();
         auto config  = current;
+        bool changed = false;
         waiting = false;
         for (auto& [output, screen] : plan(current))
         {
-            if (screen.skip)
-            {
-                continue;
-            }
-
             auto& wanted = screen.state;
             const bool off = wanted.source == wf::OUTPUT_IMAGE_SOURCE_NONE;
             auto position  = wf::option_type::to_string(wanted.position);
             bool ours = set_option(output, "scale", std::to_string(*screen.settings.scale));
-            ours &= set_option(output, "mode", off ? "off" : screen.settings.mode.value_or("auto"));
+            ours &= set_option(output, "mode", off ? "off" :
+                screen.mirror ? std::string("mirror ") + screen.mirror->name :
+                screen.settings.mode.value_or("auto"));
             ours &= set_option(output, "position", position);
             ours &= set_option(output, "transform", screen.settings.transform.value_or("normal"));
             if (!ours)
@@ -380,7 +445,7 @@ class lux_displays_t : public wf::plugin_interface_t
             {
                 // Dark to save power, as when locked: changing it now would
                 // light it up. Once it's lit again.
-                waiting |= !(wanted.mode.width == config[output].mode.width &&
+                waiting |= screen.mirror || !(wanted.mode.width == config[output].mode.width &&
                     wanted.mode.height == config[output].mode.height &&
                     wanted.mode.refresh == config[output].mode.refresh &&
                     wanted.scale == config[output].scale &&
@@ -389,17 +454,19 @@ class lux_displays_t : public wf::plugin_interface_t
                 continue;
             }
 
-            if (!(wanted == config[output]))
+            if (!same(wanted, config[output]))
             {
                 // Not the monitor's name, which has its serial number.
                 LOGI("lux-displays: ", output->name, " (", wanted.mode.width, "x", wanted.mode.height, ", ",
                     output->phys_width, "x", output->phys_height, " mm): ",
-                    off ? "off" : "scale " + std::to_string(wanted.scale));
+                    off ? "off" : screen.mirror ? std::string("picture of ") + screen.mirror->name :
+                    "scale " + std::to_string(wanted.scale));
                 config[output] = wanted;
+                changed = true;
             }
         }
 
-        if (config != current)
+        if (changed)
         {
             layout->apply_configuration(config);
         }
@@ -416,14 +483,21 @@ class lux_displays_t : public wf::plugin_interface_t
     std::string refused()
     {
         std::string names;
-        for (auto& [output, state] : wf::get_core().output_layout->get_current_configuration())
+        auto current = wf::get_core().output_layout->get_current_configuration();
+        for (auto& [output, state] : current)
         {
             const bool same = output->enabled && (output->width == state.mode.width) &&
                 (output->height == state.mode.height) &&
                 (wl_list_empty(&output->modes) || !state.mode.refresh || !output->current_mode ||
                     // Wayfire takes the nearest there is.
                     (std::abs(output->refresh - state.mode.refresh) < 1000));
-            if ((state.source == wf::OUTPUT_IMAGE_SOURCE_SELF) && !same)
+            // A mirror is as dark as its source.
+            auto from = [&, &state = state] (auto& other) { return other.first->name == state.mirror_from; };
+            auto source = std::find_if(current.begin(), current.end(), from);
+            const bool lit = (state.source == wf::OUTPUT_IMAGE_SOURCE_SELF) ||
+                ((state.source == wf::OUTPUT_IMAGE_SOURCE_MIRROR) && (source != current.end()) &&
+                    (source->second.source == wf::OUTPUT_IMAGE_SOURCE_SELF));
+            if (lit && !same)
             {
                 names += (names.empty() ? "" : ", ") + std::string(output->name);
             }
@@ -500,10 +574,15 @@ class lux_displays_t : public wf::plugin_interface_t
         for (auto& [output, screen] : planned)
         {
             const bool lit = screen.state.source != wf::OUTPUT_IMAGE_SOURCE_NONE;
-            if (!screen.skip && lit && screen.settings.off.value_or(false))
+            auto asked = wanted.find(output->name);
+            if (lit && screen.settings.off.value_or(false))
             {
                 problem = "no screen would be on";
-            } else if (!screen.skip && lit && !would_take(output, screen.state))
+            } else if (lit && !screen.mirror && (asked != wanted.end()) &&
+                       (asked->second.mirror.value_or("none") != "none"))
+            {
+                problem = std::string(output->name) + " can't show the picture of " + *asked->second.mirror;
+            } else if (lit && !would_take(output, screen.state))
             {
                 problem = std::string(output->name) + " refused";
             }
@@ -575,9 +654,11 @@ class lux_displays_t : public wf::plugin_interface_t
             screen["internal"] = is_internal(output);
             screen["width_mm"]  = output->phys_width;
             screen["height_mm"] = output->phys_height;
-            screen["mirrored"]  = state.source == wf::OUTPUT_IMAGE_SOURCE_MIRROR;
+            // The connector of the one whose picture it shows.
+            const bool mirrors = state.source == wf::OUTPUT_IMAGE_SOURCE_MIRROR;
+            screen["mirror"]   = mirrors ? state.mirror_from : "";
             // Also while it's dark to save power.
-            screen["on"] = (state.source & wf::OUTPUT_IMAGE_SOURCE_SELF) != 0;
+            screen["on"] = mirrors || (state.source & wf::OUTPUT_IMAGE_SOURCE_SELF);
 
             // Where to write its settings: by monitor, if that can be told
             // from others, or where they are already.
@@ -594,7 +675,12 @@ class lux_displays_t : public wf::plugin_interface_t
             screen["section"] = monitor ? name : std::string(output->name);
 
             wlr_box box{};
-            wlr_output_layout_get_box(layout->get_handle(), output, &box);
+            auto shown = layout->find_output(mirrors ? state.mirror_from : std::string(output->name));
+            if (shown)
+            {
+                wlr_output_layout_get_box(layout->get_handle(), shown->handle, &box);
+            }
+
             screen["x"] = box.x;
             screen["y"] = box.y;
             // Of one that is off, what it would have.

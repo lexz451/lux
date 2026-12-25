@@ -21,6 +21,8 @@ use gtk::{gio, glib};
 use lux_shell::{ini, wayfire};
 use serde_json::{Value, json};
 
+use crate::night_light;
+
 const NAME: &str = "io.github.lexz451.Lux.Displays";
 const PATH: &str = "/io/github/lexz451/Lux/Displays";
 const FILE: &str = "displays.ini";
@@ -66,6 +68,9 @@ struct Screen {
     width_mm: i32,
     height_mm: i32,
     on: bool,
+    /// The connector of the one whose picture it shows. Empty for its own.
+    mirror: String,
+    /// Of the picture it shows.
     x: i32,
     y: i32,
     width: i32,
@@ -123,6 +128,7 @@ impl Screen {
             width_mm: int(&screen["width_mm"])?,
             height_mm: int(&screen["height_mm"])?,
             on: screen["on"].as_bool()?,
+            mirror: text("mirror")?,
             x: int(&screen["x"])?,
             y: int(&screen["y"])?,
             width: int(&screen["width"])?,
@@ -233,7 +239,7 @@ fn state(serial: u32, screens: &[Screen]) -> glib::Variant {
     let monitors: Vec<MonitorState> = screens.iter().map(monitor).collect();
     let lit: Vec<LogicalState> = screens
         .iter()
-        .filter(|screen| screen.on)
+        .filter(|screen| screen.on && screen.mirror.is_empty())
         .enumerate()
         .map(|(i, screen)| {
             (
@@ -243,7 +249,10 @@ fn state(serial: u32, screens: &[Screen]) -> glib::Variant {
                 screen.transform,
                 // The page wants one. On Lux none is.
                 i == 0,
-                vec![spec(screen)],
+                std::iter::once(screen)
+                    .chain(screens.iter().filter(|it| it.mirror == screen.name))
+                    .map(spec)
+                    .collect(),
                 Properties::new(),
             )
         })
@@ -251,9 +260,36 @@ fn state(serial: u32, screens: &[Screen]) -> glib::Variant {
     let properties = Properties::from([
         // Positions and sizes are in logical pixels, after scaling.
         ("layout-mode".into(), 1u32.to_variant()),
-        ("supports-mirroring".into(), false.to_variant()),
+        (
+            "supports-mirroring".into(),
+            can_mirror(screens).to_variant(),
+        ),
     ]);
     (serial, monitors, lit, properties).to_variant()
+}
+
+/// The page gives all screens the same resolution: Wayfire stretches the picture
+/// to the whole screen, whatever its shape.
+fn can_mirror(screens: &[Screen]) -> bool {
+    let has = |screen: &Screen, mode: &Mode| {
+        let same = |it: &Mode| (it.width, it.height) == (mode.width, mode.height);
+        screen.modes.iter().any(same)
+    };
+    let common = |mode| screens.iter().all(|screen| has(screen, mode));
+    screens.len() > 1
+        && (screens[0].modes.iter().any(common) || screens.iter().any(|it| !it.mirror.is_empty()))
+}
+
+/// Of the screens that show one picture, the one it's made for. The same as
+/// before, or the first in the page's order, which has a laptop's own first:
+/// the page doesn't say.
+fn source<'a>(screens: &'a [Screen], monitors: &[(String, String, Properties)]) -> &'a Screen {
+    let mut group = screens
+        .iter()
+        .filter(|screen| monitors.iter().any(|(name, ..)| *name == screen.name));
+    let first = group.clone().next().expect("known screens");
+    let mirrored = |it: &&Screen| screens.iter().any(|other| other.mirror == it.name);
+    group.find(mirrored).unwrap_or(first)
 }
 
 /// A screen's settings, in the file's words.
@@ -270,27 +306,39 @@ fn change(screens: &[Screen], wanted: &[Wanted]) -> Result<Change, String> {
     if wanted.is_empty() {
         return Err("no screen would be on".into());
     }
-    if wanted.iter().any(|(.., monitors)| monitors.len() != 1) {
-        return Err("one picture on several screens isn't supported".into());
+    if wanted.iter().any(|(.., monitors)| monitors.is_empty()) {
+        return Err("a picture without a screen".into());
     }
-    for (.., monitors) in wanted {
-        let (name, ..) = &monitors[0];
-        let same = |other: &&Wanted| other.5[0].0 == *name;
-        if wanted.iter().filter(same).count() != 1 || !screens.iter().any(|s| s.name == *name) {
+    let names = || {
+        let monitors = wanted.iter().flat_map(|(.., monitors)| monitors);
+        monitors.map(|(name, ..)| name)
+    };
+    for name in names() {
+        let twice = names().filter(|other| *other == name).count() != 1;
+        if twice || !screens.iter().any(|s| s.name == *name) {
             return Err(format!("no screen {name}, or twice"));
         }
     }
     let screens = screens.iter().map(|screen| {
-        let wanted = wanted.iter().find(|wanted| wanted.5[0].0 == screen.name);
-        let Some((x, y, scale, transform, _, monitors)) = wanted else {
+        let shown = wanted.iter().find_map(|wanted| {
+            let mut monitors = wanted.5.iter();
+            Some((wanted, monitors.find(|(name, ..)| *name == screen.name)?))
+        });
+        let Some(((x, y, scale, transform, _, monitors), (_, mode, _))) = shown else {
             return Ok((screen.clone(), vec![("off", "true".into())]));
         };
-        let mode = monitors[0].1.as_str();
         let known = screen
             .modes
             .iter()
-            .find(|known| known.id() == mode)
+            .find(|known| known.id() == *mode)
             .ok_or_else(|| format!("{} has no mode {mode}", screen.name))?;
+        let mut settings = vec![("off", "false".into()), ("mode", mode.clone())];
+        let source = source(screens, monitors);
+        if source.name != screen.name {
+            // The rest is the other one's.
+            settings.push(("mirror", source.section.clone()));
+            return Ok((screen.clone(), settings));
+        }
         // The page's are rounded.
         let scales = known.scales.iter().chain([&screen.scale]);
         let scale = scales
@@ -307,12 +355,11 @@ fn change(screens: &[Screen], wanted: &[Wanted]) -> Result<Change, String> {
         let transform = TRANSFORMS
             .get(*transform as usize)
             .ok_or("not a rotation")?;
-        let mut settings = vec![
-            ("off", "false".into()),
-            ("mode", mode.to_owned()),
+        settings.extend([
+            ("mirror", "none".into()),
             ("scale", format!("{scale:.4}")),
             ("position", format!("{x},{y}")),
-        ];
+        ]);
         if !quarter {
             settings.push(("transform", transform.to_string()));
         }
@@ -324,9 +371,10 @@ fn change(screens: &[Screen], wanted: &[Wanted]) -> Result<Change, String> {
 }
 
 impl Change {
-    fn lit(&self) -> usize {
-        let on = |(_, settings): &&(Screen, Settings)| settings.len() > 1;
-        self.screens.iter().filter(on).count()
+    /// How many pictures there are.
+    fn places(&self) -> usize {
+        let settings = self.screens.iter().flat_map(|(_, settings)| settings);
+        settings.filter(|(key, _)| *key == "position").count()
     }
 
     /// For `lux-displays/try`.
@@ -338,7 +386,7 @@ impl Change {
                 let settings: serde_json::Map<String, Value> = settings
                     .iter()
                     // One alone is where it is.
-                    .filter(|(key, _)| *key != "position" || self.lit() > 1)
+                    .filter(|(key, _)| *key != "position" || self.places() > 1)
                     .map(|(key, value)| (key.to_string(), json!(value)))
                     .collect();
                 (screen.name.clone(), Value::Object(settings))
@@ -350,13 +398,18 @@ impl Change {
     fn write(&self, file: &glib::KeyFile) {
         for (screen, settings) in &self.screens {
             let has = |key| file.has_key(&screen.section, key).unwrap_or(false);
+            // What it had by itself was for the picture it showed.
+            let mirror = settings.iter().find(|(key, _)| *key == "mirror");
+            let turns = mirror.is_some_and(|(_, of)| (of == "none") != screen.mirror.is_empty());
             let new_mode = settings.iter().any(|(key, value)| {
                 *key == "mode" && *value != mode_id(screen.width, screen.height, screen.refresh)
             });
             for (key, value) in settings {
                 let write = match *key {
                     "off" => screen.on != (value == "false") || has(key),
-                    "mode" => new_mode || has(key),
+                    "mode" => new_mode || turns || has(key),
+                    // Its own is what it has without the line.
+                    "mirror" => value != "none" || turns || has(key),
                     // The automatic one can be another for another mode.
                     "scale" => {
                         let scale = value.parse().unwrap_or(screen.scale);
@@ -364,7 +417,7 @@ impl Change {
                     }
                     "transform" => *value != TRANSFORMS[screen.transform as usize % 8] || has(key),
                     // All of them, or none: they only make sense together.
-                    _ => self.lit() > 1,
+                    _ => self.places() > 1,
                 };
                 if write {
                     file.set_value(&screen.section, key, value);
@@ -421,8 +474,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .property(|_, _, _, _, name| match name {
             "ApplyMonitorsConfigAllowed" => true.to_variant(),
             "SecondsToKeep" => SECONDS.to_variant(),
-            // Nothing on Lux makes the screen warmer yet.
-            _ => false.to_variant(),
+            _ => night_light::supported().to_variant(),
         })
         .build()?;
     gio::bus_own_name_on_connection(
@@ -446,12 +498,7 @@ async fn ask(method: &'static str, data: Value) -> Result<Value, String> {
 async fn screens() -> Result<Vec<Screen>, String> {
     let list = ask("list", json!({})).await?;
     let list = list["screens"].as_array().ok_or("no list of screens")?;
-    let mut screens: Vec<Screen> = list
-        .iter()
-        // wayfire.ini's own doing, which the page can't show.
-        .filter(|screen| screen["mirrored"] != true)
-        .filter_map(Screen::read)
-        .collect();
+    let mut screens: Vec<Screen> = list.iter().filter_map(Screen::read).collect();
     // Wayfire's order is another one each time.
     screens.sort_by(|a, b| {
         b.internal
@@ -540,6 +587,7 @@ mod tests {
             width_mm: 597,
             height_mm: 336,
             on,
+            mirror: String::new(),
             x: 0,
             y: 0,
             width: 3840,
@@ -624,6 +672,81 @@ mod tests {
         assert!(written(&on, "[Maker M27 DP-1]\noff=true").contains("off=false"));
     }
 
+    /// One picture on several screens.
+    fn same(monitors: &[(&str, &str)], scale: f64) -> Wanted {
+        let mut wanted = want("", 0, "", scale);
+        wanted.5 = monitors
+            .iter()
+            .map(|(name, mode)| (name.to_string(), mode.to_string(), Properties::new()))
+            .collect();
+        wanted
+    }
+
+    #[test]
+    fn mirrors() {
+        const HD: &str = "1920x1080@60";
+        let mut two = [screen("eDP-1", true), screen("DP-1", true)];
+        // In the page's order, which means nothing.
+        let both = [same(&[("DP-1", HD), ("eDP-1", HD)], 1.0)];
+        let on = change(&two, &both).unwrap();
+        let data = on.data(false);
+        assert_eq!(
+            data["screens"]["DP-1"],
+            json!({"off": "false", "mode": HD, "mirror": "Maker M27 eDP-1"})
+        );
+        assert_eq!(data["screens"]["eDP-1"]["mirror"], "none");
+        // One picture has no place beside another.
+        assert_eq!(data["screens"]["eDP-1"]["position"], Value::Null);
+        assert_eq!(
+            written(&on, ""),
+            "[Maker M27 eDP-1]\nmode=1920x1080@60\nscale=1.0000\n\n\
+             [Maker M27 DP-1]\nmode=1920x1080@60\nmirror=Maker M27 eDP-1"
+        );
+        // Also the mode it has: Lux could choose another one for the picture.
+        let full = change(&two, &[same(&[("eDP-1", FULL), ("DP-1", FULL)], 1.67)]).unwrap();
+        assert_eq!(
+            written(&full, ""),
+            "[Maker M27 DP-1]\nmode=3840x2160@59.997\nmirror=Maker M27 eDP-1"
+        );
+
+        // The other way around in the file: it stays so.
+        two[0].mirror = "DP-1".into();
+        let kept = change(&two, &both).unwrap();
+        assert_eq!(kept.data(false)["screens"]["DP-1"]["mirror"], "none");
+        // And back to a picture each.
+        let apart = [want("eDP-1", 0, FULL, 1.67), want("DP-1", 2304, FULL, 1.67)];
+        let apart = change(&two, &apart).unwrap();
+        let after = written(&apart, "[Maker M27 eDP-1]\nmirror=Maker M27 DP-1");
+        assert!(after.starts_with("[Maker M27 eDP-1]\nmirror=none\nmode=3840x2160@59.997\n"));
+        assert!(after.contains("[Maker M27 DP-1]\nposition=2304,0"));
+        assert_eq!(after.matches("mirror").count(), 1);
+    }
+
+    #[test]
+    fn tells_who_shows_the_same() {
+        let mut three = ["eDP-1", "DP-1", "DP-2"].map(|name| screen(name, true));
+        three[1].mirror = "eDP-1".into();
+        let state = state(1, &three);
+        let logical = state.child_value(2);
+        assert_eq!(logical.n_children(), 2);
+        let monitors = |i| logical.child_value(i).child_value(5).get::<Vec<Spec>>();
+        assert_eq!(monitors(0).unwrap(), [spec(&three[0]), spec(&three[1])]);
+        assert_eq!(monitors(1).unwrap(), [spec(&three[2])]);
+    }
+
+    #[test]
+    fn mirrors_only_with_a_resolution_in_common() {
+        let mut two = [screen("eDP-1", true), screen("DP-1", true)];
+        assert!(can_mirror(&two) && !can_mirror(&two[..1]));
+        two[1].modes.retain(|mode| mode.width == 1920);
+        assert!(can_mirror(&two));
+        two[0].modes.retain(|mode| mode.width != 1920);
+        assert!(!can_mirror(&two));
+        // It's on already: the page has to show it.
+        two[1].mirror = "eDP-1".into();
+        assert!(can_mirror(&two));
+    }
+
     #[test]
     fn no_quarter_turns() {
         let turned = |transform| {
@@ -654,6 +777,9 @@ mod tests {
             vec![want("DP-1", 0, "1x1", 1.0)],
             vec![want("DP-1", 0, FULL, 7.0)],
             vec![want("DP-1", 0, FULL, 1.0), want("DP-1", 9, FULL, 1.0)],
+            vec![same(&[], 1.0)],
+            vec![same(&[("DP-1", FULL), ("DP-1", FULL)], 1.0)],
+            vec![same(&[("DP-1", FULL), ("DP-2", "1x1")], 1.0)],
         ] {
             assert!(change(&two, &wanted).is_err());
         }

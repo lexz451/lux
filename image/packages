@@ -70,6 +70,19 @@ alsa-sof-firmware
 qpwgraph
 guitarix
 
+# Night light (lux-bridge).
+wlsunset
+
+# Typing Chinese, Japanese and Korean (session/systemd/lux-ibus.service). The gtk
+# ones are for GTK programs on X11 and in Flatpaks.
+ibus
+ibus-panel
+ibus-gtk3
+ibus-gtk4
+ibus-libpinyin
+ibus-anthy
+ibus-hangul
+
 # Network, Bluetooth, power, printers: the services behind the command center
 # and the settings app.
 NetworkManager-wifi

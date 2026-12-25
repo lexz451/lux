@@ -14,7 +14,7 @@ put() { install -D -m 644 -t "$@"; }
 for program in shell dock notifications capture bridge greeter polkit; do
     install -D -m 755 "shell/target/release/lux-$program" "$out/usr/bin/lux-$program"
 done
-install -m 755 session/lux-session session/lux-lock "$out/usr/bin/"
+install -m 755 session/lux-session session/lux-lock session/lux-ibus "$out/usr/bin/"
 
 mkdir -p "$share/lux"
 cp -r "$theme/accents" "$share/lux/"
@@ -35,7 +35,7 @@ put "$share/wireplumber/wireplumber.conf.d" session/sound/wireplumber.conf.d/50-
 put "$share/wireplumber/scripts/lux" session/sound/scripts/lux/clock.lua
 
 # Defaults for GNOME's settings; the image compiles them with the system's.
-put "$share/glib-2.0/schemas" session/20_lux.gschema.override
+put "$share/glib-2.0/schemas" session/2*.gschema.override
 
 put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
 put "$share/xdg-desktop-portal/portals" session/portals/lux.portal

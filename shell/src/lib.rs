@@ -23,6 +23,7 @@ pub mod surface;
 pub mod toplevels;
 pub mod veil;
 pub mod wayfire;
+mod wayland_source;
 
 /// The one place the app ID lives. Change it here if the codename changes.
 pub const APP_ID: &str = "io.github.lexz451.Lux";

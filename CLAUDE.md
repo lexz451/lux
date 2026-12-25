@@ -28,7 +28,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
   window, which applies the input settings, passes on the accent color, answers the
-  Displays page and keeps
+  Displays page, runs night light and IBus's input methods, and keeps
   the screen on for apps. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
@@ -147,7 +147,8 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libdrm-devel mesa-libEGL-devel mesa-libGLES-devel pixman-devel \
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
-  adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer
+  adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
+  wlsunset gnome-settings-daemon
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -163,7 +164,8 @@ check in `theme/README.md`.
 tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
 reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
 `pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
-GTK 3 theme stands on.
+GTK 3 theme stands on. `wlsunset` is night light, and `gnome-settings-daemon` is
+only there for its settings.
 
 ### Setting up another machine
 

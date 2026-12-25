@@ -36,6 +36,16 @@ static void check_lit(const std::string& what, const std::vector<lux::wish_t>& s
     }
 }
 
+static void check_pictures(const std::string& what, const std::vector<lux::picture_t>& screens,
+    const std::vector<size_t>& expected)
+{
+    if (lux::pictures(screens) != expected)
+    {
+        std::cerr << what << ": not the pictures expected\n";
+        failures++;
+    }
+}
+
 int main()
 {
     struct { const char *name; lux::screen_t screen; double scale; } screens[] = {
@@ -95,7 +105,8 @@ int main()
     {
         lux::settings_t settings;
         bool valid = settings.set(key, value);
-        auto& text = key == "mode" ? settings.mode : key == "position" ? settings.position : settings.transform;
+        auto& text = key == "mode" ? settings.mode : key == "position" ? settings.position :
+            key == "mirror" ? settings.mirror : settings.transform;
         return valid == text.has_value() ? text : std::string("set and refused");
     };
     check("size only", one("mode", "1920x1080"), "1920x1080");
@@ -134,6 +145,42 @@ int main()
     check_lit("lid closed, no other", {{false, true}}, {true});
     check_lit("its own was off, and is alone", {{true, false}}, {true});
     check_lit("no screens", {}, {});
+
+    check("mirror", one("mirror", " Dell Inc. DELL U2720Q #ABC "), "Dell Inc. DELL U2720Q #ABC");
+    check("its own picture", one("mirror", "none"), "none");
+    check("mirror of nothing", one("mirror", " ").has_value(), false);
+    check("a mirror as a mode", one("mode", "mirror DP-1"), "none");
+    std::istringstream mirrored("[output:DP-2]\nmode = mirror DP-1\n");
+    auto from_wayfire = lux::read_ini(mirrored, {"output:DP-2"}, true);
+    check("Wayfire's way to mirror", from_wayfire.mirror, "DP-1");
+    check("and no mode", from_wayfire.mode, "none");
+
+    const std::optional<size_t> own;
+    check_pictures("no mirrors", {{true, false, own}, {true, false, own}}, {0, 1});
+    check_pictures("one mirrors", {{true, false, own}, {true, false, 0}}, {0, 0});
+    check_pictures("two mirror", {{true, false, 2}, {true, false, 2}, {true, false, own}}, {2, 2, 2});
+    check_pictures("itself", {{true, false, 0}}, {0});
+    check_pictures("each other", {{true, false, 1}, {true, false, 0}}, {0, 0});
+    check_pictures("a chain", {{true, false, 1}, {true, false, 2}, {true, false, own}}, {2, 2, 2});
+    check_pictures("into a circle", {{true, false, 2}, {true, false, 2}, {true, false, 1}}, {1, 1, 1});
+    check_pictures("a circle of three", {{true, false, 1}, {true, false, 2}, {true, false, 0}}, {0, 0, 0});
+    check_pictures("the source is off", {{false, false, own}, {true, false, 0}}, {0, 1});
+    check_pictures("a chain with one off", {{true, false, 1}, {false, false, 2}, {true, false, own}}, {0, 1, 2});
+    check_pictures("a chain to one off", {{true, false, 1}, {true, false, 2}, {false, false, own}}, {1, 1, 2});
+    check_pictures("the mirror is off", {{true, false, own}, {false, false, 0}}, {0, 1});
+    check_pictures("the source is turned", {{true, true, own}, {true, false, 0}}, {0, 1});
+    check_pictures("the mirror is turned", {{true, false, own}, {true, true, 0}}, {0, 0});
+    check_pictures("no screens", {}, {});
+
+    auto shape = [] (std::vector<lux::resolution_t> modes, lux::resolution_t picture)
+    {
+        auto found = lux::same_shape(modes, picture);
+        return found ? (int)*found : -1;
+    };
+    check("same shape", shape({{1920, 1200}, {1280, 720}, {1920, 1080}, {1920, 1080}}, {3840, 2160}), 2);
+    check("nearly the same shape", shape({{1024, 768}, {1366, 768}}, {1920, 1080}), 1);
+    check("no such shape", shape({{1024, 768}, {1280, 1024}}, {1920, 1080}), -1);
+    check("no modes", shape({}, {1920, 1080}), -1);
 
     check("side by side", lux::fits_together({{0, 0, 1920, 1080}, {1920, 200, 1280, 1024}}), true);
     check("a pixel apart", lux::fits_together({{0, 0, 1535, 960}, {1536, 0, 1920, 1080}}), true);

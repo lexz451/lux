@@ -5,21 +5,32 @@
 //! idle while they are dark. The login screen, which has no swayidle, turns
 //! them off itself (`rest`).
 
+use std::collections::HashMap;
 use std::error::Error;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use wayland_client::backend::ObjectId;
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::{wl_output::WlOutput, wl_registry};
-use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
+use wayland_client::{
+    Connection, Dispatch, Proxy, QueueHandle, delegate_noop, event_created_child,
+};
 use wayland_protocols::ext::idle_notify::v1::client::{
     ext_idle_notification_v1::{self, ExtIdleNotificationV1},
     ext_idle_notifier_v1::ExtIdleNotifierV1,
+};
+use wayland_protocols_wlr::output_management::v1::client::{
+    zwlr_output_head_v1::{self, ZwlrOutputHeadV1},
+    zwlr_output_manager_v1::{self, ZwlrOutputManagerV1},
+    zwlr_output_mode_v1::{self, ZwlrOutputModeV1},
 };
 use wayland_protocols_wlr::output_power_management::v1::client::{
     zwlr_output_power_manager_v1::ZwlrOutputPowerManagerV1,
     zwlr_output_power_v1::{Mode, ZwlrOutputPowerV1},
 };
+
+use crate::wayland_source;
 
 /// "screen on" is `Some(true)`, "screen off" `Some(false)`.
 pub fn parse(words: &str) -> Option<bool> {
@@ -79,6 +90,109 @@ pub fn rest(after: Duration, tell: impl Fn(bool)) -> Result<(), Box<dyn Error>> 
         set_power(&globals, &handle, Mode::On)?;
         queue.roundtrip(&mut state)?;
         tell(false);
+    }
+}
+
+/// Call `lit` when a screen that was dark is on again, with the time it went
+/// dark (now, for one that already is). Through wlr-output-management: only one
+/// program at a time may have a screen's wlr-output-power.
+pub fn watch_lit(lit: impl Fn(Instant) + 'static) -> Result<(), Box<dyn Error>> {
+    let connection = Connection::connect_to_env()?;
+    let (globals, mut queue) = registry_queue_init::<Lights>(&connection)?;
+    globals.bind::<ZwlrOutputManagerV1, _, _>(&queue.handle(), 1..=4, ())?;
+    let mut lights = Lights::default();
+    queue.roundtrip(&mut lights)?;
+    wayland_source::attach("screens", connection, queue, lights, move |lights| {
+        lights.lit.drain(..).for_each(&lit);
+    })
+}
+
+/// Which screens are dark.
+#[derive(Default)]
+struct Lights {
+    dark: HashMap<ObjectId, Instant>,
+    /// When those went dark that are on again.
+    lit: Vec<Instant>,
+}
+
+impl Lights {
+    fn set(&mut self, screen: ObjectId, on: bool) {
+        if on {
+            self.lit.extend(self.dark.remove(&screen));
+        } else {
+            self.dark.entry(screen).or_insert_with(Instant::now);
+        }
+    }
+}
+
+impl Dispatch<ZwlrOutputManagerV1, ()> for Lights {
+    fn event(
+        _: &mut Self,
+        _: &ZwlrOutputManagerV1,
+        _: zwlr_output_manager_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+
+    event_created_child!(Lights, ZwlrOutputManagerV1, [
+        zwlr_output_manager_v1::EVT_HEAD_OPCODE => (ZwlrOutputHeadV1, ()),
+    ]);
+}
+
+impl Dispatch<ZwlrOutputHeadV1, ()> for Lights {
+    fn event(
+        lights: &mut Self,
+        head: &ZwlrOutputHeadV1,
+        event: zwlr_output_head_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            zwlr_output_head_v1::Event::Enabled { enabled } => lights.set(head.id(), enabled != 0),
+            zwlr_output_head_v1::Event::Finished => {
+                lights.dark.remove(&head.id());
+                if head.version() >= zwlr_output_head_v1::REQ_RELEASE_SINCE {
+                    head.release();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    event_created_child!(Lights, ZwlrOutputHeadV1, [
+        zwlr_output_head_v1::EVT_MODE_OPCODE => (ZwlrOutputModeV1, ()),
+    ]);
+}
+
+impl Dispatch<ZwlrOutputModeV1, ()> for Lights {
+    fn event(
+        _: &mut Self,
+        mode: &ZwlrOutputModeV1,
+        event: zwlr_output_mode_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, zwlr_output_mode_v1::Event::Finished)
+            && mode.version() >= zwlr_output_mode_v1::REQ_RELEASE_SINCE
+        {
+            mode.release();
+        }
+    }
+}
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Lights {
+    fn event(
+        _: &mut Self,
+        _: &wl_registry::WlRegistry,
+        _: wl_registry::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
     }
 }
 

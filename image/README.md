@@ -140,6 +140,13 @@ the panel's tray.
 In a VM PipeWire doesn't go below 1024 samples by itself, but a size chosen in
 Settings holds.
 
+## Typing Chinese, Japanese and Korean
+
+IBus with one input method each: Intelligent Pinyin, Anthy and Hangul, 233 MiB
+together. How it runs is in `session/README.md`. Others from Fedora, such as
+`ibus-rime`, `ibus-mozc` or `ibus-libzhuyin`, need an image of one's own with
+the package added. Not on the login screen.
+
 ## The base system
 
 - The system in `/usr` and `/opt` can't be changed while it runs. Updates come
@@ -170,8 +177,12 @@ same partition, as `bcvk` makes it, one wouldn't start.
 
 To try suspend in the VM, as root in it: `echo s2idle > /sys/power/mem_sleep`,
 then `systemctl suspend`. `image/vm.sh monitor system_powerdown` is the power
-button and wakes it. With `echo devices > /sys/power/pm_test` first, the kernel wakes up
-by itself after 5 seconds.
+button and wakes it, but not on aarch64 with kernel 7.3.10: there only
+`image/vm.sh monitor system_reset` helps, also without a Lux session. With
+`echo devices > /sys/power/pm_test` first, the kernel wakes up
+by itself after 5 seconds, which is how sleep on battery was tried. The VM has no
+battery: mount a folder with `BAT0/type` (`Battery`) and `BAT0/status` (`Discharging`)
+over `/sys/class/power_supply`.
 
 ## Fingerprints
 

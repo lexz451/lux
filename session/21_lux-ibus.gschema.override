@@ -1,0 +1,21 @@
+# Lux's defaults for IBus (systemd/lux-ibus.service). Apart from 20_lux: where
+# IBus isn't installed, glib-compile-schemas skips this whole file.
+
+[org.freedesktop.ibus.general]
+# Letters come from the keyboard layout Wayfire has (lux-bridge), not from a US one.
+use-system-keyboard-layout=true
+
+[org.freedesktop.ibus.general.hotkey]
+# Super+Space is the launcher's. Super+Shift+Space switches, as for layouts.
+triggers=[]
+
+[org.freedesktop.ibus.panel]
+# The panel's layout button shows which one is on.
+show-icon-on-systray=false
+
+[org.freedesktop.ibus.engine.hangul]
+# Who switches to Korean wants to type Korean. Shift+Space still changes to Latin.
+initial-input-mode='hangul'
+# Without this the key that ends a syllable is lost on Wayland, such as the space
+# after a word, or the Tab that leaves the field.
+use-event-forwarding=false

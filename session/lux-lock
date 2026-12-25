@@ -9,6 +9,7 @@
 #   lux-lock --idle        lux-idle.service: watch for idle and sleep
 #   lux-lock --if-idle N   from swayidle, after N seconds without input
 #   lux-lock --screen-off  from swayidle: only a locked screen goes dark
+#   lux-lock --if-battery  from swayidle: a locked computer sleeps on battery
 #
 # Only in a real Lux session: anywhere else (dev/nested.sh, another desktop)
 # the display, the user's systemd and logind belong to the host, so it prints
@@ -30,6 +31,9 @@ picture_veil=${picture_copy%/*}/veil
 me=$(readlink -f "$0")
 data=$(dirname "$(dirname "$me")")/share/lux/lock
 accents=${data%/lock}/accents
+# There from the time to sleep on battery until the next input, with the number
+# of the process that waits.
+waiting=${XDG_RUNTIME_DIR:-}/lux-lock.waiting
 
 # A number from lock.ini, or its default.
 setting() {
@@ -40,6 +44,7 @@ setting() {
 on_battery() { setting on-battery 300; }
 on_mains() { setting on-mains 600; }
 screen_off() { setting screen-off 30; }
+sleep_on_battery() { setting sleep-on-battery 900; }
 
 # Running on the computer's own battery, not a mouse's or a headset's.
 discharging() {
@@ -49,6 +54,42 @@ discharging() {
         [ "$(cat "$supply/status" 2>/dev/null)" != Discharging ] || return 0
     done
     return 1
+}
+
+# logind's name, object and interface, for busctl.
+logind="org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager"
+
+# Whether a program holds off "idle" or "sleep" (systemd-inhibit).
+held_off() {
+    # shellcheck disable=SC2086
+    case $(busctl get-property $logind BlockInhibited BlockWeakInhibited 2>/dev/null) in
+    *"$1"*) return 0 ;;
+    esac
+    return 1
+}
+
+# Until the next input, which removes $waiting: put the computer to sleep as
+# soon as it's locked, on battery and nothing holds that off. Looking again each
+# minute, since it may be unplugged, or what holds it off may end, while nobody
+# is there.
+sleep_when_locked() {
+    locked=
+    while [ "$(cat "$waiting" 2>/dev/null)" = "$$" ]; do
+        if systemctl --user --quiet is-active "$unit"; then
+            locked=1
+        elif [ -n "$locked" ]; then
+            break
+        fi
+        if [ -n "$locked" ] && discharging; then
+            # When that ends, swayidle counts from zero.
+            if held_off idle; then break; fi
+            # false: without asking for a password. After it lux-idle starts
+            # again, and with it the count.
+            # shellcheck disable=SC2086
+            if ! held_off sleep && busctl call --quiet $logind Suspend b false; then break; fi
+        fi
+        sleep 60
+    done
 }
 
 # Text for the layout file, which is XML.
@@ -123,6 +164,7 @@ idle() {
     battery=$(on_battery)
     mains=$(on_mains)
     off=$(screen_off)
+    asleep=$(sleep_on_battery)
     # In case the last one was stopped while the screen was off.
     lux-shell screen on || true
     # -w: the computer sleeps only once --wait has returned, so it's locked.
@@ -142,6 +184,9 @@ idle() {
         for seconds in $(printf '%s\n' 0 "$battery" "$mains" | sort -nu); do
             set -- "$@" timeout $((seconds + off)) "$me --screen-off"
         done
+    fi
+    if [ "$asleep" != 0 ]; then
+        set -- "$@" timeout "$asleep" "$me --if-battery" resume "rm -f '$waiting'"
     fi
     exec swayidle "$@"
 }
@@ -172,8 +217,13 @@ case "${1:-}" in
     # mustn't wait for that.
     if systemctl --user --quiet is-active "$unit"; then lux-shell screen off & fi
     ;;
+--if-battery)
+    # In the background: swayidle -w mustn't wait for it.
+    echo $$ > "$waiting"
+    sleep_when_locked &
+    ;;
 *)
-    sed -n '5,11s/^# \{0,1\}//p' "$0" >&2
+    sed -n '5,12s/^# \{0,1\}//p' "$0" >&2
     exit 2
     ;;
 esac

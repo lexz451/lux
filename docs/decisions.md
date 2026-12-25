@@ -1738,16 +1738,14 @@ measurements, the tested rules and the state of each change.
   Keep.
 - **`displays.ini` stays the only place.** Only Keep writes it, and only what was
   changed, so the rest stays automatic.
-- **Not offered:** mirroring, a primary display, night light (reasons in
-  `settings/README.md`).
+- **Not offered:** a primary display (the reason is in `settings/README.md`).
+  Mirroring and night light came later ("Mirroring is Wayfire's own", "Night light
+  with wlsunset").
 - **No sideways rotation, and no patch for Wayfire:** Wayfire 0.11 draws nothing
   blurred on such a screen (`roadmap.md`, "Known bugs"). Alex decided to wait for a
   release with the fix. **Alternative:** a patch of a few lines in
   `compositor/build.sh`, tried and working. It would be the first one for Wayfire,
   and have to keep up with each release.
-- **Night light** would take a program for Wayfire's gamma control protocol
-  (wlsunset, 24 KB, or gammastep, 147 KB) and `lux-bridge` to start it from GNOME's
-  settings. Not built.
 
 ## 2026-12-23 · Notifications are kept across restarts and logins
 
@@ -1887,12 +1885,7 @@ measurements, the tested rules and the state of each change.
 
 - **Decision:** `google-noto-sans-cjk-vf-fonts` is on the image (31 MiB). Without it,
   web pages, titles and file names in these languages can't be read.
-- **Typing them comes later.** The plan, from Wayfire's source and the packages, not
-  tried: Wayfire's `input-method-v1` plugin with IBus (270 MiB), which GNOME Settings
-  already has a list for. Fcitx 5 with rime (106 MiB) if IBus doesn't work with it.
-- **A trial must show:** GTK 3 and 4, Qt, Brave and X11 programs; where the list of
-  candidates appears, also with scaling; that the lock screen's password never goes
-  through the input method; that Lux's shortcuts work while typing.
+- **Typing them:** "Typing Chinese, Japanese and Korean with IBus".
 
 ## 2026-12-23 · The login screen turns its screens off
 
@@ -2006,3 +1999,61 @@ measurements, the tested rules and the state of each change.
 - **Only in a real session,** as the lock screen: nested it would answer for the host's.
 - **Alternatives:** mate-polkit with Lux's GTK3 theme (looks foreign, takes no
   keyboard for itself); libadwaita's alert dialog (needs a window under it).
+
+## 2026-12-24 · A computer on battery sleeps when idle
+
+- **Decision:** after 15 minutes without input, once locked. Settings > Lock Screen
+  changes the time or turns it off. Plugged in it never sleeps by itself.
+- **`lux-lock` looks again each minute** from then until the next input. A single look
+  would miss a computer unplugged later, which would run empty.
+- **Through logind's Suspend,** and not while a program holds off idle or sleep.
+- **Alternative:** logind's `IdleAction`. It knows neither the power source nor the
+  user's `lock.ini`.
+
+## 2026-12-24 · Mirroring is Wayfire's own
+
+- **Decision:** `lux-displays` sets it, from one key in `displays.ini`, `mirror`. The
+  Displays page offers GNOME's Join and Mirror.
+- **The file stays as it is** when the other screen is gone: the screen has its own
+  picture until that one is back.
+- **Limits:** Wayfire stretches the picture to the whole screen, so the page offers only
+  resolutions that all screens have. A screen that's turned can't be mirrored, so the
+  page hides that choice meanwhile. Night light doesn't reach the screen that shows
+  the other's picture (read in Wayfire's source).
+- **Alternative:** wl-mirror, a program with a window on the other screen (not tried).
+
+## 2026-12-24 · Night light with wlsunset
+
+- **Decision:** `lux-bridge` follows GNOME's settings and runs wlsunset at one
+  temperature during the night.
+- **Not wlsunset's own schedule:** it takes a night that starts after midnight for a
+  whole day, and misses a change to summer time.
+- **Limits:** the colors change at once, not slowly. The screen flashes when the
+  temperature changes. There's no location, so no sunset. The colors weren't seen
+  yet: neither a nested session nor the VM can change them.
+- **Alternatives:** gammastep (larger, no better here); the protocol in `lux-bridge`
+  itself (about 150 lines, no flash and a slow change: the next step if the flash
+  bothers).
+
+## 2026-12-24 · Typing Chinese, Japanese and Korean with IBus
+
+- **Decision:** IBus with Intelligent Pinyin, Anthy and Hangul on the image (233 MiB),
+  through Wayfire's `input-method-v1` plugin and a small one of ours. In a trial it
+  worked in GTK 3 and 4, Qt, Brave and X11 programs.
+- **Only for who chose an input method:** then `lux-bridge` loads both plugins and
+  starts IBus, about 108 MB of memory. With the plugin but without IBus, GTK 4 loses
+  dead keys, so neither may be in `wayfire.ini`, and both stay until logging out.
+- **One list and one key** for layouts and input methods, in GNOME's own setting.
+  IBus's own switcher would be a second list, and takes Super+Space.
+- **Our plugin, `lux-input-method`,** is for two faults. Password fields lost their
+  first letter while an input method was on: now 540 of 540 arrived whole (GTK 3, GTK 4,
+  Brave). And the candidates for X11 programs took the keyboard. It relies on
+  Wayfire 0.11's insides: check it at each release (`compositor/README.md`).
+- **The daemon starts before the panel program** (`session/lux-ibus`). The other way
+  around, the first words after 24 of 33 starts came out as plain letters.
+- **The lock screen's password** never goes through it: only layouts can be switched there.
+- **Limits:** X11 programs show the candidates at the bottom of the window. A layout
+  IBus doesn't know types pinyin with US letters. A window open while IBus crashes
+  composes again only once it gets the focus anew.
+- **Alternatives:** Fcitx 5 (without the two faults, but 396 MiB, and Settings would
+  need a list of its own); a patch for Wayfire.

@@ -7,6 +7,8 @@ mod animations;
 mod clock;
 mod displays;
 mod input;
+mod input_method;
+mod night_light;
 mod screensaver;
 mod shortcuts;
 
@@ -33,7 +35,7 @@ fn main() -> glib::ExitCode {
     }
     if switch {
         // The running bridge sees the setting change.
-        layouts::switch(&gio::Settings::new(layouts::SCHEMA));
+        layouts::switch(&gio::Settings::new(layouts::SCHEMA), locked());
         return glib::ExitCode::SUCCESS;
     }
 
@@ -41,7 +43,9 @@ fn main() -> glib::ExitCode {
     glib::spawn_future_local(clock::run());
     glib::spawn_future_local(animations::run());
     glib::spawn_future_local(input::run());
+    glib::spawn_future_local(input_method::run());
     glib::spawn_future_local(displays::run());
+    glib::spawn_future_local(night_light::run());
 
     glib::spawn_future_local(shortcuts::run());
     glib::spawn_future_local(accent::run());
@@ -50,4 +54,12 @@ fn main() -> glib::ExitCode {
     }
     main_loop.run();
     glib::ExitCode::SUCCESS
+}
+
+/// Whether the screen is locked (session/lux-lock).
+fn locked() -> bool {
+    let mut systemctl = std::process::Command::new("systemctl");
+    systemctl.args(["--user", "--quiet", "is-active", "lux-lock.service"]);
+    // Nested, it would be the host's.
+    real_session() && systemctl.status().is_ok_and(|status| status.success())
 }

@@ -64,6 +64,7 @@ fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 # The lock screen: its script, layout, styles and picture.
 as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
+as_user -m 755 session/lux-ibus "$home/.local/bin/lux-ibus"
 as_user -d "$home/.local/share/lux" "$home/.local/share/lux/lock"
 as_user -m 644 session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg \
     "$home/.local/share/lux/lock/"
@@ -156,6 +157,11 @@ as_user -d "$home/.local/share/glib-2.0" "$schemas"
 as_user -m 644 /usr/share/glib-2.0/schemas/org.gnome.desktop.enums.xml \
     /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
     session/20_lux.gschema.override "$schemas/"
+# The same for IBus, where it's installed.
+if [ -e /usr/share/glib-2.0/schemas/org.freedesktop.ibus.engine.hangul.gschema.xml ]; then
+    as_user -m 644 /usr/share/glib-2.0/schemas/org.freedesktop.ibus*.gschema.xml \
+        session/21_lux-ibus.gschema.override "$schemas/"
+fi
 glib-compile-schemas "$schemas"
 chown "$user:$user" "$schemas/gschemas.compiled"
 

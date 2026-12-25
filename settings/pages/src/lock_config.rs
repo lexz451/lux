@@ -15,6 +15,7 @@ pub struct Config {
     pub on_battery: u32,
     pub on_mains: u32,
     pub screen_off: u32,
+    pub sleep_on_battery: u32,
 }
 
 impl Default for Config {
@@ -24,6 +25,7 @@ impl Default for Config {
             on_battery: 300,
             on_mains: 600,
             screen_off: 30,
+            sleep_on_battery: 900,
         }
     }
 }
@@ -48,6 +50,7 @@ impl Config {
             ("on-battery", &mut config.on_battery),
             ("on-mains", &mut config.on_mains),
             ("screen-off", &mut config.screen_off),
+            ("sleep-on-battery", &mut config.sleep_on_battery),
         ] {
             if let Some(seconds) = file.value(GROUP, key).ok().and_then(|text| seconds(&text)) {
                 *value = seconds;
@@ -63,6 +66,11 @@ impl Config {
             ("on-battery", self.on_battery, old.on_battery),
             ("on-mains", self.on_mains, old.on_mains),
             ("screen-off", self.screen_off, old.screen_off),
+            (
+                "sleep-on-battery",
+                self.sleep_on_battery,
+                old.sleep_on_battery,
+            ),
         ] {
             if new != old {
                 file.set_value(GROUP, key, &new.to_string());
@@ -104,7 +112,9 @@ mod tests {
 
     #[test]
     fn bad_values_keep_defaults() {
-        let config = Config::parse("[lock]\non-battery=5 min\non-mains=1234567\nscreen-off=-1\n");
+        let config = Config::parse(
+            "[lock]\non-battery=5 min\non-mains=1234567\nscreen-off=-1\nsleep-on-battery=\n",
+        );
         assert_eq!(config, Config::default());
         assert_eq!(Config::parse("not a key file"), Config::default());
     }
@@ -114,11 +124,15 @@ mod tests {
         let old = Config::default();
         let new = Config {
             on_mains: 0,
+            sleep_on_battery: 0,
             ..old.clone()
         };
         let file = glib::KeyFile::new();
         new.write(&old, &file);
-        assert_eq!(file.to_data().trim(), "[lock]\non-mains=0");
+        assert_eq!(
+            file.to_data().trim(),
+            "[lock]\non-mains=0\nsleep-on-battery=0"
+        );
         assert_eq!(Config::parse(&file.to_data()), new);
     }
 
@@ -131,6 +145,7 @@ mod tests {
             ("on-battery", config.on_battery),
             ("on-mains", config.on_mains),
             ("screen-off", config.screen_off),
+            ("sleep-on-battery", config.sleep_on_battery),
         ] {
             assert!(script.contains(&format!("setting {key} {value};")), "{key}");
         }
