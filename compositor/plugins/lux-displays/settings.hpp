@@ -19,7 +19,7 @@ struct settings_t
     std::optional<std::string> mode;
     /** "x,y", where its top left corner is among the other screens. */
     std::optional<std::string> position;
-    /** Wayfire's names: "normal", "180", "flipped"... */
+    /** Wayfire's names: "normal", "90", "flipped"... */
     std::optional<std::string> transform;
     std::optional<bool> off;
     /** The screen whose picture it shows, by connector or monitor name.
@@ -27,9 +27,7 @@ struct settings_t
     std::optional<std::string> mirror;
 
     /** Set one from its text. False, and nothing changes, if it isn't valid.
-     * Quarter turns only count from wayfire.ini, @wayfire: Wayfire 0.11 draws
-     * nothing that has blur on a screen turned like that (docs/roadmap.md).
-     * Wayfire's own "mode = mirror DP-1" is a mirror from there too. */
+     * From wayfire.ini, @wayfire, its own "mode = mirror DP-1" is a mirror too. */
     bool set(const std::string& key, const std::string& value, bool wayfire = false);
     /** Take what isn't set here from @other. */
     void fill(const settings_t& other);

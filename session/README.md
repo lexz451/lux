@@ -359,8 +359,8 @@ off = false
   numbers; on 3840x2160: 1, 1.25, 1.3333, 1.5, 1.6667, 2, 2.5 and 3.
 - `position` is the top left corner, in pixels after scaling. Places that overlap
   or leave a gap count for nothing: the screens are then side by side.
-  `transform` is `normal`, `180`, `flipped` or `180_flipped`; no quarter turns
-  (`docs/roadmap.md`, "Known bugs").
+  `transform` is `normal`, `90`, `180` or `270`, or one of them flipped: `flipped`,
+  `90_flipped` and so on.
 - `mirror = eDP-1` shows the picture of another screen, by its connector or its
   monitor's name; `mirror = none` is its own. Only `off` and `mode` count beside it.
   While the other one is unplugged, off, under a closed lid or turned, the screen has

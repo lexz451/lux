@@ -15,13 +15,13 @@ only: lux-bridge does it, and there is no location.
  panels/display/cc-display-config.c         |  13 ++-
  panels/display/cc-display-config.h         |   1 +
  panels/display/cc-display-panel.c          |  15 ++-
- panels/display/cc-display-settings.c       |   9 +-
+ panels/display/cc-display-settings.c       |   4 +
  panels/display/cc-night-light-page.c       |   2 +
  panels/display/lux-keep-display.c          | 114 +++++++++++++++++++++
  panels/display/lux-keep-display.h          |  11 ++
  panels/display/meson.build                 |   1 +
  shell/lux-hidden.c                         |   9 +-
- 11 files changed, 174 insertions(+), 19 deletions(-)
+ 11 files changed, 171 insertions(+), 17 deletions(-)
  create mode 100644 panels/display/lux-keep-display.c
  create mode 100644 panels/display/lux-keep-display.h
 
@@ -189,18 +189,6 @@ index f63732b..faa12ea 100644
      return cc_display_monitor_supports_rotation (self->selected_output, CC_DISPLAY_ROTATION_90 | CC_DISPLAY_ROTATION_180
                                                                              | CC_DISPLAY_ROTATION_270);
  }
-@@ -408,8 +412,9 @@ cc_display_settings_rebuild_ui (CcDisplaySettings *self)
- 
-     if (should_show_rotation (self)) {
-         guint i;
--        CcDisplayRotation rotations[] = { CC_DISPLAY_ROTATION_NONE, CC_DISPLAY_ROTATION_90, CC_DISPLAY_ROTATION_270,
--                                          CC_DISPLAY_ROTATION_180 };
-+        /* Lux: no quarter turns. Wayfire 0.11 draws nothing that has blur on
-+         * a screen turned like that, such as the dock and dialogs. */
-+        CcDisplayRotation rotations[] = { CC_DISPLAY_ROTATION_NONE, CC_DISPLAY_ROTATION_180 };
-         CcDisplayRatio ratio;
- 
-         if (width > height) {
 diff --git a/panels/display/cc-night-light-page.c b/panels/display/cc-night-light-page.c
 index c2cf278..0e1f0cb 100644
 --- a/panels/display/cc-night-light-page.c
