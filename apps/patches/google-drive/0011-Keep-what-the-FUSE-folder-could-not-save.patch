@@ -1,0 +1,232 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:29:43 -0500
+Subject: [PATCH] Keep what the FUSE folder could not save
+
+Programs that don't know gvfs write through its folder in /run/user. FUSE lets
+gvfs finish the upload only after the program was told that all went well. If
+it failed then, the text was lost, and "mv" had deleted the only copy already.
+
+So what comes from there is also written to a file here until Google has it. If
+the upload fails, that file goes to "Not saved on Google Drive" in the home
+folder, and a notification says so. After a crash or the end of the session that
+happens at the next start. It takes as much room here as the file is large, for as
+long as the upload takes.
+
+Upstream: can be offered on its own, but gvfs may rather want an answer for all of
+its backends.
+---
+ daemon/gvfsbackendgoogle.c | 142 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 142 insertions(+)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 2c6784e..4878008 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -27,11 +27,15 @@
+ 
+ #include <config.h>
+ 
++#include <errno.h>
++#include <fcntl.h>
+ #include <string.h>
+ 
+ #include <gio/gio.h>
++#include <gio/gunixoutputstream.h>
+ #include <glib.h>
+ #include <glib/gi18n.h>
++#include <glib/gstdio.h>
+ 
+ #define GOA_API_IS_SUBJECT_TO_CHANGE
+ #include <goa/goa.h>
+@@ -142,6 +146,8 @@ typedef struct
+   gboolean failed;          /* something written is not in it */
+   goffset size;             /* of what was written so far */
+   GChecksum *md5;           /* owned; of the same */
++  GOutputStream *copy;      /* owned; see open_copy() */
++  gchar *copy_path;
+ } WriteHandle;
+ 
+ /**
+@@ -196,10 +202,120 @@ write_handle_free (WriteHandle *wh)
+   g_free (wh->expected_etag);
+   g_free (wh->resource_keys);
+   g_clear_pointer (&wh->upload, g_vfs_google_upload_free);
++  g_clear_object (&wh->copy);
++  if (wh->copy_path != NULL)
++    g_unlink (wh->copy_path);
++  g_free (wh->copy_path);
+   g_checksum_free (wh->md5);
+   g_slice_free (WriteHandle, wh);
+ }
+ 
++/** Where copies of files stay until Google has them, see open_copy(). */
++static gchar *
++get_copies_dir (GVfsBackendGoogle *self)
++{
++  return g_build_filename (g_get_user_data_dir (), "gvfs-google-drive", self->account_identity, NULL);
++}
++
++/**
++ * open_copy:
++ * @self: a #GVfsBackendGoogle
++ * @job: the job that opens a file for writing
++ * @wh: its new handle
++ * @error: return location
++ *
++ * A program that writes through gvfs's FUSE folder is told that all went well
++ * when it closes the file, before Google has it: release() of FUSE can't fail.
++ * mv removes its original then. So what comes from there is kept here as well
++ * until the upload has ended, and for good if it fails.
++ */
++static gboolean
++open_copy (GVfsBackendGoogle   *self,
++           GVfsJobOpenForWrite *job,
++           WriteHandle         *wh,
++           GError             **error)
++{
++  GDBusConnection *client = g_dbus_method_invocation_get_connection (G_VFS_JOB_DBUS (job)->invocation);
++  GCredentials *credentials = g_dbus_connection_get_peer_credentials (client);
++  g_autofree gchar *comm_path = NULL;
++  g_autofree gchar *comm = NULL;
++  g_autofree gchar *dir = NULL;
++  g_autofree gchar *name = NULL;
++  gint fd;
++
++  if (credentials == NULL)
++    return TRUE;
++  comm_path = g_strdup_printf ("/proc/%ld/comm", (long) g_credentials_get_unix_pid (credentials, NULL));
++  if (!g_file_get_contents (comm_path, &comm, NULL, NULL) || !g_str_has_prefix (comm, "gvfsd-fuse"))
++    return TRUE;
++
++  dir = get_copies_dir (self);
++  name = g_path_get_basename (wh->filename);
++  wh->copy_path = g_strdup_printf ("%s/XXXXXX %s", dir, name);
++  fd = g_mkdir_with_parents (dir, 0700) == 0 ? g_mkstemp_full (wh->copy_path, O_WRONLY | O_CLOEXEC, 0600) : -1;
++  if (fd == -1)
++    {
++      gint errsv = errno;
++
++      g_clear_pointer (&wh->copy_path, g_free);
++      g_set_error (error, G_IO_ERROR, g_io_error_from_errno (errsv), "%s: %s", dir, g_strerror (errsv));
++      return FALSE;
++    }
++  wh->copy = g_unix_output_stream_new (fd, TRUE);
++  return TRUE;
++}
++
++/** Puts a copy whose upload failed where it is found, and says so. */
++static void
++keep_copy (const gchar *path)
++{
++  g_autofree gchar *folder = g_build_filename (g_get_home_dir (), _("Not saved on Google Drive"), NULL);
++  g_autofree gchar *basename = g_path_get_basename (path);
++  const gchar *name = basename + strlen ("XXXXXX ");
++  g_autoptr(GFile) source = g_file_new_for_path (path);
++  g_autoptr(GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
++  g_autofree gchar *title = g_strdup_printf (_("“%s” was not saved on Google Drive"), name);
++  g_autofree gchar *body = g_strdup_printf (_("It is in the folder “%s”."), folder);
++  g_autoptr(GError) error = NULL;
++  gint i = 1;
++
++  g_mkdir_with_parents (folder, 0700);
++  do
++    {
++      g_autofree gchar *numbered = i == 1 ? g_strdup (name) : g_strdup_printf ("%d %s", i, name);
++      g_autoptr(GFile) destination = g_file_new_build_filename (folder, numbered, NULL);
++
++      g_clear_error (&error);
++      g_file_move (source, destination, G_FILE_COPY_NONE, NULL, NULL, NULL, &error);
++      i++;
++    }
++  while (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_EXISTS));
++
++  /* If it couldn't be moved, it is tried again at the next mount. */
++  if (error != NULL)
++    g_warning ("%s: %s", path, error->message);
++  else if (bus != NULL)
++    g_dbus_connection_call (bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
++                            "org.freedesktop.Notifications", "Notify",
++                            g_variant_new ("(susssasa{sv}i)", "", 0, "dialog-warning", title, body, NULL, NULL, -1),
++                            NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
++}
++
++/** Those of uploads that a crash or the end of the session broke off. */
++static void
++keep_old_copies (GVfsBackendGoogle *self)
++{
++  g_autofree gchar *path = get_copies_dir (self);
++  g_autoptr(GDir) dir = g_dir_open (path, 0, NULL);
++  const gchar *name;
++
++  while (dir != NULL && (name = g_dir_read_name (dir)) != NULL)
++    {
++      g_autofree gchar *copy_path = g_build_filename (path, name, NULL);
++      keep_copy (copy_path);
++    }
++}
++
+ /**
+  * check_not_trashed:
+  * @entry: what Google says about a file it has just put in a folder
+@@ -1789,6 +1905,7 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
+   }
+   g_vfs_backend_set_mount_spec (_self, spec);
+   g_vfs_backend_set_display_name (_self, self->account_identity);
++  keep_old_copies (self);
+ 
+   g_vfs_job_succeeded (G_VFS_JOB (job));
+ 
+@@ -2257,6 +2374,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+       g_hash_table_remove (self->dir_timestamps, wh->parent_id);
+       g_rec_mutex_unlock (&self->mutex);
+     }
++  /* After a failed write the program knows, and still has it all. */
++  if (wh->copy_path != NULL && G_VFS_JOB (job)->failed && !wh->failed)
++    {
++      keep_copy (wh->copy_path);
++      g_clear_pointer (&wh->copy_path, g_free);
++    }
+   g_clear_error (&error);
+   g_clear_object (&new_entry);
+   write_handle_free (wh);
+@@ -2824,6 +2947,14 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
+   handle = write_handle_new (NULL, g_vfs_google_file_get_id (parent),
+                              destination_title, filename, NULL, parent_resource_keys);
+ 
++  if (!open_copy (self, job, handle, &error))
++    {
++      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++      g_error_free (error);
++      write_handle_free (handle);
++      goto out;
++    }
++
+   g_vfs_job_open_for_write_set_handle (job, handle);
+   g_vfs_job_open_for_write_set_can_seek (job, FALSE);
+   g_vfs_job_open_for_write_set_can_truncate (job, FALSE);
+@@ -4306,6 +4437,14 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
+                              file_id ? etag : NULL,
+                              file_id != NULL ? target_resource_keys : parent_resource_keys);
+ 
++  if (!open_copy (self, job, handle, &error))
++    {
++      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++      g_error_free (error);
++      write_handle_free (handle);
++      goto out;
++    }
++
+   g_vfs_job_open_for_write_set_handle (job, handle);
+   g_vfs_job_open_for_write_set_can_seek (job, FALSE);
+   g_vfs_job_open_for_write_set_can_truncate (job, FALSE);
+@@ -4357,6 +4496,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+ 
+   if (wh->upload != NULL)
+     nwrote = g_vfs_google_upload_write_sync (wh->upload, buffer, buffer_size, cancellable, &error);
++  if (nwrote > 0 && wh->copy != NULL &&
++      !g_output_stream_write_all (wh->copy, buffer, nwrote, NULL, cancellable, &error))
++    nwrote = -1;
+   if (nwrote < 0)
+     {
+       wh->failed = TRUE;

@@ -1,0 +1,413 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:57:59 -0500
+Subject: [PATCH] Read files whole and as they are now
+
+The size of a file came from a list that could be a minute old: one that had
+grown on the web since was read up to its old size, without an error, and moving
+it off the drive lost the rest. Now Google is asked for the file when it is
+opened, and a list serves for two seconds. gvfs's FUSE folder may remember a size
+for one more: opening a file that grew in that time is an error, as FUSE would
+read only a part.
+
+What was read from start to end has to match the size and the checksum Google
+has. If not, the last read fails, so that no program takes it for the file.
+
+Files have an etag now, Drive's headRevisionId, by which programs notice that a
+file was changed elsewhere since they opened it. A file that is in the trash by
+now is not opened, nor written to: saving makes a new one.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsbackendgoogle.c | 153 +++++++++++++++++++++++++++++++------
+ daemon/gvfsgooglefile.c    |  25 ++++++
+ daemon/gvfsgooglefile.h    |   3 +
+ daemon/gvfsgoogleservice.c |   3 +-
+ 4 files changed, 161 insertions(+), 23 deletions(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 31c657c..f1cc9ae 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -105,6 +105,8 @@ G_DEFINE_TYPE (GVfsBackendGoogle, g_vfs_backend_google, G_VFS_TYPE_BACKEND)
+ #define CONTENT_TYPE_PREFIX_GOOGLE "application/vnd.google-apps"
+ #define GOOGLE_ICON_URI_PREFIX "https://drive-thirdparty.googleusercontent.com/"
+ #define REBUILD_ENTRIES_TIMEOUT_SECONDS 60
++/* The same for the folder that is asked about, not only passed through. */
++#define FRESH_SECONDS 2
+ /* How long a change made here counts for more than a list that doesn't show it. */
+ #define CHANGE_SECONDS 10
+ #define ROOT_ID "GVfsRoot"
+@@ -218,6 +220,8 @@ typedef struct
+   goffset stream_offset;      /* position of the current download stream */
+   GInputStream *stream;       /* owned; current in-flight download */
+   gboolean is_export;         /* TRUE → native file exported, not seekable */
++  GChecksum *md5;             /* owned; of the first `hashed` bytes */
++  goffset hashed;
+ } ReadHandle;
+ 
+ /**
+@@ -259,6 +263,7 @@ read_handle_new (GVfsBackendGoogle *backend,
+   h->size = size;
+   h->stream = stream;
+   h->is_export = is_export;
++  h->md5 = g_checksum_new (G_CHECKSUM_MD5);
+   return h;
+ }
+ 
+@@ -283,6 +288,7 @@ read_handle_free (ReadHandle *h)
+   g_free (h->resource_keys);
+   g_free (h->filename);
+   g_free (h->file_id);
++  g_checksum_free (h->md5);
+   g_slice_free (ReadHandle, h);
+ }
+ 
+@@ -404,7 +410,8 @@ emit_changes_done_event (gpointer monitor,
+ 
+ static gboolean
+ is_dir_listing_valid (GVfsBackendGoogle *self,
+-                      GVfsGoogleFile    *parent)
++                      GVfsGoogleFile    *parent,
++                      gint               seconds)
+ {
+   gint64 *timestamp;
+ 
+@@ -413,7 +420,7 @@ is_dir_listing_valid (GVfsBackendGoogle *self,
+ 
+   timestamp = g_hash_table_lookup (self->dir_timestamps, g_vfs_google_file_get_id (parent));
+   if (timestamp != NULL)
+-    return (g_get_real_time () - *timestamp < REBUILD_ENTRIES_TIMEOUT_SECONDS * G_USEC_PER_SEC);
++    return (g_get_real_time () - *timestamp < seconds * G_USEC_PER_SEC);
+ 
+   return FALSE;
+ }
+@@ -799,8 +806,7 @@ rebuild_dir (GVfsBackendGoogle *self,
+ 
+ /**
+  * Finds the visible child for an encoded title when resolving a path.
+- * If the name is missing and the listing is absent or expired, refreshes the
+- * directory before trying again. Rejects invalid encodings and returns a
++ * If the listing is absent or expired, refreshes the directory first. Rejects invalid encodings and returns a
+  * borrowed entry, or NULL with an error. The caller holds the cache mutex and
+  * supplies resource keys for the resolved parent when a refresh is needed.
+  */
+@@ -822,10 +828,8 @@ resolve_child (GVfsBackendGoogle *self,
+   if (title == NULL)
+     return NULL;
+   parent_id = g_vfs_google_file_get_id (parent);
+-  names = g_hash_table_lookup (self->dir_names, parent_id);
+-  entry = names != NULL ? g_hash_table_lookup (names, basename) : NULL;
+ 
+-  if (entry == NULL && !is_dir_listing_valid (self, parent))
++  if (!is_dir_listing_valid (self, parent, REBUILD_ENTRIES_TIMEOUT_SECONDS))
+     {
+       rebuild_dir (self, parent, resource_keys, cancellable, &local_error);
+       if (local_error != NULL)
+@@ -833,9 +837,9 @@ resolve_child (GVfsBackendGoogle *self,
+           g_propagate_error (error, local_error);
+           return NULL;
+         }
+-      names = g_hash_table_lookup (self->dir_names, parent_id);
+-      entry = names != NULL ? g_hash_table_lookup (names, basename) : NULL;
+     }
++  names = g_hash_table_lookup (self->dir_names, parent_id);
++  entry = names != NULL ? g_hash_table_lookup (names, basename) : NULL;
+ 
+   /* A file keeps its unique name when it's the last one with its title: who
+    * empties a folder by the names it listed has to find it. */
+@@ -892,15 +896,6 @@ lookup_destination (GVfsBackendGoogle *self,
+   g_autoptr(GError) local_error = NULL;
+   GVfsGoogleFile *entry;
+ 
+-  if (!is_dir_listing_valid (self, parent))
+-    {
+-      rebuild_dir (self, parent, resource_keys, cancellable, &local_error);
+-      if (local_error != NULL)
+-        {
+-          g_propagate_error (error, g_steal_pointer (&local_error));
+-          return NULL;
+-        }
+-    }
+   entry = resolve_child (self, parent, basename, resource_keys, cancellable, &local_error);
+   if (local_error != NULL && !g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
+     g_propagate_error (error, g_steal_pointer (&local_error));
+@@ -922,6 +917,59 @@ follow_shortcut (GVfsBackendGoogle *self,
+                                                                      error));
+ }
+ 
++/**
++ * get_target_now:
++ * @self: backend with its cache mutex held
++ * @entry: a file that is going to be read or written over
++ * @out_resource_keys: (out) (transfer full): keys for the target
++ * @cancellable: (nullable)
++ * @error: return location; %G_IO_ERROR_NOT_FOUND if it was deleted or trashed
++ *
++ * Asks for the file behind an entry as it is at this moment. A listing can be
++ * a minute old: with its size, a file that grew since would be cut, and a save
++ * could go to a file that is in the trash by now.
++ *
++ * Returns: (transfer full) (nullable): the file, or %NULL on error
++ */
++static GVfsGoogleFile *
++get_target_now (GVfsBackendGoogle *self,
++                GVfsGoogleFile    *entry,
++                gchar            **out_resource_keys,
++                GCancellable      *cancellable,
++                GError           **error)
++{
++  g_autoptr(GVfsGoogleFile) owned_entry = g_object_ref (entry);
++  g_autoptr(GVfsGoogleFile) target = NULL;
++  g_autoptr(GError) local_error = NULL;
++
++  target = follow_shortcut (self, entry, out_resource_keys, cancellable, &local_error);
++  /* The target of a shortcut was asked for already. */
++  if (target == owned_entry && !g_vfs_google_file_is_folder (target))
++    {
++      g_object_unref (target);
++      target = UNLOCKED (self, g_vfs_google_service_get_file_sync (self->service,
++                                                                   g_vfs_google_file_get_id (owned_entry),
++                                                                   *out_resource_keys, cancellable,
++                                                                   &local_error));
++      if (target == NULL && local_error == NULL)
++        g_set_error_literal (&local_error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
++                             _("Error getting file information"));
++      if (g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) ||
++          (target != NULL && g_vfs_google_file_is_trashed (target)))
++        remove_entry_from_cache (self, owned_entry);
++      else if (target != NULL)
++        insert_entry (self, target, NULL);
++    }
++  if (target != NULL && g_vfs_google_file_is_trashed (target))
++    {
++      g_set_error (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, _("No such file or directory"));
++      return NULL;
++    }
++  if (local_error != NULL)
++    g_propagate_error (error, g_steal_pointer (&local_error));
++  return g_steal_pointer (&target);
++}
++
+ /**
+  * Finds the entry addressed by a filesystem path, starting at the mount root.
+  * Each component is an encoded title, including synthetic folder names such
+@@ -1430,7 +1478,12 @@ build_file_info (GVfsBackendGoogle     *self,
+         {
+           g_file_info_set_file_type (info, G_FILE_TYPE_REGULAR);
+           if (metadata != NULL)
+-            g_file_info_set_size (info, g_vfs_google_file_get_size (metadata));
++            {
++              g_file_info_set_size (info, g_vfs_google_file_get_size (metadata));
++              if (g_vfs_google_file_get_etag (metadata) != NULL)
++                g_file_info_set_attribute_string (info, G_FILE_ATTRIBUTE_ETAG_VALUE,
++                                                  g_vfs_google_file_get_etag (metadata));
++            }
+         }
+ 
+       g_file_info_set_attribute_boolean (info, G_FILE_ATTRIBUTE_ACCESS_CAN_EXECUTE, FALSE);
+@@ -1716,7 +1769,7 @@ get_copy_name_counts (GVfsBackendGoogle *self,
+  * Lists the selected child for each title in @filename. The synthetic root
+  * uses its mount-time index without a network call. Other folders use the cache,
+  * refreshing it via rebuild_dir() (one `files.list` request) if the
+- * cached listing is absent or older than REBUILD_ENTRIES_TIMEOUT_SECONDS.
++ * cached listing is absent or older than FRESH_SECONDS.
+  * Folder shortcuts list their target's children under the caller's visible
+  * path, using the target ID for cache indexes and its resource keys for refresh.
+  * Native-document shortcuts fetch target metadata for Google's browser URL,
+@@ -1769,7 +1822,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+       goto out;
+     }
+ 
+-  if (!is_dir_listing_valid (self, directory))
++  if (!is_dir_listing_valid (self, directory, FRESH_SECONDS))
+     {
+       rebuild_dir (self, directory, resource_keys, cancellable, &error);
+       if (error != NULL)
+@@ -1924,6 +1977,20 @@ g_vfs_backend_google_query_info (GVfsBackend           *_self,
+           goto out;
+         }
+ 
++      /* No old size: through FUSE, a file is read no further than that. */
++      if (!g_vfs_google_file_is_folder (entry) && !is_dir_listing_valid (self, parent, FRESH_SECONDS))
++        {
++          rebuild_dir (self, parent, resource_keys, cancellable, &error);
++          resolved_entry = error == NULL ? resolve (self, filename, cancellable, &error) : NULL;
++          if (resolved_entry == NULL)
++            {
++              g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++              g_error_free (error);
++              goto out;
++            }
++          g_set_object (&entry, resolved_entry);
++        }
++
+       is_shared_with_me = parent == self->shared_with_me_dir;
+       copy_name = get_disambiguated_copy_name_from_cache (self,
+                                                           g_vfs_google_file_get_id (parent), entry);
+@@ -3157,6 +3224,8 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+   GError *error = NULL;
+   ReadHandle *h;
+   g_autofree gchar *file_id = NULL;
++  g_autofree gchar *parent_path = NULL;
++  GVfsGoogleFile *parent;
+   gboolean is_export;
+   goffset size;
+ 
+@@ -3172,7 +3241,7 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+     }
+ 
+   entry = g_object_ref (resolved_entry);
+-  target = follow_shortcut (self, entry, &resource_keys, cancellable, &error);
++  target = get_target_now (self, entry, &resource_keys, cancellable, &error);
+   if (target == NULL)
+     {
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -3181,6 +3250,24 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+       return;
+     }
+ 
++  /* gvfs's FUSE folder reads no further than the size it was told last. If that
++   * was a moment ago and the file grew since, an error is better than a part. */
++  parent_path = g_path_get_dirname (filename);
++  parent = resolve (self, parent_path, cancellable, NULL);
++  if (parent != NULL &&
++      is_dir_listing_valid (self, parent, FRESH_SECONDS + 1) &&
++      g_vfs_google_file_get_size (entry) < g_vfs_google_file_get_size (target))
++    {
++      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_FAILED,
++                                _("The file has just been changed on Google Drive, try again"));
++      g_rec_mutex_unlock (&self->mutex);
++      return;
++    }
++
++  /* What is told about the open file has to fit what is read from it. */
++  if (!is_shortcut (entry))
++    g_set_object (&entry, target);
++
+   if (g_vfs_google_file_is_folder (target))
+     {
+       g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_IS_DIRECTORY,
+@@ -3873,6 +3960,10 @@ g_vfs_backend_google_set_display_name (GVfsBackend           *_self,
+  * Reopened ranged downloads reuse the target ID and resource keys retained
+  * by the handle, without resolving the shortcut again.
+  *
++ * The end is only the end if all of the file came, with the size and, where it
++ * was read in order, the MD5 that Google gave when it was opened. A download
++ * that broke off, or a file that changes meanwhile, is an error: whoever copies
++ * or moves a file goes by it.
+  */
+ static void
+ g_vfs_backend_google_read (GVfsBackend      *_self,
+@@ -3923,8 +4014,26 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
+                                 bytes_requested,
+                                 cancellable,
+                                 &error);
++  if (n_read > 0 && h->hashed == h->offset)
++    {
++      g_checksum_update (h->md5, (const guchar *) buffer, n_read);
++      h->hashed += n_read;
++    }
++  if (n_read >= 0 && h->size >= 0 &&
++      (n_read == 0 ||
++       (h->offset + n_read >= h->size && h->hashed >= h->size &&
++        g_vfs_google_file_get_md5 (h->target) != NULL &&
++        !g_str_equal (g_vfs_google_file_get_md5 (h->target), g_checksum_get_string (h->md5)))))
++    {
++      g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED,
++                           _("The file could not be read whole, or changed meanwhile"));
++      n_read = -1;
++    }
+   if (n_read < 0)
+     {
++      /* The next read asks for the rest again. A broken stream would only say
++       * that the file ends here. */
++      g_clear_object (&h->stream);
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+       g_error_free (error);
+       return;
+diff --git a/daemon/gvfsgooglefile.c b/daemon/gvfsgooglefile.c
+index e9873a6..3cd3f6e 100644
+--- a/daemon/gvfsgooglefile.c
++++ b/daemon/gvfsgooglefile.c
+@@ -40,6 +40,9 @@ struct _GVfsGoogleFile
+   gchar *shortcut_target_resource_key;
+   guint64 size;
+   guint64 version;
++  gchar *md5;
++  gchar *etag;
++  gboolean trashed;
+   gint64 modified_time;
+   gint64 created_time;
+   gint64 shared_with_me_time;
+@@ -99,6 +102,8 @@ g_vfs_google_file_finalize (GObject *object)
+   g_free (self->name);
+   g_free (self->mime_type);
+   g_free (self->resource_key);
++  g_free (self->md5);
++  g_free (self->etag);
+   g_free (self->shortcut_target_id);
+   g_free (self->shortcut_target_mime_type);
+   g_free (self->shortcut_target_resource_key);
+@@ -203,6 +208,9 @@ g_vfs_google_file_new (const gchar *json_data, gsize length)
+   self->mime_type = g_strdup (json_object_get_string_member_with_default (obj, "mimeType", NULL));
+ 
+   self->resource_key = dup_optional_string (obj, "resourceKey");
++  self->md5 = dup_optional_string (obj, "md5Checksum");
++  self->etag = dup_optional_string (obj, "headRevisionId");
++  self->trashed = json_object_get_boolean_member_with_default (obj, "trashed", FALSE);
+ 
+   /* Keep shortcut identity separate from its target, even with partial details. */
+   if (g_strcmp0 (self->mime_type, "application/vnd.google-apps.shortcut") == 0)
+@@ -378,6 +386,23 @@ g_vfs_google_file_get_version (GVfsGoogleFile *self)
+ {
+   return self->version;
+ }
++/* Of the contents in hexadecimal, or NULL if Google gives none. */
++const gchar *
++g_vfs_google_file_get_md5 (GVfsGoogleFile *self)
++{
++  return self->md5;
++}
++/* Another one whenever the contents are, or NULL for Google's own documents. */
++const gchar *
++g_vfs_google_file_get_etag (GVfsGoogleFile *self)
++{
++  return self->etag;
++}
++gboolean
++g_vfs_google_file_is_trashed (GVfsGoogleFile *self)
++{
++  return self->trashed;
++}
+ gint64
+ g_vfs_google_file_get_modified (GVfsGoogleFile *self)
+ {
+diff --git a/daemon/gvfsgooglefile.h b/daemon/gvfsgooglefile.h
+index 08cba4f..e0b3449 100644
+--- a/daemon/gvfsgooglefile.h
++++ b/daemon/gvfsgooglefile.h
+@@ -51,6 +51,9 @@ const gchar *g_vfs_google_file_get_shortcut_target_mime_type (GVfsGoogleFile *se
+ const gchar *g_vfs_google_file_get_shortcut_target_resource_key (GVfsGoogleFile *self);
+ guint64 g_vfs_google_file_get_size (GVfsGoogleFile *self);
+ guint64 g_vfs_google_file_get_version (GVfsGoogleFile *self);
++const gchar *g_vfs_google_file_get_md5 (GVfsGoogleFile *self);
++const gchar *g_vfs_google_file_get_etag (GVfsGoogleFile *self);
++gboolean g_vfs_google_file_is_trashed (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_modified (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_created (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_shared_with_me_time (GVfsGoogleFile *self);
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index 7295616..30fe516 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -35,7 +35,8 @@
+  * GVfsGoogleFile from the response. Add fields here when extending the
+  * file model (e.g. for shared-drive support). */
+ #define FILE_FIELDS                                                                                \
+-  "id,name,mimeType,size,version,modifiedTime,createdTime,sharedWithMeTime,"                       \
++  "id,name,mimeType,size,version,md5Checksum,headRevisionId,trashed,"                              \
++  "modifiedTime,createdTime,sharedWithMeTime,"                                                     \
+   "parents,webViewLink,thumbnailLink,iconLink,ownedByMe,driveId,resourceKey,"                      \
+   "owners(displayName,emailAddress),"                                                             \
+   "shortcutDetails(targetId,targetMimeType,targetResourceKey)"

@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:54:12 -0500
+Subject: [PATCH] Allow a plain % in names
+
+A new file "50% off.txt" was refused: the % was taken for the start of an
+escaped byte. Only an escape that this backend writes itself counts as one.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsgooglefile.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/daemon/gvfsgooglefile.c b/daemon/gvfsgooglefile.c
+index 308bc13..339a925 100644
+--- a/daemon/gvfsgooglefile.c
++++ b/daemon/gvfsgooglefile.c
+@@ -466,7 +466,9 @@ g_vfs_google_name_encode (const gchar *title)
+   name = g_string_new (NULL);
+   for (p = title; *p != '\0'; p++)
+     {
+-      if (*p == '%')
++      /* Only where it would read as one of these escapes: "50% off" stays. */
++      if (*p == '%' && (g_str_has_prefix (p, "%25") || g_str_has_prefix (p, "%2F") ||
++                        g_str_has_prefix (p, "%2E") || g_str_has_prefix (p, "%00")))
+         g_string_append (name, "%25");
+       else if (*p == '/')
+         g_string_append (name, "%2F");
+@@ -511,8 +513,13 @@ g_vfs_google_name_decode (const gchar *name, GError **error)
+             g_string_append_c (title, '/');
+           else if (g_str_has_prefix (p, "%2E"))
+             g_string_append_c (title, '.');
+-          else
++          else if (g_str_has_prefix (p, "%00"))
+             goto invalid;
++          else
++            {
++              g_string_append_c (title, '%');
++              continue;
++            }
+           p += 2;
+         }
+     }

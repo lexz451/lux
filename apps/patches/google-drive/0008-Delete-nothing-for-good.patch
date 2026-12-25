@@ -1,0 +1,317 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:56:57 -0500
+Subject: [PATCH] Delete nothing for good
+
+What is deleted goes to Drive's trash, where it stays 30 days; also what is
+overwritten by a move, and the original of what was moved off the drive. The
+request that deletes for good is gone from the code: there is no DELETE left.
+
+Refused now:
+- deleting a folder with something in it, as GIO expects. All of it went along.
+- moving a folder over another one. The one in the way was deleted with all that
+  was in it; Files merges the two itself when it is told.
+- deleting a Google document. Only an exported copy can leave the drive, so
+  moving one off would leave a lesser file here and take away the original.
+  It can still be put in the trash by hand.
+- deleting something in a folder behind a shortcut: "rm -r" of the shortcut
+  emptied the folder it points to.
+
+Upstream: can be offered, to merge request 323. Shift+Delete in Files says
+"permanently" and does less now; the author may want that otherwise.
+---
+ daemon/gvfsbackendgoogle.c | 118 ++++++++++++++++++++++++++++---------
+ daemon/gvfsgoogleservice.c |  45 +-------------
+ daemon/gvfsgoogleservice.h |   3 -
+ 3 files changed, 93 insertions(+), 73 deletions(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 8b8df35..31c657c 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -2097,7 +2097,7 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+  *
+  * Copies a file within Drive via `files.copy`. If an entry already
+  * exists at @destination and G_FILE_COPY_OVERWRITE is set, the old
+- * file is deleted server-side after the copy succeeds. The destination
++ * file goes to Drive's trash after the copy succeeds. The destination
+  * component is decoded into its literal title. Folder copies return
+  * WOULD_RECURSE so GIO can copy their contents. Destination lookup failures
+  * stop the copy. Update the cache after the copy succeeds,
+@@ -2302,14 +2302,14 @@ g_vfs_backend_google_copy (GVfsBackend          *_self,
+ 
+   if (existing_dest != NULL)
+     {
+-      gboolean deleted;
++      gboolean trashed;
+ 
+       cleanup_keys = get_entry_resource_keys (existing_dest);
+-      deleted = UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service,
+-                                                                       g_vfs_google_file_get_id (existing_dest),
+-                                                                       cleanup_keys, cancellable,
+-                                                                       &error));
+-      if (deleted && error == NULL)
++      trashed = UNLOCKED (self, g_vfs_google_service_trash_file_sync (self->service,
++                                                                      g_vfs_google_file_get_id (existing_dest),
++                                                                      cleanup_keys, cancellable,
++                                                                      &error));
++      if (trashed && error == NULL)
+         remove_entry_from_cache (self, existing_dest);
+       else if (error == NULL)
+         g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED,
+@@ -2477,6 +2477,18 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+           goto out;
+         }
+ 
++      /* The caller merges folders itself, by moving what is in them. */
++      if (g_vfs_google_file_is_folder (existing_dest))
++        {
++          if (g_vfs_google_file_is_folder (source_entry))
++            g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_WOULD_MERGE,
++                                      _("Can’t move directory over directory"));
++          else
++            g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_IS_DIRECTORY,
++                                      _("Can't copy file over directory"));
++          goto out;
++        }
++
+       will_overwrite = TRUE;
+     }
+ 
+@@ -2513,14 +2525,14 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+ 
+   if (will_overwrite && existing_dest != NULL)
+     {
+-      gboolean deleted;
++      gboolean trashed;
+ 
+       cleanup_keys = get_entry_resource_keys (existing_dest);
+-      deleted = UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service,
+-                                                                       g_vfs_google_file_get_id (existing_dest),
+-                                                                       cleanup_keys, cancellable,
+-                                                                       &error));
+-      if (deleted && error == NULL)
++      trashed = UNLOCKED (self, g_vfs_google_service_trash_file_sync (self->service,
++                                                                      g_vfs_google_file_get_id (existing_dest),
++                                                                      cleanup_keys, cancellable,
++                                                                      &error));
++      if (trashed && error == NULL)
+         remove_entry_from_cache (self, existing_dest);
+       else if (error == NULL)
+         g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED,
+@@ -2720,19 +2732,38 @@ is_synthetic_root (GVfsBackendGoogle *self,
+          || entry == self->shared_drives_dir;
+ }
+ 
++/** Whether a folder on the way to a file is a shortcut, and the file belongs elsewhere. */
++static gboolean
++is_behind_shortcut (GVfsBackendGoogle *self,
++                    const gchar       *filename,
++                    GCancellable      *cancellable)
++{
++  g_autofree gchar *path = g_path_get_dirname (filename);
++  GVfsGoogleFile *folder = NULL;
++
++  if (!g_str_equal (path, "/"))
++    folder = resolve (self, path, cancellable, NULL);
++
++  return folder != NULL &&
++         (is_shortcut (folder) || is_behind_shortcut (self, path, cancellable));
++}
++
+ /**
+  * g_vfs_backend_google_delete:
+  * @_self: a #GVfsBackendGoogle
+  * @job: the delete job
+  * @filename: gvfs path of the file to delete
+  *
+- * Handles g_file_delete() (e.g. Nautilus Shift+Delete).
+- *
+- * The behavior mirrors Google Drive's web UI:
++ * Handles g_file_delete() (e.g. Nautilus Shift+Delete), also after a move to
++ * another place was done by copying. Nothing is deleted for good:
+  * - If the file is not owned by the user and is outside shared drives,
+  *   we PATCH with removeParents to unlink it from just the current folder.
+  *   The file continues to exist for the original owner.
+- * - Otherwise, we DELETE it permanently from Drive, subject to permissions.
++ * - Otherwise, it goes to Drive's trash.
++ * - A folder with something in it is refused, as GIO expects.
++ * - Google's own documents are refused: what left the drive is only an export.
++ * - What is in a folder behind a shortcut is refused: deleting or moving the
++ *   folder with the shortcut in it must not empty the other one.
+  * - Synthetic roots and files in "Shared with me" are refused with
+  *   G_IO_ERROR_NOT_SUPPORTED.
+  *
+@@ -2740,9 +2771,8 @@ is_synthetic_root (GVfsBackendGoogle *self,
+  * before completing the job.
+  *
+  * Deleting a shortcut removes only the shortcut, leaving its target alone.
+- * If the containing folder is a shortcut, remove the entry from the folder it
+- * points to and update the cache for that folder. Send the entry's own resource
+- * key, plus the folder's key when removing the entry from that folder.
++ * Send the entry's own resource key, plus the folder's key when removing the
++ * entry from that folder.
+  */
+ static void
+ g_vfs_backend_google_delete (GVfsBackend   *_self,
+@@ -2808,6 +2838,22 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+       goto out;
+     }
+ 
++  if (is_native_file (entry))
++    {
++      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
++                                _("Google documents stay on Google Drive, only copies can leave it. "
++                                  "To remove this one, move it to the trash."));
++      goto out;
++    }
++
++  if (is_behind_shortcut (self, filename, cancellable))
++    {
++      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
++                                _("This folder is a shortcut to another one, where the file stays. "
++                                  "To remove the file, move it to the trash."));
++      goto out;
++    }
++
+   entry_keys = get_entry_resource_keys (entry);
+   request_keys = join_resource_keys (entry_keys, parent_keys, NULL);
+ 
+@@ -2815,6 +2861,24 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+ 
+   entry_id = g_strdup (g_vfs_google_file_get_id (entry));
+ 
++  /* All that is in a folder would go with it. */
++  if (g_vfs_google_file_is_folder (entry))
++    {
++      rebuild_dir (self, entry, entry_keys, cancellable, &error);
++      if (error != NULL)
++        {
++          g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++          g_error_free (error);
++          goto out;
++        }
++      if (g_hash_table_size (g_hash_table_lookup (self->dir_members, entry_id)) > 0)
++        {
++          g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_EMPTY,
++                                    _("Directory not empty"));
++          goto out;
++        }
++    }
++
+   if (!g_vfs_google_file_is_in_shared_drive (entry) && !owned_by_me)
+     {
+       /* Non-owner: unlink from the current parent only. */
+@@ -2848,9 +2912,8 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+     }
+   else
+     {
+-      /* Permanently delete owned files or entries in shared drives. */
+-      if (!UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service, entry_id, entry_keys,
+-                                                                  cancellable, &error)))
++      if (!UNLOCKED (self, g_vfs_google_service_trash_file_sync (self->service, entry_id, entry_keys,
++                                                                 cancellable, &error)))
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+           g_error_free (error);
+@@ -2876,8 +2939,8 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+  * Handles g_file_trash() (e.g. Nautilus Delete key / "Move to Trash").
+  * Moves the addressed entry to Drive's trash via a PATCH request. The file
+  * remains recoverable from drive.google.com/drive/trash until the user
+- * empties it there. Synthetic roots and non-owned files are refused with
+- * G_IO_ERROR_NOT_SUPPORTED; GIO interprets NOT_SUPPORTED as a signal to
++ * empties it there. Synthetic roots and files of others outside shared drives
++ * are refused with G_IO_ERROR_NOT_SUPPORTED; GIO interprets NOT_SUPPORTED as a signal to
+  * fall back to g_file_delete(), which handles non-owned files correctly.
+  * Notifies matching monitors after successful trashing and cache removal,
+  * before completing the job.
+@@ -2919,9 +2982,10 @@ g_vfs_backend_google_trash (GVfsBackend  *_self,
+       goto out;
+     }
+ 
+-  /* Drive won't accept trashed:true for files the user doesn't own.
++  /* Drive won't accept trashed:true for files the user doesn't own, unless
++   * they are in a shared drive, where nobody owns them.
+    * Return NOT_SUPPORTED so GIO falls back to g_file_delete(). */
+-  if (!g_vfs_google_file_get_owned_by_me (entry))
++  if (!g_vfs_google_file_get_owned_by_me (entry) && !g_vfs_google_file_is_in_shared_drive (entry))
+     {
+       g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                         _ ("Operation not supported"));
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index 654e89d..7295616 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -1209,47 +1209,6 @@ g_vfs_google_service_copy_file_sync (GVfsGoogleService *self, const gchar *file_
+   return g_vfs_google_file_new (g_bytes_get_data (body, NULL), g_bytes_get_size (body));
+ }
+ 
+-/**
+- * g_vfs_google_service_delete_file_sync:
+- * @self: a #GVfsGoogleService
+- * @file_id: Google Drive file ID to permanently delete
+- * @resource_keys: (nullable): ID/key pairs for items referenced by this request,
+- *   formatted as `id/key,id/key`; %NULL or empty omits the header
+- * @cancellable: (nullable)
+- * @error: return location for errors
+- *
+- * Permanently deletes a file from Google Drive via
+- * DELETE /drive/v3/files/{id}. The file is not moved to the trash
+- * and cannot be recovered. For the recoverable variant, use
+- * g_vfs_google_service_trash_file_sync(). A successful delete
+- * returns HTTP 204 No Content; any other status is reported as an
+- * error, preferring the descriptive message from the Google API
+- * error JSON body when present.
+- *
+- * Returns: %TRUE on success, %FALSE on failure.
+- */
+-gboolean
+-g_vfs_google_service_delete_file_sync (GVfsGoogleService *self, const gchar *file_id,
+-                                       const gchar *resource_keys,
+-                                       GCancellable *cancellable, GError **error)
+-{
+-  g_autofree gchar *uri = NULL;
+-  g_autoptr (SoupMessage) msg = NULL;
+-  g_autoptr (GBytes) body = NULL;
+-
+-  uri = g_strdup_printf ("https://www.googleapis.com/drive/v3/files/%s?supportsAllDrives=true",
+-                         file_id);
+-  msg = google_soup_message_new ("DELETE", uri);
+-
+-
+-  set_resource_keys_header (msg, resource_keys);
+-  body = send_and_read_authenticated (self, msg, NULL, cancellable, error);
+-  if (body == NULL)
+-    return FALSE;
+-
+-  return check_response_successful (msg, body, error);
+-}
+-
+ /**
+  * g_vfs_google_service_trash_file_sync:
+  * @self: a #GVfsGoogleService
+@@ -1262,8 +1221,8 @@ g_vfs_google_service_delete_file_sync (GVfsGoogleService *self, const gchar *fil
+  * Moves a file to Drive's trash via
+  * PATCH /drive/v3/files/{id} with body {"trashed": true}. The file
+  * remains in Drive but is hidden from normal listings and can be
+- * restored from drive.google.com/drive/trash. Contrast with
+- * g_vfs_google_service_delete_file_sync(), which permanently deletes.
++ * restored from drive.google.com/drive/trash. There is no function that
++ * deletes for good.
+  *
+  * Returns: %TRUE on success, %FALSE on failure.
+  */
+diff --git a/daemon/gvfsgoogleservice.h b/daemon/gvfsgoogleservice.h
+index 9648355..1a67df4 100644
+--- a/daemon/gvfsgoogleservice.h
++++ b/daemon/gvfsgoogleservice.h
+@@ -72,9 +72,6 @@ GVfsGoogleFile *g_vfs_google_service_copy_file_sync (GVfsGoogleService *self, co
+                                                      const gchar *resource_keys,
+                                                      GCancellable *cancellable, GError **error);
+ 
+-gboolean g_vfs_google_service_delete_file_sync (GVfsGoogleService *self, const gchar *file_id,
+-                                                const gchar *resource_keys,
+-                                                GCancellable *cancellable, GError **error);
+ 
+ gboolean g_vfs_google_service_trash_file_sync (GVfsGoogleService *self, const gchar *file_id,
+                                                const gchar *resource_keys,

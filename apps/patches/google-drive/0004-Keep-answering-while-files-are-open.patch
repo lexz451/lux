@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:54:30 -0500
+Subject: [PATCH] Keep answering while files are open
+
+A file that is open for reading keeps its connection. libsoup allows two to a
+host, so with two files open the next request waited until one was closed.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsgoogleservice.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index db453d7..85c210b 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -116,7 +116,10 @@ get_thread_session (void)
+   SoupSession *session = g_private_get (&thread_session_key);
+   if (G_UNLIKELY (session == NULL))
+     {
+-      session = soup_session_new ();
++      /* A file open for reading keeps its connection until it is closed. With
++       * libsoup's 2 to a host, a third request would wait for one of them for
++       * as long as the files are open, and the whole drive with it. */
++      session = soup_session_new_with_options ("max-conns", 1000, "max-conns-per-host", 1000, NULL);
+       g_private_set (&thread_session_key, session);
+     }
+   return session;

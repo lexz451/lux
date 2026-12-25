@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:56:22 -0500
+Subject: [PATCH] Show every file, also when two have the same name
+
+Drive allows it, a folder on Linux doesn't. Only one of them was shown. Whoever
+moved the folder off the drive lost the others with it. Now the others have
+their ID in the name they are opened by, "name - ID.txt", and Files still shows
+the name they have on the web.
+
+Upstream: can be offered, to merge request 323. The author chose to hide them, so
+it needs talking over.
+---
+ daemon/gvfsbackendgoogle.c | 32 ++++++++++++++++++++++++++------
+ daemon/gvfsgooglefile.c    | 35 ++++++++++++++++++++++++++++++++---
+ daemon/gvfsgooglefile.h    |  1 +
+ 3 files changed, 59 insertions(+), 9 deletions(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 36b6c23..8b8df35 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -547,7 +547,7 @@ remove_entry_from_cache (GVfsBackendGoogle *self,
+  * or after constructing a complete synthetic directory listing. Never pass a
+  * partial or failed listing: entries absent from @files leave these indexes.
+  * Individual mutations update the indexes separately. Lookup and enumeration
+- * use the selected-title table; membership retains hidden duplicates.
++ * use the table of names.
+  */
+ static void
+ replace_dir_indexes (GVfsBackendGoogle *self,
+@@ -837,6 +837,24 @@ resolve_child (GVfsBackendGoogle *self,
+       entry = names != NULL ? g_hash_table_lookup (names, basename) : NULL;
+     }
+ 
++  /* A file keeps its unique name when it's the last one with its title: who
++   * empties a folder by the names it listed has to find it. */
++  if (entry == NULL && names != NULL)
++    {
++      GHashTableIter iter;
++      GVfsGoogleFile *other;
++
++      g_hash_table_iter_init (&iter, names);
++      while (entry == NULL && g_hash_table_iter_next (&iter, NULL, (gpointer *) &other))
++        if (strstr (basename, g_vfs_google_file_get_id (other)) != NULL)
++          {
++            g_autofree gchar *unique_name = g_vfs_google_file_get_unique_name (other);
++
++            if (g_str_equal (basename, unique_name))
++              entry = other;
++          }
++    }
++
+   if (entry == NULL)
+     {
+       g_set_error (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, _ ("No such file or directory"));
+@@ -1336,7 +1354,9 @@ build_file_info (GVfsBackendGoogle     *self,
+   const gchar *id = g_vfs_google_file_get_id (entry);
+   const gchar *title = g_vfs_google_file_get_title (entry);
+ 
+-  g_autofree gchar *name = g_vfs_google_name_encode (title);
++  /* The name it was found by, if another file has the title for its name. */
++  g_autofree gchar *name = filename != NULL && entry != self->root ? g_path_get_basename (filename)
++                                                                   : g_vfs_google_name_encode (title);
+ 
+   g_file_info_set_is_symlink (info, FALSE);
+   g_file_info_set_name (info, name);
+@@ -1660,7 +1680,7 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
+ /**
+  * Builds filename counts for enumeration and query_info to detect download
+  * collisions, such as a Google document "A" and a regular file "A.docx".
+- * Counts only visible entries; omitted duplicates are not copied.
++ * Entries that share a title count as well.
+  * Returns an owned table of literal export filenames to occurrence counts.
+  */
+ static GHashTable *
+@@ -1721,6 +1741,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+   g_autoptr(GVfsGoogleFile) directory = NULL;
+   g_autofree gchar *resource_keys = NULL;
+   GVfsGoogleFile *child;
++  const gchar *name;
+   const gchar *id;
+ 
+   g_rec_mutex_lock (&self->mutex);
+@@ -1764,9 +1785,8 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+   names = g_hash_table_ref (g_hash_table_lookup (self->dir_names, id));
+   name_counts = get_copy_name_counts (self, id);
+ 
+-  /* Enumerate only the winner for each title; hidden duplicates stay cached. */
+   g_hash_table_iter_init (&iter, names);
+-  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &child))
++  while (g_hash_table_iter_next (&iter, (gpointer *) &name, (gpointer *) &child))
+     {
+       g_autoptr(GFileInfo) info = g_file_info_new ();
+       g_autofree gchar *base = get_effective_copy_base (self, child);
+@@ -1790,7 +1810,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+           /* Other failures leave the shortcut visible without a target URI. */
+         }
+ 
+-      build_file_info (self, child, target, flags, info, matcher, NULL, copy_name);
++      build_file_info (self, child, target, flags, info, matcher, name, copy_name);
+ 
+       /* Sort Shared with me by share time, like the web UI. */
+       if (directory == self->shared_with_me_dir)
+diff --git a/daemon/gvfsgooglefile.c b/daemon/gvfsgooglefile.c
+index 8912db3..e9873a6 100644
+--- a/daemon/gvfsgooglefile.c
++++ b/daemon/gvfsgooglefile.c
+@@ -546,12 +546,33 @@ invalid:
+   return NULL;
+ }
+ 
++/**
++ * g_vfs_google_file_get_unique_name:
++ * @self: a #GVfsGoogleFile
++ *
++ * Returns: (transfer full): an encoded name with the ID in it, before the
++ *   extension, for a file that shares its title with another in the folder
++ */
++gchar *
++g_vfs_google_file_get_unique_name (GVfsGoogleFile *self)
++{
++  const gchar *dot = strrchr (self->name, '.');
++  g_autofree gchar *name = NULL;
++
++  if (dot == NULL || dot == self->name)
++    dot = self->name + strlen (self->name);
++  name = g_strdup_printf ("%.*s - %s%s", (int) (dot - self->name), self->name, self->id, dot);
++  return g_vfs_google_name_encode (name);
++}
++
+ /**
+  * g_vfs_google_file_select_names:
+  * @candidates: a table of file IDs to #GVfsGoogleFile candidates
+  *
+- * Selects one entry per encoded title, preferring folders, then the bytewise
+- * lowest ID. Does not change @candidates or normalize title bytes.
++ * Gives each entry a name of its own. Of several with one title, a folder or
++ * else the bytewise lowest ID has the title for its name, the others their
++ * g_vfs_google_file_get_unique_name(). Does not change @candidates or
++ * normalize title bytes.
+  *
+  * Returns: (transfer full): encoded names mapped to owned file references
+  */
+@@ -573,7 +594,15 @@ g_vfs_google_file_select_names (GHashTable *candidates)
+           (g_vfs_google_file_is_folder (entry) && !g_vfs_google_file_is_folder (previous)) ||
+           (g_vfs_google_file_is_folder (entry) == g_vfs_google_file_is_folder (previous) &&
+            strcmp (g_vfs_google_file_get_id (entry), g_vfs_google_file_get_id (previous)) < 0))
+-        g_hash_table_replace (selected, g_steal_pointer (&name), g_object_ref (entry));
++        {
++          if (previous != NULL)
++            g_hash_table_replace (selected, g_vfs_google_file_get_unique_name (previous),
++                                  g_object_ref (previous));
++          g_hash_table_replace (selected, g_steal_pointer (&name), g_object_ref (entry));
++        }
++      else
++        g_hash_table_replace (selected, g_vfs_google_file_get_unique_name (entry),
++                              g_object_ref (entry));
+     }
+ 
+   return selected;
+diff --git a/daemon/gvfsgooglefile.h b/daemon/gvfsgooglefile.h
+index c681e64..08cba4f 100644
+--- a/daemon/gvfsgooglefile.h
++++ b/daemon/gvfsgooglefile.h
+@@ -64,6 +64,7 @@ const gchar *g_vfs_google_file_get_icon_link (GVfsGoogleFile *self);
+ const gchar *g_vfs_google_file_get_owner_name (GVfsGoogleFile *self);
+ const gchar *g_vfs_google_file_get_owner_email (GVfsGoogleFile *self);
+ 
++gchar *g_vfs_google_file_get_unique_name (GVfsGoogleFile *self);
+ gchar *g_vfs_google_name_encode (const gchar *title);
+ gchar *g_vfs_google_name_decode (const gchar *name, GError **error);
+ GHashTable *g_vfs_google_file_select_names (GHashTable *candidates);

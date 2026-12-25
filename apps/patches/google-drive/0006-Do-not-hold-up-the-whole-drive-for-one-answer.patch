@@ -1,0 +1,777 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:56:15 -0500
+Subject: [PATCH] Do not hold up the whole drive for one answer
+
+One lock was held during each request: while Google was slow to answer one of
+them, nothing else on the drive went on, and Files hung. Now it is only held
+while the cache is read or changed.
+
+As others go on meanwhile, a list can be older than what was changed here since
+it was asked for. Google's own lists can lag behind, too. So changes made here
+in the last ten seconds count for more than a list, and of two versions of a
+file the newer. Watching a folder asks Google nothing any more, because that ran
+in the main loop, where all jobs start.
+
+Upstream: can be offered, to merge request 323; the largest of these patches.
+---
+ daemon/gvfsbackendgoogle.c | 345 +++++++++++++++++++++++--------------
+ daemon/gvfsgooglefile.c    |   9 +
+ daemon/gvfsgooglefile.h    |   1 +
+ daemon/gvfsgoogleservice.c |   2 +-
+ 4 files changed, 224 insertions(+), 133 deletions(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 9b27b79..36b6c23 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -79,9 +79,10 @@ struct _GVfsBackendGoogle
+   GHashTable *dir_members;    /* parent ID -> (file ID -> GVfsGoogleFile) */
+   GHashTable *dir_names;      /* parent ID -> (encoded title -> selected GVfsGoogleFile) */
+   GHashTable *dir_timestamps; /* gchar *entry_id -> gint64 *timestamp */
++  GHashTable *changed;        /* file ID -> gint64 *monotonic time of the last change made here */
+   GHashTable *monitors;
+   GList *shared_drives;
+-  GRecMutex mutex; /* guards cache */
++  GRecMutex mutex; /* guards cache and monitors; never locked twice, nor held during a request */
+   GoaClient *client;
+   gchar *account_identity;
+   GSettings *settings;
+@@ -104,10 +105,24 @@ G_DEFINE_TYPE (GVfsBackendGoogle, g_vfs_backend_google, G_VFS_TYPE_BACKEND)
+ #define CONTENT_TYPE_PREFIX_GOOGLE "application/vnd.google-apps"
+ #define GOOGLE_ICON_URI_PREFIX "https://drive-thirdparty.googleusercontent.com/"
+ #define REBUILD_ENTRIES_TIMEOUT_SECONDS 60
++/* How long a change made here counts for more than a list that doesn't show it. */
++#define CHANGE_SECONDS 10
+ #define ROOT_ID "GVfsRoot"
+ #define SHARED_WITH_ME_ID "GVfsSharedWithMe"
+ #define SHARED_DRIVES_ID "GVfsSharedDrives"
+ 
++/* Waits for Google without the lock, so that others can use the drive in the
++ * meantime. The cache may be another one afterwards: what is needed across a
++ * request has to be a reference, never an entry borrowed from the cache. */
++#define UNLOCKED(self, request)                 \
++  (__extension__ ({                             \
++    __typeof__ (request) result_;               \
++    g_rec_mutex_unlock (&(self)->mutex);        \
++    result_ = (request);                        \
++    g_rec_mutex_lock (&(self)->mutex);          \
++    result_;                                    \
++  }))
++
+ /* ----------------------------------------------------------------------------------------------------
+  */
+ 
+@@ -403,6 +418,16 @@ is_dir_listing_valid (GVfsBackendGoogle *self,
+   return FALSE;
+ }
+ 
++/** Remembers when a file was changed from here, for lists that are older. */
++static void
++note_change (GVfsBackendGoogle *self,
++             const gchar       *id)
++{
++  gint64 now = g_get_monotonic_time ();
++
++  g_hash_table_replace (self->changed, g_strdup (id), g_memdup2 (&now, sizeof now));
++}
++
+ /** Rebuilds selected names for one changed membership table. */
+ static void
+ select_dir_names (GVfsBackendGoogle *self,
+@@ -441,6 +466,8 @@ update_entry_cache (GVfsBackendGoogle *self,
+   const gchar *parent_id;
+   const gchar *api_parent;
+ 
++  note_change (self, id);
++
+   /* Preserve every known view, including synthetic folders. */
+   g_hash_table_iter_init (&iter, self->dir_members);
+   while (g_hash_table_iter_next (&iter, (gpointer *) &parent_id, (gpointer *) &members))
+@@ -484,46 +511,25 @@ insert_entry (GVfsBackendGoogle *self,
+ /**
+  * remove_entry_from_cache:
+  * @self: backend with its cache mutex held
+- * @entry: permanently deleted or trashed file
+- * @parent_id: directory through which the operation accessed the file
++ * @entry: a file that was put in the trash
+  *
+- * Removes the ID directly from its metadata parent, operation parent, and
+- * Shared with me. Rebuilds affected name selections to expose hidden duplicates
+- * and invalidates listings so later lookups can refresh them.
++ * Removes the file from every folder it is known in.
+  */
+ static void
+ remove_entry_from_cache (GVfsBackendGoogle *self,
+-                         GVfsGoogleFile    *entry,
+-                         const gchar       *parent_id)
++                         GVfsGoogleFile    *entry)
+ {
+   g_autoptr(GVfsGoogleFile) owned_entry = g_object_ref (entry);
+   const gchar *id = g_vfs_google_file_get_id (entry);
+-  const gchar *api_parent = g_vfs_google_file_get_parent_id (entry);
+-  const gchar *parents[] = {
+-    g_vfs_google_file_from_api_parent_id (api_parent),
+-    parent_id,
+-    SHARED_WITH_ME_ID
+-  };
+-  guint i;
+-
+-  for (i = 0; i < G_N_ELEMENTS (parents); i++)
+-    {
+-      GHashTable *members;
+-      guint j;
+-
+-      if (parents[i] == NULL)
+-        continue;
+-      for (j = 0; j < i; j++)
+-        if (g_strcmp0 (parents[i], parents[j]) == 0)
+-          break;
+-      if (j < i)
+-        continue;
++  GHashTableIter iter;
++  GHashTable *members;
++  const gchar *parent_id;
+ 
+-      members = g_hash_table_lookup (self->dir_members, parents[i]);
+-      if (members != NULL && g_hash_table_remove (members, id))
+-        select_dir_names (self, parents[i]);
+-      g_hash_table_remove (self->dir_timestamps, parents[i]);
+-    }
++  note_change (self, id);
++  g_hash_table_iter_init (&iter, self->dir_members);
++  while (g_hash_table_iter_next (&iter, (gpointer *) &parent_id, (gpointer *) &members))
++    if (g_hash_table_remove (members, id))
++      select_dir_names (self, parent_id);
+ }
+ 
+ /**
+@@ -665,6 +671,70 @@ update_listing_metadata (GVfsBackendGoogle *self,
+     }
+ }
+ 
++/**
++ * merge_changes:
++ * @self: backend with its cache mutex held
++ * @parent_id: the folder that was listed
++ * @files: (transfer full): the list from Google
++ * @asked: when it was asked for
++ *
++ * A list can be older than what was changed from here: others go on working
++ * while it is on its way, and Google may need a moment to show a change. A file
++ * added or removed here since stays so, and of two versions the newer counts.
++ *
++ * Returns: (transfer full): the list, with the changes
++ */
++static GList *
++merge_changes (GVfsBackendGoogle *self,
++               const gchar       *parent_id,
++               GList             *files,
++               gint64             asked)
++{
++  GHashTable *members = g_hash_table_lookup (self->dir_members, parent_id);
++  g_autoptr(GHashTable) listed = g_hash_table_new (g_str_hash, g_str_equal);
++  GHashTableIter iter;
++  GVfsGoogleFile *known;
++  gint64 *changed;
++  GList *l;
++  GList *next;
++
++  asked -= CHANGE_SECONDS * G_USEC_PER_SEC;
++  for (l = files; l != NULL; l = next)
++    {
++      const gchar *id = g_vfs_google_file_get_id (l->data);
++
++      next = l->next;
++      known = members != NULL ? g_hash_table_lookup (members, id) : NULL;
++      changed = g_hash_table_lookup (self->changed, id);
++      if (known == NULL && changed != NULL && *changed > asked)
++        {
++          g_object_unref (l->data);
++          files = g_list_delete_link (files, l);
++          continue;
++        }
++      if (known != NULL &&
++          g_vfs_google_file_get_version (known) > g_vfs_google_file_get_version (l->data))
++        {
++          g_object_unref (l->data);
++          l->data = g_object_ref (known);
++        }
++      g_hash_table_add (listed, (gpointer) g_vfs_google_file_get_id (l->data));
++    }
++
++  if (members == NULL)
++    return files;
++  g_hash_table_iter_init (&iter, members);
++  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &known))
++    {
++      const gchar *id = g_vfs_google_file_get_id (known);
++
++      changed = g_hash_table_lookup (self->changed, id);
++      if (changed != NULL && *changed > asked && !g_hash_table_contains (listed, id))
++        files = g_list_prepend (files, g_object_ref (known));
++    }
++  return files;
++}
++
+ /**
+  * rebuild_dir:
+  * @self: a #GVfsBackendGoogle, with its cache mutex held
+@@ -689,6 +759,7 @@ rebuild_dir (GVfsBackendGoogle *self,
+   g_autoptr(GError) local_error = NULL;
+   GList *files;
+   gint64 *timestamp;
++  gint64 asked = g_get_monotonic_time ();
+ 
+   if (parent == self->shared_drives_dir)
+     {
+@@ -709,8 +780,8 @@ rebuild_dir (GVfsBackendGoogle *self,
+       query = g_strdup_printf ("'%s' in parents and trashed = false", api_id);
+     }
+ 
+-  files = g_vfs_google_service_list_files_sync (self->service, query, resource_keys,
+-                                               cancellable, &local_error);
++  files = UNLOCKED (self, g_vfs_google_service_list_files_sync (self->service, query, resource_keys,
++                                                                cancellable, &local_error));
+   if (local_error != NULL)
+     {
+       g_propagate_error (error, g_steal_pointer (&local_error));
+@@ -721,6 +792,7 @@ rebuild_dir (GVfsBackendGoogle *self,
+   *timestamp = g_get_real_time ();
+   g_hash_table_insert (self->dir_timestamps, g_strdup (parent_id), timestamp);
+ 
++  files = merge_changes (self, parent_id, files, asked);
+   update_listing_metadata (self, parent_id, files);
+   g_list_free_full (files, g_object_unref);
+ }
+@@ -817,6 +889,21 @@ lookup_destination (GVfsBackendGoogle *self,
+   return entry;
+ }
+ 
++/** Finds what a shortcut points to; anything else is its own target. */
++static GVfsGoogleFile *
++follow_shortcut (GVfsBackendGoogle *self,
++                 GVfsGoogleFile    *entry,
++                 gchar            **out_resource_keys,
++                 GCancellable      *cancellable,
++                 GError           **error)
++{
++  g_autoptr(GVfsGoogleFile) owned_entry = g_object_ref (entry);
++
++  return UNLOCKED (self, g_vfs_google_service_resolve_shortcut_sync (self->service, owned_entry,
++                                                                     out_resource_keys, cancellable,
++                                                                     error));
++}
++
+ /**
+  * Finds the entry addressed by a filesystem path, starting at the mount root.
+  * Each component is an encoded title, including synthetic folder names such
+@@ -849,8 +936,7 @@ resolve (GVfsBackendGoogle *self,
+       if (components[i][0] == '\0')
+         continue;
+ 
+-      parent = g_vfs_google_service_resolve_shortcut_sync (self->service, current,
+-                                                           &resource_keys, cancellable, error);
++      parent = follow_shortcut (self, current, &resource_keys, cancellable, error);
+       if (parent == NULL)
+         return NULL;
+ 
+@@ -904,8 +990,7 @@ resolve_directory (GVfsBackendGoogle *self,
+   if (entry == NULL)
+     return NULL;
+ 
+-  directory = g_vfs_google_service_resolve_shortcut_sync (self->service, entry,
+-                                                          out_resource_keys, cancellable, error);
++  directory = follow_shortcut (self, entry, out_resource_keys, cancellable, error);
+   if (directory == NULL)
+     return NULL;
+ 
+@@ -1631,7 +1716,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+   GVfsGoogleFile *entry;
+   GError *error;
+   GHashTableIter iter;
+-  GHashTable *names;
++  g_autoptr(GHashTable) names = NULL;
+   g_autoptr(GHashTable) name_counts = NULL;
+   g_autoptr(GVfsGoogleFile) directory = NULL;
+   g_autofree gchar *resource_keys = NULL;
+@@ -1649,8 +1734,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+       goto out;
+     }
+ 
+-  directory = g_vfs_google_service_resolve_shortcut_sync (self->service, entry,
+-                                                          &resource_keys, cancellable, &error);
++  directory = follow_shortcut (self, entry, &resource_keys, cancellable, &error);
+   if (directory == NULL)
+     {
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -1676,7 +1760,8 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+     }
+ 
+   id = g_vfs_google_file_get_id (directory);
+-  names = g_hash_table_lookup (self->dir_names, id);
++  /* These tables are replaced, never changed: this one stays as it is. */
++  names = g_hash_table_ref (g_hash_table_lookup (self->dir_names, id));
+   name_counts = get_copy_name_counts (self, id);
+ 
+   /* Enumerate only the winner for each title; hidden duplicates stay cached. */
+@@ -1694,8 +1779,7 @@ g_vfs_backend_google_enumerate (GVfsBackend           *_self,
+       /* Use the target's URL. */
+       if (is_native_shortcut (child))
+         {
+-          target = g_vfs_google_service_resolve_shortcut_sync (self->service, child,
+-                                                               &target_keys, cancellable, &target_error);
++          target = follow_shortcut (self, child, &target_keys, cancellable, &target_error);
+           if (g_error_matches (target_error, G_IO_ERROR, G_IO_ERROR_CANCELLED)
+               || g_cancellable_is_cancelled (cancellable))
+             {
+@@ -1812,8 +1896,7 @@ g_vfs_backend_google_query_info (GVfsBackend           *_self,
+           goto out;
+         }
+ 
+-      parent = g_vfs_google_service_resolve_shortcut_sync (self->service, parent_entry,
+-                                                           &resource_keys, cancellable, &error);
++      parent = follow_shortcut (self, parent_entry, &resource_keys, cancellable, &error);
+       if (parent == NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -1828,8 +1911,7 @@ g_vfs_backend_google_query_info (GVfsBackend           *_self,
+ 
+   if (is_shortcut (entry))
+     {
+-      target = g_vfs_google_service_resolve_shortcut_sync (self->service, entry,
+-                                                           &target_resource_keys, cancellable, &error);
++      target = follow_shortcut (self, entry, &target_resource_keys, cancellable, &error);
+       if (target == NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -1941,7 +2023,6 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+       GBytes *empty = g_bytes_new_static ("", 0);
+       g_autofree gchar *content_type = g_content_type_guess (wh->basename, NULL, 0, NULL);
+ 
+-      g_rec_mutex_lock (&self->mutex);
+       new_entry = g_vfs_google_service_multipart_upload_file_sync (self->service,
+                                                                   wh->file_id,
+                                                                   wh->file_id ? NULL : wh->basename,
+@@ -1951,7 +2032,6 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+                                                                   wh->expected_etag,
+                                                                   wh->resource_keys, wh->cancellable,
+                                                                   &error);
+-      g_rec_mutex_unlock (&self->mutex);
+       g_bytes_unref (empty);
+ 
+       if (error != NULL)
+@@ -2066,8 +2146,7 @@ g_vfs_backend_google_copy (GVfsBackend          *_self,
+       goto out;
+     }
+ 
+-  source_target = g_vfs_google_service_resolve_shortcut_sync (self->service, source_entry,
+-                                                              &entry_keys, cancellable, &error);
++  source_target = follow_shortcut (self, source_entry, &entry_keys, cancellable, &error);
+   if (source_target == NULL)
+     {
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -2117,8 +2196,7 @@ g_vfs_backend_google_copy (GVfsBackend          *_self,
+           goto out;
+         }
+ 
+-      dest_target = g_vfs_google_service_resolve_shortcut_sync (self->service, existing_dest,
+-                                                                &dest_target_keys, cancellable, &error);
++      dest_target = follow_shortcut (self, existing_dest, &dest_target_keys, cancellable, &error);
+       if (dest_target == NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -2180,12 +2258,12 @@ g_vfs_backend_google_copy (GVfsBackend          *_self,
+   request_keys = join_resource_keys (entry_keys, dest_parent_keys, NULL);
+   new_title = destination_title;
+ 
+-  new_entry = g_vfs_google_service_copy_file_sync (self->service,
+-                                                   source_id,
+-                                                   new_title,
+-                                                   dest_parent_id,
+-                                                   request_keys, cancellable,
+-                                                   &error);
++  new_entry = UNLOCKED (self, g_vfs_google_service_copy_file_sync (self->service,
++                                                                   source_id,
++                                                                   new_title,
++                                                                   dest_parent_id,
++                                                                   request_keys, cancellable,
++                                                                   &error));
+ 
+   if (error != NULL)
+     {
+@@ -2207,12 +2285,12 @@ g_vfs_backend_google_copy (GVfsBackend          *_self,
+       gboolean deleted;
+ 
+       cleanup_keys = get_entry_resource_keys (existing_dest);
+-      deleted = g_vfs_google_service_delete_file_sync (self->service,
+-                                                       g_vfs_google_file_get_id (existing_dest),
+-                                                       cleanup_keys, cancellable,
+-                                                       &error);
++      deleted = UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service,
++                                                                       g_vfs_google_file_get_id (existing_dest),
++                                                                       cleanup_keys, cancellable,
++                                                                       &error));
+       if (deleted && error == NULL)
+-        remove_entry_from_cache (self, existing_dest, g_vfs_google_file_get_id (dest_parent));
++        remove_entry_from_cache (self, existing_dest);
+       else if (error == NULL)
+         g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                              _("Error deleting file"));
+@@ -2389,13 +2467,13 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+                                      same_parent ? NULL : source_parent_keys,
+                                      same_parent ? NULL : dest_parent_keys);
+ 
+-  new_entry = g_vfs_google_service_patch_file_sync (self->service,
+-                                                    source_id,
+-                                                    new_title,
+-                                                    same_parent ? NULL : g_vfs_google_file_to_api_parent_id (dest_parent_id),
+-                                                    same_parent ? NULL : g_vfs_google_file_to_api_parent_id (g_vfs_google_file_get_id (source_parent)),
+-                                                    request_keys, cancellable,
+-                                                    &error);
++  new_entry = UNLOCKED (self, g_vfs_google_service_patch_file_sync (self->service,
++                                                                    source_id,
++                                                                    new_title,
++                                                                    same_parent ? NULL : g_vfs_google_file_to_api_parent_id (dest_parent_id),
++                                                                    same_parent ? NULL : g_vfs_google_file_to_api_parent_id (g_vfs_google_file_get_id (source_parent)),
++                                                                    request_keys, cancellable,
++                                                                    &error));
+ 
+   if (error != NULL)
+     {
+@@ -2418,12 +2496,12 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+       gboolean deleted;
+ 
+       cleanup_keys = get_entry_resource_keys (existing_dest);
+-      deleted = g_vfs_google_service_delete_file_sync (self->service,
+-                                                       g_vfs_google_file_get_id (existing_dest),
+-                                                       cleanup_keys, cancellable,
+-                                                       &error);
++      deleted = UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service,
++                                                                       g_vfs_google_file_get_id (existing_dest),
++                                                                       cleanup_keys, cancellable,
++                                                                       &error));
+       if (deleted && error == NULL)
+-        remove_entry_from_cache (self, existing_dest, g_vfs_google_file_get_id (dest_parent));
++        remove_entry_from_cache (self, existing_dest);
+       else if (error == NULL)
+         g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                              _("Error deleting file"));
+@@ -2545,6 +2623,18 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
+   g_rec_mutex_unlock (&self->mutex);
+ }
+ 
++/** Forgets a monitor nobody uses any more, while no other job goes through the list. */
++static void
++monitor_gone (gpointer  user_data,
++              GObject  *monitor)
++{
++  GVfsBackendGoogle *self = user_data;
++
++  g_rec_mutex_lock (&self->mutex);
++  g_hash_table_remove (self->monitors, monitor);
++  g_rec_mutex_unlock (&self->mutex);
++}
++
+ /**
+  * g_vfs_backend_google_create_dir_monitor:
+  * @_self: a #GVfsBackendGoogle
+@@ -2567,8 +2657,6 @@ g_vfs_backend_google_create_dir_monitor (GVfsBackend          *_self,
+                                          GFileMonitorFlags     flags)
+ {
+   GVfsBackendGoogle *self = G_VFS_BACKEND_GOOGLE (_self);
+-  GCancellable *cancellable = G_VFS_JOB (job)->cancellable;
+-  GError *error = NULL;
+   GVfsMonitor *monitor = NULL;
+ 
+   g_rec_mutex_lock (&self->mutex);
+@@ -2580,17 +2668,11 @@ g_vfs_backend_google_create_dir_monitor (GVfsBackend          *_self,
+       goto out;
+     }
+ 
+-  if (resolve (self, filename, cancellable, &error) == NULL)
+-    {
+-      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+-      g_error_free (error);
+-      goto out;
+-    }
+-
++  /* This runs in the main loop, for all jobs: no request to see if it exists. */
+   monitor = g_vfs_monitor_new (_self);
+   g_object_set_data_full (G_OBJECT (monitor), "g-vfs-backend-google-path", g_strdup (filename), g_free);
+   g_hash_table_add (self->monitors, monitor);
+-  g_object_weak_ref (G_OBJECT (monitor), (GWeakNotify) g_hash_table_remove, self->monitors);
++  g_object_weak_ref (G_OBJECT (monitor), monitor_gone, self);
+ 
+   g_vfs_job_create_monitor_set_monitor (job, monitor);
+   g_vfs_job_succeeded (G_VFS_JOB (job));
+@@ -2720,13 +2802,13 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+ 
+       parent_api_id = g_vfs_google_file_to_api_parent_id (g_vfs_google_file_get_id (parent));
+ 
+-      updated_entry = g_vfs_google_service_patch_file_sync (self->service,
+-                                                            entry_id,
+-                                                            NULL,
+-                                                            NULL,
+-                                                            parent_api_id,
+-                                                            request_keys, cancellable,
+-                                                            &error);
++      updated_entry = UNLOCKED (self, g_vfs_google_service_patch_file_sync (self->service,
++                                                                            entry_id,
++                                                                            NULL,
++                                                                            NULL,
++                                                                            parent_api_id,
++                                                                            request_keys, cancellable,
++                                                                            &error));
+       if (error != NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -2747,13 +2829,14 @@ g_vfs_backend_google_delete (GVfsBackend   *_self,
+   else
+     {
+       /* Permanently delete owned files or entries in shared drives. */
+-      if (!g_vfs_google_service_delete_file_sync (self->service, entry_id, entry_keys, cancellable, &error))
++      if (!UNLOCKED (self, g_vfs_google_service_delete_file_sync (self->service, entry_id, entry_keys,
++                                                                  cancellable, &error)))
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+           g_error_free (error);
+           goto out;
+         }
+-      remove_entry_from_cache (self, entry, g_vfs_google_file_get_id (parent));
++      remove_entry_from_cache (self, entry);
+     }
+ 
+   g_hash_table_foreach (self->monitors, emit_delete_event, (gpointer) filename);
+@@ -2835,17 +2918,17 @@ g_vfs_backend_google_trash (GVfsBackend  *_self,
+ 
+   entry_keys = get_entry_resource_keys (entry);
+ 
+-  if (!g_vfs_google_service_trash_file_sync (self->service,
+-                                             g_vfs_google_file_get_id (entry),
+-                                             entry_keys, cancellable,
+-                                             &error))
++  if (!UNLOCKED (self, g_vfs_google_service_trash_file_sync (self->service,
++                                                             g_vfs_google_file_get_id (entry),
++                                                             entry_keys, cancellable,
++                                                             &error)))
+     {
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+       g_error_free (error);
+       goto out;
+     }
+ 
+-  remove_entry_from_cache (self, entry, g_vfs_google_file_get_id (parent));
++  remove_entry_from_cache (self, entry);
+   g_hash_table_foreach (self->monitors, emit_delete_event, (gpointer) filename);
+   g_vfs_job_succeeded (G_VFS_JOB (job));
+ 
+@@ -2929,12 +3012,12 @@ g_vfs_backend_google_make_directory (GVfsBackend          *_self,
+       goto out;
+     }
+ 
+-  new_entry = g_vfs_google_service_create_file_sync (self->service,
+-                                                     destination_title,
+-                                                     g_vfs_google_file_to_api_parent_id (g_vfs_google_file_get_id (parent)),
+-                                                     "application/vnd.google-apps.folder",
+-                                                     parent_keys, cancellable,
+-                                                     &error);
++  new_entry = UNLOCKED (self, g_vfs_google_service_create_file_sync (self->service,
++                                                                     destination_title,
++                                                                     g_vfs_google_file_to_api_parent_id (g_vfs_google_file_get_id (parent)),
++                                                                     "application/vnd.google-apps.folder",
++                                                                     parent_keys, cancellable,
++                                                                     &error));
+ 
+   if (error != NULL)
+     {
+@@ -3005,8 +3088,7 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+     }
+ 
+   entry = g_object_ref (resolved_entry);
+-  target = g_vfs_google_service_resolve_shortcut_sync (self->service, entry,
+-                                                       &resource_keys, cancellable, &error);
++  target = follow_shortcut (self, entry, &resource_keys, cancellable, &error);
+   if (target == NULL)
+     {
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -3257,8 +3339,8 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+     {
+       if (flags & G_FILE_COPY_OVERWRITE)
+         {
+-          target = g_vfs_google_service_resolve_shortcut_sync (self->service, existing_entry,
+-                                                               &target_resource_keys, cancellable, &error);
++          target = follow_shortcut (self, existing_entry, &target_resource_keys, cancellable,
++                                    &error);
+           if (target == NULL)
+             {
+               g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -3307,15 +3389,15 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+ 
+   if (needs_overwrite)
+     {
+-      upload_uri = g_vfs_google_service_resumable_upload_init_sync (
++      upload_uri = UNLOCKED (self, g_vfs_google_service_resumable_upload_init_sync (
+           self->service, g_vfs_google_file_get_id (target), NULL, NULL, content_type,
+-          file_size, NULL, target_resource_keys, cancellable, &error);
++          file_size, NULL, target_resource_keys, cancellable, &error));
+     }
+   else
+     {
+-      upload_uri = g_vfs_google_service_resumable_upload_init_sync (
++      upload_uri = UNLOCKED (self, g_vfs_google_service_resumable_upload_init_sync (
+           self->service, NULL, destination_title, api_parent_id, content_type, file_size, NULL,
+-          parent_resource_keys, cancellable, &error);
++          parent_resource_keys, cancellable, &error));
+     }
+ 
+   if (error != NULL)
+@@ -3333,10 +3415,10 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+     }
+ 
+   /* Stream the content. */
+-  new_entry = g_vfs_google_service_resumable_upload_sync (
++  new_entry = UNLOCKED (self, g_vfs_google_service_resumable_upload_sync (
+       self->service, upload_uri, content_type, G_INPUT_STREAM (istream), file_size,
+       progress_callback, progress_callback_data,
+-      needs_overwrite ? target_resource_keys : parent_resource_keys, cancellable, &error);
++      needs_overwrite ? target_resource_keys : parent_resource_keys, cancellable, &error));
+ 
+   if (error != NULL)
+     {
+@@ -3655,13 +3737,13 @@ g_vfs_backend_google_set_display_name (GVfsBackend           *_self,
+ 
+   entry_keys = get_entry_resource_keys (entry);
+ 
+-  new_entry = g_vfs_google_service_patch_file_sync (self->service,
+-                                                    g_vfs_google_file_get_id (entry),
+-                                                    display_name,
+-                                                    NULL,
+-                                                    NULL,
+-                                                    entry_keys, cancellable,
+-                                                    &error);
++  new_entry = UNLOCKED (self, g_vfs_google_service_patch_file_sync (self->service,
++                                                                    g_vfs_google_file_get_id (entry),
++                                                                    display_name,
++                                                                    NULL,
++                                                                    NULL,
++                                                                    entry_keys, cancellable,
++                                                                    &error));
+ 
+   if (error != NULL)
+     {
+@@ -3864,8 +3946,7 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
+           goto out;
+         }
+ 
+-      target = g_vfs_google_service_resolve_shortcut_sync (self->service, existing_entry,
+-                                                           &target_resource_keys, cancellable, &error);
++      target = follow_shortcut (self, existing_entry, &target_resource_keys, cancellable, &error);
+       if (target == NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -3941,12 +4022,10 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+       g_autofree gchar *content_type = NULL;
+ 
+       content_type = g_content_type_guess (wh->basename, (const guchar *) buffer, buffer_size, NULL);
+-      g_rec_mutex_lock (&self->mutex);
+       wh->stream = g_vfs_google_service_open_upload_stream_sync (
+           self->service, wh->file_id, wh->file_id ? NULL : wh->basename,
+           g_vfs_google_file_to_api_parent_id (wh->parent_id), content_type,
+           wh->expected_etag, wh->resource_keys, wh->cancellable, &error);
+-      g_rec_mutex_unlock (&self->mutex);
+ 
+       if (wh->stream == NULL)
+         {
+@@ -3982,9 +4061,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+ static void
+ remove_monitor_weak_ref (gpointer monitor,
+                          gpointer unused,
+-                         gpointer monitors)
++                         gpointer self)
+ {
+-  g_object_weak_unref (G_OBJECT (monitor), (GWeakNotify) g_hash_table_remove, monitors);
++  g_object_weak_unref (G_OBJECT (monitor), monitor_gone, self);
+ }
+ 
+ /**
+@@ -4011,10 +4090,11 @@ g_vfs_backend_google_dispose (GObject *_self)
+   g_clear_pointer (&self->dir_members, g_hash_table_unref);
+   g_clear_pointer (&self->dir_names, g_hash_table_unref);
+   g_clear_pointer (&self->dir_timestamps, g_hash_table_unref);
++  g_clear_pointer (&self->changed, g_hash_table_unref);
+ 
+   if (self->monitors != NULL)
+     {
+-      g_hash_table_foreach (self->monitors, remove_monitor_weak_ref, self->monitors);
++      g_hash_table_foreach (self->monitors, remove_monitor_weak_ref, self);
+       g_hash_table_unref (self->monitors);
+       self->monitors = NULL;
+     }
+@@ -4103,6 +4183,7 @@ g_vfs_backend_google_init (GVfsBackendGoogle *self)
+   g_autofree gchar *drawing = NULL;
+ 
+   self->dir_timestamps = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
++  self->changed = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
+   self->dir_members = g_hash_table_new_full (g_str_hash, g_str_equal, g_free,
+                                            (GDestroyNotify) g_hash_table_unref);
+   self->dir_names = g_hash_table_new_full (g_str_hash, g_str_equal, g_free,
+diff --git a/daemon/gvfsgooglefile.c b/daemon/gvfsgooglefile.c
+index 339a925..8912db3 100644
+--- a/daemon/gvfsgooglefile.c
++++ b/daemon/gvfsgooglefile.c
+@@ -39,6 +39,7 @@ struct _GVfsGoogleFile
+   gchar *shortcut_target_mime_type;
+   gchar *shortcut_target_resource_key;
+   guint64 size;
++  guint64 version;
+   gint64 modified_time;
+   gint64 created_time;
+   gint64 shared_with_me_time;
+@@ -220,6 +221,8 @@ g_vfs_google_file_new (const gchar *json_data, gsize length)
+ 
+   if (json_object_has_member (obj, "size"))
+     self->size = g_ascii_strtoull (json_object_get_string_member (obj, "size"), NULL, 10);
++  if (json_object_has_member (obj, "version"))
++    self->version = g_ascii_strtoull (json_object_get_string_member (obj, "version"), NULL, 10);
+ 
+   self->modified_time
+       = parse_iso8601 (json_object_get_string_member_with_default (obj, "modifiedTime", NULL));
+@@ -369,6 +372,12 @@ g_vfs_google_file_get_size (GVfsGoogleFile *self)
+ {
+   return self->size;
+ }
++/* Grows with every change made to the file, by anyone. */
++guint64
++g_vfs_google_file_get_version (GVfsGoogleFile *self)
++{
++  return self->version;
++}
+ gint64
+ g_vfs_google_file_get_modified (GVfsGoogleFile *self)
+ {
+diff --git a/daemon/gvfsgooglefile.h b/daemon/gvfsgooglefile.h
+index 84e208c..c681e64 100644
+--- a/daemon/gvfsgooglefile.h
++++ b/daemon/gvfsgooglefile.h
+@@ -50,6 +50,7 @@ const gchar *g_vfs_google_file_get_shortcut_target_id (GVfsGoogleFile *self);
+ const gchar *g_vfs_google_file_get_shortcut_target_mime_type (GVfsGoogleFile *self);
+ const gchar *g_vfs_google_file_get_shortcut_target_resource_key (GVfsGoogleFile *self);
+ guint64 g_vfs_google_file_get_size (GVfsGoogleFile *self);
++guint64 g_vfs_google_file_get_version (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_modified (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_created (GVfsGoogleFile *self);
+ gint64 g_vfs_google_file_get_shared_with_me_time (GVfsGoogleFile *self);
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index 8a20a01..654e89d 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -35,7 +35,7 @@
+  * GVfsGoogleFile from the response. Add fields here when extending the
+  * file model (e.g. for shared-drive support). */
+ #define FILE_FIELDS                                                                                \
+-  "id,name,mimeType,size,modifiedTime,createdTime,sharedWithMeTime,"                               \
++  "id,name,mimeType,size,version,modifiedTime,createdTime,sharedWithMeTime,"                       \
+   "parents,webViewLink,thumbnailLink,iconLink,ownedByMe,driveId,resourceKey,"                      \
+   "owners(displayName,emailAddress),"                                                             \
+   "shortcutDetails(targetId,targetMimeType,targetResourceKey)"

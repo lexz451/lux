@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:54:12 -0500
+Subject: [PATCH] Do not read past the end of an answer
+
+json_parser_load_from_data() with a length of -1 looks for a zero byte that
+GBytes doesn't promise. Answers of certain lengths were read past their end,
+and failed or crashed.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsgoogleservice.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index ff06686..db453d7 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -211,7 +211,7 @@ check_for_google_api_error (GBytes *body, GIOErrorEnum error_code, GError **erro
+   JsonObject *obj;
+ 
+   parser = json_parser_new ();
+-  if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), -1, NULL))
++  if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), g_bytes_get_size (body), NULL))
+     return FALSE; /* not JSON - not an API error envelope */
+ 
+   root = json_parser_get_root (parser);
+@@ -673,7 +673,7 @@ g_vfs_google_service_get_storage_quota_sync (GVfsGoogleService *self, goffset *o
+     return FALSE;
+ 
+   parser = json_parser_new ();
+-  if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), -1, error))
++  if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), g_bytes_get_size (body), error))
+     return FALSE;
+ 
+   root = json_parser_get_root (parser);
+@@ -788,7 +788,7 @@ g_vfs_google_service_list_files_sync (GVfsGoogleService *self, const gchar *quer
+         }
+ 
+       parser = json_parser_new ();
+-      if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), -1, error))
++      if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), g_bytes_get_size (body), error))
+         {
+           g_list_free_full (files, g_object_unref);
+           g_free (page_token);
+@@ -895,7 +895,7 @@ g_vfs_google_service_list_shared_drives_sync (GVfsGoogleService *self, GCancella
+         }
+ 
+       parser = json_parser_new ();
+-      if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), -1, error))
++      if (!json_parser_load_from_data (parser, g_bytes_get_data (body, NULL), g_bytes_get_size (body), error))
+         {
+           g_list_free_full (drives, g_object_unref);
+           g_free (page_token);
