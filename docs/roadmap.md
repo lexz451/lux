@@ -120,6 +120,9 @@ Built nested in the host's desktop session, in `lux-dev`.
 - From the login screen to the desktop without a gap: done 2026-12-23, in a VM. To
   look at on real hardware: whether the screen flickers when the session's Wayfire
   takes it over, NVIDIA's driver, two graphics cards.
+- Mail, calendar and weather: Penguin Mail, Din and Kiwi Weather, built with Lux's patches
+  2026-12-25 and off until a real Google account was seen to work with them. What is left to
+  try is in `apps/README.md`.
 - Later, in the notification pane: events in the calendar, once Lux has a calendar
   app, and the weather for a city the user picks.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
