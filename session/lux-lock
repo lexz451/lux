@@ -44,7 +44,8 @@ setting() {
 on_battery() { setting on-battery 300; }
 on_mains() { setting on-mains 600; }
 screen_off() { setting screen-off 30; }
-sleep_on_battery() { setting sleep-on-battery 900; }
+# Off until a laptop was seen to wake from it (docs/roadmap.md, Phase 3).
+sleep_on_battery() { setting sleep-on-battery 0; }
 
 # Running on the computer's own battery, not a mouse's or a headset's.
 discharging() {

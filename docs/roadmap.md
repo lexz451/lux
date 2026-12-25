@@ -102,8 +102,10 @@ Built nested in the host's desktop session, in `lux-dev`.
   user's own wallpaper on the login screen, and fingerprints there and on the lock
   screen. Still open: trying all of it on real hardware, with a real fingerprint
   reader too.
-- Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen").
-  Still open: trying it on a laptop.
+- Sleep when idle on battery: done 2026-12-24 (`session/README.md`, "Lock screen"), and off
+  by default since 2026-12-25, until Alex has seen his laptop wake from it. To try: an evening
+  with `sleep-on-battery=60`. If it wakes each time, 900 becomes the default again, in
+  `session/lux-lock` and `settings/pages/src/lock_config.rs`.
 - A screen reader (Orca), as one piece of work, not started (Alex, 2026-12-23). A
   button on the login screen alone would leave a blind user without one afterwards.
   - Orca on the image: 18 packages with speech and braille, 22 MB to download, 93 MB

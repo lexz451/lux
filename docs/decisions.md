@@ -960,7 +960,9 @@ Replaced the same day by "Title bars from our own Wayfire plugin" below.
   asks logind to sleep, or turns off a computer that can't. The screen locks
   first: swayidle's delay still counts. Without hibernation, as on a standard
   Fedora, sleep is a plain suspend, and what isn't saved is lost if the battery
-  then runs out. Open for the image: `CriticalPowerAction=PowerOff`.
+  then runs out. Open for the image: `CriticalPowerAction=PowerOff`. **Corrected
+  2026-12-25:** without hibernation UPower turns the computer off, by its own
+  `UPower.conf` and `upower -d` on a Fedora 45 laptop. Nothing is left to set.
 - **Found on the way:** the panel's battery never changed after login, as its
   D-Bus proxy was dropped. Fixed.
 - **Alternatives:** gnome-settings-daemon's power plugin (needs GNOME's session
@@ -2006,7 +2008,8 @@ measurements, the tested rules and the state of each change.
 ## 2026-12-24 · A computer on battery sleeps when idle
 
 - **Decision:** after 15 minutes without input, once locked. Settings > Lock Screen
-  changes the time or turns it off. Plugged in it never sleeps by itself.
+  changes the time or turns it off. Plugged in it never sleeps by itself. **Changed
+  2026-12-25:** off by default, see "Sleep on battery is off until a laptop wakes from it".
 - **`lux-lock` looks again each minute** from then until the next input. A single look
   would miss a computer unplugged later, which would run empty.
 - **Through logind's Suspend,** and not while a program holds off idle or sleep.
@@ -2274,3 +2277,16 @@ measurements, the tested rules and the state of each change.
   more changes. Next is a locker of Lux's own in GTK4 (`roadmap.md`).
 - **Alternatives:** Lux's build under gtklock's own name, without the package (nothing to fall
   back on, and who installs the package on the image gets a conflict); staying with 4.0.0.
+
+## 2026-12-25 · Sleep on battery is off until a laptop wakes from it
+
+- **Decision (Alex):** `sleep-on-battery` is 0 by default. The setting stays in Settings >
+  Lock Screen, and who chose another time keeps it.
+- **Why:** nobody has seen a laptop wake from it, and a computer that doesn't wake loses what
+  wasn't saved. A VM on aarch64 with kernel 7.3.10 didn't. What has no way back passes tests
+  before it's on by default.
+- **Back on** once Alex's laptop wakes each time (`roadmap.md`, Phase 3).
+- **Cost:** a laptop left alone on battery stays on, with its screen off, and UPower turns it off
+  at 2 percent. Closing the lid still lets it sleep, as on any Fedora.
+- **Alternative:** a marker that notices a failed wake and turns it off (only worth it if a
+  laptop fails).

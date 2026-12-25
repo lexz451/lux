@@ -185,19 +185,20 @@ the battery charges. The levels are UPower's and hold for the whole computer:
 `PercentageLow` and `PercentageCritical` in a file of your own in
 `/etc/UPower/UPower.conf.d/` (its `README.md` explains the names).
 
-At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. By
-default it asks logind to sleep, which is a plain suspend where there is no
-hibernation, as on a standard Fedora: what isn't saved is lost when the battery
-then runs out. `CriticalPowerAction=PowerOff` there turns the computer off
-instead.
+At 2 percent (`PercentageAction`) UPower acts on its own, on any desktop. It saves the
+memory to the disk (`HybridSleep`, or else `Hibernate`) and turns the computer off where
+that isn't possible, as on a standard Fedora: what isn't saved is lost then. It doesn't
+let the computer just sleep, unless told to (`/etc/UPower/UPower.conf` explains it).
+`upower -d` shows what it will do, as `critical-action`.
 
 ## Lock screen
 
 Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
-It also locks when idle and always before the computer sleeps, which on battery it
-does by itself, and on the lock screen at a press of the power button. The locker is
-gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py` for light and
-dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains its options.
+It also locks when idle and always before the computer sleeps, which it does on the lock
+screen at a press of the power button and, if you turn that on, by itself on battery.
+The locker is gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py`
+for light and dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains
+its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a
 copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jpg`,
 so that the lock comes up at once whatever the original is. Without it, it's
@@ -225,9 +226,13 @@ on-battery=300
 on-mains=600
 # A locked screen turns off after this long without input.
 screen-off=30
-# On battery, a locked computer goes to sleep after this long without input.
-sleep-on-battery=900
+# On battery, a locked computer goes to sleep after this long without input. Off by
+# default: 900 is 15 minutes.
+sleep-on-battery=0
 ```
+
+Sleep on battery is off until a laptop was seen to wake from it (`docs/roadmap.md`). Without
+it, a laptop left alone on battery runs until UPower turns it off ("Low battery").
 
 Plugged in it never sleeps by itself. Unplugged after that time, it does within a
 minute. It only sleeps once locked: with `on-battery=0`, only after you lock it. If it
