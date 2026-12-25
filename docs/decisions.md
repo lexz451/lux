@@ -2089,3 +2089,57 @@ measurements, the tested rules and the state of each change.
   priority, was only named as possible because its code isn't merged.
 - **What follows:** a way back is a condition for the base system too, beside
   installing any RPM package ("No Flatpak, native packages first").
+
+## 2026-12-25 · Online Accounts page, from GNOME Online Accounts
+
+- **Decision:** Settings has GNOME's Online Accounts page, after Startup Apps, and the
+  image GNOME Online Accounts (GOA) with `gvfs-goa`: 3 MB on disk, and about 11 MB of
+  memory once Files is open, also without an account (`goa-daemon` 7, `goa-identity-service`
+  3, `gvfs-goa-volume-monitor` 1). Google comes first for Alex, then Apple and Microsoft.
+  Mail, calendar, contacts and Google Drive build on it, whichever apps win.
+- **Why GOA:** Calendar, Contacts, Geary, Evolution and Stamp read their accounts
+  from it, and it brings its own registration with Google and Microsoft.
+- **Other apps' "Online Accounts" buttons work on the image:** they ask for GNOME Settings
+  by name. `lux-settings` answers on D-Bus in its place, both ways GOA and the apps
+  ask, but only where GNOME Settings isn't installed, and only the image has the files
+  that start it for that. These callers pass no activation token, so Wayfire would leave
+  an open Settings window behind the others: it's shown anew instead. Files asks the same
+  way for three pages that Lux leaves out: Settings says so, instead of opening just anywhere.
+  With GNOME Settings installed the buttons do nothing in a Lux session, as it only runs
+  under GNOME.
+- **No file in the way of Fedora's GNOME Settings:** rpm-ostree refuses a package that has a
+  file of the image with other contents (read in its source, not tried). So the files for
+  these buttons are in a D-Bus folder of Lux's, which `session.d` adds, and in
+  `applications/gnome/`, which counts as part of the name; a helper program of the About
+  page has a name of its own. D-Bus takes the package's file when both are there. 32 more
+  files are in both, the same as long as both are of one release.
+- **Coming back from the browser:** Google's and Microsoft's sign-in ended behind Brave, with
+  nothing to say that it worked. Settings now comes to the front, and Brave hands over
+  without its question, whose highlighted button was Cancel. Lux allows it for the three
+  sign-in sites only, and only to open GOA's own handler.
+- **Logging out and straight back in** left all accounts without their passwords: systemd keeps a
+  user's services for 10 seconds, and the old `goa-daemon` can't read the new session's
+  password store. `lux-session` stops it at the end of a session, and at the start of one.
+  When an app brings Evolution Data Server, check its services for the same.
+- **A closed account window is freed a moment later:** with animations off, GOA (3.58.1) freed it
+  while it was still at work in it and waited for itself. Settings hung each time a
+  Google account signed in again. Our patch gets around it; the fault is GOA's.
+- **The password store's question stays above other windows,** with a rule in `wayfire.ini`. It
+  belongs to no window, so one click hid it.
+- **Evolution Data Server waits for the first app that uses it:** 291 MB with WebKit and
+  `evolution-ews-core`, and until then nothing would. The page is complete without
+  it. An app brings the server by itself, but not `evolution-ews-core`, which is
+  for Microsoft's accounts and only a weak dependency: name it then.
+- **Tried** in a container with a local mail server: adding through the form, removing, a
+  locked password store, no network, and logging out and in again after 0 and 2 seconds
+  through greetd. Google's and Microsoft's real sign-in up to the first form; the whole way
+  with a stand-in for their servers: adding, the same account twice, a refusal, and signing
+  in again, with animations on and off. No real account.
+- **Limits:** no button for Apple. iCloud goes by email and WebDAV, with an app-specific
+  password, and its calendar is said not to work (GOA's issue 369). An email account
+  can't sign in again, only be removed and added, by a bug of GOA's; that and smaller
+  ones are in `settings/README.md`. Nothing on the page reaches Google Drive.
+- **Alternatives:** a page of our own over GOA (the same windows, which are GOA's, and
+  more to keep); a small service that owns GNOME Settings' name and passes calls on (one more
+  program for what 60 lines do in Settings); KDE's accounts (the GNOME apps can't read
+  them).

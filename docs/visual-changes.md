@@ -310,8 +310,8 @@ State: **later**.
   that.
 - Repeating events come back as their rule, not as days. Working out the days
   needs a crate or the C library `libecal`: a decision of its own.
-- Online accounts are left out of Lux's Settings, so there would be only local
-  events until that changes.
+- Accounts can be added in Settings > Online Accounts since 2026-12-25. Their
+  events come through Evolution Data Server, which isn't on the image yet.
 - Put the reading in a process of its own, not in `lux-notifications`: a
   calendar must not take the notifications down.
 

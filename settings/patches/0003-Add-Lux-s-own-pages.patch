@@ -32,7 +32,7 @@ index f2d1e26..3014f28 100644
      "search",
      "online-accounts",
 diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
-index 758fe85..01573f9 100644
+index 58f4fa2..9a04e39 100644
 --- a/shell/cc-panel-loader.c
 +++ b/shell/cc-panel-loader.c
 @@ -40,7 +40,11 @@ extern GType cc_bluetooth_panel_get_type (void);

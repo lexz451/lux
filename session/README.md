@@ -72,7 +72,9 @@ Out is in the command center's power menu.
 
 Brave starts with GTK's colors and window buttons: `install-dev.sh` puts
 `brave-preferences.json` in place as the start of a new profile, and leaves an
-existing one alone (there: Settings > Appearance > Use GTK).
+existing one alone (there: Settings > Appearance > Use GTK). The same file lets
+Google's and Microsoft's sign-in pages open Settings again without asking
+(`settings/README.md`, "Online accounts").
 
 ## Vicinae's first window
 

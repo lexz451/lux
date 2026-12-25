@@ -91,11 +91,31 @@ meson install -C "$build" --quiet --strip
 share=$DESTDIR$prefix/share
 install -m 644 pages/data/*.desktop "$share/lux-settings/pages/"
 install -m 644 pages/data/*.svg "$share/lux-settings/icons/hicolor/scalable/apps/"
+# Names search doesn't know, after GNOME's words in every language.
+sed -i '/^Keywords/s/$/Email;Microsoft;Outlook;Exchange;Apple;iCloud;Nextcloud;WebDAV;/' \
+    "$share/lux-settings/pages/gnome-online-accounts-panel.desktop"
 # Lux's wallpapers, for the Appearance page.
 install -D -m 644 ../shell/assets/wallpaper.jpg "$share/lux-settings/backgrounds/wallpaper.jpg"
 install -m 644 pages/data/backgrounds/*.jpg "$share/lux-settings/backgrounds/"
 mkdir -p "$share/gnome-background-properties"
 sed "s|@FOLDER@|$prefix/share/lux-settings/backgrounds|" pages/data/wallpapers.xml \
     > "$share/gnome-background-properties/lux.xml"
+# Apps open the accounts page by names of GNOME Settings: on D-Bus
+# (patches/0012), or by its desktop file. Only on the image, which doesn't have
+# it. Not at the paths of its package: rpm-ostree adds no package that has a file of
+# the image with other contents. When both are there, D-Bus takes the package's.
+if [ "$target" = --usr ]; then
+    services=lux-settings/dbus-1/services
+    mkdir -p "$share/$services" "$share/dbus-1/session.d" "$share/applications/gnome"
+    sed 's/^Name=.*/Name=org.gnome.Settings/' \
+        "$share/dbus-1/services/io.github.lexz451.Lux.Settings.service" \
+        > "$share/$services/org.gnome.Settings.service"
+    echo "<busconfig><servicedir>$prefix/share/$services</servicedir></busconfig>" \
+        > "$share/dbus-1/session.d/lux-settings.conf"
+    # A folder counts as the start of the name: gnome-online-accounts-panel.desktop.
+    sed 's/^Exec=.*/Exec=lux-settings online-accounts/' \
+        "$share/lux-settings/pages/gnome-online-accounts-panel.desktop" \
+        > "$share/applications/gnome/online-accounts-panel.desktop"
+fi
 glib-compile-schemas "$share/glib-2.0/schemas"
 echo "built: $DESTDIR$prefix/bin/lux-settings"

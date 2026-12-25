@@ -211,7 +211,9 @@ waits for a finger.
   English only (`glibc-langpack-en`, `files/etc/locale.conf`).
 - **More apps:** no Flatpak, and users must be able to install any RPM package
   (`docs/decisions.md`). How, on an image, isn't settled: `rpm-ostree install` is there,
-  not tried yet.
+  not tried yet. By its source it refuses a package that has a file of the image with
+  other contents. Fedora's GNOME Settings has 32 files in common with Lux's, the same as
+  long as both are of one release.
 - **Wine and Proton:** nothing here stands in the way, and Fedora has Wine and the
   32-bit graphics drivers. None are in.
 - **Wine and sound:** what WineASIO needs is there: PipeWire's JACK library,

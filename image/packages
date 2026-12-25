@@ -99,6 +99,13 @@ cups-filters
 cups-pk-helper
 tecla
 
+# Online accounts (Settings). gvfs-goa, for their files in Files, comes with the first
+# anyway: named to say that it's wanted. The first app for mail,
+# calendars or contacts brings evolution-data-server; evolution-ews-core, which it
+# needs for Microsoft's accounts, has to be named here then.
+gnome-online-accounts
+gvfs-goa
+
 # Looks.
 adw-gtk3-theme
 adwaita-icon-theme

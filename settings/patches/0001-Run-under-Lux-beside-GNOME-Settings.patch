@@ -10,6 +10,8 @@ shortcuts provider serve GNOME Shell and are left out.
 ---
  data/icons/meson.build                        | 12 ++++++----
  meson.build                                   | 19 ++++++++-------
+ panels/system/about/cc-about-page.c           |  2 +-
+ panels/system/about/meson.build               |  2 +-
  .../org.gnome.Settings.metainfo.xml.in.in     |  4 ++--
  shell/cc-application.c                        |  7 +++---
  shell/cc-panel-loader.c                       | 23 ++++++++++++++-----
@@ -18,7 +20,7 @@ shortcuts provider serve GNOME Shell and are left out.
  shell/org.gnome.Settings.desktop.in           |  6 ++---
  shell/org.gnome.Settings.gschema.xml          |  2 +-
  shell/org.gnome.Settings.service.in           |  2 +-
- 10 files changed, 53 insertions(+), 34 deletions(-)
+ 12 files changed, 55 insertions(+), 36 deletions(-)
 
 diff --git a/data/icons/meson.build b/data/icons/meson.build
 index a6a6c22..55a2c6b 100644
@@ -90,6 +92,32 @@ index a750ee9..957555d 100644
  
  if get_option('tests')
    subdir('tests')
+diff --git a/panels/system/about/cc-about-page.c b/panels/system/about/cc-about-page.c
+index deb2878..a5d92ca 100644
+--- a/panels/system/about/cc-about-page.c
++++ b/panels/system/about/cc-about-page.c
+@@ -179,7 +179,7 @@ static char *
+ get_renderer_from_helper (const char **env)
+ {
+     int status;
+-    char *argv[] = { LIBEXECDIR "/gnome-control-center-print-renderer", NULL };
++    char *argv[] = { LIBEXECDIR "/lux-settings-print-renderer", NULL };
+     g_auto(GStrv) envp = NULL;
+     g_autofree char *renderer = NULL;
+     g_autoptr(GError) error = NULL;
+diff --git a/panels/system/about/meson.build b/panels/system/about/meson.build
+index f95dc01..cd238c9 100644
+--- a/panels/system/about/meson.build
++++ b/panels/system/about/meson.build
+@@ -37,7 +37,7 @@ executable(
+ )
+ 
+ executable(
+-  'gnome-control-center-print-renderer',
++  'lux-settings-print-renderer',
+   'gnome-control-center-print-renderer.c',
+   include_directories: [ top_inc ],
+   dependencies: [ print_renderer_deps ],
 diff --git a/shell/appdata/org.gnome.Settings.metainfo.xml.in.in b/shell/appdata/org.gnome.Settings.metainfo.xml.in.in
 index 99cdc2d..1aafecc 100644
 --- a/shell/appdata/org.gnome.Settings.metainfo.xml.in.in

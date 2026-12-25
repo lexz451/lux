@@ -54,10 +54,10 @@ index c66b7d0..e782059 100644
  }
  
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
-index 97ce462..9bebfca 100644
+index 91e26bf..4372197 100644
 --- a/shell/lux-hidden.c
 +++ b/shell/lux-hidden.c
-@@ -61,9 +61,8 @@ static const struct {
+@@ -66,9 +66,8 @@ static const struct {
      /* Wayfire can only turn a touchpad off while a mouse is connected. */
      { "mouse", "group:touchpad_toggle_row" },
  

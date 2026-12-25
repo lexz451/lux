@@ -1,1 +1,8 @@
-{"extensions": {"theme": {"system_theme": 1}}}
+{
+  "extensions": {"theme": {"system_theme": 1}},
+  "protocol_handler": {"allowed_origin_protocol_pairs": {
+    "https://accounts.google.com": {"com.googleusercontent.apps.44438659992-7kgjeitenc16ssihbtdjbgguch7ju55s": true},
+    "https://login.microsoftonline.com": {"goa-oauth2": true},
+    "https://login.live.com": {"goa-oauth2": true}
+  }}
+}
