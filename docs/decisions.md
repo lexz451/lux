@@ -2089,3 +2089,32 @@ measurements, the tested rules and the state of each change.
   priority, was only named as possible because its code isn't merged.
 - **What follows:** a way back is a condition for the base system too, beside
   installing any RPM package ("No Flatpak, native packages first").
+
+## 2026-12-25 · Online Accounts page, from GNOME Online Accounts
+
+- **Decision:** Settings has GNOME's Online Accounts page, after Startup Apps, and the
+  image GNOME Online Accounts (GOA) with `gvfs-goa`: 3 MB. Google comes first for Alex,
+  then Apple and Microsoft. Mail, calendar, contacts and Google Drive build on it,
+  whichever apps win.
+- **Why GOA:** Calendar, Contacts, Geary, Evolution and Stamp read their accounts
+  from it, and it brings its own registration with Google and Microsoft.
+- **Other apps' "Online Accounts" buttons work on the image:** they ask for GNOME Settings
+  by name. `lux-settings` answers on D-Bus in its place, both ways GOA and the apps
+  ask, but only where GNOME Settings isn't installed, and only the image has the files
+  that start it for that. These callers pass no activation token, so Wayfire would leave
+  an open Settings window behind the others: it's shown anew instead.
+- **Evolution Data Server waits for the first app that uses it:** 291 MB with WebKit and
+  `evolution-ews-core`, and until then nothing would. The page is complete without
+  it. An app brings the server by itself, but not `evolution-ews-core`, which is
+  for Microsoft's accounts and only a weak dependency: name it then.
+- **Tried** in a container with a local mail server: adding through the form, a new
+  login, removing, a locked password store, no network. Google's and Microsoft's sign-in
+  up to the first form, and Google's way back through Brave with a refusal.
+- **Limits:** no button for Apple. iCloud goes by email and WebDAV, with an app-specific
+  password, and its calendar is said not to work (GOA's issue 369). An email account
+  can't sign in again, only be removed and added, by a bug of GOA's
+  (`settings/README.md`). Nothing on the page reaches Google Drive.
+- **Alternatives:** a page of our own over GOA (the same windows, which are GOA's, and
+  more to keep); a small service that owns GNOME Settings' name and passes calls on (one more
+  program for what 40 lines do in Settings); KDE's accounts (the GNOME apps can't read
+  them).
