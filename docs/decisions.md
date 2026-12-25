@@ -2076,3 +2076,16 @@ measurements, the tested rules and the state of each change.
 - **What stays:** the rules for sandboxed programs in `session/wayfire.ini` and the
   override in `lux-session`. They do nothing without Flatpak, and are there for who
   installs it.
+
+## 2026-12-25 · Lean 70/30, and stable means a way back
+
+- **Decision (Alex):** 70% cutting-edge, 30% stable, in place of 60/40. And what counts
+  as stable: that there's always a way back. Risky is only what can't be recovered
+  by any means. It goes for files, settings, updates and logins alike.
+- **With it:** Alex's priorities first, building what isn't there; candidates from
+  beyond Fedora's packages; new or unmerged code gets tested, not turned down.
+- **Why:** proposals had leaned more careful than 60/40. Stamp, a new mail app, was
+  left out because Fedora doesn't package it, and Google Drive in Files, Alex's first
+  priority, was only named as possible because its code isn't merged.
+- **What follows:** a way back is a condition for the base system too, beside
+  installing any RPM package ("No Flatpak, native packages first").

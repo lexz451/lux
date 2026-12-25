@@ -331,10 +331,20 @@ sudo session/install-dev.sh
 ## Working agreements
 
 - Prefer the simplest thing that works. Push back on overengineering.
-- Lean about 60% cutting-edge, 40% stable when choosing between options:
-  take the newer approach where it gives room to iterate and better tooling,
-  keep the stable one where breakage would block progress. Say which side a
-  proposal is on.
+- Lean about 70% cutting-edge, 30% stable when choosing between options. Say which
+  side a proposal is on.
+- **Stable means there's always a way back.** Something is risky only if it can lose
+  what nothing can bring back: a file deleted from a drive that keeps it in its trash
+  isn't at risk, one overwritten with no older version anywhere is. This goes for
+  everything: files, settings, updates, logins. What has no way back gets one, or
+  passes tests before it's on by default.
+- Alex's priorities come first. If nothing ready-made does the job, propose
+  building it, with what that takes. "Wait" is never the whole answer.
+- **Always search for apps beyond what Fedora offers:** upstream projects, new ones,
+  Flathub's catalog as a list to find them in, GitHub, GNOME's and KDE's GitLab. A choice made from
+  Fedora's packages alone isn't finished. Lux builds what isn't packaged itself, as
+  it does Wayfire and Satty.
+- New, unmerged or unfinished is a reason to test something, not to reject it.
 - When a decision is made or changed, add an entry to `docs/decisions.md`
   (date, decision, why, alternatives) and update this file if it affects the
   rules above.
