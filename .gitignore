@@ -17,5 +17,9 @@ apps/build/
 settings/build/
 settings/pages/target/
 
-# VM disks and downloads of image/vm.sh
+# VM disks and downloads of image/vm.sh and image/fedora/vm.sh
 .image-vm/
+.fedora-vm/
+
+# RPM packages, built by image/fedora/build-rpms.sh
+image/fedora/build/
