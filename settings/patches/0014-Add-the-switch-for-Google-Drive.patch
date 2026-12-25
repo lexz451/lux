@@ -1,0 +1,174 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 18:15:38 -0500
+Subject: [PATCH] Add the switch for Google Drive
+
+A switch on the Online Accounts page, off by default, only where the image has
+Google Drive (apps/google-drive.md). It says there that an account from before has
+to be added again. The page needs the accounts library that knows Google Drive, so
+Settings starts itself once more through the script that finds it.
+---
+ .../cc-online-accounts-panel.blp              |  8 +++
+ .../cc-online-accounts-panel.c                | 53 +++++++++++++++++++
+ shell/main.c                                  | 24 +++++++++
+ 3 files changed, 85 insertions(+)
+
+diff --git a/panels/online-accounts/cc-online-accounts-panel.blp b/panels/online-accounts/cc-online-accounts-panel.blp
+index 5b08007..45cc615 100644
+--- a/panels/online-accounts/cc-online-accounts-panel.blp
++++ b/panels/online-accounts/cc-online-accounts-panel.blp
+@@ -38,6 +38,14 @@ template $CcOnlineAccountsPanel: $CcPanel {
+             }
+           }
+ 
++          Adw.PreferencesGroup drive_group {
++            visible: false;
++
++            Adw.SwitchRow drive_row {
++              title: "Google Drive in Files";
++            }
++          }
++
+           Adw.PreferencesGroup providers_group {
+             title: _("Connect an Account");
+ 
+diff --git a/panels/online-accounts/cc-online-accounts-panel.c b/panels/online-accounts/cc-online-accounts-panel.c
+index cdcbe71..4d80390 100644
+--- a/panels/online-accounts/cc-online-accounts-panel.c
++++ b/panels/online-accounts/cc-online-accounts-panel.c
+@@ -22,7 +22,9 @@
+ 
+ #include <gio/gio.h>
+ #include <glib/gi18n-lib.h>
++#include <glib/gstdio.h>
+ #include <string.h>
++#include <utime.h>
+ 
+ #define GOA_API_IS_SUBJECT_TO_CHANGE
+ #include <goa/goa.h>
+@@ -42,6 +44,8 @@ struct _CcOnlineAccountsPanel {
+ 
+     GtkFrame *accounts_frame;
+     GtkListBox *accounts_listbox;
++    GtkWidget *drive_group;
++    AdwSwitchRow *drive_row;
+     AdwBanner *offline_banner;
+     GtkListBox *providers_listbox;
+     GtkWidget *toast_overlay;
+@@ -549,6 +553,8 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
+ 
+     gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, accounts_frame);
+     gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, accounts_listbox);
++    gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, drive_group);
++    gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, drive_row);
+     gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, offline_banner);
+     gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, providers_listbox);
+     gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, toast_overlay);
+@@ -557,6 +563,51 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
+     gtk_widget_class_bind_template_callback (widget_class, on_provider_row_activated_cb);
+ }
+ 
++/* Lux: Google Drive in Files, a preview (apps/google-drive.md). While this file exists,
++ * Lux's accounts library offers it. */
++static char *
++get_drive_file (void)
++{
++    return g_build_filename (g_get_user_config_dir (), "lux", "google-drive", NULL);
++}
++
++static void
++on_drive_switched (CcOnlineAccountsPanel *self)
++{
++    g_autofree char *file = get_drive_file ();
++    g_autofree char *folder = g_path_get_dirname (file);
++    g_autofree char *accounts = g_build_filename (g_get_user_config_dir (), "goa-1.0", "accounts.conf", NULL);
++    g_autoptr(GError) error = NULL;
++
++    if (!adw_switch_row_get_active (self->drive_row))
++        g_remove (file);
++    else if (g_mkdir_with_parents (folder, 0700) != 0 || !g_file_set_contents (file, "", 0, &error))
++        g_warning ("Could not switch on Google Drive: %s", error ? error->message : folder);
++
++    /* The accounts service reads all accounts again when their file changes. */
++    g_utime (accounts, NULL);
++}
++
++static void
++show_drive_switch (CcOnlineAccountsPanel *self)
++{
++    g_autofree char *file = get_drive_file ();
++    /* "yes", or "no" while Fedora's parts are newer than Lux's. Not set without Google Drive. */
++    const char *available = g_getenv ("LUX_GOOGLE_DRIVE");
++    gboolean works = g_strcmp0 (available, "yes") == 0;
++
++    gtk_widget_set_visible (self->drive_group, available != NULL);
++    gtk_widget_set_sensitive (self->drive_group, works);
++    adw_action_row_set_subtitle (
++        ADW_ACTION_ROW (self->drive_row),
++        works ? "A preview. Turn it on, then add your Google account and allow access to Google Drive. "
++                "If the account is already here, remove it and add it again."
++              : "Not available after the last update of Fedora. An update of Lux brings it back.");
++    adw_switch_row_set_active (self->drive_row, g_file_test (file, G_FILE_TEST_EXISTS));
++    g_signal_connect_object (self->drive_row, "notify::active", G_CALLBACK (on_drive_switched), self,
++                             G_CONNECT_SWAPPED);
++}
++
+ static void
+ cc_online_accounts_panel_init (CcOnlineAccountsPanel *self)
+ {
+@@ -566,6 +617,8 @@ cc_online_accounts_panel_init (CcOnlineAccountsPanel *self)
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
+ 
++    show_drive_switch (self);
++
+     gtk_list_box_set_sort_func (self->accounts_listbox, sort_accounts_func, self, NULL);
+ 
+     self->providers = g_list_store_new (GOA_TYPE_PROVIDER);
+diff --git a/shell/main.c b/shell/main.c
+index acc981e..d7c508f 100644
+--- a/shell/main.c
++++ b/shell/main.c
+@@ -22,18 +22,42 @@
+ #include "config.h"
+ 
+ #include <glib/gi18n.h>
++#include <errno.h>
+ #include <gtk/gtk.h>
+ #include <locale.h>
+ #include <stdlib.h>
++#include <unistd.h>
+ 
+ #include "cc-application.h"
+ #include "cc-log.h"
+ 
++/* Lux: where the image has Google Drive (apps/google-drive.md), its script starts Settings
++ * again with the accounts library that knows it. Programs that Settings opens, such as
++ * the browser, use the system's libraries. */
++static void
++start_with_google_drive (gchar **argv)
++{
++    const char *run = "/usr/lib/lux-gvfs/run";
++    g_autoptr(GStrvBuilder) args = g_strv_builder_new ();
++    g_auto(GStrv) all = NULL;
++
++    if (g_getenv ("LUX_GOOGLE_DRIVE") == NULL && g_file_test (run, G_FILE_TEST_IS_EXECUTABLE)) {
++        g_strv_builder_add_many (args, run, "lux-settings", NULL);
++        g_strv_builder_addv (args, (const char **) argv + 1);
++        all = g_strv_builder_end (args);
++        execv (run, all);
++        g_warning ("Could not start %s: %s", run, g_strerror (errno));
++    }
++    g_unsetenv ("LD_LIBRARY_PATH");
++}
++
+ int
+ main (gint argc, gchar **argv)
+ {
+     g_autoptr(GtkApplication) application = NULL;
+ 
++    start_with_google_drive (argv);
++
+     bindtextdomain (GETTEXT_PACKAGE, GNOMELOCALEDIR);
+     bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+     textdomain (GETTEXT_PACKAGE);

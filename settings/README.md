@@ -29,6 +29,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
 - `patches/0013`: Online Accounts comes to the front when a sign-in in the browser is
   done, an app that asks twice gets one window, and a fault of GNOME Online Accounts
   no longer hangs Settings when animations are off.
+- `patches/0014`: the switch for Google Drive in Files on the Online Accounts page. It shows
+  only on an image that has Google Drive (`apps/google-drive.md`).
 - `pages/`: the Dock, Lock Screen, Screen Capture and Startup Apps pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
@@ -106,7 +108,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Mouse & Touchpad | primary button (on a touchpad it moves the corner for Corner Push; two-finger push and tapping stay), pointer speed, acceleration, scroll direction; touchpad: off while typing, off while a mouse is connected, speed, secondary click, tap to click, two-finger or edge scrolling, scroll direction; Test Settings | Touchpad on/off: Wayfire can only turn it off while a mouse is connected. Pointing Stick: to Wayfire it is a mouse, and follows the mouse's options | |
 | Keyboard | input sources, keyboard layouts and input methods (IBus and its engines, such as Pinyin, Anthy and Hangul): add, remove, order, view (needs `tecla`), an input method's own settings; key repeat, its speed and delay; shortcuts (a page of Lux's own): change, turn off, reset; alternate characters key, compose key | A source per window: Mutter's. Shortcuts for own commands: only in `wayfire.ini` | |
 | Displays | for each screen: on or off, resolution, refresh rate, scale, upside down; where they are beside each other; with several screens, join or mirror them (offered when they have a resolution in common; no upside down while mirroring). After Apply it asks to keep them, or the old ones come back in 20 seconds. Night Light (needs `wlsunset`): on or off, hours, color temperature; the colors change at once at the hour, and a new temperature shows only at night | Night Light's schedule choice: there is no location, so the hours always count. Primary display: the panel and dock are on every screen. Portrait: a bug in Wayfire (`docs/roadmap.md`) | |
-| Online Accounts | add an account, choose what apps may use of it, sign in again (not email, see below), remove it: Google, Microsoft 365, Exchange, Nextcloud, email (IMAP and SMTP), calendars, contacts and files (WebDAV), Fedora, Kerberos. Files shows the files of Microsoft 365, Nextcloud and WebDAV. Mail, calendars and contacts wait for an app that uses them | | |
+| Online Accounts | add an account, choose what apps may use of it, sign in again (not email, see below), remove it: Google (with its drive only on an image that has it), Microsoft 365, Exchange, Nextcloud, email (IMAP and SMTP), calendars, contacts and files (WebDAV), Fedora, Kerberos. Files shows the files of Microsoft 365, Nextcloud and WebDAV. Mail, calendars and contacts wait for an app that uses them | | |
 | Notifications | | everything: `lux-notifications` doesn't read these settings yet | |
 
 `lux-bridge` passes the Mouse & Touchpad and Keyboard options on to Wayfire
