@@ -2213,7 +2213,8 @@ measurements, the tested rules and the state of each change.
   app after the other. A click on a name brings that app's window: one that doesn't answer could
   hide another's question.
 - **The card stays out of the way:** below the panel, or above the dock when the window in
-  front is high up. It takes no keyboard, so what is typed goes to the app.
+  front is high up. It takes no keyboard, so what is typed goes to the app. The
+  launcher is closed first: it would stay over the questions.
 - **Asked once each.** Windows that open later aren't: they are most likely the questions.
 - **Closed apps stay closed after Cancel,** and the card says so. Nothing can open them
   again as they were.

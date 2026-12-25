@@ -20,7 +20,7 @@ use gtk4_layer_shell::{Edge, LayerShell};
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::{apps, logind, monitors, wayfire};
 
-use crate::dialog;
+use crate::{dialog, panel};
 
 /// How long the windows may take before the card comes.
 const PATIENCE: Duration = Duration::from_secs(2);
@@ -49,6 +49,8 @@ struct Closing {
 /// doesn't want to wait. Destroying the card, which this returns before it is
 /// shown, stops it all.
 pub fn start(then: Box<dyn Fn()>) -> Result<gtk::Window, Box<dyn Error>> {
+    // It would stay over the apps' questions, and keep the keyboard.
+    panel::vicinae("close");
     let (card, content) = dialog::window("Waiting for Apps to Close");
     let apps = adw::WrapBox::new();
     apps.add_css_class("lux-names");
