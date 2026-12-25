@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:41:29 -0500
+Subject: [PATCH] Don't jump to midnight in the day and week view
+
+The first click in the grid gives it the focus, and the scrolled window then
+scrolls to what has the focus: the grid, which is as tall as the day. The view
+jumped to midnight under the pointer, so a dragged event was saved at the
+wrong time, and the menu of a right click opened in the window's corner.
+
+Upstream: can go there as it is (its issue 2).
+---
+ src/din/widgets/timegrid.py | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/din/widgets/timegrid.py b/src/din/widgets/timegrid.py
+index 3496bf1..97e7fe2 100644
+--- a/src/din/widgets/timegrid.py
++++ b/src/din/widgets/timegrid.py
+@@ -102,6 +102,8 @@ class TimeGridView(Gtk.Box):
+         self.grid = _Grid(host, self, name)
+         self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+         self.scroller.set_child(self.grid)
++        # The grid is as tall as the day: scrolling to it when it gets the focus would jump to midnight.
++        self.scroller.get_child().set_scroll_to_focus(False)
+         # Full height when there's room; on very short windows the all-day events
+         # scroll, so the hours stay visible down to 360x294.
+         self.header_scroller = Gtk.ScrolledWindow(
