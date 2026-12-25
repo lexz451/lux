@@ -14,12 +14,12 @@ release has little to conflict with.
  panels/power/cc-power-panel.c           |   4 +-
  panels/system/cc-system-panel.blp       |   2 +-
  panels/system/region/cc-region-page.blp |   4 -
- shell/cc-panel-loader.c                 |  22 ++--
+ shell/cc-panel-loader.c                 |  21 ++--
  shell/cc-panel.c                        |  10 +-
  shell/lux-hidden.c                      | 130 ++++++++++++++++++++++++
  shell/lux-hidden.h                      |  16 +++
  shell/meson.build                       |   1 +
- 11 files changed, 180 insertions(+), 33 deletions(-)
+ 11 files changed, 180 insertions(+), 32 deletions(-)
  create mode 100644 shell/lux-hidden.c
  create mode 100644 shell/lux-hidden.h
 
@@ -37,7 +37,7 @@ index d3e40db..9852a50 100644
          $CcInputListBox input_list {
            vexpand: false;
 diff --git a/panels/meson.build b/panels/meson.build
-index 07c7733..e90c093 100644
+index 07c7733..ee2821a 100644
 --- a/panels/meson.build
 +++ b/panels/meson.build
 @@ -39,6 +39,12 @@ endif
@@ -45,7 +45,7 @@ index 07c7733..e90c093 100644
  panels_libs = []
  foreach cappletname: dependent_panels + panels
 +  # Lux: these are only about GNOME.
-+  if cappletname in ['color', 'multitasking', 'online-accounts', 'privacy', 'search', 'sharing',
++  if cappletname in ['color', 'multitasking', 'privacy', 'search', 'sharing',
 +                     'universal-access', 'wacom', 'wellbeing', 'wwan']
 +    continue
 +  endif
@@ -153,7 +153,7 @@ index 4818f92..65066ea 100644
            title: _("Your Account");
  
 diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
-index 9169110..758fe85 100644
+index 9169110..58f4fa2 100644
 --- a/shell/cc-panel-loader.c
 +++ b/shell/cc-panel-loader.c
 @@ -27,6 +27,7 @@
@@ -164,7 +164,7 @@ index 9169110..758fe85 100644
  
  #ifndef CC_PANEL_LOADER_NO_GTYPES
  
-@@ -90,32 +91,18 @@ static CcPanelLoaderVtable default_panels[] = {
+@@ -90,11 +91,9 @@ static CcPanelLoaderVtable default_panels[] = {
  #ifdef BUILD_BLUETOOTH
      PANEL_TYPE ("bluetooth", cc_bluetooth_panel_get_type, NULL),
  #endif
@@ -176,9 +176,8 @@ index 9169110..758fe85 100644
  #ifdef BUILD_NETWORK
      PANEL_TYPE ("network", cc_network_panel_get_type, NULL),
      PANEL_TYPE ("wifi", cc_wifi_panel_get_type, cc_wifi_panel_static_init_func),
- #endif
-     PANEL_TYPE ("notifications", cc_notifications_panel_get_type, NULL),
--    PANEL_TYPE ("online-accounts", cc_online_accounts_panel_get_type, NULL),
+@@ -103,19 +102,8 @@ static CcPanelLoaderVtable default_panels[] = {
+     PANEL_TYPE ("online-accounts", cc_online_accounts_panel_get_type, NULL),
      PANEL_TYPE ("power", cc_power_panel_get_type, NULL),
      PANEL_TYPE ("printers", cc_printers_panel_get_type, NULL),
 -    PANEL_TYPE ("privacy", cc_privacy_panel_get_type, NULL),
@@ -197,7 +196,7 @@ index 9169110..758fe85 100644
  };
  
  /* Override for the panel vtable. When NULL, the default_panels will
-@@ -214,7 +201,11 @@ cc_panel_loader_load_by_name (CcWindow *window, const gchar *name, const gchar *
+@@ -214,7 +202,11 @@ cc_panel_loader_load_by_name (CcWindow *window, const gchar *name, const gchar *
      get_type = g_hash_table_lookup (panel_types, name);
      g_assert (get_type != NULL);
  
@@ -210,7 +209,7 @@ index 9169110..758fe85 100644
  }
  
  #endif /* CC_PANEL_LOADER_NO_GTYPES */
-@@ -289,6 +280,7 @@ cc_panel_loader_fill_model (CcShellModel *model)
+@@ -289,6 +281,7 @@ cc_panel_loader_fill_model (CcShellModel *model)
          if (panels_vtable[i].static_init_func)
              panels_vtable[i].static_init_func ();
      }

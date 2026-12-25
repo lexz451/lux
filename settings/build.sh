@@ -91,6 +91,9 @@ meson install -C "$build" --quiet --strip
 share=$DESTDIR$prefix/share
 install -m 644 pages/data/*.desktop "$share/lux-settings/pages/"
 install -m 644 pages/data/*.svg "$share/lux-settings/icons/hicolor/scalable/apps/"
+# Names search doesn't know, after GNOME's words in every language.
+sed -i '/^Keywords/s/$/Email;Microsoft;Outlook;Exchange;Nextcloud;WebDAV;/' \
+    "$share/lux-settings/pages/gnome-online-accounts-panel.desktop"
 # Lux's wallpapers, for the Appearance page.
 install -D -m 644 ../shell/assets/wallpaper.jpg "$share/lux-settings/backgrounds/wallpaper.jpg"
 install -m 644 pages/data/backgrounds/*.jpg "$share/lux-settings/backgrounds/"
