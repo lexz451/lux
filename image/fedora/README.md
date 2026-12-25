@@ -2,8 +2,36 @@
 
 A trial: Lux on regular Fedora 45 instead of the bootc image. Lux itself comes as
 RPM packages. The image and its decision (`docs/decisions.md`) stay as they are.
-Two parts so far, not yet tried together: Lux's packages, and [the way back](#the-way-back)
-after a bad change.
+Two parts: Lux's packages, and [the way back](#the-way-back) after a bad change. Both
+run [together in a VM](#both-together-in-the-vm), which is also ready for
+[a first sign-in to Google](#a-google-account-in-the-vm).
+
+## A Google account in the VM
+
+With a spare account, not one that matters: this is a test system.
+
+1. Start the VM: `image/fedora/vm.sh`. Make its window as large as you want it before
+   logging in; the desktop takes that size.
+2. Log in as `test`. The password is in `.fedora-vm/password`.
+3. Settings (the gear in the dock) > Online Accounts > Google > Sign In….
+4. Brave opens with a page of its own first: "Proceed with Origin for free on Linux".
+   Then comes Google's page. Sign in, and allow what GNOME asks for.
+5. Brave asks whether to open the answer with another program: allow it. Settings then shows the
+   account.
+6. Open Calendar and Contacts with Super+Space. Contacts asks where to keep contacts:
+   choose the Google account.
+7. Shut down in Lux, or with `image/fedora/vm.sh stop` from another terminal. **Closing
+   the window is like pulling the plug.**
+
+`image/fedora/vm.sh reset lux` puts the VM back to before the sign-in, and the
+account is gone from it. Also remove "GNOME" from the account's third-party
+access at Google.
+
+- If the host's desktop takes Super for itself, Ctrl+Alt+G gives the VM the whole keyboard,
+  and takes it back. The Apps button at the top left opens the launcher too.
+- Steps 5 and 6 are what should happen. Up to Google's page it was tried; nobody has signed in yet.
+- Calendar is Fedora's 51.0 with one upstream fix (merge request 920), built for this VM only.
+  Without the fix it can crash in week view. It asks for the weather of where you are by itself.
 
 ## Lux as RPM packages
 
@@ -132,8 +160,8 @@ On aarch64, on 2026-12-25, in containers of `fedora:45`:
   for greetd's program.
 - `grubby` as above, on made-up menu entries.
 
-Not here: anything on a screen (login, startup, session, lock screen), a
-restart, SELinux, a fingerprint reader, `grub2-editenv`, x86_64.
+Not in containers: anything on a screen, a restart, SELinux. That was tried
+[in the VM](#both-together-in-the-vm).
 
 ## The way back
 
@@ -179,9 +207,13 @@ and runs `lux-back`'s tests.
   - **The right kernel:** one the snapshot has the modules of, as the new default.
   - **Spare kernels** in `/boot/lux-back`: each one that has started, for as long
     as a snapshot needs it. `/boot` itself isn't in the snapshots.
-  - **Room:** 12 snapshots instead of 50, 3 of them daily. Below 4 GB free the
-    oldest go, down to three; below 1 GB, down to one. What going back kept stays
-    until `sudo lux-back delete NUMBER`.
+  - **A message on the desktop,** as at a text login: this is a snapshot, or the last
+    update was cut off, and what to type.
+  - **Room:** what dnf and software centers download is in subvolumes of its own, which
+    snapshots leave out; one had kept 700 MB of it. What a change replaces stays:
+    660 MB after a full `dnf upgrade` (172 packages). There are 12 snapshots instead
+    of 50, 3 of them daily. Below 4 GB free the oldest go, down to three; below 1 GB,
+    down to one. What going back kept stays until `sudo lux-back delete NUMBER`.
 
 `sudo lux-back setup`, once after installing, makes the subvolume `snapshots` with
 its line in `/etc/fstab`, and turns on the daily one. It needs the disk as
@@ -203,11 +235,13 @@ image/fedora/lux-back/build.sh    # the two packages
 image/fedora/vm.sh install        # 6 to 10 minutes; the first start does it too
 image/fedora/vm.sh headless && image/fedora/vm.sh wait
 image/fedora/vm.sh packages       # install the two in it
+image/fedora/vm.sh lux            # Lux, from build/rpms (build-rpms.sh); restarts into it
 image/fedora/vm.sh ssh            # user "test", password in .fedora-vm/password
 ```
 
 `image/fedora/vm.sh help` lists the rest: a window, cutting the power, and keeping
-the disk under a name to come back to.
+the disk under a name to come back to. Alex's laptop has two: `ready` (Fedora with the
+way back) and `lux` (updated, with Lux, Calendar and Contacts, nobody logged in yet).
 
 ### The way back: tried, and not
 
@@ -244,7 +278,55 @@ Known limits:
 - On a computer with a second system, going back makes Fedora the default.
 - Device tree files of a removed kernel aren't restored (some ARM computers).
 
-Not tried: a real computer, x86_64, an encrypted disk, a desktop or its login
-screen in a snapshot, Lux's packages together with this, a Fedora release upgrade,
+Not tried: a real computer, x86_64, an encrypted disk, a Fedora release upgrade,
 a `/boot` of 1 GB. QEMU keeps what the system has written, so a drive that loses
 its cache in a power cut wasn't tried either.
+
+## Both together in the VM
+
+Tried on aarch64, on 2026-12-25, by looking at the VM's screen. Going back was done as a
+person would: the start menu, the login screen, a terminal in Lux. Only the power cut while going
+back, and undoing a change made while restarting, were done by a script.
+
+**Update everything first,** and restart: `sudo dnf upgrade`. On a Fedora as its installer
+leaves it, installing a package that needs a newer kernel (here an akmod of RPM Fusion) brought a new
+`libzstd` without its `zstd`, so the new kernel got no initramfs, and only half of the kernel's
+packages, without most drivers. `lux-back` kept the old kernel as the default. `sudo dnf upgrade`
+and `sudo dnf reinstall kernel-core` repaired it.
+
+What worked:
+
+- **Installing Lux** on a Fedora without a desktop: about 2 minutes, `dnf check` clean, no failed units.
+- **The desktop:** startup and shutdown screen, login, panel, dock, launcher, Files,
+  terminal, Settings with Online Accounts as far as Google's sign-in page in Brave, password window,
+  lock screen, sound, wired network. SELinux enforcing, without denials.
+- **A snapshot started from the menu,** which can't be written to: login screen and desktop work.
+- **A Lux update whose Wayfire doesn't start:** the login falls back to gtkgreet. Back from the menu.
+- **An update that breaks the start:** the startup screen stays on for ever and says nothing.
+  Switching off and on brings the menu; back from there.
+- **A new kernel, and back.** **Power cut during an update,** and once more while going back.
+- **Changes made while restarting** (`dnf install --offline`), and back.
+- **Any package:** htop, Mullvad from its own repository (`/opt`, a service), a package in RPM's new format 6, an
+  akmod (see above; its module loads), and removing `nano`.
+- **GNOME Settings beside Lux's:** both open and work. Only Lux's is in the launcher.
+- **Removing Lux in a terminal on Lux:** the session goes on, the next start has a text login,
+  and `sudo lux-back` there brings Lux back.
+
+Different from the image, besides [the list above](#what-is-different-from-the-image):
+
+- Not here: bootc, rpm-ostree, podman, toolbox, and the server and cloud tools of `fedora-bootc`.
+- Only here: compressed swap in memory (zram), the audit service, and packages Fedora
+  recommends and the image leaves out (Evolution's data server, `cups-browsed`,
+  ImageMagick, …).
+- Undoing an update: from the start menu on both. The image goes back as a whole;
+  here it's the snapshot, and what `/var` had gained since goes with it.
+
+Not good yet:
+
+- When the start hangs, nothing on the screen says to switch off and on, or tap F8.
+- The snapshots' names are what dnf changed first, so "before upgrade dbus-libs, …"
+  for a full update.
+- Lux's packages were built from an older state of `main`, before it had its own gtklock.
+
+Not tried: a finished sign-in to Google, a real computer, Wi-Fi, Bluetooth, printers, a fingerprint,
+suspend, x86_64, an encrypted disk, a software center's window.
