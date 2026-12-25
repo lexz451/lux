@@ -60,6 +60,9 @@ for stage in compositor shell settings; do
                 { echo "check-copies: not all of compositor/ is copied" >&2; exit 1; }
             touch "$work/done/compositor"
             ;;
+        *apps/build-*)
+            [ -x "${rest##* }" ] || { echo "check-copies: ${rest##* } isn't copied" >&2; exit 1; }
+            ;;
         *theme/generate.py*) python3 theme/generate.py ;;
         "cargo build "*shell/Cargo.toml*)
             check shell/Cargo.toml

@@ -28,15 +28,17 @@ RUN cd "$LUX_COMPOSITOR_PREFIX" && rm -r include lib64/pkgconfig
 COPY image/stage /usr/local/bin
 RUN lux-image-requires /usr/lib/lux-compositor > /requires
 
-# --- The shell, the theme and Satty -------------------------------------------
+# --- The shell, the theme, Satty and gtklock ----------------------------------
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS shell
 RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
-    git cargo rust rpm-build python3 gtk4-devel libadwaita-devel gtk4-layer-shell-devel
+    git cargo rust rpm-build python3 gtk4-devel libadwaita-devel gtk4-layer-shell-devel \
+    meson gcc gtk3-devel gtk-session-lock-devel pam-devel
 WORKDIR /lux
 ENV CI=1
 COPY apps apps
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
+RUN apps/build-gtklock.sh
 COPY theme theme
 RUN python3 theme/generate.py
 COPY shell shell

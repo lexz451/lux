@@ -702,6 +702,12 @@ window.focused:not(.hidden) #clock-label {{
   caret-color: @accent_bg;
 }}
 
+/* An eye that gtklock adds when the field moves to another screen. Lux's layout has
+   none, and it would do nothing. */
+#input-field image.right {{
+  color: transparent;
+}}
+
 #input-field selection {{
   background-color: @accent_bg;
   color: @accent_fg;
