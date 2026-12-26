@@ -1,0 +1,11 @@
+[Unit]
+Description=Finish going back to a snapshot, and keep a copy of the kernel that started
+RequiresMountsFor=/.snapshots /boot
+ConditionPathIsMountPoint=/.snapshots
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/lux-back --started
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+# btrfs-patrol's settings on Lux. All of them: `man btrfs-patrol`.
+[retention]
+# lux-back decides which ones go, and keeps far fewer: this only keeps
+# btrfs-patrol from deleting the oldest, which may be the last good one.
+max_snapshots = 1000
+
+[boot]
+# lux-back writes the start menu's entries.
+entries = 0
