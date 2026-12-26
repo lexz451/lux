@@ -101,6 +101,7 @@ Each patch says at its top what it does and whether it can be offered to GNOME. 
 | **11** | the folder in `/run/user` tells programs when a file could not be saved |
 | **12** | and keeps a copy of it |
 | **13** | an account without access to Drive is told what to do |
+| **14** | the folder in `/run/user` no longer ends when many programs use one file at once |
 
 | `patches/goa/` | |
 | --- | --- |
@@ -155,7 +156,7 @@ them, and write them out with
 **To update it,** when Fedora gets another gvfs or GNOME Online Accounts: move the version and checksum
 in the script along, run it, and run the tests. It stops at a patch that doesn't fit exactly. **When
 the merge request moves,** look at what it changed first: patches it has taken over go. When Fedora
-ships Google Drive itself, all of this goes but patches 11 and 12, which are for every drive.
+ships Google Drive itself, all of this goes but patches 11 and 14, which are for every drive.
 
 ## Into the image
 

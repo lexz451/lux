@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 18:58:54 -0500
+Subject: [PATCH] Keep the FUSE folder from freeing an open file twice
+
+When two programs were done with a file at the same moment, both could find that
+nobody used it any more. The second then read what the first had freed, which can
+end the folder's program: every share is gone from /run/user until the next login.
+Eight programs that read and look at one file while others write it did that within a
+second in a build with checks for memory errors, and in Fedora's gvfs 1.62.0 too.
+
+References are only taken with the lock held, so they are now given back with it.
+
+Upstream: can be offered, to gvfs, on its own.
+---
+ client/gvfsfusedaemon.c | 21 ++++++---------------
+ 1 file changed, 6 insertions(+), 15 deletions(-)
+
+diff --git a/client/gvfsfusedaemon.c b/client/gvfsfusedaemon.c
+index 2cd857a..57f60e4 100644
+--- a/client/gvfsfusedaemon.c
++++ b/client/gvfsfusedaemon.c
+@@ -232,23 +232,14 @@ file_handle_ref (FileHandle *file_handle)
+ static void
+ file_handle_unref (FileHandle *file_handle)
+ {
+-  if (g_atomic_int_dec_and_test (&file_handle->refcount))
+-    {
+-      gint refs;
+-
+-      g_mutex_lock (&global_mutex);
+-
+-      /* Test again, since e.g. get_file_handle_for_path() might have
+-       * snatched the global mutex and revived the file handle between
+-       * g_atomic_int_dec_and_test() and us obtaining the global lock. */
+-
+-      refs = g_atomic_int_get (&file_handle->refcount);
++  /* References are only taken with the lock held. Without it here, two that end
++   * at the same time could both free the handle. */
++  g_mutex_lock (&global_mutex);
+ 
+-      if (refs == 0)
+-        g_hash_table_remove (global_path_to_fh_map, file_handle->path);
++  if (g_atomic_int_dec_and_test (&file_handle->refcount))
++    g_hash_table_remove (global_path_to_fh_map, file_handle->path);
+ 
+-      g_mutex_unlock (&global_mutex);
+-    }
++  g_mutex_unlock (&global_mutex);
+ }
+ 
+ /* Only the end of an upload says if it worked: fh->error is for whoever can

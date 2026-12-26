@@ -656,6 +656,39 @@ def t_descriptors():
         print("     ", r[2], "s")
 
 
+def t_crowd():
+    """Many programs look at, read, write and replace one file at once: the folder must live on. SMB, for its speed."""
+    from concurrent.futures import ThreadPoolExecutor
+    place = Place("SMB"); place.fresh(f="old text"); f = place.dir + "/f"; pid = sh("pgrep -x gvfsd-fuse")[1]
+    texts = ["old text"] + [str(k) * 5000 for k in range(1, 4)]; other = []; done = []; end = time.time() + 20
+    def look(k):
+        os.stat(f)
+    def read(k):
+        other.extend([t[:20] for t in [open(f).read()] if t and t not in texts])
+    def write(k):
+        open(f, "w").write(texts[1])
+    def replace(k):
+        with open("%s%d" % (f, k), "w") as w:
+            w.write(texts[k]); w.flush()
+            if k == 3:  # before it is closed
+                os.rename("%s%d" % (f, k), f)
+        if k != 3:
+            os.rename("%s%d" % (f, k), f)
+    def again(what, k):
+        n = 0
+        while time.time() < end:
+            try:
+                what(k); n += 1
+            except OSError as e:  # gone for a moment, or busy
+                if e.errno in (103, 107):
+                    break
+        done.append((what.__name__, n))
+    with ThreadPoolExecutor(12) as x:
+        [x.submit(again, *w) for w in [(look, 0)] * 4 + [(read, 0)] * 4 + [(write, 0), (replace, 2), (replace, 3)]]
+    say("a crowd at one file: the folder is still there", os.path.isdir(place.dir) and pid == sh("pgrep -x gvfsd-fuse")[1], done)
+    say("a crowd at one file: nobody read what nobody wrote", not other, other[:5])
+
+
 def t_right():
     """An account that was added before the sign-in asked for Drive."""
     ctl("/reset"); start(); sh(["gio", "mount", "-u", MOUNT], 10)
