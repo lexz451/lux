@@ -24,6 +24,7 @@ SHORTCUT = "application/vnd.google-apps.shortcut"
 MB = 1 << 20
 OUT = "/tmp/out"
 KEPT = os.path.expanduser("~/Not saved on Google Drive")
+COPIES = os.path.expanduser("~/.local/share/gvfs-google-drive/tester@example.com")
 results = []
 
 
@@ -132,6 +133,8 @@ def names(folder=OUT):
 
 def notifications():
     """A stand-in for lux-notifications: the list that what is told goes to."""
+    if hasattr(notifications, "told"):
+        return notifications.told
     told, bus = [], Gio.DBusConnection.new_for_address_sync(os.environ["DBUS_SESSION_BUS_ADDRESS"], Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
     def heard(bus, message, incoming):
         if incoming and message.get_member() == "Notify":
@@ -142,7 +145,7 @@ def notifications():
         return message
     bus.add_filter(heard)
     bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", ("org.freedesktop.Notifications", 0)), None, 0, -1, None)
-    notifications.bus = bus
+    notifications.bus, notifications.told = bus, told
     return told
 
 
@@ -184,6 +187,16 @@ def case(what, good, detail=""):
 
 
 # --- The tests -----------------------------------------------------------------------------------
+def t_build():
+    """What is installed is built as Fedora builds its own, but for the build with checks for memory errors."""
+    elf = {f: sh("readelf -hdlW --dyn-syms /usr/lib/" + f)[1] for f in ("lux-gvfs/libexec/gvfsd-fuse", "lux-gvfs/libexec/gvfsd-google", "lux-gvfs/lib/gvfs/libgvfsdaemon.so", "lux-gvfs/lib/gvfs/libgvfscommon.so", "lux-goa/libgoa-backend-1.0.so.2")}
+    if not any("__asan" in e for e in elf.values()):
+        for f, e in elf.items():
+            missing = [w for w in ("DYN (", "BIND_NOW", "GNU_RELRO", "__stack_chk_fail") + ("_chk@",) * ("fuse" in f) if w not in e]
+            say("%s is hardened" % f, not missing, missing or "")
+    say("both licences are there", all(os.path.getsize("/usr/share/licenses/%s/COPYING" % n) > 20000 for n in ("lux-gvfs", "lux-goa")))
+
+
 def t_basic():
     small, big = os.urandom(40000), os.urandom(20 * MB)
     local("small", small), local("big", big)
@@ -287,6 +300,10 @@ def t_moveoff():
             ctl("/reset"); put("Dir", "1dir", mime=FOLDER); put("a", "1a", "a", parent="1dir"); put("p", "1b", size=MB, parent="1dir"); start()
             rule("alt=media.*|/1b\\?.*media", times=20, cut_after=1000); r = moved(how, "Dir"); settle()
             case("mv a folder off the drive, the downloads break off: the originals stay", r[0] != 0 and where("1dir", "1b") == ["there"] * 2, (r, names(), where("1dir", "1a", "1b")))
+            for label, do in (("leaves a file out, and says that it isn't complete", {"without": "1b"}), ("has no files in it", {"body": "{}"})):
+                ctl("/reset"); put("Dir", "1dir", mime=FOLDER); put("a", "1a", "a", parent="1dir"); put("b", "1b", "b", parent="1dir"); start()
+                rule("^GET /drive/v3/files\\?.*1dir", times=20, **do); r = moved(how, "Dir"); settle()
+                case("mv a folder off the drive, Google's list %s: an error, and all stays" % label, r[0] != 0 and where("1dir", "1b") == ["there"] * 2, (r, names(), where("1dir", "1a", "1b")))
 
 
 def t_docs():
@@ -302,6 +319,8 @@ def t_docs():
     case("mv of a folder with a Google document in it: the document and the folder stay", r[0] != 0 and where("1dir", "1plan") == ["there"] * 2, (r, names(), where("1dir", "1plan", "1a")))
     fresh(); r = attempt(gfile("Letter").delete, None)
     case("deleting a Google document is refused, with the reason", r and "trash" in r and where("1doc") == ["there"], r)
+    fresh(); ctl("/set", id="1doc", ownedByMe=False); start(); r = attempt(gfile("Letter").delete, None)
+    case("  ... and someone else's, which can't go to the trash either: the message says where it can be done", r and "drive.google.com" in r and where("1doc") == ["there"], r)
     fresh(); r = attempt(gfile("Letter").trash, None)
     case("a Google document can be put in the trash", r is None and where("1doc") == ["trash"], r)
     fresh(); r = sh(["gio", "move", URI + "/Letter", URI + "/Dir/"])
@@ -446,6 +465,33 @@ def t_delete():
     except GLib.Error as x:
         e = x
     case("Merge in Files: the folder there stays, and Files goes on file by file", e and e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.WOULD_MERGE) and where(*everything) == ["there"] * 8, e)
+    # Files offers to merge, or to replace a file, only if it is told so. It deletes what is in the way otherwise.
+    os.makedirs("/tmp/tree/Photos", exist_ok=True); local("tree/Photos/pic", "here")
+    for label, source in (("a folder on the drive", gfile("Work/Photos")), ("a folder from here", Gio.File.new_for_path("/tmp/tree/Photos"))):
+        for to, over, want in (("Photos", False, "EXISTS"), ("Photos", True, "WOULD_MERGE"), ("Work/Photos", True, "WOULD_MERGE"), ("Photos2", False, "WOULD_RECURSE"), ("x", False, "EXISTS"), ("x", True, "WOULD_RECURSE")):
+            if to == "Work/Photos" and "drive" in label:
+                continue
+            fresh(); e = None
+            try:
+                source.copy(gfile(to), Gio.FileCopyFlags.OVERWRITE if over else 0, None, None, None)
+            except GLib.Error as x:
+                e = x
+            case("copying %s to %s%s: Files hears %s" % (label, to, ", over what is there" if over else "", want), e and e.matches(Gio.io_error_quark(), getattr(Gio.IOErrorEnum, want)) and where(*everything) == ["there"] * 8, e)
+    # Only who owns a file can put it in the trash. A move or copy over it fails then, and changes nothing.
+    other = {"ownedByMe": False, "owners": [{"displayName": "Else", "emailAddress": "else@example.com"}]}
+    for label, more, faults in (("a file of someone else", other, 0), ("a file in a shared drive that may not be trashed", {"ownedByMe": False, "driveId": "0ADrive", "capabilities": {"canTrash": False}}, 0),
+                                ("a file, and the trash can't be reached", {}, 20)):
+        for how in ("gio move", "mv", "gio copy"):
+            for to, over in (("x", "1x"), ("Photos/y", "1pic")):
+                fresh(); ctl("/set", id=over, name=to.split("/")[-1], **more); start()
+                if faults:
+                    rule("^PATCH /drive/v3/files/%s" % over, times=faults, status=503)
+                root = state("1y")["parents"]; r = sh(["mv", FUSE + "/y", FUSE + "/" + to] if how == "mv" else how.split() + [URI + "/y", URI + "/" + to], 120); settle()
+                y = state("1y"); left = [f["id"] for f in named(to.split("/")[-1]) if f["parents"] == state(over)["parents"]]
+                case("%s over %s (%s): an error, and all is as it was" % (how, label, to), r[0] != 0 and (y["name"], y["parents"]) == ("y", root) and where("1y", over) == ["there"] * 2 and left == [over]
+                     and "y" in sh(["gio", "list", URI])[1].split(), (r, y, left))
+    fresh(); ctl("/set", id="1x", **other); start(); ctl("/rule", match="^PATCH /drive/v3/files/1y", do={"status": 503}, times=20, skip=1); r = sh(["gio", "move", URI + "/y", URI + "/x"], 120)
+    case("  ... and if it can't be moved back: the message says that it was moved", r[0] != 0 and "was moved" in r[1] and where("1x", "1y") == ["there"] * 2 and state("1y")["name"] == "x", (r, state("1y")))
     # The list still names a file that was just deleted, and not yet one that was just made.
     fresh(); time.sleep(5); ctl("/lag", seconds=5); e = attempt(gfile("Photos/pic").delete, None), attempt(gfile("Photos").delete, None)
     case("a folder emptied and removed while Google's lists lag", e == (None, None) and where("1Photos", "1pic") == ["trash"] * 2, e)
@@ -487,10 +533,27 @@ def t_upload():
             ctl("/reset"); put("Dir", "1dir", mime=FOLDER); start(); data = new if "small" not in label else b"the only copy"; local("p", data)
             rule(m, times=20, **do); r = sh(["gio", "move", "/tmp/p", URI + "/" + name])
             case("gio move onto the drive (%s), %s: the file here stays" % (name, label), r[0] != 0 and filesha("/tmp/p") == sha(data), (r, named("p")))
+    for name in ("p", "Dir/p"):
+        def fresh(data):
+            ctl("/reset"); put("Dir", "1dir", mime=FOLDER); start(); local("p", data)
+        for label, do in (("keeps other bytes", {"spoil": True}), ("keeps half of it", {"short": MB})):
+            fresh(new); rule("^PUT /upload", times=20, **do); r = sh(["gio", "copy", "/tmp/p", URI + "/" + name])
+            case("gio copy onto the drive (%s), Google %s: an error" % (name, label), r[0] != 0, r)
+        for how in ("move", "copy"):
+            fresh(new); rule("^PUT /upload", rate=MB); p = subprocess.Popen(["gio", how, "/tmp/p", URI + "/" + name], stderr=subprocess.DEVNULL); time.sleep(1.5)
+            with open("/tmp/p", "ab") as f:
+                f.write(b"the end of the recording")
+            r = p.wait(); settle(); there = content(named("p")[0]["id"]) if named("p") else None; whole = sha(new + b"the end of the recording")
+            if how == "move":
+                case("gio move onto the drive (%s) of a file that is still being written: whole there, or an error and it stays here" % name, r == 0 and there == whole or r != 0 and filesha("/tmp/p") == whole, (r, there, filesha("/tmp/p")))
+            else:
+                case("gio copy of the same: as it was at the start, or whole", r == 0 and there in (sha(new), whole), (r, there))
+            fresh(b""); r = sh(["gio", how, "/tmp/p", URI + "/" + name]); settle()
+            case("gio %s of an empty file onto the drive (%s)" % (how, name), r[0] == 0 and content(named("p")[0]["id"]) == sha("") and os.path.exists("/tmp/p") == (how == "copy"), r)
     ctl("/reset"); start(); local("p", new); r = sh(["gio", "move", "/tmp/p", URI + "/"]); settle()
     case("gio move onto the drive: there, and gone here", r[0] == 0 and not os.path.exists("/tmp/p") and content(named("p")[0]["id"]) == sha(new), r)
     # Who writes through FUSE is told in close(), and a copy stays for those who don't look.
-    shutil.rmtree(KEPT, ignore_errors=True); told = notifications(); kept = []
+    shutil.rmtree(KEPT, ignore_errors=True); told = notifications(); told.clear(); kept = []
     def failed(name, command, want, says):
         ctl("/reset"); start(); local("p", new); rule("^PUT /upload", times=20, cut_after=1); r = sh(command); kept.append(name); until(lambda: len(told) == len(kept))
         return bool(r[0]) == says and filesha("/tmp/p") == sha(new) and filesha(KEPT + "/" + name) == sha(want) and len(told) == len(kept) and not named(name.split()[-1]), (r, told[-1:], os.path.exists("/tmp/p"), names(KEPT) if os.path.exists(KEPT) else None)
@@ -505,6 +568,18 @@ def t_upload():
     kept = names(KEPT)
     ctl("/reset"); start(); local("p", new); rule("^POST /upload", times=20, status=503); r = sh(["mv", "/tmp/p", FUSE + "/"]); settle()
     case("mv onto the drive through FUSE, the upload can't start: mv says so and keeps its file", r[0] != 0 and filesha("/tmp/p") == sha(new) and names(KEPT) == kept, r)
+
+
+def t_names():
+    """The longest names there are, also for the copy that is kept of what could not be saved."""
+    shutil.rmtree(KEPT, ignore_errors=True); told = notifications()
+    for name in ("n" * 248, "n" * 249, "n" * 255, "日" * 85, "XXXXXX a XXXXXX"):
+        ctl("/reset"); start(); r = sh(["cp", local("n", name), FUSE + "/" + name]); settle(); f = named(name)
+        case("cp to a name of %d bytes (%s...)" % (len(name.encode()), name[:8]), r[0] == 0 and len(f) == 1 and content(f[0]["id"]) == sha(name), r)
+    for name, again in (("n" * 251 + ".txt", "2 " + "n" * 236 + ".txt"), ("日" * 85, "2 " + "日" * 80), ("XXXXXX a XXXXXX", "2 XXXXXX a XXXXXX")):
+        for want in (name, again):
+            ctl("/reset"); start(); before = len(told); rule("^PUT /upload", times=20, cut_after=1); r = sh(["cp", local("n", name), FUSE + "/" + name]); until(lambda: len(told) > before)
+            case("  ... the upload fails: the copy is kept as %s..." % want[:16], r[0] != 0 and filesha(KEPT + "/" + want) == sha(name) and len(told) == before + 1 and not os.listdir(COPIES), (r, os.listdir(COPIES), [n[:20] for n in names(KEPT)], before, told[before:]))
 
 
 class Place:
@@ -574,7 +649,8 @@ PROGRAMS = {
     "echo > (the shell itself)": ("echo \"$(cat /tmp/text)\" > '%s'", 0),
     "rsync": ("rsync /tmp/p '%s'", 1),
     "dd": ("dd if=/tmp/p of='%s' bs=1M", 1), "dd conv=fsync": ("dd if=/tmp/p of='%s' bs=1M conv=fsync", 1),
-    "python, in pieces": ("python3 -c '" + PIECES % "" + "' '%s'", 1), "python with fsync": ("python3 -c '" + PIECES % "f.flush(); os.fsync(f.fileno()); " + "' '%s'", 1)}
+    "python, in pieces": ("python3 -c '" + PIECES % "" + "' '%s'", 1),
+    "python that truncates what it just opened": ("python3 -c '" + PIECES.replace("data = open", "f.truncate(0); data = open") % "" + "' '%s'", 1), "python with fsync": ("python3 -c '" + PIECES % "f.flush(); os.fsync(f.fileno()); " + "' '%s'", 1)}
 
 
 def t_fuse():
@@ -636,6 +712,13 @@ def t_descriptors():
         check("another program reads it meanwhile: " + ("all is there" if where_ != "WebDAV" else "the writer gets an error"), good, (r, place.has("f")))
         place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/p'); os.fsync(a); now = 1\ntry: p(a, '/tmp/more'); os.close(a); print('saved')\nexcept OSError as e: print(e)")
         check("writing on after fsync: " + ("works" if adds else "an error, with what was there at the fsync"), after("f") == (sha(data + more) if adds else sha(data)) and ("saved" in r[1]) == adds, (r, place.has("f")))
+        for label, opened in (("O_WRONLY", "os.O_WRONLY | T"), ("O_RDWR", "os.O_RDWR | T")):
+            place.fresh(f="old text"); r = run("a = os.open(f, %s); os.ftruncate(a, 0); p(a, '/tmp/p'); os.close(a)" % opened)
+            check("a file opened with %s and truncated again: saved, with no empty version" % label, r[0] == 0 and after("f") == sha(data) and (where_ != "Drive" or len(state("1f")["revisions"]) == 2), (r, place.has("f")))
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/more'); os.lseek(a, 0, 0); os.ftruncate(a, 0); p(a, '/tmp/p'); os.close(a)")
+        check("a program that empties what it wrote and starts over: " + ("saved" if where_ != "Drive" else "it can't go back, and hears so"), (r[0] == 0 and after("f") == sha(data)) if where_ != "Drive" else "Illegal seek" in r[1], (r, place.has("f")))
+        place.fresh(f="old text"); r = run("a = os.open(f, os.O_WRONLY | T); p(a, '/tmp/more'); os.ftruncate(a, 0); os.close(a)")
+        check("a program that empties what it wrote: an empty file", r[0] == 0 and after("f") == sha(""), (r, place.has("f")))
         place.fresh(f="old text"); r = sh("cat /tmp/more >> '%s/f'" % place.dir)
         check(">>" + ("" if adds else " isn't possible, and says so"), after("f") == sha(b"old text" + more) if adds else r[0] != 0 and after("f") == sha("old text"), (r, place.has("f")))
         place.fresh(f="old text"); r = sh("sed -i s/old/new/ '%s/f'" % place.dir)
@@ -752,6 +835,20 @@ def t_limits():
                              ("moving to the trash", "^PATCH /drive", ["gio", "trash", URI + "/a"])):
             ctl("/reset"); put("a", "1a", "a"); start(what != "a list"); local("n", "n"); rule(m, **do); r = sh(cmd)
             case("one %s for %s: asked again" % (label, what), r[0] == 0, r)
+
+
+def t_protocol():
+    """The merge request's author saw libsoup crash over HTTP/2 when Google broke a request off, so all goes over HTTP/1.1."""
+    ctl("/reset"); put("Dir", "1dir", mime=FOLDER); put("in", "1in", "in", parent="1dir"); put("a", "1a", "a"); start(); new = os.urandom(3 * MB)
+    rule("/1a\\?.*media", hang=2); rule("^GET /drive/v3/files\\?.*1dir", hang=2); r = sh(["gio", "cat", URI + "/a"]), sh(["gio", "list", URI + "/Dir"])
+    case("a request that is broken off without an answer: an error, or asked again", all(x[0] != 0 or x[1] == want for x, want in zip(r, ("a", "in"))), r)
+    rule("^PATCH /upload", status=503); rule("^PUT /upload", times=2, status=503); e = save("a", new)
+    case("a save that is refused three times and asked again", e is None and content("1a") == sha(new), e)
+    ctl("/tokens", revoke=True); r = sh(["gio", "cat", URI + "/Dir/in"])
+    case("a request with an old token, asked again with a new one", r[:2] == (0, "in"), r)
+    if os.path.exists("/tmp/protocols"):
+        other = [l.split("?")[0] for l in open("/tmp/protocols") if "/drive/v3/" in l and not l.rstrip().endswith("HTTP/1.1")]
+        say("all of that over HTTP/1.1", not other, other[:9])
 
 
 def t_stress():

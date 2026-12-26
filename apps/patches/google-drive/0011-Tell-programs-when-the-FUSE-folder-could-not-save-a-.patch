@@ -21,16 +21,19 @@ An upload is no longer cut when a program closes the same file after reading it.
 A drive that can't add to a file answers "busy" to who wants to read one that is
 being written. Errors while renaming, truncating and reading back are passed on too.
 
+A program that truncates the file it has just opened can write on. It got an error,
+and an empty file took the place of the old one.
+
 Not told: who doesn't look at close(), such as a shell about its own "echo >",
 and who ends without closing. For them it is in the journal.
 
 Upstream: can be offered, to gvfs. It helps all its backends.
 ---
- client/gvfsfusedaemon.c | 124 +++++++++++++++++++++++++++++++++++-----
- 1 file changed, 109 insertions(+), 15 deletions(-)
+ client/gvfsfusedaemon.c | 143 +++++++++++++++++++++++++++++++++-------
+ 1 file changed, 119 insertions(+), 24 deletions(-)
 
 diff --git a/client/gvfsfusedaemon.c b/client/gvfsfusedaemon.c
-index 85eb196..2cd857a 100644
+index 85eb196..dbc4b31 100644
 --- a/client/gvfsfusedaemon.c
 +++ b/client/gvfsfusedaemon.c
 @@ -81,6 +81,7 @@ typedef struct {
@@ -212,16 +215,41 @@ index 85eb196..2cd857a 100644
  
        if (error)
          {
-@@ -1939,7 +2029,7 @@ truncate_stream (GFile *file, FileHandle *fh, off_t size)
-           /* The stream created by g_file_replace() won't always replace
-            * the file until it's been closed. So close it now to make
-            * future operations consistent. */
+@@ -1926,22 +2016,23 @@ truncate_stream (GFile *file, FileHandle *fh, off_t size)
+     {
+       g_seekable_truncate (fh->stream, size, NULL, &error);
+     }
++  else if (size == 0 && fh->size == 0)
++    {
++      /* Nothing was written yet: to close it would make an empty file. */
++    }
+   else if (size == 0)
+     {
+-      g_output_stream_close (fh->stream, NULL, NULL);
+-      g_object_unref (fh->stream);
+-      fh->stream = NULL;
++      file_handle_close_stream (fh);
++      fh->error = 0;
++      fh->pos = 0;
+ 
++      /* What is written next goes to this stream: many backends can't add to a
++       * file. The last close() ends it. */
+       fh->stream = g_file_replace (file, 0, FALSE, 0, NULL, &error);
+-
+       if (fh->stream != NULL)
+         {
+-          /* The stream created by g_file_replace() won't always replace
+-           * the file until it's been closed. So close it now to make
+-           * future operations consistent. */
 -          g_output_stream_close (fh->stream, NULL, NULL);
-+          g_output_stream_close (fh->stream, NULL, &error);
-           g_object_unref (fh->stream);
-           fh->stream = NULL;
+-          g_object_unref (fh->stream);
+-          fh->stream = NULL;
++          fh->op = FILE_OP_WRITE;
++          fh->size = 0;
          }
-@@ -2058,16 +2148,16 @@ vfs_truncate (const gchar *path, off_t size)
+     }
+   else if (file_handle_get_size (fh, &current_size))
+@@ -2058,16 +2149,16 @@ vfs_truncate (const gchar *path, off_t size)
                    g_seekable_truncate (G_SEEKABLE (file_output_stream), size, NULL, &error);
              }
  
@@ -244,7 +272,7 @@ index 85eb196..2cd857a 100644
              }
          }
  
-@@ -2522,6 +2612,8 @@ static struct fuse_operations vfs_oper =
+@@ -2522,6 +2613,8 @@ static struct fuse_operations vfs_oper =
  
    .open        = vfs_open,
    .create      = vfs_create,
@@ -253,7 +281,7 @@ index 85eb196..2cd857a 100644
    .release     = vfs_release,
  
    .read        = vfs_read,
-@@ -2599,6 +2691,8 @@ main (gint argc, gchar *argv [])
+@@ -2599,6 +2692,8 @@ main (gint argc, gchar *argv [])
        return 1;
      }
  

@@ -7,7 +7,8 @@
 #   run.sh save moveoff         # only these tests of test.py
 #   run.sh --sanitize [TEST...] # built with checks for memory errors
 #   PATCHES=folder run.sh       # another set of patches, to compare
-#   HTTP1=1 run.sh              # with HTTP/1.1, as behind some proxies, and not HTTP/2
+#   HTTP1=1 run.sh              # a server with HTTP/1.1 only, as behind some proxies. Otherwise it offers
+#                               # HTTP/2 too, which the accounts service takes and the backend doesn't
 #
 # LUX_IMAGE is the Lux image to stand on (localhost/lux:latest).
 set -eu

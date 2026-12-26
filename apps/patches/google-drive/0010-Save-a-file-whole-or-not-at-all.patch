@@ -10,20 +10,22 @@ over HTTP/1.1, and half a file became the new version. Now it goes in pieces of
 makes the new version. Without it nothing changes on the drive.
 
 A save is reported as done only when Google has as many bytes as were written, with
-the same checksum, and not in its trash. The same goes for a file that is moved
-onto the drive, before it is deleted here. A failed write can no longer become
+the same checksum, and not in its trash. The same goes for a file that is copied or
+moved onto the drive. A moved one is read again before it is deleted here, in case
+somebody still writes to it; at the top of My Drive too, where GIO copied
+and deleted without a look. A failed write can no longer become
 an empty file. If the program says which version it had read, that is compared
 once more right before the last piece.
 
 Upstream: can be offered, to merge request 323.
 ---
- daemon/gvfsbackendgoogle.c | 242 +++++++++++++++++++-------
+ daemon/gvfsbackendgoogle.c | 249 ++++++++++++++++++++-------
  daemon/gvfsgoogleservice.c | 342 ++++++++++++-------------------------
  daemon/gvfsgoogleservice.h |  14 +-
- 3 files changed, 301 insertions(+), 297 deletions(-)
+ 3 files changed, 307 insertions(+), 298 deletions(-)
 
 diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
-index f1cc9ae..2c6784e 100644
+index 4c14489..c18695c 100644
 --- a/daemon/gvfsbackendgoogle.c
 +++ b/daemon/gvfsbackendgoogle.c
 @@ -136,10 +136,12 @@ typedef struct
@@ -81,7 +83,7 @@ index f1cc9ae..2c6784e 100644
    return wh;
  }
  
-@@ -197,11 +195,79 @@ write_handle_free (WriteHandle *wh)
+@@ -197,11 +195,81 @@ write_handle_free (WriteHandle *wh)
    g_free (wh->filename);
    g_free (wh->expected_etag);
    g_free (wh->resource_keys);
@@ -137,9 +139,10 @@ index f1cc9ae..2c6784e 100644
 +  return FALSE;
 +}
 +
-+/** Reads a local file for the checksum and size it has now. */
++/** Reads a local file, up to @limit, for the checksum and size it has now. */
 +static GChecksum *
 +checksum_file (GFile        *file,
++               goffset       limit,
 +               goffset      *size,
 +               GCancellable *cancellable,
 +               GError      **error)
@@ -151,7 +154,8 @@ index f1cc9ae..2c6784e 100644
 +
 +  *size = 0;
 +  while (stream != NULL &&
-+         (n_read = g_input_stream_read (G_INPUT_STREAM (stream), buffer, sizeof buffer,
++         (n_read = g_input_stream_read (G_INPUT_STREAM (stream), buffer,
++                                        MIN ((goffset) sizeof buffer, limit - *size),
 +                                        cancellable, error)) > 0)
 +    {
 +      g_checksum_update (md5, buffer, n_read);
@@ -163,7 +167,7 @@ index f1cc9ae..2c6784e 100644
  /* Handle for open_for_read. Seeking only updates the logical offset;
   * read reopens the HTTP stream if its position differs. `stream` owns
   * the in-flight download. `size` is -1 for exported native files, where the
-@@ -2074,10 +2140,10 @@ g_vfs_backend_google_close_read (GVfsBackend      *_self,
+@@ -2074,10 +2142,10 @@ g_vfs_backend_google_close_read (GVfsBackend      *_self,
   * Updates cached views under the target's actual parent, never a shortcut alias
   * parent, then emits creation or change followed by a completion hint. This also covers empty files. Failed uploads emit neither.
   *
@@ -178,16 +182,18 @@ index f1cc9ae..2c6784e 100644
   */
  static void
  g_vfs_backend_google_close_write (GVfsBackend       *_self,
-@@ -2088,16 +2154,45 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2088,16 +2156,45 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
    GVfsGoogleFile *new_entry = NULL;
    GError *error = NULL;
    WriteHandle *wh = (WriteHandle *) handle;
 +  GCancellable *cancellable = G_VFS_JOB (job)->cancellable;
-+
+ 
+-  if (wh->stream != NULL)
 +  /* gvfs closes the file itself, as request 0, when the program is gone or
 +   * cancelled its close. What it wrote is not a whole file then. */
 +  if (g_vfs_channel_get_current_seq_nr (G_VFS_CHANNEL (job->channel)) == 0)
-+    {
+     {
+-      if (!g_output_stream_close (wh->stream, wh->cancellable, &error))
 +      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_CANCELLED,
 +                                _("Operation was cancelled"));
 +      goto out;
@@ -200,11 +206,9 @@ index f1cc9ae..2c6784e 100644
 +                               _("Error writing file"));
 +      goto out;
 +    }
- 
--  if (wh->stream != NULL)
++
 +  if (wh->expected_etag != NULL)
-     {
--      if (!g_output_stream_close (wh->stream, wh->cancellable, &error))
++    {
 +      g_autoptr(GVfsGoogleFile) now = NULL;
 +
 +      now = g_vfs_google_service_get_file_sync (self->service, wh->file_id, wh->resource_keys,
@@ -227,7 +231,7 @@ index f1cc9ae..2c6784e 100644
        if (error != NULL)
          {
            g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
-@@ -2116,8 +2211,8 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2116,8 +2213,8 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
                                                                    g_vfs_google_file_to_api_parent_id (wh->parent_id),
                                                                    content_type,
                                                                    empty,
@@ -238,7 +242,7 @@ index f1cc9ae..2c6784e 100644
                                                                    &error);
        g_bytes_unref (empty);
  
-@@ -2135,6 +2230,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2135,6 +2232,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
        goto out;
      }
  
@@ -251,7 +255,7 @@ index f1cc9ae..2c6784e 100644
    g_rec_mutex_lock (&self->mutex);
    insert_entry (self, new_entry, wh->parent_id);
    g_hash_table_foreach (self->monitors,
-@@ -2143,9 +2244,19 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2143,9 +2246,19 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
    g_hash_table_foreach (self->monitors, emit_changes_done_event, wh->filename);
    g_rec_mutex_unlock (&self->mutex);
  
@@ -271,7 +275,7 @@ index f1cc9ae..2c6784e 100644
    g_clear_error (&error);
    g_clear_object (&new_entry);
    write_handle_free (wh);
-@@ -2590,7 +2701,7 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+@@ -2605,7 +2718,7 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
    update_entry_cache (self, new_entry, dest_parent_id,
                        same_parent ? NULL : g_vfs_google_file_get_id (source_parent));
  
@@ -280,7 +284,7 @@ index f1cc9ae..2c6784e 100644
      {
        gboolean trashed;
  
-@@ -2711,7 +2822,7 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
+@@ -2748,7 +2861,7 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
      }
  
    handle = write_handle_new (NULL, g_vfs_google_file_get_id (parent),
@@ -289,7 +293,7 @@ index f1cc9ae..2c6784e 100644
  
    g_vfs_job_open_for_write_set_handle (job, handle);
    g_vfs_job_open_for_write_set_can_seek (job, FALSE);
-@@ -3399,7 +3510,7 @@ g_vfs_backend_google_open_icon_for_read (GVfsBackend            *_self,
+@@ -3439,7 +3552,7 @@ g_vfs_backend_google_open_icon_for_read (GVfsBackend            *_self,
   * Follows destination folder and file shortcuts, carrying resource keys through
   * upload initiation and content transfer. Overwrites update the target's actual
   * cache memberships while notifications retain the caller's destination path.
@@ -298,7 +302,7 @@ index f1cc9ae..2c6784e 100644
   */
  static void
  g_vfs_backend_google_push (GVfsBackend          *_self,
-@@ -3429,6 +3540,7 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+@@ -3470,6 +3583,7 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
    const gchar *api_parent_id;
    const gchar *cache_parent_id;
    goffset file_size;
@@ -306,7 +310,18 @@ index f1cc9ae..2c6784e 100644
    g_autofree gchar *dest_basename = NULL;
    g_autofree gchar *parent_path = NULL;
    g_autofree gchar *upload_uri = NULL;
-@@ -3510,28 +3622,30 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+@@ -3527,7 +3641,9 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+       goto out;
+     }
+ 
+-  if (is_synthetic_root (self, dest_parent))
++  /* My Drive is a folder like others here. What is refused is copied and deleted
++   * by GIO, which doesn't see if the source has changed in between. */
++  if (dest_parent != self->home && is_synthetic_root (self, dest_parent))
+     {
+       g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                         _ ("Operation not supported"));
+@@ -3546,29 +3662,31 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
      {
        if (flags & G_FILE_COPY_OVERWRITE)
          {
@@ -327,12 +342,13 @@ index f1cc9ae..2c6784e 100644
 -          if (g_vfs_google_file_is_folder (target))
 +          if (target != NULL && g_vfs_google_file_is_folder (target))
              {
-               g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_IS_DIRECTORY,
+               /* The caller merges folders itself. */
+               g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, is_dir ? G_IO_ERROR_WOULD_MERGE : G_IO_ERROR_IS_DIRECTORY,
                                  _ ("Can't copy file over directory"));
                goto out;
              }
--          if (is_native_file (target))
-+          if (target != NULL && is_native_file (target))
+-          if (!is_dir && is_native_file (target))
++          if (target != NULL && !is_dir && is_native_file (target))
              {
                g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
                                  _ ("Target file is not a regular file"));
@@ -343,7 +359,7 @@ index f1cc9ae..2c6784e 100644
          }
        else
          {
-@@ -3593,6 +3707,8 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+@@ -3637,6 +3755,8 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
  
    if (error != NULL)
      {
@@ -352,12 +368,13 @@ index f1cc9ae..2c6784e 100644
        g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
        g_error_free (error);
        goto out;
-@@ -3605,6 +3721,16 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+@@ -3649,6 +3769,17 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
        goto out;
      }
  
-+  if (remove_source)
-+    md5 = UNLOCKED (self, checksum_file (local_file, &file_size, cancellable, &error));
++  /* A copy is what was there at its start. A source that goes has to be whole. */
++  md5 = UNLOCKED (self, checksum_file (local_file, remove_source ? G_MAXINT64 : file_size, &file_size,
++                                       cancellable, &error));
 +  if (error != NULL || !check_stored (new_entry, file_size, md5, &error))
 +    {
 +      g_hash_table_remove (self->dir_timestamps, g_vfs_google_file_get_id (dest_parent));
@@ -369,7 +386,7 @@ index f1cc9ae..2c6784e 100644
    /* Updates use returned parent metadata and known memberships, not the alias. */
    cache_parent_id = needs_overwrite ? NULL : g_vfs_google_file_get_id (dest_parent);
  
-@@ -4050,8 +4176,7 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
+@@ -4094,8 +4225,7 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
   * @_self: a #GVfsBackendGoogle
   * @job: the open-for-write job
   * @filename: gvfs path of the file to replace (or create)
@@ -379,7 +396,7 @@ index f1cc9ae..2c6784e 100644
   * @make_backup: if %TRUE, returns %G_IO_ERROR_CANT_CREATE_BACKUP because
   *   this backend does not support backups; callers may retry with %FALSE
   * @flags: create flags
-@@ -4139,39 +4264,47 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
+@@ -4183,39 +4313,47 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
            goto out;
          }
  
@@ -434,7 +451,7 @@ index f1cc9ae..2c6784e 100644
  
    g_vfs_job_open_for_write_set_handle (job, handle);
    g_vfs_job_open_for_write_set_can_seek (job, FALSE);
-@@ -4207,34 +4340,26 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+@@ -4251,34 +4389,26 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
    GVfsBackendGoogle *self = G_VFS_BACKEND_GOOGLE (_self);
    GError *error = NULL;
    WriteHandle *wh = (WriteHandle *) handle;
@@ -477,7 +494,7 @@ index f1cc9ae..2c6784e 100644
        g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
        g_error_free (error);
        return;
-@@ -4242,6 +4367,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+@@ -4286,6 +4416,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
  
    if (nwrote > 0)
      {
@@ -488,7 +505,7 @@ index f1cc9ae..2c6784e 100644
        g_hash_table_foreach (self->monitors, emit_changed_event, wh->filename);
        g_rec_mutex_unlock (&self->mutex);
 diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
-index 30fe516..7edbeab 100644
+index e4981c2..e234914 100644
 --- a/daemon/gvfsgoogleservice.c
 +++ b/daemon/gvfsgoogleservice.c
 @@ -24,10 +24,6 @@
@@ -512,7 +529,7 @@ index 30fe516..7edbeab 100644
  /* Use Linux's 40-symlink traversal limit to bound shortcut chains and cycles. */
  #define MAX_SHORTCUT_HOPS 40
  
-@@ -1710,277 +1709,146 @@ g_vfs_google_service_resumable_upload_sync (GVfsGoogleService *self, const gchar
+@@ -1722,277 +1721,146 @@ g_vfs_google_service_resumable_upload_sync (GVfsGoogleService *self, const gchar
                                  g_bytes_get_size (response_body));
  }
  

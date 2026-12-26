@@ -14,10 +14,10 @@ Upstream: can be offered, to merge request 323.
  1 file changed, 8 insertions(+), 1 deletion(-)
 
 diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
-index 12ece9a..27c1e9b 100644
+index 141a04e..2eb0c57 100644
 --- a/daemon/gvfsbackendgoogle.c
 +++ b/daemon/gvfsbackendgoogle.c
-@@ -1878,7 +1878,14 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
+@@ -1908,7 +1908,14 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
    self->shared_drives = g_vfs_google_service_list_shared_drives_sync (self->service, cancellable, &error);
    if (error != NULL)
      {

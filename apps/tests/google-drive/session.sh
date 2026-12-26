@@ -28,13 +28,14 @@ cat server.key server.crt > server.pem
 cp ca.crt /etc/pki/ca-trust/source/anchors/pretend.crt
 update-ca-trust
 echo "127.0.0.1 www.googleapis.com oauth2.googleapis.com accounts.google.com drive-thirdparty.googleusercontent.com lh3.googleusercontent.com" >> /etc/hosts
-# Google speaks HTTP/2, which breaks off an upload in another way than HTTP/1.1.
+# Google offers HTTP/2, and the accounts service takes it; the backend asks for HTTP/1.1.
 if [ -n "${HTTP1:-}" ]; then
     python3 -I "$here/fakedrive.py" 443 &
 else
     python3 -I "$here/fakedrive.py" 444 &
+    install -m 644 /dev/null /tmp/protocols
     nghttpx --conf=/dev/null --frontend='127.0.0.1,443' --backend='127.0.0.1,444;;tls' --insecure \
-        --errorlog-file=/dev/null /etc/fakedrive/server.key /etc/fakedrive/server.crt &
+        --errorlog-file=/dev/null --accesslog-file=/tmp/protocols --accesslog-format='$request' /etc/fakedrive/server.key /etc/fakedrive/server.crt &
 fi
 
 id tester > /dev/null 2>&1 || useradd -m tester

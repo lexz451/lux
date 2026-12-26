@@ -763,7 +763,7 @@ index 84e208c..c681e64 100644
  gint64 g_vfs_google_file_get_created (GVfsGoogleFile *self);
  gint64 g_vfs_google_file_get_shared_with_me_time (GVfsGoogleFile *self);
 diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
-index 8a20a01..654e89d 100644
+index 2e48e67..9ae10d1 100644
 --- a/daemon/gvfsgoogleservice.c
 +++ b/daemon/gvfsgoogleservice.c
 @@ -35,7 +35,7 @@

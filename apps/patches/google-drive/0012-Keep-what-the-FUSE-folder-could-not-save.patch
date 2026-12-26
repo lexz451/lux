@@ -17,11 +17,11 @@ file is large, for as long as the upload takes.
 Upstream: can be offered on its own, but gvfs may rather want an answer for all of
 its backends.
 ---
- daemon/gvfsbackendgoogle.c | 142 +++++++++++++++++++++++++++++++++++++
- 1 file changed, 142 insertions(+)
+ daemon/gvfsbackendgoogle.c | 170 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 170 insertions(+)
 
 diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
-index 2c6784e..12ece9a 100644
+index c18695c..141a04e 100644
 --- a/daemon/gvfsbackendgoogle.c
 +++ b/daemon/gvfsbackendgoogle.c
 @@ -27,11 +27,15 @@
@@ -49,13 +49,30 @@ index 2c6784e..12ece9a 100644
  } WriteHandle;
  
  /**
-@@ -196,10 +202,120 @@ write_handle_free (WriteHandle *wh)
+@@ -178,6 +184,16 @@ write_handle_new (const gchar  *file_id,
+   return wh;
+ }
+ 
++/** Removes a copy, if it is still there, and the folder it has for itself. */
++static void
++remove_copy (const gchar *path)
++{
++  g_autofree gchar *dir = g_path_get_dirname (path);
++
++  g_unlink (path);
++  g_rmdir (dir);
++}
++
+ /**
+  * write_handle_free:
+  * @wh: (transfer full) (nullable): a #WriteHandle
+@@ -196,10 +212,138 @@ write_handle_free (WriteHandle *wh)
    g_free (wh->expected_etag);
    g_free (wh->resource_keys);
    g_clear_pointer (&wh->upload, g_vfs_google_upload_free);
 +  g_clear_object (&wh->copy);
 +  if (wh->copy_path != NULL)
-+    g_unlink (wh->copy_path);
++    remove_copy (wh->copy_path);
 +  g_free (wh->copy_path);
    g_checksum_free (wh->md5);
    g_slice_free (WriteHandle, wh);
@@ -91,8 +108,9 @@ index 2c6784e..12ece9a 100644
 +  g_autofree gchar *comm_path = NULL;
 +  g_autofree gchar *comm = NULL;
 +  g_autofree gchar *dir = NULL;
++  g_autofree gchar *own_dir = NULL;
 +  g_autofree gchar *name = NULL;
-+  gint fd;
++  gint fd = -1;
 +
 +  if (credentials == NULL)
 +    return TRUE;
@@ -102,8 +120,13 @@ index 2c6784e..12ece9a 100644
 +
 +  dir = get_copies_dir (self);
 +  name = g_path_get_basename (wh->filename);
-+  wh->copy_path = g_strdup_printf ("%s/XXXXXX %s", dir, name);
-+  fd = g_mkdir_with_parents (dir, 0700) == 0 ? g_mkstemp_full (wh->copy_path, O_WRONLY | O_CLOEXEC, 0600) : -1;
++  /* A folder for each: a name can be as long as a file system takes. */
++  own_dir = g_build_filename (dir, "XXXXXX", NULL);
++  if (g_mkdir_with_parents (dir, 0700) == 0 && g_mkdtemp (own_dir) != NULL)
++    {
++      wh->copy_path = g_build_filename (own_dir, name, NULL);
++      fd = g_open (wh->copy_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    }
 +  if (fd == -1)
 +    {
 +      gint errsv = errno;
@@ -121,8 +144,8 @@ index 2c6784e..12ece9a 100644
 +keep_copy (const gchar *path)
 +{
 +  g_autofree gchar *folder = g_build_filename (g_get_home_dir (), _("Not saved on Google Drive"), NULL);
-+  g_autofree gchar *basename = g_path_get_basename (path);
-+  const gchar *name = basename + strlen ("XXXXXX ");
++  g_autofree gchar *name = g_path_get_basename (path);
++  const gchar *end = name;
 +  g_autoptr(GFile) source = g_file_new_for_path (path);
 +  g_autoptr(GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
 +  g_autofree gchar *title = g_strdup_printf (_("“%s” was not saved on Google Drive"), name);
@@ -131,9 +154,12 @@ index 2c6784e..12ece9a 100644
 +  gint i = 1;
 +
 +  g_mkdir_with_parents (folder, 0700);
++  /* Room for a number before the longest name. */
++  while (strlen (end) > 240)
++    end = g_utf8_next_char (end);
 +  do
 +    {
-+      g_autofree gchar *numbered = i == 1 ? g_strdup (name) : g_strdup_printf ("%d %s", i, name);
++      g_autofree gchar *numbered = i == 1 ? g_strdup (name) : g_strdup_printf ("%d %s", i, end);
 +      g_autoptr(GFile) destination = g_file_new_build_filename (folder, numbered, NULL);
 +
 +      g_clear_error (&error);
@@ -144,8 +170,12 @@ index 2c6784e..12ece9a 100644
 +
 +  /* If it couldn't be moved, it is tried again at the next mount. */
 +  if (error != NULL)
-+    g_warning ("%s: %s", path, error->message);
-+  else if (bus != NULL)
++    {
++      g_warning ("%s: %s", path, error->message);
++      return;
++    }
++  remove_copy (path);
++  if (bus != NULL)
 +    g_dbus_connection_call (bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
 +                            "org.freedesktop.Notifications", "Notify",
 +                            g_variant_new ("(susssasa{sv}i)", "", 0, "dialog-warning", title, body, NULL, NULL, -1),
@@ -162,15 +192,20 @@ index 2c6784e..12ece9a 100644
 +
 +  while (dir != NULL && (name = g_dir_read_name (dir)) != NULL)
 +    {
-+      g_autofree gchar *copy_path = g_build_filename (path, name, NULL);
-+      keep_copy (copy_path);
++      g_autofree gchar *own_path = g_build_filename (path, name, NULL);
++      g_autoptr(GDir) own_dir = g_dir_open (own_path, 0, NULL);
++      const gchar *own_name = own_dir != NULL ? g_dir_read_name (own_dir) : NULL;
++      g_autofree gchar *copy_path = own_name != NULL ? g_build_filename (own_path, own_name, NULL) : NULL;
++
++      if (copy_path != NULL)
++        keep_copy (copy_path);
 +    }
 +}
 +
  /**
   * check_not_trashed:
   * @entry: what Google says about a file it has just put in a folder
-@@ -1789,6 +1905,7 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
+@@ -1791,6 +1935,7 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
    }
    g_vfs_backend_set_mount_spec (_self, spec);
    g_vfs_backend_set_display_name (_self, self->account_identity);
@@ -178,7 +213,7 @@ index 2c6784e..12ece9a 100644
  
    g_vfs_job_succeeded (G_VFS_JOB (job));
  
-@@ -2257,6 +2374,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2259,6 +2404,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
        g_hash_table_remove (self->dir_timestamps, wh->parent_id);
        g_rec_mutex_unlock (&self->mutex);
      }
@@ -191,7 +226,7 @@ index 2c6784e..12ece9a 100644
    g_clear_error (&error);
    g_clear_object (&new_entry);
    write_handle_free (wh);
-@@ -2824,6 +2947,14 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
+@@ -2863,6 +3014,14 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
    handle = write_handle_new (NULL, g_vfs_google_file_get_id (parent),
                               destination_title, filename, NULL, parent_resource_keys);
  
@@ -206,7 +241,7 @@ index 2c6784e..12ece9a 100644
    g_vfs_job_open_for_write_set_handle (job, handle);
    g_vfs_job_open_for_write_set_can_seek (job, FALSE);
    g_vfs_job_open_for_write_set_can_truncate (job, FALSE);
-@@ -4306,6 +4437,14 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
+@@ -4355,6 +4514,14 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
                               file_id ? etag : NULL,
                               file_id != NULL ? target_resource_keys : parent_resource_keys);
  
@@ -221,7 +256,7 @@ index 2c6784e..12ece9a 100644
    g_vfs_job_open_for_write_set_handle (job, handle);
    g_vfs_job_open_for_write_set_can_seek (job, FALSE);
    g_vfs_job_open_for_write_set_can_truncate (job, FALSE);
-@@ -4357,6 +4496,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+@@ -4406,6 +4573,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
  
    if (wh->upload != NULL)
      nwrote = g_vfs_google_upload_write_sync (wh->upload, buffer, buffer_size, cancellable, &error);

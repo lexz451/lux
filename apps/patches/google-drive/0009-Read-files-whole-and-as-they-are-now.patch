@@ -17,16 +17,19 @@ Files have an etag now, Drive's headRevisionId, by which programs notice that a
 file was changed elsewhere since they opened it. A file that is in the trash by
 now is not opened, nor written to: saving makes a new one.
 
+A list of a folder that Google calls incomplete, or that has no files in it at all,
+is an error: a folder moved off by it went to the trash with what wasn't copied.
+
 Upstream: can be offered, to merge request 323.
 ---
  daemon/gvfsbackendgoogle.c | 153 +++++++++++++++++++++++++++++++------
  daemon/gvfsgooglefile.c    |  25 ++++++
  daemon/gvfsgooglefile.h    |   3 +
- daemon/gvfsgoogleservice.c |   3 +-
- 4 files changed, 161 insertions(+), 23 deletions(-)
+ daemon/gvfsgoogleservice.c |  18 ++++-
+ 4 files changed, 173 insertions(+), 26 deletions(-)
 
 diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
-index 31c657c..f1cc9ae 100644
+index c66ea77..4c14489 100644
 --- a/daemon/gvfsbackendgoogle.c
 +++ b/daemon/gvfsbackendgoogle.c
 @@ -105,6 +105,8 @@ G_DEFINE_TYPE (GVfsBackendGoogle, g_vfs_backend_google, G_VFS_TYPE_BACKEND)
@@ -245,7 +248,7 @@ index 31c657c..f1cc9ae 100644
        is_shared_with_me = parent == self->shared_with_me_dir;
        copy_name = get_disambiguated_copy_name_from_cache (self,
                                                            g_vfs_google_file_get_id (parent), entry);
-@@ -3157,6 +3224,8 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+@@ -3197,6 +3264,8 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
    GError *error = NULL;
    ReadHandle *h;
    g_autofree gchar *file_id = NULL;
@@ -254,7 +257,7 @@ index 31c657c..f1cc9ae 100644
    gboolean is_export;
    goffset size;
  
-@@ -3172,7 +3241,7 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+@@ -3212,7 +3281,7 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
      }
  
    entry = g_object_ref (resolved_entry);
@@ -263,7 +266,7 @@ index 31c657c..f1cc9ae 100644
    if (target == NULL)
      {
        g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
-@@ -3181,6 +3250,24 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
+@@ -3221,6 +3290,24 @@ g_vfs_backend_google_open_for_read (GVfsBackend        *_self,
        return;
      }
  
@@ -288,7 +291,7 @@ index 31c657c..f1cc9ae 100644
    if (g_vfs_google_file_is_folder (target))
      {
        g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_IS_DIRECTORY,
-@@ -3873,6 +3960,10 @@ g_vfs_backend_google_set_display_name (GVfsBackend           *_self,
+@@ -3917,6 +4004,10 @@ g_vfs_backend_google_set_display_name (GVfsBackend           *_self,
   * Reopened ranged downloads reuse the target ID and resource keys retained
   * by the handle, without resolving the shortcut again.
   *
@@ -299,7 +302,7 @@ index 31c657c..f1cc9ae 100644
   */
  static void
  g_vfs_backend_google_read (GVfsBackend      *_self,
-@@ -3923,8 +4014,26 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
+@@ -3967,8 +4058,26 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
                                  bytes_requested,
                                  cancellable,
                                  &error);
@@ -398,7 +401,7 @@ index 08cba4f..e0b3449 100644
  gint64 g_vfs_google_file_get_created (GVfsGoogleFile *self);
  gint64 g_vfs_google_file_get_shared_with_me_time (GVfsGoogleFile *self);
 diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
-index 7295616..30fe516 100644
+index 3bf99bd..e4981c2 100644
 --- a/daemon/gvfsgoogleservice.c
 +++ b/daemon/gvfsgoogleservice.c
 @@ -35,7 +35,8 @@
@@ -411,3 +414,39 @@ index 7295616..30fe516 100644
    "parents,webViewLink,thumbnailLink,iconLink,ownedByMe,driveId,resourceKey,"                      \
    "owners(displayName,emailAddress),"                                                             \
    "shortcutDetails(targetId,targetMimeType,targetResourceKey)"
+@@ -827,7 +828,7 @@ g_vfs_google_service_list_files_sync (GVfsGoogleService *self, const gchar *quer
+         {
+           g_autofree gchar *escaped_token = g_uri_escape_string (page_token, NULL, TRUE);
+           uri = g_strdup_printf ("https://www.googleapis.com/drive/v3/files?q=%s&pageSize=1000"
+-                                 "&fields=nextPageToken,files(" FILE_FIELDS ")"
++                                 "&fields=incompleteSearch,nextPageToken,files(" FILE_FIELDS ")"
+                                  "&supportsAllDrives=true&includeItemsFromAllDrives=true"
+                                  "&pageToken=%s",
+                                  escaped_query, escaped_token);
+@@ -835,7 +836,7 @@ g_vfs_google_service_list_files_sync (GVfsGoogleService *self, const gchar *quer
+       else
+         {
+           uri = g_strdup_printf ("https://www.googleapis.com/drive/v3/files?q=%s&pageSize=1000"
+-                                 "&fields=nextPageToken,files(" FILE_FIELDS ")"
++                                 "&fields=incompleteSearch,nextPageToken,files(" FILE_FIELDS ")"
+                                  "&supportsAllDrives=true&includeItemsFromAllDrives=true",
+                                  escaped_query);
+         }
+@@ -877,7 +878,16 @@ g_vfs_google_service_list_files_sync (GVfsGoogleService *self, const gchar *quer
+         }
+ 
+       obj = json_node_get_object (root);
+-      if (json_object_has_member (obj, "files"))
++      /* Whoever moves a folder off takes the list for all that is in it. */
++      if (!json_object_has_member (obj, "files") ||
++          json_object_get_boolean_member_with_default (obj, "incompleteSearch", FALSE))
++        {
++          g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Google’s list of the files is not complete, try again");
++          g_list_free_full (files, g_object_unref);
++          g_free (page_token);
++          return NULL;
++        }
++      else
+         {
+           JsonArray *files_array = json_object_get_array_member (obj, "files");
+           for (guint i = 0; i < json_array_get_length (files_array); i++)

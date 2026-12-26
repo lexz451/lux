@@ -17,7 +17,7 @@ Upstream: can be offered, to gvfs, on its own.
  1 file changed, 6 insertions(+), 15 deletions(-)
 
 diff --git a/client/gvfsfusedaemon.c b/client/gvfsfusedaemon.c
-index 2cd857a..57f60e4 100644
+index dbc4b31..bfda51e 100644
 --- a/client/gvfsfusedaemon.c
 +++ b/client/gvfsfusedaemon.c
 @@ -232,23 +232,14 @@ file_handle_ref (FileHandle *file_handle)

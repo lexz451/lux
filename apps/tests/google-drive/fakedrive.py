@@ -10,7 +10,8 @@ Port 9999 (plain, control): POST /rule  {"match": regex on "METHOD path?query", 
 "do" is one of: {"status": 429, "reason": "rateLimitExceeded"}, {"hang": seconds}, {"cut_after": bytes},
 {"rate": bytes per second}, {"early": status} (answer before reading the body), {"lost": true} (do it, drop the answer),
 {"body": text}, {"short": bytes} (send or store only so many, and call it whole), {"spoil": true} (send or store other
-bytes, as many), {"keep": bytes} (take only so many of a piece, and say so).
+bytes, as many), {"keep": bytes} (take only so many of a piece, and say so), {"without": id} (a list that leaves this
+file out, and says that it isn't complete to who asks for "incompleteSearch").
 
 What is only read in Google's documentation, and not seen from a real account: the lag of the lists, that a file in a
 trashed folder counts as trashed, and that headRevisionId stays the same when only the name changes.
@@ -298,6 +299,10 @@ class API(http.server.BaseHTTPRequestHandler):
             out = {"files": [public(f, self.q.get("fields"), False) for f in hits[start:start + size]]}
             if start + size < len(hits):
                 out["nextPageToken"] = str(start + size)
+            if self.rule and "without" in self.rule:
+                out["files"] = [f for f in out["files"] if f["id"] != self.rule["without"]]
+                if "incompleteSearch" in self.q.get("fields", ""):
+                    out["incompleteSearch"] = True
         self.answer(200, out)
 
     def one(self, fid, sub):
@@ -333,12 +338,15 @@ class API(http.server.BaseHTTPRequestHandler):
                         return self.fail(403, "cannotAddParent", "A folder can't go into itself.")
                     up = files.get(up["parents"][0]) if up["parents"] else None
                 if meta.get("trashed"):
+                    # Only who owns a file can, or whom a shared drive lets.
+                    if not f.get("capabilities", {}).get("canTrash", f["ownedByMe"] or "driveId" in f):
+                        return self.fail(403, "insufficientFilePermissions", "The user does not have sufficient permissions for this file.")
                     f["trashed"] = True
                 if "name" in meta:
                     f["name"] = meta["name"]
                 add, rm = self.q.get("addParents"), self.q.get("removeParents")
                 if rm:
-                    f["parents"] = [p for p in f["parents"] if p not in rm.split(",")]
+                    f["parents"] = [p for p in f["parents"] if p not in [ROOT if x == "root" else x for x in rm.split(",")]]
                 if add:
                     f["parents"] = [ROOT if add == "root" else add]
                 if meta or add or rm:
