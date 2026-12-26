@@ -221,7 +221,12 @@ copy)
     ;;
 wait) wait_ssh "${2:-90}" ;;
 monitor) monitor "${2:?a command for the monitor}" ;;
-stop) monitor system_powerdown; wait_off ;;
+stop)
+    # Not with the power button if it answers: Lux asks there first.
+    running || die "the VM isn't running"
+    as_root "systemctl --no-block poweroff" 2>/dev/null || monitor system_powerdown
+    wait_off
+    ;;
 cut) running || die "the VM isn't running"; kill -9 "$(cat "$pidfile")"; wait_off ;;
 save) is_off; qemu-img snapshot -c "${2:?a name}" "$disk" ;;
 reset) is_off; qemu-img snapshot -a "${2:?a name}" "$disk" ;;
