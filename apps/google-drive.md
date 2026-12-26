@@ -1,7 +1,7 @@
 # Google Drive in Files
 
 A preview. With it, a Google account from Settings > Online Accounts puts the drive in the
-sidebar of Files. It isn't in the image yet, and where it is, it's off until the user turns it on.
+sidebar of Files. Only the preview image has it (below), and there it's off until the user turns it on.
 
 GNOME switched Google Drive off in GNOME 50: the library it stood on had nobody left. A
 new backend for gvfs, the part of GNOME that mounts such things, is waiting in merge request 323
@@ -177,48 +177,20 @@ in the script along, run it, and run the tests. It stops at a patch that doesn't
 the merge request moves,** look at what it changed first: patches it has taken over go. When Fedora
 ships Google Drive itself, all of this goes but patches 11 and 14, which are for every drive.
 
-## Into the image
+## On the preview image, and in a VM
 
-Not done yet. It belongs to `image/build.sh --preview-apps`, whose stages are on the branch
-`lexz451/preview-apps`. What to add there:
+`image/build.sh --preview-apps` builds it in a stage of its own and puts it beside the other
+preview apps. The build stops if Fedora has moved on to another gvfs or GNOME Online Accounts,
+since `run` would leave Google Drive out from the start. The normal image doesn't have it. **That
+image hasn't been built in one go yet,** only this stage alone.
 
-1. **In `image/Containerfile`, a stage that builds it,** beside those of the other preview apps:
-
-   ```dockerfile
-   FROM registry.fedoraproject.org/fedora:${FEDORA} AS google-drive
-   RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
-       dnf install -y --setopt=install_weak_deps=False \
-       git-core gcc meson gettext patch xz vala blueprint-compiler glib2-devel libsoup3-devel \
-       json-glib-devel gnome-online-accounts-devel libsecret-devel gcr-devel fuse3-devel \
-       gsettings-desktop-schemas-devel libadwaita-devel rest-devel keyutils-libs-devel dbus-devel \
-       krb5-devel libxml2-devel
-   WORKDIR /lux
-   ENV CI=1
-   COPY apps/build-google-drive.sh apps/
-   COPY apps/google-drive apps/google-drive
-   COPY apps/patches/google-drive apps/patches/google-drive
-   COPY apps/patches/goa apps/patches/goa
-   RUN apps/build-google-drive.sh
-   ```
-
-2. **In the stage `preview-apps`,** the files, and a check that Google Drive isn't left out from the
-   start because Fedora has moved on:
-
-   ```dockerfile
-   COPY --from=google-drive /lux/apps/build/google-drive/out/usr /usr
-   RUN /usr/lib/lux-gvfs/run --check
-   ```
-
-3. **In `.containerignore`,** `!apps/google-drive`, and on `main` also `!apps/build-google-drive.sh` and
-   `!apps/patches`.
-4. **In `image/check-copies.sh`,** the stage's name, and the folder `apps/google-drive`.
-
-The switch in Settings shows only on an image that has these files. `gvfs-goa` and `gvfs-fuse`,
-which it needs, are in every image already.
+Without that image: `image/vm.sh preview-apps` and `image/fedora/vm.sh preview-apps` put
+`apps/build/google-drive/out` into a running VM. The switch in Settings shows only where these files
+are. `gvfs-goa` and `gvfs-fuse`, which it needs, are there on both already.
 
 ## Trying it with a real account
 
-In a VM of the image, with the **spare Google account** first, about an hour. On
+In a VM (`image/fedora/README.md` has one ready), with the **spare Google account** first, about an hour. On
 drive.google.com, put in a text file, a picture, a film of a few hundred MB, a Google Doc, a
 folder with two files of the same name, and a folder "Trip" with a file "a".
 

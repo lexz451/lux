@@ -6,7 +6,8 @@
 #   image/build.sh                   # build it
 #   image/build.sh --pull            # with the newest base image and packages
 #   image/build.sh --preview-apps    # as localhost/lux-preview-apps: the
-#                                    # same with three apps on trial (apps/README.md)
+#                                    # same with three apps and Google Drive on trial
+#                                    # (apps/README.md)
 #
 # LUX_IMAGE is another name for it, to keep the one there is.
 set -eu

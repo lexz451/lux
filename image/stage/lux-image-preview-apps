@@ -1,7 +1,7 @@
 #!/bin/sh
 # Finish the three preview apps (apps/README.md) once their files are in /usr: what
 # they need from Fedora, and what every image does once for all of its files. As
-# root, in image/Containerfile's last stage or the VM of image/vm.sh.
+# root, in image/Containerfile's last stage or a VM (image/preview-apps.sh).
 set -eu
 
 # Din reads and stores calendars through Evolution Data Server; the next five are
