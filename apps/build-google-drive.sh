@@ -12,6 +12,7 @@
 #
 #   apps/build-google-drive.sh            # build it, if it isn't built
 #   apps/build-google-drive.sh --fetch    # only download, to build without a network
+#   apps/build-google-drive.sh --source   # only download, and see if every patch fits
 #   apps/build-google-drive.sh --clean    # start over
 #
 # For the tests: PATCHES is another folder of patches for the backend, SANITIZE=1
@@ -61,7 +62,7 @@ fi
 # A fresh start whenever a release or a patch changes.
 stamp=$(cat build-google-drive.sh google-drive/* "$patches"/*.patch patches/goa/*.patch | sha256sum)${SANITIZE:-}
 [ "$(cat "$build/stamp" 2>/dev/null)" = "$stamp" ] && { echo "built: $build/out"; exit; }
-rm -rf "$build/gvfs" "$build/goa" "$build/dest" "$build/out"
+rm -rf "$build/gvfs" "$build/goa" "$build/dest" "$build/out" "$build/stamp"
 
 # unpack NAME VERSION FOLDER
 unpack() {
@@ -77,14 +78,24 @@ apply() {
     done
 }
 
-# --- gvfs: two programs and the two libraries they were built with ---------------
 unpack gvfs "$GVFS_VERSION" "$build/gvfs"
 for f in gvfsbackendgoogle.c gvfsgooglefile.c gvfsgooglefile.h gvfsgoogleservice.c \
     gvfsgoogleservice.h org.gnome.system.googledrive.gschema.xml; do
     cp "$branch/daemon/$f" "$build/gvfs/daemon/"
 done
 apply "$build/gvfs" "$patches"/*.patch
-set -- --buildtype=release --strip
+unpack gnome-online-accounts "$GOA_VERSION" "$build/goa"
+apply "$build/goa" patches/goa/*.patch
+[ "${1:-}" = --source ] && exit
+
+# As Fedora builds its packages; its compiler doesn't do this by itself.
+[ -n "${SANITIZE:-}" ] || {
+    export CFLAGS="-D_FORTIFY_SOURCE=3 -fstack-protector-strong -fstack-clash-protection"
+    export LDFLAGS="-Wl,-z,relro,-z,now"
+}
+
+# --- gvfs: two programs and the two libraries they were built with ---------------
+set -- --buildtype=release --strip -Db_pie=true
 [ -z "${SANITIZE:-}" ] || set -- --buildtype=debugoptimized -Db_sanitize=address,undefined -Db_lundef=false
 # All else of gvfs is off.
 meson setup "$build/gvfs/meson" "$build/gvfs" --prefix="$prefix" --libdir=lib "$@" \
@@ -105,14 +116,13 @@ glib-compile-schemas "$out$prefix/schemas"
 install -D -m 644 -t "$out/usr/share/licenses/lux-gvfs" "$build/gvfs/COPYING"
 
 # --- GNOME Online Accounts: only the library with the providers differs ---------
-unpack gnome-online-accounts "$GOA_VERSION" "$build/goa"
-apply "$build/goa" patches/goa/*.patch
 # Fedora's options, plus google_files.
-meson setup "$build/goa/meson" "$build/goa" --prefix=/usr --libdir=lib64 --buildtype=release --strip \
+meson setup "$build/goa/meson" "$build/goa" --prefix=/usr --libdir=lib64 --buildtype=release --strip -Db_pie=true \
     -Dfedora=true -Dgoogle_files=true \
     -Ddocumentation=false -Dman=false -Dintrospection=false -Dvapi=false > "$build/goa.log"
 DESTDIR=$build/dest meson install -C "$build/goa/meson" --quiet >> "$build/goa.log"
 install -D -m 755 "$build/dest/usr/lib64/libgoa-backend-1.0.so.2.0.0" "$out/usr/lib/lux-goa/libgoa-backend-1.0.so.2"
+install -D -m 644 -t "$out/usr/share/licenses/lux-goa" "$build/goa/COPYING"
 
 # --- How they are found: beside Fedora's files, none of which is replaced --------
 sed "s/@GVFS_VERSION@/$GVFS_VERSION/; s/@GOA_VERSION@/$GOA_VERSION/" google-drive/run > "$build/run"

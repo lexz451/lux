@@ -1,7 +1,7 @@
 # Checks for every push and pull request, in the same Fedora release as the
 # lux-dev toolbox and the image: format, lint and tests for the shell and the
 # settings pages, the theme generator, the scripts, the patches for GNOME
-# Settings, what the image's build copies, and the compositor (Wayfire and its
+# Settings and Google Drive, what the image's build copies, and the compositor (Wayfire and its
 # plugins). A new Fedora release: change it here everywhere, also in the caches'
 # names, since another compiler can't use what the last one built.
 name: CI
@@ -77,6 +77,9 @@ jobs:
       # Not built: that takes minutes, and its many packages.
       - name: Settings patches
         run: settings/build.sh --source
+
+      - name: Google Drive patches
+        run: apps/build-google-drive.sh --source
 
       - name: Settings pages
         working-directory: settings/pages
