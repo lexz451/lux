@@ -4,16 +4,23 @@
 # root, in image/Containerfile's last stage or the VM of image/vm.sh.
 set -eu
 
-# Din reads and stores calendars through Evolution Data Server; the next four are
+# Din reads and stores calendars through Evolution Data Server; the next five are
 # for its Python. evolution-ews-core is for Microsoft's accounts: only a weak
 # dependency, so it has to be named. Penguin Mail shows messages with WebKitGTK.
 dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
     evolution-data-server evolution-ews-core \
-    gobject-introspection libical-glib python3-lxml python3-pyyaml \
+    gobject-introspection libical-glib python3-gobject python3-lxml python3-pyyaml \
     webkitgtk6.0
 
 # Penguin Mail reads its defaults only from the user's own folder.
 cp -r /usr/share/penguin-mail/skel/. /etc/skel/
+
+# After a crash of the calendar service, the one for reminders goes on without any.
+mkdir -p /usr/lib/systemd/user/evolution-calendar-factory.service.d
+cat > /usr/lib/systemd/user/evolution-calendar-factory.service.d/lux.conf <<'EOF'
+[Service]
+ExecStopPost=/bin/sh -c '[ "$$SERVICE_RESULT" = success ] || systemctl --user --no-block try-restart evolution-alarm-notify.service'
+EOF
 
 glib-compile-schemas /usr/share/glib-2.0/schemas
 gtk-update-icon-cache -q -f /usr/share/icons/hicolor
