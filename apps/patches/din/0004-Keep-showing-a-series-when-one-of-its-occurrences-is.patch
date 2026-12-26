@@ -10,14 +10,23 @@ in the window until Din was started again. Now Din reads what is left.
 
 Upstream: can go there as it is.
 ---
- src/din/model/eds.py | 13 ++++++++++++-
- 1 file changed, 12 insertions(+), 1 deletion(-)
+ src/din/model/eds.py | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/src/din/model/eds.py b/src/din/model/eds.py
-index 4f19ab6..81dc00e 100644
+index 4f19ab6..e0cd28c 100644
 --- a/src/din/model/eds.py
 +++ b/src/din/model/eds.py
-@@ -969,10 +969,21 @@ class Backend(GObject.Object):
+@@ -24,7 +24,7 @@ import traceback
+ import uuid
+ from bisect import bisect_left
+ from calendar import isleap
+-from collections import defaultdict
++from collections import Counter, defaultdict
+ from collections.abc import Callable, Collection
+ from concurrent.futures import ThreadPoolExecutor
+ from contextlib import ExitStack, contextmanager, nullcontext
+@@ -969,10 +969,22 @@ class Backend(GObject.Object):
          cal.view = view
          view.connect("objects-added", lambda _v, comps: self._store(cal, comps))
          view.connect("objects-modified", lambda _v, comps: self._store(cal, comps))
@@ -28,8 +37,9 @@ index 4f19ab6..81dc00e 100644
  
 +    def _removed(self, cal: Calendar, ids) -> None:
 +        """Evolution says that a whole series is gone when only one changed occurrence is: read
-+        what's left of it."""
-+        series = {cid.get_uid() for cid in ids if len(cal.items.get(cid.get_uid(), ())) > 1}
++        what's left of it. When all of it is, it says so once for each part."""
++        gone = Counter(cid.get_uid() for cid in ids)
++        series = [uid for uid, n in gone.items() if n < len(cal.items.get(uid, ()))]
 +        self._forget(cal, ids)
 +        for uid in series:
 +            self.run(

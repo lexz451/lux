@@ -18,7 +18,7 @@ there, with a test of its own (tests/test_eds.py), which fails with this.
  1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/src/din/model/eds.py b/src/din/model/eds.py
-index 81dc00e..4055070 100644
+index e0cd28c..bc5855f 100644
 --- a/src/din/model/eds.py
 +++ b/src/din/model/eds.py
 @@ -759,7 +759,9 @@ class Backend(GObject.Object):

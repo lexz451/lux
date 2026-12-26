@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 00:43:15 -0500
+Subject: [PATCH] Give the Edit button the focus, not Delete
+
+In the popover of an event the focus was on its first button, Delete: Enter
+deleted the event, although Edit is the default.
+
+Upstream: can go there as it is.
+---
+ src/din/widgets/eventpopover.py | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/din/widgets/eventpopover.py b/src/din/widgets/eventpopover.py
+index a26b112..aea73d7 100644
+--- a/src/din/widgets/eventpopover.py
++++ b/src/din/widgets/eventpopover.py
+@@ -148,6 +148,7 @@ class EventPopover(Gtk.Popover):
+ 
+         self.set_child(box)
+         self.set_default_widget(edit)  # Enter opens the event dialog
++        self.connect("map", lambda *_args: edit.grab_focus())  # not Delete, the first button
+         self._edit = edit
+ 
+     def _on_link(self, _label, uri: str) -> bool:
