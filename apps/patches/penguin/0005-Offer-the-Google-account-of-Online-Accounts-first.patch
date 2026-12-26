@@ -1,0 +1,126 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 16:00:15 -0500
+Subject: [PATCH] Offer the Google account of Online Accounts first
+
+Someone signed in to Google in the system's settings was shown the ways to add
+the account, with a Google project of their own on top and marked as
+recommended. Now "Use This Account" comes first; "Other ways to sign in" and
+Back lead to the rest. A second account of the computer is offered in its turn.
+
+The button for Online Accounts also works on a desktop without GNOME Settings
+whose own settings answer to its name on D-Bus, as Lux's do. The call for that,
+which only the Flatpak and the Snap made, was refused for a wrong type.
+
+Upstream: yes, as it is.
+---
+ app/src/goa.rs                   | 21 ++++++++++++---------
+ app/src/ui/add_account/routes.rs | 23 +++++++++++++++++++++++
+ 2 files changed, 35 insertions(+), 9 deletions(-)
+
+diff --git a/app/src/goa.rs b/app/src/goa.rs
+index 0c9bc710..639d80ba 100644
+--- a/app/src/goa.rs
++++ b/app/src/goa.rs
+@@ -28,12 +28,11 @@ pub enum Opener {
+     /// Starts GNOME Settings on its Online Accounts panel.
+     SettingsCommand,
+     /// Asks the running GNOME Settings to open that panel over D-Bus, which
+-    /// a Flatpak or a Snap can do without running a program.
++    /// a Flatpak or a Snap can do without running a program. A desktop with
++    /// settings of its own may answer to that name too.
+     SettingsAction,
+     /// Starts the standalone window.
+     GoaGtk,
+-    /// Nothing to open: the page names the applications menu.
+-    Menu,
+ }
+ 
+ /// Which way opens Online Accounts for a build of `packaging`.
+@@ -45,7 +44,7 @@ pub fn opener(packaging: Packaging, settings_installed: bool, goa_gtk_installed:
+     } else if goa_gtk_installed {
+         Opener::GoaGtk
+     } else {
+-        Opener::Menu
++        Opener::SettingsAction
+     }
+ }
+ 
+@@ -72,7 +71,6 @@ pub async fn open_online_accounts() -> Result<Opened, glib::Error> {
+                 Opened::Menu
+             }
+         }),
+-        Opener::Menu => Ok(Opened::Menu),
+     }
+ }
+ 
+@@ -87,8 +85,13 @@ fn launch(command: &str) -> Result<(), glib::Error> {
+ async fn open_panel() -> Result<(), glib::Error> {
+     let bus = gio::bus_get_future(gio::BusType::Session).await?;
+     let panel = ("online-accounts", Vec::<glib::Variant>::new()).to_variant();
+-    let args = vec![panel];
+-    let params = ("launch-panel", args, glib::VariantDict::new(None).end()).to_variant();
++    // The dictionary goes in as it is: in a Rust tuple it would be a variant
++    // that holds one, which no application takes.
++    let params = glib::Variant::tuple_from_iter([
++        "launch-panel".to_variant(),
++        vec![panel].to_variant(),
++        glib::VariantDict::new(None).end(),
++    ]);
+     bus.call_future(
+         Some("org.gnome.Settings"),
+         "/org/gnome/Settings",
+@@ -149,7 +152,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn with_neither_the_page_names_the_menu() {
+-        assert_eq!(opener(Packaging::Rpm, false, false), Opener::Menu);
++    fn with_neither_whoever_answers_for_gnome_settings_is_asked() {
++        assert_eq!(opener(Packaging::Rpm, false, false), Opener::SettingsAction);
+     }
+ }
+diff --git a/app/src/ui/add_account/routes.rs b/app/src/ui/add_account/routes.rs
+index 72c5bac8..7e7fa6a4 100644
+--- a/app/src/ui/add_account/routes.rs
++++ b/app/src/ui/add_account/routes.rs
+@@ -22,9 +22,27 @@ impl Dialog {
+         let this = Rc::clone(self);
+         glib::spawn_future_local(async move {
+             let list = this.core.goa_accounts().await;
++            let added = this.core.read(accounts::list_accounts).await;
+             this.running.end();
+             this.update_buttons();
+             let goa = route_choice::goa_state(&list, expected.as_deref());
++            // An account the computer is signed in to and Penguin Mail
++            // lacks comes before every other way, which Back shows.
++            let new = |held: &str| {
++                !added
++                    .iter()
++                    .flatten()
++                    .any(|a| a.email.eq_ignore_ascii_case(held))
++            };
++            let held = match (&list, &expected) {
++                (Ok(list), Some(address)) => mailrs_sync::goa::find(list, None, address),
++                (Ok(list), None) => list.iter().find(|a| !a.mail_disabled && new(&a.identity)),
++                _ => None,
++            };
++            if let (Some(held), Ok(list)) = (held, &list) {
++                this.routes_for(platform, ready_now(goa), expected.clone());
++                return this.open_goa_page(held.identity.clone(), list, expected);
++            }
+             this.show_routes(platform, ready_now(goa), expected);
+         });
+     }
+@@ -217,6 +235,11 @@ impl Dialog {
+         self.goa.connect_other_ways(move || {
+             let Some(this) = weak.upgrade() else { return };
+             this.stop_goa_wait();
++            // Offered without an address asked for: another account of
++            // this computer is still one of the ways.
++            if this.route_expected.borrow().is_none() {
++                return this.show_routes(Platform::this(), ready_now(Goa::Present), None);
++            }
+             let held = this.goa_address.borrow().clone();
+             let goa = match held {
+                 Some(address) => route_choice::goa_state(&Ok(Vec::new()), Some(&address)),

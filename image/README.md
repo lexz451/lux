@@ -9,6 +9,8 @@ image:** it contains Brave Origin, whose terms on that are still open
 image/build.sh          # build the image (localhost/lux:latest)
 image/vm.sh             # start it in a window, making the VM's disk the first time
 image/vm.sh disk        # make the disk again, after building a new image
+
+image/build.sh --preview-apps    # another one, with three apps on trial (apps/README.md)
 ```
 
 Log in as `test`, with the password in `.image-vm/password`: `vm.sh` makes one
@@ -28,7 +30,8 @@ building, which `podman system df` shows.
 
 - `Containerfile`: three stages build Wayfire with its plugins, the shell with
   the theme, Satty and gtklock, and the settings app, with the same scripts as in the
-  toolboxes. The last one is `fedora-bootc` plus packages plus their results.
+  toolboxes. The one called `lux` is `fedora-bootc` plus packages plus their results.
+  After it come those of the preview apps, which a normal build skips.
 - `packages`: what is installed besides the base, one name a line. Libraries
   aren't listed. `stage/lux-image-requires` finds what Lux's programs link to.
 - `stage/lux-image-install`: where the shell, the theme and the session's files
@@ -37,6 +40,8 @@ building, which `podman system df` shows.
 - `files/`: copied as is: the login and startup screens' settings, the language
   and the session file.
 - `stage/lux-image-plymouth`: the startup screen's pictures.
+- `stage/lux-image-preview-apps`: the packages the preview apps need, for their image
+  and for the VM.
 - `repos/`: the repositories that aren't Fedora's (Brave's, and Vicinae's
   COPR), with their signing keys. If a key changes, the build stops until the
   new one is put here.

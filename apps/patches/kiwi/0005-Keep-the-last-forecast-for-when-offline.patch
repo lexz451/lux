@@ -1,0 +1,353 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:17:05 -0500
+Subject: [PATCH] Keep the last forecast for when offline
+
+Without a network Kiwi showed an error at the start, kept old numbers with no
+sign of their age while it ran, and tried again after up to 15 minutes.
+
+Now the last answer for each city is saved (not for "My Location"). When loading
+fails, what it forecast for this hour is shown, under a banner with its age. It
+tries again as soon as the network is back, and every 5 minutes. After suspend
+it loads at once if the last time was over a quarter of an hour ago.
+
+One new text, "Updated %s ago": its translations are in updated-ago.txt beside
+this patch, because changes to the .po files would fit no other release.
+
+Upstream: yes, with those translations put into its .po files.
+---
+ src/api.rs    |  50 ++++++++++++++++---
+ src/detail.rs |   4 +-
+ src/window.rs | 134 +++++++++++++++++++++++++++++++++++++++-----------
+ 3 files changed, 152 insertions(+), 36 deletions(-)
+
+diff --git a/src/api.rs b/src/api.rs
+index 202c8bf..5ebca4e 100644
+--- a/src/api.rs
++++ b/src/api.rs
+@@ -39,6 +39,9 @@ pub struct Forecast {
+     pub current: Current,
+     pub hourly: Hourly,
+     pub daily: Daily,
++    /// When the service gave this answer, in Unix time.
++    #[serde(skip)]
++    pub taken: i64,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+@@ -99,13 +102,36 @@ pub struct Daily {
+ }
+ 
+ impl Forecast {
+-    /// Parse a forecast response. Every load path goes through here or `drop_past_days`.
++    /// Parse a forecast response. Every load path goes through here.
+     pub fn from_json(text: &str) -> Result<Forecast, serde_json::Error> {
+         let mut f: Forecast = serde_json::from_str(text)?;
++        let time = glib::DateTime::from_iso8601(&format!("{}:00Z", f.current.time), None);
++        f.taken = time.map_or(0, |t| t.to_unix() - f.utc_offset_seconds as i64);
+         f.drop_past_days();
+         Ok(f)
+     }
+ 
++    /// A saved answer at the Unix time `now`: what it forecast for this hour becomes the current
++    /// weather. None once it doesn't reach this far.
++    pub fn saved(text: &str, now: i64) -> Option<Forecast> {
++        let mut f = Forecast::from_json(text).ok()?;
++        let now = glib::DateTime::from_unix_utc(now + f.utc_offset_seconds as i64).ok()?.format("%Y-%m-%dT%H:%M").ok()?;
++        let i = f.hourly.time.iter().position(|t| t[..13] == now[..13])?;
++        if f.current.time[..13] != now[..13] {
++            let (c, h) = (&mut f.current, &f.hourly);
++            macro_rules! take {
++                ($($field:ident),*) => { $( let v: Option<_> = h.$field[i].into(); if let Some(v) = v { c.$field = v; } )* };
++            }
++            take!(
++                temperature_2m, apparent_temperature, relative_humidity_2m, dew_point_2m, is_day, weather_code, wind_speed_10m,
++                wind_direction_10m, wind_gusts_10m, pressure_msl, uv_index, visibility
++            );
++            c.time = now.into();
++            f.drop_past_days();
++        }
++        Some(f)
++    }
++
+     /// The request asks for yesterday too (`past_days`), for the detail popovers' hourly data.
+     /// Daily rows before today are dropped so daily index 0 is always today.
+     pub fn drop_past_days(&mut self) {
+@@ -150,7 +176,8 @@ fn agent() -> ureq::Agent {
+         .into()
+ }
+ 
+-pub fn forecast(p: &Place) -> Result<Forecast, ureq::Error> {
++/// The service's answer as it came, to be saved too.
++pub fn forecast(p: &Place) -> Result<String, ureq::Error> {
+     agent()
+         .get(FORECAST_URL)
+         .query("latitude", p.latitude.to_string())
+@@ -177,11 +204,7 @@ pub fn forecast(p: &Place) -> Result<Forecast, ureq::Error> {
+         .query("past_days", "1")
+         .call()?
+         .body_mut()
+-        .read_json()
+-        .map(|mut f: Forecast| {
+-            f.drop_past_days();
+-            f
+-        })
++        .read_to_string()
+ }
+ 
+ /// Daily highs, lows and precipitation for whole years `from..=to`, from the historical archive.
+@@ -258,6 +281,19 @@ mod tests {
+         assert_eq!(again.daily.time.len(), 10);
+     }
+ 
++    #[test]
++    fn saved_forecast_moves_on() {
++        let text = include_str!("../tests/fixtures/forecast.json");
++        let f = Forecast::from_json(text).unwrap();
++        let at = |hours: i64| Forecast::saved(text, f.taken + hours * 3600);
++        assert_eq!(at(0).unwrap().current.temperature_2m, f.current.temperature_2m);
++        let next = at(24).unwrap();
++        assert_eq!((next.taken, &next.daily.time[0]), (f.taken, &f.daily.time[1]));
++        let i = f.hourly.time.iter().position(|t| t[..13] == next.current.time[..13]).unwrap();
++        assert_eq!(next.current.temperature_2m, f.hourly.temperature_2m[i]);
++        assert!(at(24 * 11).is_none());
++    }
++
+     fn strip_to_today(f: &Forecast) -> serde_json::Value {
+         let mut v: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/forecast.json")).unwrap();
+         for (_, arr) in v["daily"].as_object_mut().unwrap() {
+diff --git a/src/detail.rs b/src/detail.rs
+index f7be75e..51289d3 100644
+--- a/src/detail.rs
++++ b/src/detail.rs
+@@ -1128,9 +1128,11 @@ fn clock(minutes: f64) -> String {
+ }
+ 
+ /// "6 hrs 52 min" for a number of minutes.
+-fn duration(minutes: f64) -> String {
++pub fn duration(minutes: f64) -> String {
+     let m = minutes.round() as i64;
+     match (m / 60, m % 60) {
++        // The end of the text below: " min".
++        (0, min) => format!("{min}{}", gettext("%s hrs %s min").rsplit("%s").next().unwrap_or_default()),
+         // xgettext:c-format
+         (h, 0) => i18n_f("%s hrs", &[&h.to_string()]),
+         // xgettext:c-format
+diff --git a/src/window.rs b/src/window.rs
+index 1b22ec5..d506bd3 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -32,6 +32,10 @@ pub struct Ui {
+     stack: gtk::Stack,
+     view: WeatherView,
+     error: adw::StatusPage,
++    /// Over a forecast that couldn't be loaded again: how old it is.
++    banner: adw::Banner,
++    /// When everything was last asked for, in Unix time.
++    loaded: Cell<i64>,
+     list: gtk::ListBox,
+     places: RefCell<Vec<Place>>,
+     cards: RefCell<HashMap<String, CityCard>>,
+@@ -112,7 +116,12 @@ impl Ui {
+             .build();
+         stack.add_named(&welcome, Some("welcome"));
+         stack.add_named(&spinner, Some("loading"));
+-        stack.add_named(&view.root, Some("weather"));
++        let banner = adw::Banner::builder().button_label(gettext("Try Again")).build();
++        view.root.set_vexpand(true);
++        let page = vbox(0);
++        page.append(&banner);
++        page.append(&view.root);
++        stack.add_named(&page, Some("weather"));
+         stack.add_named(&error, Some("error"));
+ 
+         let bin = adw::BreakpointBin::builder()
+@@ -202,6 +211,8 @@ impl Ui {
+             stack,
+             view,
+             error,
++            banner,
++            loaded: Cell::new(0),
+             list,
+             places: RefCell::new(places::load(&config_dir())),
+             settings: RefCell::new(settings),
+@@ -247,10 +258,16 @@ impl Ui {
+         ui.add_actions(app);
+         ui.list.connect_row_selected(clone!(#[weak] ui, move |_, _| ui.on_selected()));
+         ui.list.connect_row_activated(clone!(#[weak] ui, move |_, _| ui.close_sidebar_if_collapsed()));
++        ui.banner.connect_button_clicked(clone!(#[weak] ui, move |_| ui.load_all()));
++        gio::NetworkMonitor::default().connect_network_changed(clone!(#[weak] ui, move |_, there| {
++            if there {
++                ui.refresh();
++            }
++        }));
+         glib::timeout_add_seconds_local(
+-            15 * 60,
++            5 * 60,
+             clone!(#[weak] ui, #[upgrade_or] glib::ControlFlow::Break, move || {
+-                ui.load_all();
++                ui.refresh();
+                 glib::ControlFlow::Continue
+             }),
+         );
+@@ -605,6 +622,10 @@ impl Ui {
+             .filter(|(date, _)| date == today)
+             .and_then(|(_, c)| c.clone());
+         self.view.show(p, f, average);
++        let age = crate::detail::duration((unix_now() - f.taken) as f64 / 60.0);
++        // xgettext:c-format
++        self.banner.set_title(&format!("{} · {}", gettext("Couldn't Load the Weather"), i18n_f("Updated %s ago", &[&age])));
++        self.banner.set_revealed(self.errors.borrow().contains_key(&places::key(p)));
+         self.stack.set_visible_child_name("weather");
+         self.update_tray(p, f);
+         self.publish(Some((p, f)));
+@@ -634,9 +655,26 @@ impl Ui {
+         set_sky(self.side.upcast_ref(), class);
+     }
+ 
++    /// Load again after an error, and every quarter of an hour, also of one spent in suspend.
++    fn refresh(self: &Rc<Self>) {
++        if self.pending.get() == 0 {
++            let due = (unix_now() - self.loaded.get()).abs() > 14 * 60;
++            self.load(|key| due || self.errors.borrow().contains_key(key));
++        }
++    }
++
+     fn load_all(self: &Rc<Self>) {
++        self.load(|_| true);
++    }
++
++    fn load(self: &Rc<Self>, wanted: impl Fn(&str) -> bool) {
+         let mut all = self.places.borrow().clone();
+         all.extend(self.my_location.borrow().clone());
++        let n = all.len();
++        all.retain(|p| wanted(&places::key(p)));
++        if all.len() == n {
++            self.loaded.set(unix_now());
++        }
+         for p in all {
+             self.fetch(p);
+         }
+@@ -652,8 +690,26 @@ impl Ui {
+         self.selected().is_some_and(|s| places::key(&s) == key)
+     }
+ 
++    /// A forecast for one of the cities is there.
++    fn arrived(self: &Rc<Self>, key: String, f: Forecast) {
++        if let Some(card) = self.cards.borrow().get(&key) {
++            card.update(&f);
++        }
++        self.forecasts.borrow_mut().insert(key, Rc::new(f));
++    }
++
+     fn fetch(self: &Rc<Self>, place: Place) {
+         self.pending.set(self.pending.get() + 1);
++        // At the start, the saved one until the new one is there: a dead connection takes a while.
++        let key = places::key(&place);
++        if !self.forecasts.borrow().contains_key(&key) {
++            if let Some(f) = saved(&place) {
++                self.arrived(key.clone(), f);
++                if self.is_selected(&key) {
++                    self.on_selected();
++                }
++            }
++        }
+         glib::spawn_future_local(clone!(#[strong(rename_to = ui)] self, async move {
+             let p = place.clone();
+             let res = gio::spawn_blocking(move || fetch(&p))
+@@ -661,33 +717,25 @@ impl Ui {
+                 .unwrap_or_else(|_| Err(gettext("The request crashed.")));
+             ui.pending.set(ui.pending.get() - 1);
+             let key = places::key(&place);
+-            let is_selected = ui.is_selected(&key);
+-            match res {
+-                _ if !ui.is_saved(&key) => {}
+-                Ok(f) => {
+-                    let f = Rc::new(f);
+-                    ui.errors.borrow_mut().remove(&key);
+-                    ui.forecasts.borrow_mut().insert(key.clone(), f.clone());
+-                    if let Some(card) = ui.cards.borrow().get(&key) {
+-                        card.update(&f);
++            if ui.is_saved(&key) {
++                let f = match res {
++                    Ok(f) => {
++                        ui.errors.borrow_mut().remove(&key);
++                        Some(f)
+                     }
+-                    if is_selected {
+-                        ui.show(&place, &f);
++                    Err(e) => {
++                        eprintln!("{}: {e}", place.name);
++                        ui.errors.borrow_mut().insert(key.clone(), e);
++                        saved(&place)
+                     }
+-                    // Ten years of history is expensive under Open-Meteo's call weighting,
+-                    // so only the city on screen asks for it.
+-                    if is_selected {
+-                        ui.fetch_average(&place, &f.current.time[..10]);
+-                    }
+-                }
+-                Err(e) if ui.forecasts.borrow().contains_key(&key) => {
+-                    eprintln!("{}: refresh failed, keeping old data: {e}", place.name);
++                };
++                if let Some(f) = f {
++                    ui.arrived(key.clone(), f);
+                 }
+-                Err(e) => {
+-                    ui.errors.borrow_mut().insert(key, e.clone());
+-                    if is_selected {
+-                        ui.show_error(&e);
+-                    }
++                // Ten years of history is expensive under Open-Meteo's call weighting,
++                // so only the city on screen asks for it.
++                if ui.is_selected(&key) {
++                    ui.on_selected();
+                 }
+             }
+             if ui.pending.get() == 0 {
+@@ -767,6 +815,12 @@ impl Ui {
+         self.forecasts.borrow_mut().remove(&key);
+         self.errors.borrow_mut().remove(&key);
+         self.averages.borrow_mut().remove(&key);
++        // Its forecast and its history.
++        for file in std::fs::read_dir(cache_dir()).into_iter().flatten().flatten() {
++            if file.file_name().to_string_lossy().contains(&format!("-{key}")) {
++                let _ = std::fs::remove_file(file.path());
++            }
++        }
+         self.save();
+         self.list.remove(row);
+         let len = self.places.borrow().len();
+@@ -1060,7 +1114,31 @@ fn fetch(p: &Place) -> Result<Forecast, String> {
+         let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+         return Forecast::from_json(&text).map_err(|e| e.to_string());
+     }
+-    api::forecast(p).map_err(|e| e.to_string())
++    let text = api::forecast(p).map_err(|e| e.to_string())?;
++    let f = Forecast::from_json(&text).map_err(|e| e.to_string())?;
++    // Not for "My Location": that would keep where the user was.
++    if !p.here {
++        let (file, tmp) = (saved_file(p), saved_file(p).with_extension("tmp"));
++        let saved = std::fs::create_dir_all(cache_dir()).and_then(|_| std::fs::write(&tmp, text)).and_then(|_| std::fs::rename(&tmp, file));
++        if let Err(e) = saved {
++            eprintln!("could not save the forecast: {e}");
++        }
++    }
++    Ok(f)
++}
++
++/// The last answer for a place, for when there is no network.
++fn saved_file(p: &Place) -> PathBuf {
++    cache_dir().join(format!("forecast-{}.json", places::key(p)))
++}
++
++fn saved(p: &Place) -> Option<Forecast> {
++    Forecast::saved(&std::fs::read_to_string(saved_file(p)).ok()?, unix_now())
++}
++
++/// Unix time.
++fn unix_now() -> i64 {
++    glib::real_time() / 1_000_000
+ }
+ 
+ /// Ten years of daily history for a place. Open-Meteo counts such a request as hundreds of

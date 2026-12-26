@@ -36,7 +36,8 @@ RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     meson gcc gtk3-devel gtk-session-lock-devel pam-devel
 WORKDIR /lux
 ENV CI=1
-COPY apps apps
+# Not all of apps/: a change to a preview app would build the shell again.
+COPY apps/build-satty.sh apps/build-gtklock.sh apps/
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
 RUN apps/build-gtklock.sh
 COPY theme theme
@@ -69,7 +70,7 @@ COPY image/stage /usr/local/bin
 RUN lux-image-requires settings/build/usr > /requires
 
 # --- The image -----------------------------------------------------------------
-FROM quay.io/fedora/fedora-bootc:${FEDORA}
+FROM quay.io/fedora/fedora-bootc:${FEDORA} AS lux
 
 # Two repositories that aren't Fedora's, each with its signing key from here:
 # Brave's, and the COPR Vicinae's docs name. They stay in the image, so building
@@ -119,4 +120,50 @@ RUN --mount=type=tmpfs,target=/run \
     rm -f /etc/cron.daily/brave-origin && \
     # Nothing that belongs to a running system.
     rm -rf /var/log/* /var/cache/* /var/lib/dnf /var/lib/rpm-state /tmp/*
+RUN bootc container lint
+
+# --- Preview apps ----------------------------------------------------------------
+# A calendar, a mail program and a weather app, on top of the image above, and only
+# with image/build.sh --preview-apps (apps/README.md). Otherwise nothing from here
+# on is built. These share one cache, without the packages, to take less of the disk.
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS din
+RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core meson blueprint-compiler gettext desktop-file-utils patch python3 \
+    gtk4-devel libadwaita-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-din.sh apps/
+COPY apps/patches/din apps/patches/din
+RUN apps/build-din.sh --usr
+
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS kiwi
+RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core cargo rust gettext gtk4-devel libadwaita-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-kiwi.sh apps/
+COPY apps/patches/kiwi apps/patches/kiwi
+RUN --mount=type=cache,target=/root/.cargo/registry apps/build-kiwi.sh && rm -r apps/build/kiwi/src
+
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS penguin
+RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core cargo rust gettext gtk4-devel libadwaita-devel webkitgtk6.0-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-penguin.sh apps/
+COPY apps/patches/penguin apps/patches/penguin
+COPY apps/penguin-skel apps/penguin-skel
+RUN apps/build-penguin.sh
+
+FROM lux AS preview-apps
+COPY --from=din /lux/apps/build/din/usr/usr /usr
+COPY --from=kiwi /lux/apps/build/kiwi/prefix /usr
+COPY --from=penguin /lux/apps/build/penguin/prefix /usr
+COPY image/stage/lux-image-preview-apps /tmp/
+RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
+    /tmp/lux-image-preview-apps
+RUN rm -rf /var/log/* /var/cache/* /var/lib/dnf /var/lib/rpm-state /tmp/*
 RUN bootc container lint

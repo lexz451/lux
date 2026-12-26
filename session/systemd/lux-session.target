@@ -15,5 +15,6 @@ Wants=lux-bridge.service lux-idle-reload.path
 # The user's and the system's apps that open at login (XDG autostart), which
 # systemd turns into units. They wait for lux-tray.
 Wants=lux-tray.service xdg-desktop-autostart.target
-# Reminders of GNOME Calendar, where it's installed. Fedora leaves it off.
+# Reminders of all calendars in Evolution Data Server, where it's installed. Fedora
+# leaves it off. Din, the calendar on trial, sees it and leaves them to it.
 Wants=evolution-alarm-notify.service

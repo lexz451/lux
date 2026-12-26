@@ -1,0 +1,208 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:01:50 -0500
+Subject: [PATCH] Show times with the desktop's clock
+
+Every time was in 24 hours. Now the desktop's setting decides (GNOME's
+clock-format, which is 12 hours on Lux), and "6:49 AM" fits in the sunrise card.
+
+Upstream: yes, as it is.
+---
+ src/chart.rs   |  4 ++--
+ src/clock.rs   | 28 ++++++++++++++++++++++++++++
+ src/days.rs    |  4 ++--
+ src/detail.rs  |  8 ++++----
+ src/details.rs |  4 ++--
+ src/main.rs    |  1 +
+ src/view.rs    | 11 ++++++++---
+ 7 files changed, 47 insertions(+), 13 deletions(-)
+ create mode 100644 src/clock.rs
+
+diff --git a/src/chart.rs b/src/chart.rs
+index bbb6810..77b38b9 100644
+--- a/src/chart.rs
++++ b/src/chart.rs
+@@ -111,7 +111,7 @@ fn draw(area: &gtk::DrawingArea, cr: &cairo::Context, c: &Chart, w: f64, h: f64,
+     let top = if c.top.is_empty() { 8.0 } else { 18.0 };
+     let (px, py, pw, ph) = (2.0, top, w - RIGHT - 2.0, h - top - BOTTOM - 2.0);
+     let (y0, y1) = c.y;
+-    let hourly = || (0.0, 24.0, [0.0, 6.0, 12.0, 18.0].iter().map(|h| (*h, format!("{:02}", *h as i64))).collect(), time_of_day as fn(f64) -> String);
++    let hourly = || (0.0, 24.0, [0.0, 6.0, 12.0, 18.0].iter().map(|h| (*h, crate::clock::hour(*h as i32))).collect(), time_of_day as fn(f64) -> String);
+     let (x0, x1, x_labels, name) = c.x.clone().unwrap_or_else(hourly);
+     let x = |v: f64| px + ((v - x0) / (x1 - x0)).clamp(0.0, 1.0) * pw;
+     let y = |v: f64| py + (1.0 - ((v - y0) / (y1 - y0)).clamp(0.0, 1.0)) * ph;
+@@ -232,7 +232,7 @@ fn dot(cr: &cairo::Context, x: f64, y: f64) {
+ /// "08:42" for an hour of the day.
+ fn time_of_day(hour: f64) -> String {
+     let m = (hour * 60.0).round() as i64;
+-    format!("{:02}:{:02}", m / 60, m % 60)
++    crate::clock::time(&format!("{:02}:{:02}", m / 60, m % 60))
+ }
+ 
+ /// The position and value under the pointer at `hour`: bars snap to the point of the bar
+diff --git a/src/clock.rs b/src/clock.rs
+new file mode 100644
+index 0000000..65b94ac
+--- /dev/null
++++ b/src/clock.rs
+@@ -0,0 +1,28 @@
++//! Times as the desktop shows them: 12 or 24 hours, from GNOME's clock setting.
++
++use gtk::{gio, glib, prelude::*};
++
++/// 24 hours where the setting is missing.
++fn twelve_hours() -> bool {
++    const SCHEMA: &str = "org.gnome.desktop.interface";
++    !cfg!(test)
++        && gio::SettingsSchemaSource::default().is_some_and(|s| s.lookup(SCHEMA, true).is_some())
++        && gio::Settings::new(SCHEMA).string("clock-format") == "12h"
++}
++
++fn show(h: i32, m: i32, twelve: &str, other: &str) -> String {
++    let format = if twelve_hours() { twelve } else { other };
++    glib::DateTime::from_utc(2000, 1, 1, h % 24, m, 0.0).and_then(|t| t.format(format)).map_or("--:--".into(), Into::into)
++}
++
++/// "18:05" or "6:05 PM", from "18:05" or an ISO time that ends so.
++pub fn time(t: &str) -> String {
++    let i = t.len().saturating_sub(5);
++    let at = |i| t.get(i..i + 2).and_then(|n| n.parse().ok()).unwrap_or(-1);
++    show(at(i), at(i + 3), "%-I:%M %p", "%H:%M")
++}
++
++/// "18" or "6 PM", for the top of an hour.
++pub fn hour(h: i32) -> String {
++    show(h, 0, "%-I %p", "%H")
++}
+diff --git a/src/days.rs b/src/days.rs
+index 2af68af..0e18e12 100644
+--- a/src/days.rs
++++ b/src/days.rs
+@@ -396,7 +396,7 @@ pub fn summary(f: &Forecast, metric: Metric, date: &str) -> String {
+             match (stats(&points), high.first(), high.last()) {
+                 (None, ..) => no_data(),
+                 (Some(_), Some(a), Some(b)) => {
+-                    let (from, to) = (format!("{:02}:00", *a as i64), format!("{:02}:00", (*b as i64 + 1) % 24));
++                    let (from, to) = (crate::clock::time(&format!("{:02}:00", *a as i64)), crate::clock::time(&format!("{:02}:00", *b as i64 + 1)));
+                     // xgettext:c-format
+                     i18n_f("Use sun protection %s–%s.", &[&from, &to])
+                 }
+@@ -423,7 +423,7 @@ pub fn summary(f: &Forecast, metric: Metric, date: &str) -> String {
+                     .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.total_cmp(&a.0)));
+                 match chance {
+                     Some((h, p)) if p >= 10.0 => {
+-                        let (at, p) = (format!("{:02}:00", h as i64), r(p).to_string());
++                        let (at, p) = (crate::clock::time(&format!("{:02}:00", h as i64)), r(p).to_string());
+                         // xgettext:c-format
+                         format!("{amount} {}", i18n_f("The chance is highest around %s, at %s%%.", &[&at, &p]))
+                     }
+diff --git a/src/detail.rs b/src/detail.rs
+index 99b4120..f7be75e 100644
+--- a/src/detail.rs
++++ b/src/detail.rs
+@@ -301,7 +301,7 @@ impl Details {
+         let d = &f.daily;
+         let (lat, lon, off) = (f.latitude, f.longitude, f.utc_offset_seconds as f64 / 60.0);
+         let today = d.time[0].clone();
+-        let hm = |t: &str| t.get(11..16).unwrap_or("--:--").to_string();
++        let hm = crate::clock::time;
+         let arc = details::sun_arc(f);
+         let (glyph, head, value, sub) = match &arc {
+             Some(SunArc::Normal { rise, set, now }) if now < rise => {
+@@ -420,7 +420,7 @@ impl Details {
+         body.append(&n);
+         let when = if s.date == days::today(f) {
+             // xgettext:c-format
+-            i18n_f("%s at %s", &[&long_date(&s.date), &f.current.time[11..16]])
++            i18n_f("%s at %s", &[&long_date(&s.date), &crate::clock::time(&f.current.time)])
+         } else {
+             long_date(&s.date)
+         };
+@@ -429,7 +429,7 @@ impl Details {
+         body.append(&w);
+ 
+         let i = dates.iter().position(|d| *d == s.date);
+-        let time = |col: &Vec<Option<String>>| i.and_then(|i| col[i].clone()).map_or_else(|| gettext("None"), |t| t[11..16].to_string());
++        let time = |col: &Vec<Option<String>>| i.and_then(|i| col[i].clone()).map_or_else(|| gettext("None"), |t| crate::clock::time(&t));
+         let full_in = details::next_full_moon(f, &s.date).map(|n| n.1);
+         let off = f.utc_offset_seconds as f64 / 60.0;
+         let minutes = if s.date == days::today(f) { hours(&s.date, &f.current.time).unwrap_or(12.0) * 60.0 } else { 720.0 };
+@@ -1124,7 +1124,7 @@ fn month_letter(m: usize) -> String {
+ /// "08:01" for minutes after local midnight.
+ fn clock(minutes: f64) -> String {
+     let m = minutes.round() as i64;
+-    format!("{:02}:{:02}", m.div_euclid(60).rem_euclid(24), m.rem_euclid(60))
++    crate::clock::time(&format!("{:02}:{:02}", m.div_euclid(60).rem_euclid(24), m.rem_euclid(60)))
+ }
+ 
+ /// "6 hrs 52 min" for a number of minutes.
+diff --git a/src/details.rs b/src/details.rs
+index 3e55076..a63bd53 100644
+--- a/src/details.rs
++++ b/src/details.rs
+@@ -26,7 +26,7 @@ pub fn moon(f: &Forecast) -> Option<Moon> {
+         .flat_map(|i| [(true, &d.moonrise[i]), (false, &d.moonset[i])])
+         .filter_map(|(rise, t)| t.as_deref().filter(|t| *t > now).map(|t| (rise, t)))
+         .min_by(|a, b| a.1.cmp(b.1))
+-        .map(|(rise, t)| (if rise { gettext("Moonrise") } else { gettext("Moonset") }, t.get(11..16).unwrap_or(t).to_string()));
++        .map(|(rise, t)| (if rise { gettext("Moonrise") } else { gettext("Moonset") }, crate::clock::time(t)));
+     Some(Moon {
+         name: phase_name(phase),
+         phase,
+@@ -119,7 +119,7 @@ pub fn uv_advice(f: &Forecast, start: usize) -> String {
+         (Some(&a), Some(&b)) => {
+             let end = (h.time[b][11..13].parse::<u32>().unwrap_or(0) + 1) % 24;
+             // xgettext:c-format
+-            i18n_f("Use sun protection %s–%s.", &[&h.time[a][11..16], &format!("{end:02}:00")])
++            i18n_f("Use sun protection %s–%s.", &[&crate::clock::time(&h.time[a]), &crate::clock::time(&format!("{end:02}:00"))])
+         }
+         _ => {
+             let max = rest.iter().map(|(_, uv)| *uv).fold(f.current.uv_index.unwrap_or(0.0), f64::max);
+diff --git a/src/main.rs b/src/main.rs
+index 64f3036..14a1b6e 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -4,6 +4,7 @@ mod autostart;
+ mod astro;
+ mod chart;
+ mod climate;
++mod clock;
+ mod days;
+ mod detail;
+ mod details;
+diff --git a/src/view.rs b/src/view.rs
+index 8dbd2ba..5507f9f 100644
+--- a/src/view.rs
++++ b/src/view.rs
+@@ -302,7 +302,7 @@ fn strip(f: &Forecast, start: usize, metric: &str, page: &gtk::Adjustment) -> gt
+         let now = i == start;
+         let col = vbox(4);
+         col.set_width_request(52);
+-        col.append(&label(&if now { gettext("Now") } else { h.time[i][11..13].to_string() }, &["hour-time"]));
++        col.append(&label(&if now { gettext("Now") } else { crate::clock::hour(h.time[i][11..13].parse().unwrap_or(0)) }, &["hour-time"]));
+         let (middle, value): (gtk::Widget, gtk::Label) = match metric {
+             "wind" => {
+                 let (speed, dir) = if now {
+@@ -484,7 +484,7 @@ fn moon(f: &Forecast) -> gtk::Box {
+ 
+ fn sun(f: &Forecast) -> gtk::Box {
+     let d = &f.daily;
+-    let hm = |s: &str| s.get(11..16).unwrap_or("--:--").to_string();
++    let hm = crate::clock::time;
+     match details::sun_arc(f) {
+         Some(SunArc::Normal { rise, set, now }) => {
+             let next_day = |v: &Vec<String>| v.get(1).map_or("--:--".into(), |s| hm(s));
+@@ -500,7 +500,12 @@ fn sun(f: &Forecast) -> gtk::Box {
+                 ("sunrise", gettext("Sunrise"), next_day(&d.sunrise), sunset(next_day(&d.sunset)))
+             };
+             let body = vbox(2);
+-            body.append(&value_label(&value));
++            let time = value_label(&value);
++            if let Some((t, half)) = value.split_once(' ') {
++                // AM or PM in small, or it is cut off.
++                time.set_markup(&format!("{t}<span size=\"50%\"> {half}</span>"));
++            }
++            body.append(&time);
+             body.append(&gauges::sun_arc(rise, set, now));
+             body.append(&desc(&other));
+             tile(glyph, &name, &body)

@@ -35,9 +35,10 @@ clean_up() {
     # By name: a pattern skips units that are already stopped.
     # shellcheck disable=SC2046
     systemctl --user kill --kill-whom=all $(systemctl --user show -P Wants lux-session.target)
-    # Online accounts: who logs in again within 10 seconds of logging out still has the old
-    # service, which can't read the new session's password store.
-    systemctl --user stop 'dbus-*org.gnome.OnlineAccounts@*.service'
+    # Online accounts and Evolution Data Server: who logs in again within 10 seconds of
+    # logging out still has the old services, which can't read the new session's
+    # password store.
+    systemctl --user stop 'dbus-*org.gnome.OnlineAccounts@*.service' 'evolution-*.service'
     systemctl --user reset-failed 'lux-*' 'xdg-desktop-portal*'
     # shellcheck disable=SC2086
     systemctl --user unset-environment $session_env

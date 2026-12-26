@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:42:44 -0500
+Subject: [PATCH] Keep changed occurrences when their series moves
+
+An online series in which one occurrence was changed earlier: moving all of it
+left that occurrence tied to its old date, so the week showed the event twice,
+and "this and following" left out the later changed ones without a word. Now
+they keep taking the place of theirs, as in Din's own files, where moving all
+did it already (FileClient._move_detached).
+
+Upstream: can go there, after the patch before it, whose _replace() it uses.
+---
+ src/din/model/eds.py | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index a1ce641..4f19ab6 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -1651,6 +1651,12 @@ class Backend(GObject.Object):
+ 
+         def op() -> None:
+             self._add_zones(client, tzids)
++            # Din's own files do this by themselves (FileClient._move_detached).
++            if mod == ECal.ObjModType.ALL and isinstance(client, ECal.Client):
++                [old, *changed] = self._stored(client, occ.event.uid) or [comp]
++                if ical.move_recurrence_ids(changed, old, comp, cal.resolve_zone):
++                    self._replace(client, occ.event.uid, [comp, *changed])
++                    return
+             client.modify_object_sync(comp, mod, FLAGS, None)
+ 
+         return op
+@@ -1690,10 +1696,18 @@ class Backend(GObject.Object):
+             if ical.too_many(master, now, now + timedelta(days=366)):
+                 raise GLib.Error("This event repeats too often to split")
+             future = ical.split_series(comp, rid, master, cal.resolve_zone)
++            # Later occurrences that were changed on their own go along, in place of theirs.
++            later = [c for c in self._stored(client, uid) if ical.rid_string(c.get_recurrenceid()) in changed]
++            later = [c for c in later if self._rid_key(cal, c) != ical.time_key(rid)]
++            master.set_dtstart(rid)  # when the part that is now its own began
++            ical.move_recurrence_ids(later, master, future, cal.resolve_zone)
+             with batch:
+                 self._add_zones(client, tzids)
+                 new = client.create_object_sync(future, FLAGS, None)[1]
+                 try:
++                    for one in later:
++                        one.set_uid(new)
++                        client.modify_object_sync(one, ECal.ObjModType.THIS, FLAGS, None)
+                     self._cut_series(cal, uid, ical.rid_string(rid), changed)
+                 except GLib.Error:
+                     client.remove_object_sync(new, None, ECal.ObjModType.ALL, FLAGS, None)

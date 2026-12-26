@@ -1,8 +1,8 @@
 #!/bin/sh
 # Check that image/Containerfile copies all that Lux's own programs are built
-# from, without building the image: follow its stages "compositor", "shell" and
-# "settings" in an empty folder with their own COPY lines, and only look at
-# what is there or run cargo check where they build. Then lay out the files with
+# from, without building the image: follow its stages, those of the preview apps
+# too, in an empty folder with their own COPY lines, and only look at what is
+# there or run cargo check where they build. Then lay out the files with
 # lux-image-install, with empty files in place of the programs. CI runs this; it
 # needs what builds the shell.
 set -eu
@@ -32,7 +32,7 @@ check() {
 
 # In order: what is copied only after a build isn't there for it. Each step
 # leaves a file in done/, since a changed line here mustn't skip it unnoticed.
-for stage in compositor shell settings; do
+for stage in compositor shell settings din kiwi penguin; do
     mkdir "$work/$stage"
     cd "$repo"
     stage "$stage" > "$work/$stage.lines"
@@ -61,7 +61,12 @@ for stage in compositor shell settings; do
             touch "$work/done/compositor"
             ;;
         *apps/build-*)
-            [ -x "${rest##* }" ] || { echo "check-copies: ${rest##* } isn't copied" >&2; exit 1; }
+            app=$(expr "$rest" : '.*apps/build-\([a-z]*\)\.sh')
+            for from in "apps/build-$app.sh" "apps/patches/$app" "apps/$app-skel"; do
+                [ "$(cd "$repo" && ls -RA "$from" 2>&1)" = "$(ls -RA "$from" 2>&1)" ] ||
+                    { echo "check-copies: $from isn't copied" >&2; exit 1; }
+            done
+            touch "$work/done/$app"
             ;;
         *theme/generate.py*) python3 theme/generate.py ;;
         "cargo build "*shell/Cargo.toml*)
@@ -83,7 +88,7 @@ for stage in compositor shell settings; do
         esac
     done < "$work/$stage.lines"
 done
-for step in compositor shell settings install; do
+for step in compositor shell settings install satty gtklock din kiwi penguin; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

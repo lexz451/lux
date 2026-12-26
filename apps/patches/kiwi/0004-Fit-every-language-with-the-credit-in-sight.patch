@@ -1,0 +1,162 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:13:43 -0500
+Subject: [PATCH] Fit every language, with the credit in sight
+
+At the size it opens with, the cards ran off the right edge in 16 of its 23
+languages, German, French, Spanish and Finnish among them. Long names now wrap,
+the cards use the width there is, and "from average daily high" no longer says
+high again below. Measured in all 23.
+
+The credit to Open-Meteo, whose terms ask for it beside the data, was at the end
+of the page: now it stays at the bottom of the window.
+
+Four font sizes change by at most 1px: at 13.5 and 17px, GTK cuts off the top row
+of pixels of Adwaita Sans on screens of normal density.
+
+Upstream: yes, though the author may prefer the credit where it was.
+---
+ src/style.css | 10 +++++-----
+ src/view.rs   | 30 ++++++++++++++++++------------
+ 2 files changed, 23 insertions(+), 17 deletions(-)
+
+diff --git a/src/style.css b/src/style.css
+index 49610a4..d721bfc 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -48,7 +48,7 @@ window.weather overlay-split-view > .sidebar-pane { background: none; }
+ .hero-city { font-size: 32px; font-weight: 500; }
+ .hero-temp { font-size: 88px; font-weight: 200; margin-left: 28px; }
+ .hero-desc { font-size: 19px; font-weight: 600; }
+-.hero-hl   { font-size: 17px; font-weight: 500; opacity: 0.9; }
++.hero-hl   { font-size: 18px; font-weight: 500; opacity: 0.9; }
+ 
+ .glass { background-color: alpha(black, 0.16); border-radius: 16px; padding: 11px 13px; }
+ .card-title { font-size: 11.5px; font-weight: 600; letter-spacing: -0.1px; opacity: 0.6; }
+@@ -62,19 +62,19 @@ separator.glass-sep { background: alpha(white, 0.18); min-height: 1px; }
+ .precip-val { color: #82D3FF; }
+ 
+ .day-name { font-size: 17px; font-weight: 600; margin: 3px 0; }
+-.day-low  { font-size: 17px; font-weight: 500; opacity: 0.55; }
+-.day-high { font-size: 17px; font-weight: 500; }
++.day-low  { font-size: 16px; font-weight: 500; opacity: 0.55; }
++.day-high { font-size: 16px; font-weight: 500; }
+ .precip   { font-size: 11px; font-weight: 700; color: #82D3FF; }
+ 
+ .tile-value { font-size: 30px; font-weight: 400; }
+ .tile-sub   { font-size: 17px; font-weight: 600; }
+-.tile-desc  { font-size: 13.5px; font-weight: 500; }
++.tile-desc  { font-size: 13px; font-weight: 500; }
+ .dim { opacity: 0.6; }
+ .row-name { font-size: 14.5px; font-weight: 600; margin: 6px 0; }
+ .row-val  { font-size: 14.5px; font-weight: 500; opacity: 0.7; }
+ .dial-small { font-size: 11px; font-weight: 600; opacity: 0.8; }
+ .dial-value { font-size: 17px; font-weight: 700; }
+-.footer { font-size: 13px; opacity: 0.65; margin-top: 8px; }
++.footer { font-size: 13px; opacity: 0.65; margin: 8px; }
+ 
+ /* Detail popovers */
+ popover.detail > contents { background-color: #252c38; border-radius: 18px; padding: 10px 6px 10px 12px; color: white; }
+diff --git a/src/view.rs b/src/view.rs
+index 5507f9f..f56c7af 100644
+--- a/src/view.rs
++++ b/src/view.rs
+@@ -24,7 +24,7 @@ const GAP: i32 = 14;
+ /// Slot, column, row, width, height.
+ type Cell = (&'static str, i32, i32, i32, i32);
+ 
+-const NARROW_CELLS: [Cell; 14] = [
++const NARROW_CELLS: [Cell; 13] = [
+     ("hero", 0, 0, 2, 1),
+     ("conditions", 0, 1, 2, 1),
+     ("daily", 0, 2, 2, 1),
+@@ -38,10 +38,9 @@ const NARROW_CELLS: [Cell; 14] = [
+     ("visibility", 1, 7, 1, 1),
+     ("humidity", 0, 8, 1, 1),
+     ("pressure", 1, 8, 1, 1),
+-    ("footer", 0, 9, 2, 1),
+ ];
+ 
+-const WIDE_CELLS: [Cell; 14] = [
++const WIDE_CELLS: [Cell; 13] = [
+     ("hero", 0, 0, 6, 1),
+     ("conditions", 0, 1, 6, 1),
+     ("wind", 0, 2, 2, 1),
+@@ -55,7 +54,6 @@ const WIDE_CELLS: [Cell; 14] = [
+     ("uv", 1, 4, 1, 1),
+     ("humidity", 4, 4, 1, 1),
+     ("pressure", 5, 4, 1, 1),
+-    ("footer", 0, 5, 6, 1),
+ ];
+ 
+ /// Conditions card tabs: id, icon.
+@@ -117,10 +115,10 @@ impl WeatherView {
+         footer.set_use_markup(true);
+         footer.set_wrap(true);
+         footer.set_justify(gtk::Justification::Center);
+-        put(&layout, "footer", &footer);
+ 
+-        let clamp = adw::Clamp::builder().maximum_size(520).child(&layout).build();
++        let clamp = adw::Clamp::builder().maximum_size(520).tightening_threshold(960).child(&layout).build();
+         let scroll = gtk::ScrolledWindow::builder()
++            .vexpand(true)
+             .hscrollbar_policy(gtk::PolicyType::Never)
+             .child(&clamp)
+             .build();
+@@ -134,7 +132,11 @@ impl WeatherView {
+         }));
+         scroll.vadjustment().connect_value_changed(glib::clone!(#[weak] hero, move |page| hero.set_scroll(page.value())));
+         scroll.add_css_class("cards");
+-        let root = gtk::Overlay::builder().child(&scroll).build();
++        // The credit is under the page, not at its end: always in sight.
++        let page = vbox(0);
++        page.append(&scroll);
++        page.append(&footer);
++        let root = gtk::Overlay::builder().child(&page).build();
+         root.add_overlay(&hero);
+         // The compact title is above the scroller: the wheel scrolls the page there too.
+         forward_vertical_scroll(&root, scroll.vadjustment(), gtk::PropagationPhase::Bubble);
+@@ -234,7 +236,7 @@ fn grid_layout(name: &str, cells: &[Cell]) -> adw::Layout {
+         .column_homogeneous(true)
+         .margin_start(16)
+         .margin_end(16)
+-        .margin_bottom(24)
++        .margin_bottom(8)
+         .valign(gtk::Align::Start)
+         .build();
+     // Cards expand inside their cells; that must not spread to the page in tall windows.
+@@ -547,9 +549,7 @@ fn averages(f: &Forecast, climate: Option<&Climate>) -> gtk::Box {
+     let body = vbox(2);
+     body.append(&value_label(&value));
+     body.append(&desc(&gettext("from average daily high")));
+-    // xgettext:c-format
+-    let high = |t: f64| i18n_f("H:%s", &[&deg(t)]);
+-    let table = rows_small(&[(&gettext("Today"), high(today)), (&gettext("Average"), high(avg))]);
++    let table = rows_small(&[(&gettext("Today"), deg(today)), (&gettext("Average"), deg(avg))]);
+     table.set_vexpand(true);
+     table.set_valign(gtk::Align::End);
+     body.append(&table);
+@@ -658,9 +658,14 @@ fn rows(items: &[(&str, String)]) -> gtk::Box {
+         let r = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+         let n = label(name, &["row-name"]);
+         n.set_xalign(0.0);
++        n.set_wrap(true);
+         n.set_hexpand(true);
+         r.append(&n);
+-        r.append(&label(value, &["row-val"]));
++        let v = label(value, &["row-val"]);
++        v.set_wrap(true);
++        v.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
++        v.set_justify(gtk::Justification::Right);
++        r.append(&v);
+         b.append(&r);
+     }
+     b
+@@ -691,6 +696,7 @@ fn sub_label(text: &str) -> gtk::Label {
+     let l = label(text, &["tile-sub"]);
+     l.set_xalign(0.0);
+     l.set_wrap(true);
++    l.set_wrap_mode(pango::WrapMode::WordChar);
+     l
+ }
+ 

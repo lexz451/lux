@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:42:44 -0500
+Subject: [PATCH] Let other programs only read Din's own calendars
+
+Din shares its calendar files with the other programs through Evolution Data
+Server, which missed what Din wrote shortly after a change of its own: the next
+change by another program then overwrote the file, and a new event was lost.
+They still show these calendars and remind of them; only Din changes them. A
+program that writes without asking whether it may is told that it worked, but
+Din's file stays as it is. A calendar that Din shared before this patch stays
+as it was.
+
+Upstream: only as a question. Changing them from GNOME Calendar is a feature
+there, with a test of its own (tests/test_eds.py), which fails with this.
+---
+ src/din/model/eds.py | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index e0cd28c..bc5855f 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -759,7 +759,9 @@ class Backend(GObject.Object):
+             source.set_parent("local-stub")
+             local = source.get_extension(E.SOURCE_EXTENSION_LOCAL_BACKEND)
+             local.set_custom_file(Gio.File.new_for_path(str(cal.path)))
+-            local.set_writable(not cal.readonly)
++            # Read-only for others: Evolution Data Server misses what Din writes shortly after a
++            # change of its own, and its next one would then overwrite Din's.
++            local.set_writable(False)
+             calendar = source.get_extension(E.SOURCE_EXTENSION_CALENDAR)
+             calendar.set_backend_name("local")
+             source.set_display_name(cal.name)
