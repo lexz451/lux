@@ -16,10 +16,10 @@ this patch, because changes to the .po files would fit no other release.
 
 Upstream: yes, with those translations put into its .po files.
 ---
- src/api.rs    |  50 +++++++++++++++++++++----
+ src/api.rs    |  50 ++++++++++++++++---
  src/detail.rs |   4 +-
- src/window.rs | 100 ++++++++++++++++++++++++++++++++++++--------------
- 3 files changed, 119 insertions(+), 35 deletions(-)
+ src/window.rs | 134 +++++++++++++++++++++++++++++++++++++++-----------
+ 3 files changed, 152 insertions(+), 36 deletions(-)
 
 diff --git a/src/api.rs b/src/api.rs
 index 202c8bf..5ebca4e 100644
@@ -134,7 +134,7 @@ index f7be75e..51289d3 100644
          (h, 0) => i18n_f("%s hrs", &[&h.to_string()]),
          // xgettext:c-format
 diff --git a/src/window.rs b/src/window.rs
-index 1b22ec5..facd18b 100644
+index 1b22ec5..d506bd3 100644
 --- a/src/window.rs
 +++ b/src/window.rs
 @@ -32,6 +32,10 @@ pub struct Ui {
@@ -201,24 +201,61 @@ index 1b22ec5..facd18b 100644
          self.stack.set_visible_child_name("weather");
          self.update_tray(p, f);
          self.publish(Some((p, f)));
-@@ -634,7 +655,16 @@ impl Ui {
+@@ -634,9 +655,26 @@ impl Ui {
          set_sky(self.side.upcast_ref(), class);
      }
  
 +    /// Load again after an error, and every quarter of an hour, also of one spent in suspend.
 +    fn refresh(self: &Rc<Self>) {
-+        let due = !self.errors.borrow().is_empty() || (unix_now() - self.loaded.get()).abs() > 14 * 60;
-+        if due && self.pending.get() == 0 {
-+            self.load_all();
++        if self.pending.get() == 0 {
++            let due = (unix_now() - self.loaded.get()).abs() > 14 * 60;
++            self.load(|key| due || self.errors.borrow().contains_key(key));
 +        }
 +    }
 +
      fn load_all(self: &Rc<Self>) {
-+        self.loaded.set(unix_now());
++        self.load(|_| true);
++    }
++
++    fn load(self: &Rc<Self>, wanted: impl Fn(&str) -> bool) {
          let mut all = self.places.borrow().clone();
          all.extend(self.my_location.borrow().clone());
++        let n = all.len();
++        all.retain(|p| wanted(&places::key(p)));
++        if all.len() == n {
++            self.loaded.set(unix_now());
++        }
          for p in all {
-@@ -661,33 +691,28 @@ impl Ui {
+             self.fetch(p);
+         }
+@@ -652,8 +690,26 @@ impl Ui {
+         self.selected().is_some_and(|s| places::key(&s) == key)
+     }
+ 
++    /// A forecast for one of the cities is there.
++    fn arrived(self: &Rc<Self>, key: String, f: Forecast) {
++        if let Some(card) = self.cards.borrow().get(&key) {
++            card.update(&f);
++        }
++        self.forecasts.borrow_mut().insert(key, Rc::new(f));
++    }
++
+     fn fetch(self: &Rc<Self>, place: Place) {
+         self.pending.set(self.pending.get() + 1);
++        // At the start, the saved one until the new one is there: a dead connection takes a while.
++        let key = places::key(&place);
++        if !self.forecasts.borrow().contains_key(&key) {
++            if let Some(f) = saved(&place) {
++                self.arrived(key.clone(), f);
++                if self.is_selected(&key) {
++                    self.on_selected();
++                }
++            }
++        }
+         glib::spawn_future_local(clone!(#[strong(rename_to = ui)] self, async move {
+             let p = place.clone();
+             let res = gio::spawn_blocking(move || fetch(&p))
+@@ -661,33 +717,25 @@ impl Ui {
                  .unwrap_or_else(|_| Err(gettext("The request crashed.")));
              ui.pending.set(ui.pending.get() - 1);
              let key = places::key(&place);
@@ -242,22 +279,20 @@ index 1b22ec5..facd18b 100644
 +                    Err(e) => {
 +                        eprintln!("{}: {e}", place.name);
 +                        ui.errors.borrow_mut().insert(key.clone(), e);
-+                        std::fs::read_to_string(saved_file(&place)).ok().and_then(|text| Forecast::saved(&text, unix_now()))
++                        saved(&place)
                      }
 -                    // Ten years of history is expensive under Open-Meteo's call weighting,
 -                    // so only the city on screen asks for it.
 -                    if is_selected {
 -                        ui.fetch_average(&place, &f.current.time[..10]);
-+                };
-+                if let Some(f) = f {
-+                    if let Some(card) = ui.cards.borrow().get(&key) {
-+                        card.update(&f);
-                     }
-+                    ui.forecasts.borrow_mut().insert(key.clone(), Rc::new(f));
-                 }
+-                    }
+-                }
 -                Err(e) if ui.forecasts.borrow().contains_key(&key) => {
 -                    eprintln!("{}: refresh failed, keeping old data: {e}", place.name);
--                }
++                };
++                if let Some(f) = f {
++                    ui.arrived(key.clone(), f);
+                 }
 -                Err(e) => {
 -                    ui.errors.borrow_mut().insert(key, e.clone());
 -                    if is_selected {
@@ -270,15 +305,20 @@ index 1b22ec5..facd18b 100644
                  }
              }
              if ui.pending.get() == 0 {
-@@ -767,6 +792,7 @@ impl Ui {
+@@ -767,6 +815,12 @@ impl Ui {
          self.forecasts.borrow_mut().remove(&key);
          self.errors.borrow_mut().remove(&key);
          self.averages.borrow_mut().remove(&key);
-+        let _ = std::fs::remove_file(saved_file(&p));
++        // Its forecast and its history.
++        for file in std::fs::read_dir(cache_dir()).into_iter().flatten().flatten() {
++            if file.file_name().to_string_lossy().contains(&format!("-{key}")) {
++                let _ = std::fs::remove_file(file.path());
++            }
++        }
          self.save();
          self.list.remove(row);
          let len = self.places.borrow().len();
-@@ -1060,7 +1086,27 @@ fn fetch(p: &Place) -> Result<Forecast, String> {
+@@ -1060,7 +1114,31 @@ fn fetch(p: &Place) -> Result<Forecast, String> {
          let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
          return Forecast::from_json(&text).map_err(|e| e.to_string());
      }
@@ -299,6 +339,10 @@ index 1b22ec5..facd18b 100644
 +/// The last answer for a place, for when there is no network.
 +fn saved_file(p: &Place) -> PathBuf {
 +    cache_dir().join(format!("forecast-{}.json", places::key(p)))
++}
++
++fn saved(p: &Place) -> Option<Forecast> {
++    Forecast::saved(&std::fs::read_to_string(saved_file(p)).ok()?, unix_now())
 +}
 +
 +/// Unix time.
