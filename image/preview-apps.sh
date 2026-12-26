@@ -17,6 +17,7 @@ preview_apps() {
     # sudo reads the password from here.
     vm_ssh 'sudo -S -p "" sh -euc "
         [ -w /usr ] || bootc usr-overlay
+        command -v tar > /dev/null || dnf install -y tar
         tar -x -f /tmp/preview-apps.tar -C /usr --no-overwrite-dir
         tar -t -f /tmp/preview-apps.tar | sed s,^,/usr/, | xargs -d \"\\n\" restorecon
         /usr/lib/lux-gvfs/run --check

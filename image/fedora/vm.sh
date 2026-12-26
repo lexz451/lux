@@ -24,7 +24,9 @@
 #
 # The user "test" gets the password in .fedora-vm/password, made up on the first
 # run. All of .fedora-vm/ is ignored by git and can be deleted.
-# LUX_VM_DIR (another folder) and LUX_VM_SSH_PORT keep a second one apart.
+# LUX_VM_DIR (another folder) and LUX_VM_SSH_PORT keep a second one apart. A copy of the
+# folder has the same password and key: put another port into its file ssh-port, or
+# "stop" for one could shut down the other.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 
@@ -32,7 +34,8 @@ dir=${LUX_VM_DIR:-$(dirname "$(dirname "$here")")/.fedora-vm}
 disk=$dir/disk.qcow2
 socket=$dir/monitor.sock
 pidfile=$dir/qemu.pid
-ssh_port=${LUX_VM_SSH_PORT:-2245} # dev/vm.sh has 2222, image/vm.sh 2223
+# dev/vm.sh has 2222, image/vm.sh 2223.
+ssh_port=${LUX_VM_SSH_PORT:-$(cat "$dir/ssh-port" 2> /dev/null || echo 2245)}
 memory=${LUX_VM_MEMORY:-6144} # with the browser open, Lux takes 3 GB
 cpus=${LUX_VM_CPUS:-4}
 arch=$(uname -m)

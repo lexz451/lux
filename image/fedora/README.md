@@ -8,30 +8,56 @@ run [together in a VM](#both-together-in-the-vm), which is also ready for
 
 ## A Google account in the VM
 
-With a spare account, not one that matters: this is a test system.
+Mail, calendar, weather and Google Drive with one account. Use a spare one, not one that
+matters: this is a test system.
 
-1. Start the VM: `image/fedora/vm.sh`. Make its window as large as you want it before
-   logging in; the desktop takes that size.
+1. `image/fedora/vm.sh` starts it in a window. Make that as large as you want it before logging
+   in; the desktop takes that size.
 2. Log in as `test`. The password is in `.fedora-vm/password`.
-3. Settings (the gear in the dock) > Online Accounts > Google > Sign In….
-4. Brave opens with a page of its own first: "Proceed with Origin for free on Linux".
-   Then comes Google's page. Sign in, and allow what GNOME asks for.
+3. **Sign in.** Settings (the gear in the dock) > Online Accounts. Leave "Google Drive in Files"
+   **off** for now. Google > Sign In….
+4. Brave opens with a page of its own first: "Proceed with Origin for free on Linux". Then
+   comes Google's page. Sign in, and allow what GNOME asks for. Drive shouldn't be among it yet.
 5. Settings should then come back by itself and show the account. If Brave asks whether to
    open the answer with another program: allow it.
-6. Open Calendar and Contacts with Super+Space. Contacts asks where to keep contacts:
-   choose the Google account.
-7. Shut down in Lux, or with `image/fedora/vm.sh stop` from another terminal. **Closing
-   the window is like pulling the plug.**
+6. **Open the apps,** with the Apps button at the top left or Super+Space:
 
-`image/fedora/vm.sh reset lux` puts the VM back to before the sign-in, and the
-account is gone from it. Also remove "GNOME" from the account's third-party
-access at Google.
+   | | |
+   | --- | --- |
+   | Calendar | **Din**. On its first page choose Start Fresh; Google's calendars should be in the list on the left. Not its "Add an Account". |
+   | Mail | **Penguin Mail** > Google. It should offer the account from Settings first. |
+   | Weather | **Kiwi Weather**. Search for a city; it needs no account. |
+
+   What to try in them is in `apps/README.md` ("What's left to try"). GNOME's Calendar and Contacts
+   are there too, to compare.
+7. **Google Drive:** the steps in `apps/google-drive.md`, "Trying it with a real account".
+   The first half of its step 1 is done by now: go on with turning the switch on.
+8. **Shut down** in Lux, or with `image/fedora/vm.sh stop` from another terminal. Closing the
+   window is like pulling the plug. The account and all else stay for the next start.
+
+**Back to before the sign-in,** with the VM off: `image/fedora/vm.sh reset preview`. The account is
+gone from it, and the switch is off. Also remove "GNOME" from the account's third-party access at
+Google, and files the try put on the drive are still there.
 
 - If the host's desktop takes Super for itself, Ctrl+Alt+G gives the VM the whole keyboard,
-  and takes it back. The Apps button at the top left opens the launcher too.
-- Steps 5 and 6 are what should happen. Up to Google's page it was tried; nobody has signed in yet.
-- Calendar is Fedora's 51.0 with one upstream fix (merge request 920), built for this VM only.
-  Without the fix it can crash in week view. It asks for the weather of where you are by itself.
+  and takes it back.
+- **Seen on 2026-12-26,** without an account: the three apps open and stay open, Kiwi shows a
+  forecast, the switch goes on and off, and the sign-in gets as far as Google's field for the email
+  address, asking for Drive only with the switch on. Nobody has signed in yet: what
+  "should" happen above is what the parts did with pretend servers.
+- `sudo dnf upgrade` in the VM can bring a newer gvfs or GNOME Online Accounts. Google Drive is then
+  left out and its switch gray, until it's built again for those.
+
+To make such a VM, from one with Lux (below):
+
+```sh
+image/fedora/build-rpms.sh       # Lux's packages; its Settings has the switch
+# and the four builds of apps/README.md, "Trying them"
+image/fedora/vm.sh headless && image/fedora/vm.sh wait
+image/fedora/vm.sh lux           # restarts
+sleep 20; image/fedora/vm.sh wait && image/fedora/vm.sh preview-apps
+image/fedora/vm.sh stop && image/fedora/vm.sh save preview
+```
 
 ## Lux as RPM packages
 
@@ -256,8 +282,10 @@ image/fedora/vm.sh ssh            # user "test", password in .fedora-vm/password
 ```
 
 `image/fedora/vm.sh help` lists the rest: a window, cutting the power, and keeping
-the disk under a name to come back to. Alex's laptop has two: `ready` (Fedora with the
-way back) and `lux` (updated, with Lux, Calendar and Contacts, nobody logged in yet).
+the disk under a name to come back to. Alex's laptop has three: `ready` (Fedora with the
+way back), `lux` (updated, with Lux, Calendar and Contacts, nobody logged in yet) and, in a
+copy of that VM, `preview` (with the preview apps and Google Drive too). Calendar there is Fedora's
+51.0 with one upstream fix (merge request 920), without which it can crash in week view.
 
 ### The way back: tried, and not
 
