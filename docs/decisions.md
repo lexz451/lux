@@ -2328,7 +2328,8 @@ measurements, the tested rules and the state of each change.
 - **Google's calendars go in Din,** through Online Accounts. Penguin Mail's own calendar asks for a
   second sign-in, which Google is said to block.
 - **How:** `image/build.sh --preview-apps` builds a second image on top of the normal one, whose
-  build doesn't change. `image/vm.sh preview-apps` puts them into a running VM.
+  build doesn't change. `image/vm.sh preview-apps` puts them into a running VM. Both bring Google
+  Drive too since 2026-12-26, so one account can be tried with all of them.
 - **Reminders come from Evolution Data Server's service,** not from Din's helper: once each, with Din
   open, closed and never opened (tried with online and local events). The helper's look better,
   but it reads the calendars only once a day, so it would miss what the phone added since.

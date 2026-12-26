@@ -11,6 +11,7 @@ built in a toolbox and never installed to `/usr`.
 | `build-din.sh` | Din, a calendar | preview |
 | `build-penguin.sh` | Penguin Mail | preview |
 | `build-kiwi.sh` | Kiwi Weather | preview |
+| `build-google-drive.sh` | Google Drive in Files (`google-drive.md`) | preview, and a switch |
 
 `patches/NAME/` has Lux's patches for a program, `penguin-skel/` what a new user's home gets
 for Penguin Mail.
@@ -28,7 +29,7 @@ password store and your online accounts. A VM or a throwaway container has its o
 
 In an image of their own, beside the normal one and half a GB larger. **This build hasn't been
 run in one go yet.** Estimated from its single stages, the first time takes about ten minutes
-on top of the normal build, most of it Penguin Mail, at least 5 GB of memory (more when stages
+on top of the normal build, most of it Penguin Mail (Google Drive takes one), at least 5 GB of memory (more when stages
 run side by side) and 7 GB of disk. The VM has one disk, so this replaces the one it has:
 
 ```sh
@@ -37,7 +38,7 @@ LUX_IMAGE=localhost/lux-preview-apps image/vm.sh disk
 image/vm.sh
 ```
 
-Or in the VM you have, without a new image or disk. They are gone when it restarts, what you
+Or in the VM you have (for the one with regular Fedora, `image/fedora/README.md`), without a new image or disk. They are gone when it restarts, what you
 did in them isn't: run the last line again. Its image must be from after they came to Lux
 (2026-12-25), or calendar files open in Penguin Mail:
 
@@ -45,6 +46,7 @@ did in them isn't: run the last line again. Its image must be from after they ca
 apps/build-din.sh --usr      # in the toolbox lux-settings (settings/README.md)
 apps/build-penguin.sh        # there too, with webkitgtk6.0-devel installed in it
 apps/build-kiwi.sh           # in lux-dev
+apps/build-google-drive.sh   # in lux-settings, with rest-devel installed in it
 image/vm.sh                  # start it; the rest from another terminal
 image/vm.sh preview-apps     # then log out and in again
 ```

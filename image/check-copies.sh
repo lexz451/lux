@@ -32,7 +32,7 @@ check() {
 
 # In order: what is copied only after a build isn't there for it. Each step
 # leaves a file in done/, since a changed line here mustn't skip it unnoticed.
-for stage in compositor shell settings din kiwi penguin; do
+for stage in compositor shell settings din kiwi penguin google-drive; do
     mkdir "$work/$stage"
     cd "$repo"
     stage "$stage" > "$work/$stage.lines"
@@ -61,8 +61,10 @@ for stage in compositor shell settings din kiwi penguin; do
             touch "$work/done/compositor"
             ;;
         *apps/build-*)
-            app=$(expr "$rest" : '.*apps/build-\([a-z]*\)\.sh')
-            for from in "apps/build-$app.sh" "apps/patches/$app" "apps/$app-skel"; do
+            app=$(expr "$rest" : '.*apps/build-\([a-z-]*\)\.sh')
+            set -- "apps/build-$app.sh" "apps/patches/$app" "apps/$app-skel" "apps/$app"
+            [ "$app" != google-drive ] || set -- "$@" apps/patches/goa
+            for from; do
                 [ "$(cd "$repo" && ls -RA "$from" 2>&1)" = "$(ls -RA "$from" 2>&1)" ] ||
                     { echo "check-copies: $from isn't copied" >&2; exit 1; }
             done
@@ -88,7 +90,7 @@ for stage in compositor shell settings din kiwi penguin; do
         esac
     done < "$work/$stage.lines"
 done
-for step in compositor shell settings install satty gtklock din kiwi penguin; do
+for step in compositor shell settings install satty gtklock din kiwi penguin google-drive; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

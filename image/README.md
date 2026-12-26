@@ -10,7 +10,7 @@ image/build.sh          # build the image (localhost/lux:latest)
 image/vm.sh             # start it in a window, making the VM's disk the first time
 image/vm.sh disk        # make the disk again, after building a new image
 
-image/build.sh --preview-apps    # another one, with three apps on trial (apps/README.md)
+image/build.sh --preview-apps    # another one, with three apps and Google Drive on trial (apps/README.md)
 ```
 
 Log in as `test`, with the password in `.image-vm/password`: `vm.sh` makes one
@@ -41,7 +41,7 @@ building, which `podman system df` shows.
   and the session file.
 - `stage/lux-image-plymouth`: the startup screen's pictures.
 - `stage/lux-image-preview-apps`: the packages the preview apps need, for their image
-  and for the VM.
+  and for the VM. `preview-apps.sh` puts them into a running VM, this one or `fedora/`'s.
 - `repos/`: the repositories that aren't Fedora's (Brave's, and Vicinae's
   COPR), with their signing keys. If a key changes, the build stops until the
   new one is put here.

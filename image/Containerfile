@@ -123,9 +123,10 @@ RUN --mount=type=tmpfs,target=/run \
 RUN bootc container lint
 
 # --- Preview apps ----------------------------------------------------------------
-# A calendar, a mail program and a weather app, on top of the image above, and only
-# with image/build.sh --preview-apps (apps/README.md). Otherwise nothing from here
-# on is built. These share one cache, without the packages, to take less of the disk.
+# A calendar, a mail program, a weather app and Google Drive in Files, on top of the
+# image above, and only with image/build.sh --preview-apps (apps/README.md,
+# apps/google-drive.md). Otherwise nothing from here on is built. These share one
+# cache, without the packages, to take less of the disk.
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS din
 RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
     dnf install -y --setopt=install_weak_deps=False \
@@ -158,10 +159,28 @@ COPY apps/patches/penguin apps/patches/penguin
 COPY apps/penguin-skel apps/penguin-skel
 RUN apps/build-penguin.sh
 
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS google-drive
+RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core gcc meson gettext patch xz vala blueprint-compiler glib2-devel libsoup3-devel \
+    json-glib-devel gnome-online-accounts-devel libsecret-devel gcr-devel fuse3-devel \
+    gsettings-desktop-schemas-devel libadwaita-devel rest-devel keyutils-libs-devel dbus-devel \
+    krb5-devel libxml2-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-google-drive.sh apps/
+COPY apps/google-drive apps/google-drive
+COPY apps/patches/google-drive apps/patches/google-drive
+COPY apps/patches/goa apps/patches/goa
+RUN apps/build-google-drive.sh
+
 FROM lux AS preview-apps
 COPY --from=din /lux/apps/build/din/usr/usr /usr
 COPY --from=kiwi /lux/apps/build/kiwi/prefix /usr
 COPY --from=penguin /lux/apps/build/penguin/prefix /usr
+COPY --from=google-drive /lux/apps/build/google-drive/out/usr /usr
+# Not left out from the start because Fedora has moved on.
+RUN /usr/lib/lux-gvfs/run --check
 COPY image/stage/lux-image-preview-apps /tmp/
 RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
     /tmp/lux-image-preview-apps

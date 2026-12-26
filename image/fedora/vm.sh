@@ -9,6 +9,8 @@
 #                                   (build them first: image/fedora/lux-back/build.sh)
 #   image/fedora/vm.sh lux          put Lux's packages into it and restart into Lux
 #                                   (build them first: image/fedora/build-rpms.sh)
+#   image/fedora/vm.sh preview-apps put the preview apps and Google Drive into it, on top of Lux
+#                                   (build them first: apps/README.md)
 #   image/fedora/vm.sh ssh ...      a shell, or a command, in it as the user "test"
 #   image/fedora/vm.sh copy F... TO copy files into it
 #   image/fedora/vm.sh wait         wait until it answers
@@ -35,6 +37,8 @@ memory=${LUX_VM_MEMORY:-6144} # with the browser open, Lux takes 3 GB
 cpus=${LUX_VM_CPUS:-4}
 arch=$(uname -m)
 tree=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/$arch/os
+
+. "$here/../preview-apps.sh"
 
 die() { echo "image/fedora/vm.sh: $*" >&2; exit 1; }
 
@@ -210,6 +214,7 @@ case "${1:-}" in
 install) install_fedora ;;
 packages) packages ;;
 lux) lux ;;
+preview-apps) cd "$here/../.." && preview_apps ;;
 ssh) shift; vm_ssh "$@" ;;
 copy)
     shift
@@ -231,5 +236,5 @@ cut) running || die "the VM isn't running"; kill -9 "$(cat "$pidfile")"; wait_of
 save) is_off; qemu-img snapshot -c "${2:?a name}" "$disk" ;;
 reset) is_off; qemu-img snapshot -a "${2:?a name}" "$disk" ;;
 saved) qemu-img snapshot -l -U "$disk" ;;
-*) sed -n '5,22s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '5,24s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
