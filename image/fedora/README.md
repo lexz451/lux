@@ -16,8 +16,8 @@ With a spare account, not one that matters: this is a test system.
 3. Settings (the gear in the dock) > Online Accounts > Google > Sign In….
 4. Brave opens with a page of its own first: "Proceed with Origin for free on Linux".
    Then comes Google's page. Sign in, and allow what GNOME asks for.
-5. Brave asks whether to open the answer with another program: allow it. Settings then shows the
-   account.
+5. Settings should then come back by itself and show the account. If Brave asks whether to
+   open the answer with another program: allow it.
 6. Open Calendar and Contacts with Super+Space. Contacts asks where to keep contacts:
    choose the Google account.
 7. Shut down in Lux, or with `image/fedora/vm.sh stop` from another terminal. **Closing
@@ -102,7 +102,8 @@ No file of another package is replaced or changed.
 - **PAM:** the login screen has its own `/usr/lib/pam.d/lux-login`. It takes
   `password-auth`, as GDM does for a password: with a finger enrolled, Fedora's
   `system-auth` can wait for the reader first.
-- **Lock screen:** gtklock always reads `/etc/pam.d/gtklock`, and gtklock's package
+- **Lock screen:** `lux-desktop` has Lux's own gtklock, `lux-gtklock`, and needs Fedora's
+  for its PAM file and in case Lux's fails. gtklock always reads `/etc/pam.d/gtklock`, and gtklock's package
   owns that file and replaces it with each update. So it stays Fedora's: the
   password works, the finger only the way Fedora's `system-auth` has it.
   A way out would be an option in gtklock for another name.
@@ -175,13 +176,15 @@ sudo systemctl reboot
 ```
 
 **If it doesn't start:** switch it off and on, tapping F8. Choose the newest
-"Snapshot …" in the menu, log in, and do the same. After a failed start the menu
+"Snapshot …" at the end of the menu, or an older one if that doesn't start either.
+Log in, and do the same. After a failed start the menu
 also comes up by itself, for a few seconds. (Esc opens it too, but a second Esc
 leaves it for a bare `grub>` prompt.)
 
 - **What goes back:** programs, settings in `/etc`, and all of `/var`, so
-  databases and virtual machines too. The system as it was is kept as one more
-  snapshot, to go forward to.
+  databases and virtual machines too. Passwords, users and saved Wi-Fi networks are
+  settings as well: `lux-back` names the users and passwords this concerns before it
+  asks. The system as it was is kept as one more snapshot, to go forward to.
 - **What stays:** `/home`.
 - **What isn't covered:** `rpm` used directly takes no snapshot. Snapshots are on
   the same disk and leave out `/home`, so they don't replace a backup.
@@ -198,31 +201,44 @@ and runs `lux-back`'s tests.
 - **`lux-back`**: a Python program with dnf hooks and a systemd unit. It adds:
   - **A start menu entry for every snapshot**, written before dnf changes
     anything. Without a snapshot, or without its entry, dnf stops and says why;
-    `--disable-plugin=actions` is the way around it.
+    `--disable-plugin=actions` is the way around it. The entries are in GRUB's
+    `custom.cfg`, apart from Fedora's: `grubby --update-kernel=ALL`, which graphics
+    drivers run too, changes all of Fedora's at once, the rescue one included.
+  - **Kernel arguments go back too:** `/.snapshots/.lux-back` keeps Fedora's menu
+    entries as they were at each snapshot.
   - **Going back without a gap.** btrfs-patrol moves the system away, then puts
     the copy in its place: a power cut in between left no system. `lux-back` makes
     the copy first and lets the two change places in one step. Around that step
     the start menu's default is the chosen snapshot, which finishes the job by
     itself.
   - **The right kernel:** one the snapshot has the modules of, as the new default.
+    Only one whose files are whole: `lsinitrd` reads the initramfs to its end, and
+    the kernel is compared with the package's. If there is none, nothing is changed.
   - **Spare kernels** in `/boot/lux-back`: each one that has started, for as long
-    as a snapshot needs it. `/boot` itself isn't in the snapshots.
+    as a snapshot needs it. `/boot` itself isn't in the snapshots. If 200 MB wouldn't
+    stay free there, there is no copy, and a message at login says so.
+  - **Not while packages are changing:** going back refuses while dnf, a software center or
+    rpm is at work, and the daily snapshot waits.
   - **A message on the desktop,** as at a text login: this is a snapshot, or the last
     update was cut off, and what to type.
   - **Room:** what dnf and software centers download is in subvolumes of its own, which
     snapshots leave out; one had kept 700 MB of it. What a change replaces stays:
-    660 MB after a full `dnf upgrade` (172 packages). There are 12 snapshots instead
-    of 50, 3 of them daily. Below 4 GB free the oldest go, down to three; below 1 GB,
-    down to one. What going back kept stays until `sudo lux-back delete NUMBER`.
+    660 MB after a full `dnf upgrade` (172 packages).
+  - **Which ones stay:** the first snapshot after each start has the system as it had
+    just started. Of those, five stay, and small changes don't push them out. Of the others,
+    the last seven changes and three daily ones. Below 4 GB free the oldest go, down to
+    three; below 1 GB, all but the newest and two of those first ones. Nothing is
+    deleted before someone says yes to dnf. What going back kept stays until
+    `sudo lux-back delete NUMBER`.
 
 `sudo lux-back setup`, once after installing, makes the subvolume `snapshots` with
-its line in `/etc/fstab`, and turns on the daily one. It needs the disk as
+its line in `/etc/fstab` (`nofail`, so the system also starts without it), and turns on the daily one. It needs the disk as
 Fedora's installer makes it: Btrfs with the subvolume `root`, and GRUB.
 
 It is Python, and GPL-3.0-or-later, because btrfs-patrol is and it uses its code.
 
 `sudo dnf remove lux-back btrfs-patrol` leaves the snapshots, their menu entries,
-`/boot/lux-back` and the line in `/etc/fstab`. Delete the snapshots before, with
+`/boot/lux-back`, `/boot/grub2/custom.cfg` and the line in `/etc/fstab`. Delete the snapshots before, with
 `lux-back delete`.
 
 ### The test VM
@@ -245,8 +261,8 @@ way back) and `lux` (updated, with Lux, Calendar and Contacts, nobody logged in 
 
 ### The way back: tried, and not
 
-In this VM, on aarch64, on 2026-12-25. Each time `/home` was complete (207 files
-with checksums), and the system also started untouched the next time.
+In this VM, on aarch64. First round, on 2026-12-25, with an older `lux-back`.
+Each time `/home` was complete (207 files with checksums), and the system also started untouched the next time.
 
 - **Undo a package; a new kernel and back; a complete `dnf upgrade` (172
   packages), back and forward again; back several times in a row:** one command
@@ -272,19 +288,59 @@ with checksums), and the system also started untouched the next time.
   warning, and the old kernel stays the default. The new kernel then needs `sudo
   dnf reinstall kernel-core` after the repair.
 
+Second round, on 2026-12-26, after someone had tried to break it. Each case below failed
+before, and works now. After most of the returns someone also logged in to Lux.
+
+- **A package that puts a wrong kernel argument into every menu entry**: Fedora's three
+  entries don't start, the snapshot does, and after going back they all start again.
+- **A graphics driver that switches off the built-in one:** its arguments go away with
+  it, and come back when going forward again.
+- **A damaged initramfs without room for a spare copy:** dnf's output says so, the
+  computer starts the older kernel, and going back stays with that one.
+- **Going back while dnf runs** is refused. **The daily snapshot during an update** waited
+  half a minute, then held the finished one.
+- **A bad update and 14 small changes:** the snapshot from before it is still there.
+- **700 MB free:** "no" to dnf deletes nothing. After a bad update and two more
+  changes, two snapshots from before it were left.
+- **A swap file in the system's subvolume:** dnf still refuses, and now says which file and what to
+  do. With one made that way, dnf, going back and the swap file itself work.
+- **SELinux told to label all files again,** then an update that breaks the start.
+- **The snapshots' subvolume deleted:** the system starts, dnf refuses, and `sudo lux-back setup` repairs it.
+- **A note about going back that can't be read:** the next restart is into the normal system.
+
+Repeated with the changed `lux-back`: a new kernel and back; two updates in a row that
+break the start; and a power cut before 12 of the 52 steps of going back.
+
 Known limits:
 
+- **GRUB itself:** a package that damages it leaves no menu. That needs a USB stick:
+  the EFI partition isn't in the snapshots.
+- A driver's arguments are in Fedora's entries until going back: "older kernel" in the
+  menu isn't a way out then, only a snapshot is.
+- "Has started" means as far as the services before the login screen. A desktop that is broken counts too.
+- Each time of going back keeps one more whole system until someone deletes it.
+- If `lux-back` or Python is broken, dnf refuses every change with a technical message.
+  A snapshot from the menu brings the system back.
+- dnf in a started snapshot changes nothing, but only speaks of missing rights.
+- A user added after the snapshot is gone after going back, and the number is free: a
+  new user could get it and with it the old one's files. `lux-back` prints the command that
+  adds the same user with the same number.
+- The files of a package that deletes something in `/home` are gone: that needs a backup.
+- btrfs-patrol is young, by one author, and runs as root.
 - In a started snapshot the system can't be written to, and `auditd` fails there.
 - On a computer with a second system, going back makes Fedora the default.
 - Device tree files of a removed kernel aren't restored (some ARM computers).
 
-Not tried: a real computer, x86_64, an encrypted disk, a Fedora release upgrade,
-a `/boot` of 1 GB. QEMU keeps what the system has written, so a drive that loses
-its cache in a power cut wasn't tried either.
+Still to decide: whether `/var` should go back with the system.
+
+Not tried: a real computer, x86_64, an encrypted disk, a real Nvidia card, a Fedora
+release upgrade, a new version of GRUB or btrfs-patrol, a real `/boot` of 1 GB.
+QEMU keeps what the system has written, so a drive that loses its cache in a power cut
+wasn't tried either.
 
 ## Both together in the VM
 
-Tried on aarch64, on 2026-12-25, by looking at the VM's screen. Going back was done as a
+Tried on aarch64, on 2026-12-25 and 26, by looking at the VM's screen. Going back was done as a
 person would: the start menu, the login screen, a terminal in Lux. Only the power cut while going
 back, and undoing a change made while restarting, were done by a script.
 
@@ -301,6 +357,8 @@ What worked:
   terminal, Settings with Online Accounts as far as Google's sign-in page in Brave, password window,
   lock screen, sound, wired network. SELinux enforcing, without denials.
 - **A snapshot started from the menu,** which can't be written to: login screen and desktop work.
+- **Lux's own gtklock:** the lock screen refuses a wrong password and takes the right one.
+  With `lux-gtklock` gone, Fedora's takes over with the same look. Ctrl+Alt+Backspace asks before logging out.
 - **A Lux update whose Wayfire doesn't start:** the login falls back to gtkgreet. Back from the menu.
 - **An update that breaks the start:** the startup screen stays on for ever and says nothing.
   Switching off and on brings the menu; back from there.
@@ -326,7 +384,6 @@ Not good yet:
 - When the start hangs, nothing on the screen says to switch off and on, or tap F8.
 - The snapshots' names are what dnf changed first, so "before upgrade dbus-libs, …"
   for a full update.
-- Lux's packages were built from an older state of `main`, before it had its own gtklock.
 
 Not tried: a finished sign-in to Google, a real computer, Wi-Fi, Bluetooth, printers, a fingerprint,
 suspend, x86_64, an encrypted disk, a software center's window.
