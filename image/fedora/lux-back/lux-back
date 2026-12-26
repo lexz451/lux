@@ -495,14 +495,11 @@ def read_plan():
 def close_note(top):
     """Deal with a return that a power cut stopped: finish it, or forget it if it hadn't begun."""
     plan = read_plan()
-    if not plan:
-        note().unlink()
-        return
     root = top / CONFIG.root_subvolume
-    if in_place(plan, top) or not root.exists() or started_snapshot() == plan["to"]:
+    if plan and (in_place(plan, top) or not root.exists() or started_snapshot() == plan["to"]):
         finish(plan, top)
         return
-    if plan["kept"] in STORE.ids():
+    if plan and plan["kept"] in STORE.ids():
         STORE.delete(plan["kept"])
     kernel = choose_kernel(root, os.uname().release)
     if kernel:
