@@ -1,6 +1,6 @@
-# When dnf knows what it will do: make room on the disk, before it downloads
-# anything and before rpm looks whether there is enough.
-goal_resolved:::enabled=host-only:/usr/bin/lux-back --tidy
+# When dnf knows what it will do, and before it asks: only say that the disk is
+# nearly full. Old snapshots go after a change, when someone has said yes to it.
+goal_resolved:::enabled=host-only:/usr/bin/lux-back --say-if-full
 # Before btrfs-patrol's own hook takes the snapshot: remember in the plugin's
 # variable "lux_back" which number it will have.
 pre_transaction:::enabled=host-only raise_error=1:/usr/bin/lux-back --before-dnf

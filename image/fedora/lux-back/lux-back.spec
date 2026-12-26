@@ -1,5 +1,5 @@
 Name:           lux-back
-Version:        0.2
+Version:        0.4
 Release:        1%{?dist}
 Summary:        Go back to how the system was before a change
 
@@ -24,6 +24,8 @@ BuildRequires:  systemd-rpm-macros
 Requires:       btrfs-patrol = 0.8.0
 Requires:       libdnf5-plugin-actions >= 5.4
 Requires:       coreutils >= 9.5
+# lsinitrd, to see whether an initramfs is whole.
+Requires:       dracut
 Requires:       grub2-tools-minimal
 Requires:       util-linux
 # libnotify, to say on the desktop too that this is a snapshot, isn't here: desktops

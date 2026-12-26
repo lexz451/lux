@@ -4,9 +4,12 @@ Going back itself needs Btrfs and restarts: those were tried in a VM (../README.
     python3 test_lux_back.py [path of lux-back]
 """
 
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,7 +48,14 @@ class Case(unittest.TestCase):
         lux.BOOT = self.top / "boot"
         lux.MENU = lux.BOOT / "loader/entries"
         lux.SPARES = lux.BOOT / "lux-back"
+        lux.SNAPSHOT_MENU = lux.BOOT / "grub2/custom.cfg"
+        lux.GRUB = lux.BOOT / "grub2/grub.cfg"
+        lux.STARTED = self.top / "started"
         lux.MENU.mkdir(parents=True)
+        lux.GRUB.parent.mkdir()
+        lux.GRUB.write_text("source custom.cfg\n")
+        # In place of lsinitrd, on these made-up ones: "half" stands for half an initramfs.
+        lux.unpacks = lambda path, size, changed: "half" not in path.read_text()
         (self.top / "store").mkdir()
         lux.CONFIG = parse({})
         lux.STORE = SnapshotStore(self.top / "store")
@@ -92,6 +102,14 @@ class Kernels(Case):
         (lux.BOOT / f"initramfs-{NEW}.img").write_text("")
         self.assertEqual(lux.choose_kernel(self.system("root", OLD, NEW), NEW), OLD)
 
+    def test_not_one_with_half_an_initramfs_or_another_kernel_file(self):
+        self.install(OLD), self.install(NEW)
+        root = self.system("root", OLD, NEW)
+        (lux.BOOT / f"initramfs-{NEW}.img").write_text("half")
+        self.assertEqual(lux.choose_kernel(root, NEW), OLD)
+        (root / "usr/lib/modules" / OLD / "vmlinuz").write_text("the package's")
+        self.assertIsNone(lux.choose_kernel(root, NEW))
+
     def test_none(self):
         self.assertIsNone(lux.choose_kernel(self.system("root", OLD)))
 
@@ -109,8 +127,8 @@ class Spares(Case):
         (lux.BOOT / f"initramfs-{OLD}.img").write_text("half")
         (lux.BOOT / f"vmlinuz-{OLD}").unlink()
         (lux.MENU / f"{ID}-{OLD}.conf").unlink()
-        self.assertTrue(lux.can_start(OLD))
-        self.assertEqual(lux.restore_kernel(OLD), f"{ID}-{OLD}")
+        self.assertTrue(lux.can_start(OLD, self.top))
+        self.assertEqual(lux.restore_kernel(OLD, self.top), f"{ID}-{OLD}")
         for name in lux.FILES:
             self.assertEqual((lux.BOOT / name.format(OLD)).read_text(), f"{name} {OLD}")
         self.assertEqual((lux.MENU / f"{ID}-{OLD}.conf").read_text(), NORMAL.format(OLD))
@@ -118,9 +136,15 @@ class Spares(Case):
     def test_not_when_boot_would_get_full(self):
         self.install(OLD)
         self.replace(lux.shutil, "disk_usage", lambda path: mock.Mock(free=lux.BOOT_FREE))
-        lux.save_spare(OLD)
+        self.assertFalse(lux.save_spare(OLD))
         self.assertEqual(list(lux.SPARES.iterdir()), [])
-        self.assertTrue(lux.can_start(OLD))
+        self.assertTrue(lux.can_start(OLD, self.top))
+
+    def test_says_so_when_a_damaged_kernel_has_no_spare(self):
+        self.install(OLD)
+        (lux.BOOT / f"initramfs-{OLD}.img").write_text("half")
+        with self.assertRaises(lux.Problem):
+            lux.restore_kernel(OLD, self.top)
 
     def test_only_what_a_snapshot_needs_stays(self):
         self.replace(lux.os, "uname", lambda: mock.Mock(release=NEW))
@@ -161,23 +185,47 @@ class Menu(Case):
     def test_an_entry_starts_the_snapshot_read_only_from_the_spare_kernel(self):
         self.install(OLD)
         lux.save_spare(OLD)
-        text = lux.entry_text(NORMAL.format(OLD), "Snapshot 3", "snapshots/3/snapshot")
-        self.assertEqual(text, f"""title Snapshot 3
-version {OLD}
-linux /lux-back/vmlinuz-{OLD}
-initrd /lux-back/initramfs-{OLD}.img $tuned_initrd
-options root=UUID=12 rd.luks.uuid=luks-3 quiet ro rootflags=compress=zstd:1,subvol=snapshots/3/snapshot
+        text = lux.entry_text(NORMAL.format(OLD), 3, "Snapshot 3, before installing Lux's", "snapshots/3/snapshot")
+        self.assertEqual(text, f"""menuentry 'Snapshot 3, before installing Luxs' --id Lux-back-3 {{
+\tload_video
+\tset gfxpayload=keep
+\tinsmod gzio
+\tlinux /lux-back/vmlinuz-{OLD} root=UUID=12 rd.luks.uuid=luks-3 quiet ro rootflags=compress=zstd:1,subvol=snapshots/3/snapshot
+\tinitrd /lux-back/initramfs-{OLD}.img $tuned_initrd
+}}
 """)
 
-    def test_every_snapshot_has_one_and_old_ones_go(self):
+    def test_every_snapshot_has_one_newest_first_and_the_users_own_stay(self):
         self.install(OLD)
         for number in (1, 2):
             self.snapshot(number, OLD, OLD)
         self.snapshot(3, NEW, NEW)
-        (lux.MENU / "Lux-back-9.conf").touch()
-        self.assertEqual(lux.write_menu(), [3])
-        self.assertEqual({p.name for p in lux.MENU.glob("Lux-back-*")}, {"Lux-back-1.conf", "Lux-back-2.conf"})
-        self.assertIn("title Snapshot 1, 25 Dec 09:05, before install tree\n", (lux.MENU / "Lux-back-1.conf").read_text())
+        lux.SNAPSHOT_MENU.write_text("menuentry 'My own' {}\n")
+        for _ in range(2):
+            self.assertEqual(lux.write_menu(), [3])
+            lines = [line.partition(" --id")[0] for line in lux.SNAPSHOT_MENU.read_text().splitlines() if line.startswith("menuentry")]
+            self.assertEqual(lines, ["menuentry 'My own' {}", "menuentry 'Snapshot 2, 25 Dec 09:05, before install tree'",
+                                     "menuentry 'Snapshot 1, 25 Dec 09:05, before install tree'"])
+
+    def test_arguments_a_package_puts_into_all_entries(self):
+        self.install(OLD), self.install(NEW)
+        rescue = lux.MENU / f"{ID}-0-rescue.conf"
+        for name in lux.FILES:
+            (lux.BOOT / name.format("0-rescue")).write_text("rescue")
+        rescue.write_text(NORMAL.format("0-rescue"))
+        self.snapshot(1, OLD, OLD)
+        lux.write_menu()
+        before = lux.SNAPSHOT_MENU.read_text()
+        for path in lux.MENU.iterdir():
+            path.write_text(path.read_text().replace("quiet", "quiet acpi=off"))
+        lux.write_menu()
+        self.assertEqual(lux.SNAPSHOT_MENU.read_text(), before)
+        root = self.system("store/1/snapshot")
+        lux.restore_entries(1, root)
+        self.assertEqual(lux.restore_kernel(OLD, root, 1), f"{ID}-{OLD}")
+        self.assertEqual((lux.MENU / f"{ID}-{OLD}.conf").read_text(), NORMAL.format(OLD))
+        self.assertEqual(rescue.read_text(), NORMAL.format("0-rescue"))
+        self.assertIn("acpi=off", (lux.MENU / f"{ID}-{NEW}.conf").read_text())  # not in the snapshot: it goes anyway
 
     def test_which_snapshot_was_started(self):
         cmdline = self.top / "cmdline"
@@ -201,6 +249,36 @@ class Dnf(Case):
         with self.assertRaises(lux.Problem):
             lux.check_dnf("5")
 
+    def test_stops_when_grub_does_not_read_our_menu(self):
+        self.install(OLD)
+        self.snapshot(5, OLD, OLD)
+        lux.GRUB.write_text("blscfg\n")
+        with self.assertRaises(lux.Problem):
+            lux.check_dnf("5")
+
+    def test_says_which_swap_file_is_in_the_way(self):
+        lux.SWAPS = self.top / "swaps"
+        swap = self.top / "swap file"
+        swap.touch()
+        lux.SWAPS.write_text("Filename Type Size Used Priority\n/dev/zram0 partition 8 0 100\n"
+                             + str(swap).replace(" ", "\\040") + " file 8 0 -1\n")
+        same = self.top.stat().st_dev == Path("/").stat().st_dev
+        with self.assertRaises(lux.Problem) if same else contextlib.nullcontext():
+            lux.check_swap()
+
+    def test_going_back_waits_for_dnf(self):
+        lock = self.top / "lock"
+        lock.touch()
+        lux.LOCKS = (lock, self.top / "missing")
+        with lux.no_dnf():
+            pass
+        other = subprocess.Popen([sys.executable, "-c", "import fcntl,sys; f=open(sys.argv[1],'w'); fcntl.lockf(f, fcntl.LOCK_EX);"
+                                  "print(flush=True); input()", lock], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        other.stdout.readline()
+        with self.assertRaises(lux.Problem), lux.no_dnf():
+            pass
+        other.communicate(b"\n")
+
     def test_goes_on_with_one(self):
         self.install(OLD)
         self.snapshot(5, OLD, OLD)
@@ -210,42 +288,77 @@ class Dnf(Case):
 class Room(Case):
     def setUp(self):
         super().setUp()
-        self.deleted, self.space = [], lux.CRITICAL + 1
+        self.deleted, self.enough = [], 0
+        self.space = lux.CRITICAL + 1
         lux.STORE.delete = lambda number: (self.deleted.append(number), lux.STORE.path(number).rename(self.top / f"x{number}"))
-        lux.free = lambda: self.space if len(self.deleted) < 2 else lux.MIN_FREE
+        lux.free = lambda: self.space if len(self.deleted) < self.enough else lux.MIN_FREE
         self.install(OLD)
         lux.in_use = lambda: None
+        lux.unpacks = lambda *_: True
         self.replace(lux.subprocess, "run", lambda *a, **k: None)
 
-    def test_oldest_go_until_there_is_room(self):
-        for number in (1, 2, 3, 4, 5, 6, 7):
-            self.snapshot(number, OLD, OLD)
+    def take(self, *numbers, start=None, kind="dnf-pre"):
+        """Snapshots taken after the system started as START; None if it hasn't got that far."""
+        for number in numbers:
+            self.snapshot(number, OLD, OLD, kind=kind)
+            if start:
+                lux.STARTED.write_text(start)
+            lux.remember()
+
+    def test_only_the_first_after_a_start_counts_as_started(self):
+        self.take(1), self.take(2, 3, start="a"), self.take(4, start="b")
+        self.assertEqual([bool(lux.recorded(n).get("start")) for n in (1, 2, 3, 4)], [False, True, False, True])
+
+    def test_small_changes_do_not_push_out_the_one_from_before(self):
+        self.take(*range(1, 16), start="a")
+        lux.tidy()
+        self.assertEqual(self.deleted, list(range(2, 9)))
+
+    def test_five_starts_stay(self):
+        for number in range(1, 8):
+            self.take(number, start=f"start {number}")
+        lux.tidy()
+        self.assertEqual(self.deleted, [1, 2])
+
+    def test_oldest_go_until_there_is_room_and_kept_ones_stay(self):
+        self.enough = 2
+        self.take(*range(1, 8))
         info = lux.STORE.path(1) / "info.json"
         info.write_text(json.dumps(json.loads(info.read_text()) | {"keep": True}))
         lux.tidy()
         self.assertEqual(self.deleted, [2, 3])
 
-    def test_the_newest_three_stay(self):
-        for number in (1, 2, 3, 4):
-            self.snapshot(number, OLD, OLD)
+    def test_three_stay(self):
+        self.enough = 9
+        self.take(1, 2, 3, 4)
         lux.tidy()
         self.assertEqual(self.deleted, [1])
 
-    def test_only_the_newest_stays_when_it_is_critical(self):
-        self.space = 0
-        lux.free = lambda: self.space
-        for number in (1, 2, 3):
-            self.snapshot(number, OLD, OLD)
+    def test_two_that_started_and_the_newest_stay_when_it_is_critical(self):
+        self.space, self.enough = 0, 9
+        self.take(1, start="a"), self.take(2, 3, start="b"), self.take(4, 5, 6, start="c")
         lux.tidy()
-        self.assertEqual(self.deleted, [1, 2])
+        self.assertEqual(self.deleted, [3, 5, 1])
 
     def test_three_daily_ones_stay(self):
-        lux.free = lambda: lux.MIN_FREE
-        self.snapshot(1, OLD, OLD)
-        for number in (2, 3, 4, 5, 6):
-            self.snapshot(number, OLD, OLD, kind="timer")
+        self.take(1)
+        self.take(2, 3, 4, 5, 6, kind="timer")
         lux.tidy()
         self.assertEqual(self.deleted, [2, 3])
+
+
+class Accounts(Case):
+    def test_says_who_is_gone_and_whose_password_goes_back(self):
+        for name, users in (("now", {"root": (0, "!"), "test": (1000, "new"), "anna": (1001, "x"), "sshd": (74, "!")}),
+                            ("store/3/snapshot", {"root": (0, "!"), "test": (1000, "old")})):
+            (self.top / name / "etc").mkdir(parents=True)
+            (self.top / name / "etc/passwd").write_text("".join(f"{n}:x:{u}:{u}::/:/bin/sh\n" for n, (u, _) in users.items()))
+            (self.top / name / "etc/shadow").write_text("".join(f"{n}:{p}:1::::::\n" for n, (_, p) in users.items()))
+        real = lux.accounts
+        lux.accounts = lambda root: real(self.top / "now" if root == Path("/") else root)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            lux.warn_about_accounts(mock.Mock(id=3))
+        self.assertRegex(said.getvalue(), r"for: test\nThe user anna .*--uid 1001 anna\n$")
 
 
 class Downloads(Case):
