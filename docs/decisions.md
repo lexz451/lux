@@ -2361,3 +2361,47 @@ measurements, the tested rules and the state of each change.
     waiting change is merged; a new event is lost without a word when the server is down).
   - Weather: GNOME Weather 50 (shows 0° and sun without a network, and lacks towns as large as
     Rostock).
+
+## 2026-12-25 · Google Drive in Files, from GNOME's unmerged backend, as a preview
+
+- **Decision:** `apps/build-google-drive.sh` builds gvfs's new Google Drive backend (merge request
+  323, at a fixed commit) with Lux's patches, and the library of GNOME Online Accounts that
+  offers it. A switch on Settings' Online Accounts page turns it on. Off by default, and for the
+  preview image only, until Alex has tried it with a real account. How it works, its limits and
+  that try are in `apps/google-drive.md`.
+- **With it:** Alex's first priority among the cloud drives, right in Files, with no program of its own.
+- **Why the patches:** as it stands, the merge request loses files for good. It deleted instead of
+  using Drive's trash, also the folder in the way of another; took a cut download for a whole one and then
+  deleted the original; cut files that had grown on the web; hid the second of two files with one name,
+  and deleted both with their folder; left half a file when a program was killed; and stopped the whole
+  drive while one answer was missing, or for good with many programs at once. 106 of 225 checks failed
+  on it.
+- **Trash, never delete:** the request that deletes for good is gone from the code. Shift+Delete in Files
+  still says "permanently", and puts it in Drive's trash.
+- **Google documents can't be moved off,** only copied: what arrives is an export. The alternative was to
+  put the original in the trash after the export, which leaves a lesser file and hides the real one.
+- **Saves go in pieces,** as Google's own libraries do it: the last one makes the new version.
+- **Lux's own program for gvfs's folder in `/run/user`,** through which programs that don't know gvfs
+  write. Fedora's says "saved" also when the upload failed, as seen with Google Drive, WebDAV
+  and a Windows share, and on the first two `mv` then deleted the only copy. So it is used for every drive, also with
+  Google Drive off. It finishes the upload when nobody has the file open for writing any more. To
+  finish at the first close was simpler, and cuts what a shell writes; to make the folder read-only for
+  cloud drives was the way out if this hadn't worked. A copy of what failed stays in the home folder
+  for programs that don't look at the error. It also no longer ends, with every share in it, when
+  many programs use one file at once, as Fedora's can.
+- **Beside Fedora's packages, not in their place:** folders of its own, a drop-in for gvfs's unit and a
+  D-Bus file in `/usr/local`. When Fedora has other releases than these were built for, Fedora's own
+  start, without Google Drive. To replace Fedora's library was simpler, but an update would have
+  undone it silently, or left two releases that crash each other.
+- **The switch asks for a new sign-in:** an account from before has no right to Drive, and only Google can
+  give it. A setting in `/etc/goa.conf` was the alternative: only an administrator can change it.
+- **What two reviews found** is fixed and has tests: a recording cut and pasted into My Drive while it was still
+  written lost its end; an incomplete list passed for a whole folder; Merge didn't work for copies; a
+  move that failed had been done. Left as limits, since the backend can't change them: Undo after Delete in Files does
+  nothing, and Text Editor saves over a change from the web without asking.
+- **Tried** in a container without a network, with a pretend Google (the backend speaks HTTP/1.1 only, as its author
+  chose; the accounts service also HTTP/2), with checks for memory errors, and with a Windows and a WebDAV share (`apps/tests/google-drive/`). No real
+  account: whether the real Google does as its documentation says is open.
+- **Cutting-edge** side of 70/30: unmerged code. The way back is Drive's trash and its versions.
+- **Alternatives:** the author's packages (the same faults); rclone as a mounted folder (a sign-in
+  and settings of its own, and no part of Online Accounts); waiting until GNOME takes the merge request.

@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:54:12 -0500
+Subject: [PATCH] Build the Google backend without libgdata
+
+The merge request talks to Drive itself. These are its build files for gvfs
+1.62.0, which still asks for libgdata.
+
+Upstream: not needed, the merge request has its own.
+---
+ daemon/meson.build | 13 +++++++++++--
+ meson.build        | 11 ++++++++---
+ 2 files changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/daemon/meson.build b/daemon/meson.build
+index b3416b2..c5f8144 100644
+--- a/daemon/meson.build
++++ b/daemon/meson.build
+@@ -373,17 +373,26 @@ endif
+ if enable_google
+   deps = [
+     goa_dep,
+-    libgdata_dep,
++    gio_unix_dep,
++    json_glib_dep,
++    libsoup_dep,
+   ]
+ 
++  sources = files(
++    'gvfsbackendgoogle.c',
++    'gvfsgooglefile.c',
++    'gvfsgoogleservice.c',
++  )
++
+   cflags = [
+     '-DBACKEND_HEADER=gvfsbackendgoogle.h',
+     '-DDEFAULT_BACKEND_TYPE=google-drive',
+     '-DBACKEND_TYPES="google-drive", G_VFS_TYPE_BACKEND_GOOGLE,',
+   ]
+ 
+-  programs += {'gvfsd-google': {'sources': files('gvfsbackendgoogle.c'), 'dependencies': deps, 'c_args': cflags}}
++  programs += {'gvfsd-google': {'sources': sources, 'dependencies': deps, 'c_args': cflags}}
+   mounts += ['google']
++  schema_data += files('org.gnome.system.googledrive.gschema.xml')
+ endif
+ 
+ if enable_onedrive
+diff --git a/meson.build b/meson.build
+index e5bfb4e..1c144b1 100644
+--- a/meson.build
++++ b/meson.build
+@@ -312,7 +312,11 @@ config_h.set('HAVE_ADMIN', enable_admin)
+ enable_http = get_option('http')
+ if enable_http
+   assert(have_libxml, 'http required but libxml-2.0 not found')
+-  libsoup_dep = dependency('libsoup-3.0', version: '>= 3.0.0')
++endif
++
++# HTTP and Google both use libsoup directly.
++if enable_http or get_option('google')
++  libsoup_dep = dependency('libsoup-3.0', version: '>= 3.4.0')
+ endif
+ 
+ # *** Check if we should build with DNS-SD backend ***
+@@ -430,10 +434,11 @@ endif
+ enable_google = get_option('google')
+ if enable_google
+   assert(enable_goa, 'Google backend requested but GOA is required')
+-
+-  libgdata_dep = dependency('libgdata', version: '>= 0.18.0')
+ endif
+ 
++# *** Check for json-glib ***
++json_glib_dep = dependency('json-glib-1.0', version: '>= 1.0', required: enable_google)
++
+ # *** Check if we should build with OneDrive backend ***
+ enable_onedrive = get_option('onedrive')
+ if enable_onedrive

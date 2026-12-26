@@ -1,0 +1,70 @@
+Subject: Ask Google for Drive only if goa.conf doesn't switch it off
+
+"files=false" under [google] in /etc/goa.conf hides Files, but the sign-in asked
+for the right to all of Drive anyway. Now it asks for it only when Files is on: so
+Lux can have Google Drive built in and switched off, and if Google ever refused
+Drive to GNOME's registration, mail and calendar would still sign in.
+
+Upstream: can be offered, to GNOME Online Accounts.
+
+--- a/src/goabackend/goagoogleprovider.c
++++ b/src/goabackend/goagoogleprovider.c
+@@ -125,34 +125,36 @@
+   return self->redirect_uri;
+ }
+ 
+-static const gchar *
+-get_scope (GoaOAuth2Provider *oauth2_provider)
+-{
+-  return /* Read-only access to the user's email address */
+-         "https://www.googleapis.com/auth/userinfo.email "
+-
+-         /* Name and picture */
+-         "https://www.googleapis.com/auth/userinfo.profile "
++#define SCOPES \
++  "https://www.googleapis.com/auth/userinfo.email "          /* the user's email address */ \
++  "https://www.googleapis.com/auth/userinfo.profile "        /* name and picture */ \
++  "https://www.googleapis.com/auth/calendar "                /* Calendar API (CalDAV and GData) */ \
++  "https://www.google.com/m8/feeds/ "                        /* Contacts API (GData) */ \
++  "https://www.googleapis.com/auth/carddav "                 /* Contacts API (CardDAV) - undocumented */ \
++  "https://mail.google.com/ "                                /* GMail IMAP and SMTP access */ \
++  "https://www.googleapis.com/auth/tasks"                    /* Tasks - undocumented */
+ 
+-         /* Google Calendar API (CalDAV and GData) */
+-         "https://www.googleapis.com/auth/calendar "
+-
+-         /* Google Contacts API (GData) */
+-         "https://www.google.com/m8/feeds/ "
++#ifdef GOA_GOOGLE_FILES_ENABLED
++/* Google Drive API: only asked for if goa.conf doesn't switch the feature off,
++ * so that a refused Drive can't take mail, calendar and contacts with it. */
++static gboolean
++drive_is_wanted (void)
++{
++  g_autoptr (GKeyFile) goa_conf = goa_util_open_goa_conf ();
+ 
+-         /* Google Contacts API (CardDAV) - undocumented */
+-         "https://www.googleapis.com/auth/carddav "
++  return goa_util_provider_feature_is_enabled (goa_conf, GOA_GOOGLE_NAME, GOA_PROVIDER_FEATURE_FILES);
++}
++#endif
+ 
++static const gchar *
++get_scope (GoaOAuth2Provider *oauth2_provider)
++{
+ #ifdef GOA_GOOGLE_FILES_ENABLED
+-         /* Google Drive API */
+-         "https://www.googleapis.com/auth/drive "
++  if (drive_is_wanted ())
++    return SCOPES " https://www.googleapis.com/auth/drive";
+ #endif
+ 
+-         /* GMail IMAP and SMTP access */
+-         "https://mail.google.com/ "
+-
+-         /* Google Tasks - undocumented */
+-         "https://www.googleapis.com/auth/tasks";
++  return SCOPES;
+ }
+ 
+ static guint

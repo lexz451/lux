@@ -1,0 +1,939 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:00:50 -0500
+Subject: [PATCH] Save a file whole or not at all
+
+A save was one request of unknown length, and its end was the end of the file. If
+the program was killed or gave up, libsoup ended the request in an orderly way
+over HTTP/1.1, and half a file became the new version. Now it goes in pieces of
+8 MiB, as Google's own libraries do it: only the last one tells the size and
+makes the new version. Without it nothing changes on the drive.
+
+A save is reported as done only when Google has as many bytes as were written, with
+the same checksum, and not in its trash. The same goes for a file that is copied or
+moved onto the drive. A moved one is read again before it is deleted here, in case
+somebody still writes to it; at the top of My Drive too, where GIO copied
+and deleted without a look. A failed write can no longer become
+an empty file. If the program says which version it had read, that is compared
+once more right before the last piece.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsbackendgoogle.c | 249 ++++++++++++++++++++-------
+ daemon/gvfsgoogleservice.c | 342 ++++++++++++-------------------------
+ daemon/gvfsgoogleservice.h |  14 +-
+ 3 files changed, 307 insertions(+), 298 deletions(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 4c14489..c18695c 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -136,10 +136,12 @@ typedef struct
+   gchar *basename;      /* display name */
+   gchar *filename;      /* full gvfs path */
+   gchar *resource_keys; /* owned keys for the target file or creation parent */
+-  gchar *expected_etag; /* caller's token, forwarded as If-Match on updates */
++  gchar *expected_etag; /* the version the caller read, or NULL if it doesn't care */
+ 
+-  GCancellable *cancellable; /* owned - lives for the full write session */
+-  GOutputStream *stream;     /* owned - initialized on first write() */
++  GVfsGoogleUpload *upload; /* owned - initialized on first write() */
++  gboolean failed;          /* something written is not in it */
++  goffset size;             /* of what was written so far */
++  GChecksum *md5;           /* owned; of the same */
+ } WriteHandle;
+ 
+ /**
+@@ -148,15 +150,12 @@ typedef struct
+  * @parent_id: (nullable): creation parent ID in cache form; %NULL for updates
+  * @basename: display name of the file
+  * @filename: full gvfs path
+- * @expected_etag: (nullable): caller's token to forward as an `If-Match`
+- *   header on updates; %NULL omits the header
++ * @expected_etag: (nullable): version that may be written over; %NULL for any
+  * @resource_keys: (nullable): resource keys copied for the full write session
+- * @cancellable: the opening job's cancellation object
+  *
+- * Allocates a new #WriteHandle with metadata and retains a reference to
+- * @cancellable for the full write session, beyond the opening job's lifetime.
++ * Allocates a new #WriteHandle with metadata.
+  * Resource keys are copied so deferred and empty uploads can access the target.
+- * Streaming state is left NULL and initialized on the first write().
++ * The upload is left NULL and initialized on the first write().
+  *
+  * Returns: (transfer full): a new #WriteHandle
+  */
+@@ -166,17 +165,16 @@ write_handle_new (const gchar  *file_id,
+                   const gchar  *basename,
+                   const gchar  *filename,
+                   const gchar  *expected_etag,
+-                  const gchar  *resource_keys,
+-                  GCancellable *cancellable)
++                  const gchar  *resource_keys)
+ {
+   WriteHandle *wh = g_slice_new0 (WriteHandle);
+-  wh->cancellable = g_object_ref (cancellable);
+   wh->file_id = g_strdup (file_id);
+   wh->parent_id = g_strdup (parent_id);
+   wh->basename = g_strdup (basename);
+   wh->filename = g_strdup (filename);
+   wh->expected_etag = g_strdup (expected_etag);
+   wh->resource_keys = g_strdup (resource_keys);
++  wh->md5 = g_checksum_new (G_CHECKSUM_MD5);
+   return wh;
+ }
+ 
+@@ -197,11 +195,81 @@ write_handle_free (WriteHandle *wh)
+   g_free (wh->filename);
+   g_free (wh->expected_etag);
+   g_free (wh->resource_keys);
+-  g_clear_object (&wh->cancellable);
+-  g_clear_object (&wh->stream);
++  g_clear_pointer (&wh->upload, g_vfs_google_upload_free);
++  g_checksum_free (wh->md5);
+   g_slice_free (WriteHandle, wh);
+ }
+ 
++/**
++ * check_not_trashed:
++ * @entry: what Google says about a file it has just put in a folder
++ * @error: return location
++ *
++ * What goes to a folder that was put in the trash elsewhere is in the trash too.
++ */
++static gboolean
++check_not_trashed (GVfsGoogleFile *entry,
++                   GError        **error)
++{
++  if (!g_vfs_google_file_is_trashed (entry))
++    return TRUE;
++
++  g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED,
++                       _("The folder is in the trash of Google Drive, and the file is there now too"));
++  return FALSE;
++}
++
++/**
++ * check_stored:
++ * @stored: what Google says it has after an upload
++ * @size: size of what was sent
++ * @md5: (nullable): checksum of the same
++ * @error: return location
++ *
++ * Only what arrived whole may be reported as saved, or replace an original.
++ */
++static gboolean
++check_stored (GVfsGoogleFile *stored,
++              goffset         size,
++              GChecksum      *md5,
++              GError        **error)
++{
++  const gchar *stored_md5 = g_vfs_google_file_get_md5 (stored);
++
++  if ((goffset) g_vfs_google_file_get_size (stored) == size &&
++      (md5 == NULL || stored_md5 == NULL || g_str_equal (stored_md5, g_checksum_get_string (md5))))
++    return check_not_trashed (stored, error);
++
++  g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED,
++                       _("The file did not arrive whole on Google Drive"));
++  return FALSE;
++}
++
++/** Reads a local file, up to @limit, for the checksum and size it has now. */
++static GChecksum *
++checksum_file (GFile        *file,
++               goffset       limit,
++               goffset      *size,
++               GCancellable *cancellable,
++               GError      **error)
++{
++  g_autoptr(GFileInputStream) stream = g_file_read (file, cancellable, error);
++  g_autoptr(GChecksum) md5 = g_checksum_new (G_CHECKSUM_MD5);
++  guchar buffer[65536];
++  gssize n_read = -1;
++
++  *size = 0;
++  while (stream != NULL &&
++         (n_read = g_input_stream_read (G_INPUT_STREAM (stream), buffer,
++                                        MIN ((goffset) sizeof buffer, limit - *size),
++                                        cancellable, error)) > 0)
++    {
++      g_checksum_update (md5, buffer, n_read);
++      *size += n_read;
++    }
++  return n_read == 0 ? g_steal_pointer (&md5) : NULL;
++}
++
+ /* Handle for open_for_read. Seeking only updates the logical offset;
+  * read reopens the HTTP stream if its position differs. `stream` owns
+  * the in-flight download. `size` is -1 for exported native files, where the
+@@ -2074,10 +2142,10 @@ g_vfs_backend_google_close_read (GVfsBackend      *_self,
+  * Updates cached views under the target's actual parent, never a shortcut alias
+  * parent, then emits creation or change followed by a completion hint. This also covers empty files. Failed uploads emit neither.
+  *
+- * If the handle carries an expected etag (set by replace()), an `If-Match`
+- * header is sent with the upload request. Conditional-update enforcement by
+- * Drive v3 is unverified. Any HTTP 412 response is mapped to
+- * %G_IO_ERROR_WRONG_ETAG.
++ * Google takes over the new contents when the upload is complete, not before.
++ * It is broken off instead if the program ended or gave up, or if the handle
++ * carries an expected etag (set by replace()) and the file has another one by
++ * now. Drive v3 is not known to compare versions itself.
+  */
+ static void
+ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+@@ -2088,16 +2156,45 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+   GVfsGoogleFile *new_entry = NULL;
+   GError *error = NULL;
+   WriteHandle *wh = (WriteHandle *) handle;
++  GCancellable *cancellable = G_VFS_JOB (job)->cancellable;
+ 
+-  if (wh->stream != NULL)
++  /* gvfs closes the file itself, as request 0, when the program is gone or
++   * cancelled its close. What it wrote is not a whole file then. */
++  if (g_vfs_channel_get_current_seq_nr (G_VFS_CHANNEL (job->channel)) == 0)
+     {
+-      if (!g_output_stream_close (wh->stream, wh->cancellable, &error))
++      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_CANCELLED,
++                                _("Operation was cancelled"));
++      goto out;
++    }
++
++  if (wh->failed)
++    {
++      /* Not an empty file: what was written never got to Google. */
++      g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_FAILED,
++                               _("Error writing file"));
++      goto out;
++    }
++
++  if (wh->expected_etag != NULL)
++    {
++      g_autoptr(GVfsGoogleFile) now = NULL;
++
++      now = g_vfs_google_service_get_file_sync (self->service, wh->file_id, wh->resource_keys,
++                                                cancellable, &error);
++      if (error == NULL &&
++          (now == NULL || g_strcmp0 (g_vfs_google_file_get_etag (now), wh->expected_etag) != 0))
++        g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_WRONG_ETAG,
++                             _("The file was externally modified"));
++      if (error != NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+           goto out;
+         }
++    }
+ 
+-      new_entry = g_vfs_google_service_finish_upload (wh->stream, &error);
++  if (wh->upload != NULL)
++    {
++      new_entry = g_vfs_google_upload_finish_sync (wh->upload, cancellable, &error);
+       if (error != NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+@@ -2116,8 +2213,8 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+                                                                   g_vfs_google_file_to_api_parent_id (wh->parent_id),
+                                                                   content_type,
+                                                                   empty,
+-                                                                  wh->expected_etag,
+-                                                                  wh->resource_keys, wh->cancellable,
++                                                                  NULL,
++                                                                  wh->resource_keys, cancellable,
+                                                                   &error);
+       g_bytes_unref (empty);
+ 
+@@ -2135,6 +2232,12 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+       goto out;
+     }
+ 
++  if (!check_stored (new_entry, wh->size, wh->md5, &error))
++    {
++      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++      goto out;
++    }
++
+   g_rec_mutex_lock (&self->mutex);
+   insert_entry (self, new_entry, wh->parent_id);
+   g_hash_table_foreach (self->monitors,
+@@ -2143,9 +2246,19 @@ g_vfs_backend_google_close_write (GVfsBackend       *_self,
+   g_hash_table_foreach (self->monitors, emit_changes_done_event, wh->filename);
+   g_rec_mutex_unlock (&self->mutex);
+ 
++  if (g_vfs_google_file_get_etag (new_entry) != NULL)
++    g_vfs_job_close_write_set_etag (job, g_vfs_google_file_get_etag (new_entry));
+   g_vfs_job_succeeded (G_VFS_JOB (job));
+ 
+  out:
++  /* The file can be there though it failed, as when only the answer got lost.
++   * Saving again has to find it, or there would be two. */
++  if (error != NULL && wh->parent_id != NULL)
++    {
++      g_rec_mutex_lock (&self->mutex);
++      g_hash_table_remove (self->dir_timestamps, wh->parent_id);
++      g_rec_mutex_unlock (&self->mutex);
++    }
+   g_clear_error (&error);
+   g_clear_object (&new_entry);
+   write_handle_free (wh);
+@@ -2605,7 +2718,7 @@ g_vfs_backend_google_move (GVfsBackend          *_self,
+   update_entry_cache (self, new_entry, dest_parent_id,
+                       same_parent ? NULL : g_vfs_google_file_get_id (source_parent));
+ 
+-  if (will_overwrite && existing_dest != NULL)
++  if (check_not_trashed (new_entry, &error) && will_overwrite && existing_dest != NULL)
+     {
+       gboolean trashed;
+ 
+@@ -2748,7 +2861,7 @@ g_vfs_backend_google_create (GVfsBackend         *_self,
+     }
+ 
+   handle = write_handle_new (NULL, g_vfs_google_file_get_id (parent),
+-                             destination_title, filename, NULL, parent_resource_keys, cancellable);
++                             destination_title, filename, NULL, parent_resource_keys);
+ 
+   g_vfs_job_open_for_write_set_handle (job, handle);
+   g_vfs_job_open_for_write_set_can_seek (job, FALSE);
+@@ -3439,7 +3552,7 @@ g_vfs_backend_google_open_icon_for_read (GVfsBackend            *_self,
+  * Follows destination folder and file shortcuts, carrying resource keys through
+  * upload initiation and content transfer. Overwrites update the target's actual
+  * cache memberships while notifications retain the caller's destination path.
+- *
++ * The local source is only deleted if Drive has the size and MD5 of it.
+  */
+ static void
+ g_vfs_backend_google_push (GVfsBackend          *_self,
+@@ -3470,6 +3583,7 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+   const gchar *api_parent_id;
+   const gchar *cache_parent_id;
+   goffset file_size;
++  g_autoptr(GChecksum) md5 = NULL;
+   g_autofree gchar *dest_basename = NULL;
+   g_autofree gchar *parent_path = NULL;
+   g_autofree gchar *upload_uri = NULL;
+@@ -3527,7 +3641,9 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+       goto out;
+     }
+ 
+-  if (is_synthetic_root (self, dest_parent))
++  /* My Drive is a folder like others here. What is refused is copied and deleted
++   * by GIO, which doesn't see if the source has changed in between. */
++  if (dest_parent != self->home && is_synthetic_root (self, dest_parent))
+     {
+       g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                         _ ("Operation not supported"));
+@@ -3546,29 +3662,31 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+     {
+       if (flags & G_FILE_COPY_OVERWRITE)
+         {
+-          target = follow_shortcut (self, existing_entry, &target_resource_keys, cancellable,
+-                                    &error);
+-          if (target == NULL)
++          target = get_target_now (self, existing_entry, &target_resource_keys, cancellable, &error);
++          /* It is gone since it was listed: this is a new file then. */
++          if (target == NULL && g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
++            g_clear_error (&error);
++          else if (target == NULL)
+             {
+               g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+               g_error_free (error);
+               goto out;
+             }
+ 
+-          if (g_vfs_google_file_is_folder (target))
++          if (target != NULL && g_vfs_google_file_is_folder (target))
+             {
+               /* The caller merges folders itself. */
+               g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, is_dir ? G_IO_ERROR_WOULD_MERGE : G_IO_ERROR_IS_DIRECTORY,
+                                 _ ("Can't copy file over directory"));
+               goto out;
+             }
+-          if (!is_dir && is_native_file (target))
++          if (target != NULL && !is_dir && is_native_file (target))
+             {
+               g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
+                                 _ ("Target file is not a regular file"));
+               goto out;
+             }
+-          needs_overwrite = TRUE;
++          needs_overwrite = target != NULL;
+         }
+       else
+         {
+@@ -3637,6 +3755,8 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+ 
+   if (error != NULL)
+     {
++      /* See close_write(). */
++      g_hash_table_remove (self->dir_timestamps, g_vfs_google_file_get_id (dest_parent));
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+       g_error_free (error);
+       goto out;
+@@ -3649,6 +3769,17 @@ g_vfs_backend_google_push (GVfsBackend          *_self,
+       goto out;
+     }
+ 
++  /* A copy is what was there at its start. A source that goes has to be whole. */
++  md5 = UNLOCKED (self, checksum_file (local_file, remove_source ? G_MAXINT64 : file_size, &file_size,
++                                       cancellable, &error));
++  if (error != NULL || !check_stored (new_entry, file_size, md5, &error))
++    {
++      g_hash_table_remove (self->dir_timestamps, g_vfs_google_file_get_id (dest_parent));
++      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++      g_error_free (error);
++      goto out;
++    }
++
+   /* Updates use returned parent metadata and known memberships, not the alias. */
+   cache_parent_id = needs_overwrite ? NULL : g_vfs_google_file_get_id (dest_parent);
+ 
+@@ -4094,8 +4225,7 @@ g_vfs_backend_google_read (GVfsBackend      *_self,
+  * @_self: a #GVfsBackendGoogle
+  * @job: the open-for-write job
+  * @filename: gvfs path of the file to replace (or create)
+- * @etag: (nullable): caller's token to forward as an `If-Match` header when
+- *   updating an existing file; Drive v3 enforcement is unverified
++ * @etag: (nullable): the version the caller read; another one is not written over
+  * @make_backup: if %TRUE, returns %G_IO_ERROR_CANT_CREATE_BACKUP because
+  *   this backend does not support backups; callers may retry with %FALSE
+  * @flags: create flags
+@@ -4183,39 +4313,47 @@ g_vfs_backend_google_replace (GVfsBackend         *_self,
+           goto out;
+         }
+ 
+-      target = follow_shortcut (self, existing_entry, &target_resource_keys, cancellable, &error);
+-      if (target == NULL)
++      target = get_target_now (self, existing_entry, &target_resource_keys, cancellable, &error);
++      /* It is gone since it was listed: this is a new file then. */
++      if (target == NULL && g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
++        g_clear_error (&error);
++      else if (target == NULL)
+         {
+           g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+           g_error_free (error);
+           goto out;
+         }
+ 
+-      if (g_vfs_google_file_is_folder (target))
++      if (target != NULL && g_vfs_google_file_is_folder (target))
+         {
+           g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_IS_DIRECTORY,
+                             _ ("Target file is a directory"));
+           goto out;
+         }
+-      else if (is_native_file (target))
++      else if (target != NULL && is_native_file (target))
+         {
+           g_vfs_job_failed (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
+                             _ ("Target file is not a regular file"));
+           goto out;
+         }
++      else if (target != NULL && etag != NULL &&
++               g_strcmp0 (etag, g_vfs_google_file_get_etag (target)) != 0)
++        {
++          g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_WRONG_ETAG,
++                                    _("The file was externally modified"));
++          goto out;
++        }
+     }
+ 
+   file_id = target != NULL ? g_vfs_google_file_get_id (target) : NULL;
+   entry_basename = target != NULL ? g_vfs_google_file_get_title (target) : destination_title;
+ 
+-  /* Forward the caller's token as If-Match for updates, if supplied. */
+   handle = write_handle_new (file_id,
+                              file_id != NULL ? NULL : g_vfs_google_file_get_id (parent),
+                              entry_basename,
+                              filename,
+                              file_id ? etag : NULL,
+-                             file_id != NULL ? target_resource_keys : parent_resource_keys,
+-                             cancellable);
++                             file_id != NULL ? target_resource_keys : parent_resource_keys);
+ 
+   g_vfs_job_open_for_write_set_handle (job, handle);
+   g_vfs_job_open_for_write_set_can_seek (job, FALSE);
+@@ -4251,34 +4389,26 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+   GVfsBackendGoogle *self = G_VFS_BACKEND_GOOGLE (_self);
+   GError *error = NULL;
+   WriteHandle *wh = (WriteHandle *) handle;
+-  gssize nwrote;
++  GCancellable *cancellable = G_VFS_JOB (job)->cancellable;
++  gssize nwrote = -1;
+ 
+   /* Delay opening the upload until the first buffer supplies a content type. */
+-  if (wh->stream == NULL)
++  if (wh->upload == NULL)
+     {
+       g_autofree gchar *content_type = NULL;
+ 
+       content_type = g_content_type_guess (wh->basename, (const guchar *) buffer, buffer_size, NULL);
+-      wh->stream = g_vfs_google_service_open_upload_stream_sync (
++      wh->upload = g_vfs_google_upload_new_sync (
+           self->service, wh->file_id, wh->file_id ? NULL : wh->basename,
+           g_vfs_google_file_to_api_parent_id (wh->parent_id), content_type,
+-          wh->expected_etag, wh->resource_keys, wh->cancellable, &error);
+-
+-      if (wh->stream == NULL)
+-        {
+-          g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+-          g_error_free (error);
+-          return;
+-        }
++          wh->resource_keys, cancellable, &error);
+     }
+ 
+-  nwrote = g_output_stream_write (wh->stream,
+-                                  buffer,
+-                                  buffer_size,
+-                                  wh->cancellable,
+-                                  &error);
++  if (wh->upload != NULL)
++    nwrote = g_vfs_google_upload_write_sync (wh->upload, buffer, buffer_size, cancellable, &error);
+   if (nwrote < 0)
+     {
++      wh->failed = TRUE;
+       g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+       g_error_free (error);
+       return;
+@@ -4286,6 +4416,9 @@ g_vfs_backend_google_write (GVfsBackend      *_self,
+ 
+   if (nwrote > 0)
+     {
++      wh->size += nwrote;
++      g_checksum_update (wh->md5, (const guchar *) buffer, nwrote);
++
+       g_rec_mutex_lock (&self->mutex);
+       g_hash_table_foreach (self->monitors, emit_changed_event, wh->filename);
+       g_rec_mutex_unlock (&self->mutex);
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index e4981c2..e234914 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -24,10 +24,6 @@
+ #include <config.h>
+ 
+ #include "gvfsgoogleservice.h"
+-#include <fcntl.h>
+-#include <glib-unix.h>
+-#include <gio/gunixinputstream.h>
+-#include <gio/gunixoutputstream.h>
+ #include <json-glib/json-glib.h>
+ #include <libsoup/soup.h>
+ 
+@@ -45,6 +41,9 @@
+  * Drive API host path). */
+ #define DRIVE_UPLOAD_BASE "https://www.googleapis.com/upload/drive/v3/files"
+ 
++/* What is kept in memory of a file while it is written; Google takes multiples of 256 KiB. */
++#define UPLOAD_PIECE_SIZE (8 * 1024 * 1024)
++
+ /* Use Linux's 40-symlink traversal limit to bound shortcut chains and cycles. */
+ #define MAX_SHORTCUT_HOPS 40
+ 
+@@ -1722,277 +1721,146 @@ g_vfs_google_service_resumable_upload_sync (GVfsGoogleService *self, const gchar
+                                 g_bytes_get_size (response_body));
+ }
+ 
+-/* Private stream bridging backend writes to a synchronous Drive upload. */
+-typedef struct
++/* An upload whose size isn't known before its end, in pieces. Google puts them
++ * in place of the file when the last one has told the size: an upload that is
++ * given up on, or whose program was killed, leaves nothing behind. */
++struct _GVfsGoogleUpload
+ {
+-  GOutputStream parent;
+   GVfsGoogleService *service;
+-  GInputStream *pipe_in;
+-  GOutputStream *pipe_out;
+-  GCancellable *cancellable;
+-  GCancellable *source_cancellable;
+-  gulong cancelled_id;
+-  gchar *upload_uri;
+-  gchar *resource_keys; /* Owned by the stream for its upload worker. */
++  gchar *uri;
+   gchar *content_type;
+-  GThread *thread;
+-  GVfsGoogleFile *result;
+-  GError *error;
+-} GVfsGoogleUploadStream;
+-
+-typedef GOutputStreamClass GVfsGoogleUploadStreamClass;
+-
+-static GType g_vfs_google_upload_stream_get_type (void);
+-
+-G_DEFINE_TYPE (GVfsGoogleUploadStream, g_vfs_google_upload_stream, G_TYPE_OUTPUT_STREAM)
+-
+-/**
+- * upload_stream_cancelled:
+- *
+- * Forwards session cancellation to the privately owned upload cancellable.
+- */
+-static void
+-upload_stream_cancelled (GCancellable *source, gpointer user_data)
+-{
+-  g_cancellable_cancel (G_CANCELLABLE (user_data));
+-}
+-
+-/**
+- * upload_stream_thread:
+- *
+- * Consumes the pipe using the stream's owned resource keys and stores the
+- * response for retrieval after joining.
+- */
+-static gpointer
+-upload_stream_thread (gpointer user_data)
+-{
+-  GVfsGoogleUploadStream *self = user_data;
+-
+-  self->result = g_vfs_google_service_resumable_upload_sync (
+-      self->service, self->upload_uri, self->content_type, self->pipe_in,
+-      -1, NULL, NULL, self->resource_keys, self->cancellable, &self->error);
+-  if (self->result == NULL && self->error == NULL)
+-    g_set_error_literal (&self->error, G_IO_ERROR, G_IO_ERROR_FAILED,
+-                         "Upload returned no file metadata");
+-
+-  /* Release the reader even on early HTTP failure, so blocked writers wake up. */
+-  g_input_stream_close (self->pipe_in, NULL, NULL);
+-  return NULL;
+-}
+-
+-/**
+- * upload_stream_write:
+- *
+- * Passes backend writes to the upload worker without buffering the whole file.
+- */
+-static gssize
+-upload_stream_write (GOutputStream *stream, const void *buffer, gsize count,
+-                     GCancellable *cancellable, GError **error)
+-{
+-  GVfsGoogleUploadStream *self = (GVfsGoogleUploadStream *) stream;
+-
+-  return g_output_stream_write (self->pipe_out, buffer, count, cancellable, error);
+-}
++  gchar *resource_keys;
++  GByteArray *piece; /* written, but not sent yet */
++  goffset sent;
++};
+ 
+ /**
+- * upload_stream_close:
++ * upload_send:
++ * @self: an upload
++ * @result: (out) (nullable): %NULL if more will follow; else this is the end,
++ *   and the new file is returned here, or %NULL if Google wants a part again
+  *
+- * Signals EOF and waits for the Drive response before reporting completion.
++ * Sends what was written since the last time, and drops what Google has of it.
+  */
+ static gboolean
+-upload_stream_close (GOutputStream *stream, GCancellable *cancellable, GError **error)
++upload_send (GVfsGoogleUpload *self, GVfsGoogleFile **result, GCancellable *cancellable, GError **error)
+ {
+-  GVfsGoogleUploadStream *self = (GVfsGoogleUploadStream *) stream;
+-  g_autoptr (GError) close_error = NULL;
+-
+-  if (g_cancellable_set_error_if_cancelled (cancellable, &close_error))
+-    g_cancellable_cancel (self->cancellable);
+-
+-  /* Closing without a cancellable must release the descriptor even on cancel. */
+-  if (self->pipe_out != NULL &&
+-      !g_output_stream_close (self->pipe_out, NULL,
+-                              close_error == NULL ? &close_error : NULL))
+-    g_cancellable_cancel (self->cancellable);
+-
+-  if (self->thread != NULL)
+-    {
+-      g_thread_join (self->thread);
+-      self->thread = NULL;
+-    }
++  g_autoptr (SoupMessage) msg = google_soup_message_new ("PUT", self->uri);
++  g_autoptr (GBytes) piece = g_bytes_new (self->piece->data, self->piece->len);
++  g_autoptr (GBytes) response_body = NULL;
++  goffset end = self->sent + self->piece->len;
++  g_autofree gchar *total = result != NULL ? g_strdup_printf ("%" G_GOFFSET_FORMAT, end) : g_strdup ("*");
++  g_autofree gchar *range = g_strdup_printf ("bytes %" G_GOFFSET_FORMAT "-%" G_GOFFSET_FORMAT "/%s",
++                                             self->sent, end - 1, total);
++  const gchar *kept_range;
++  goffset kept = 0;
++
++  soup_message_set_request_body_from_bytes (msg, self->content_type, piece);
++  soup_message_headers_replace (soup_message_get_request_headers (msg), "Content-Range", range);
++  /* 308 says that more is expected here, not elsewhere. */
++  soup_message_add_flags (msg, SOUP_MESSAGE_NO_REDIRECT);
++  set_resource_keys_header (msg, self->resource_keys);
++  response_body = send_and_read_authenticated (self->service, msg, piece, cancellable, error);
++  if (response_body == NULL)
++    return FALSE;
+ 
+-  if (close_error != NULL)
+-    {
+-      g_propagate_error (error, g_steal_pointer (&close_error));
+-      return FALSE;
+-    }
+-  if (self->error != NULL)
++  if (soup_message_get_status (msg) != SOUP_STATUS_PERMANENT_REDIRECT)
+     {
+-      g_propagate_error (error, g_error_copy (self->error));
+-      return FALSE;
++      if (!check_response_successful (msg, response_body, error))
++        return FALSE;
++      if (result != NULL)
++        *result = g_vfs_google_file_new (g_bytes_get_data (response_body, NULL),
++                                         g_bytes_get_size (response_body));
++      if (result != NULL && *result != NULL)
++        return TRUE;
+     }
+-  return TRUE;
+-}
+-
+-/**
+- * upload_stream_dispose:
+- *
+- * Aborts abandoned uploads before the parent can implicitly close the stream.
+- * The worker borrows this object's fields, so it must be joined before cleanup.
+- */
+-static void
+-upload_stream_dispose (GObject *object)
+-{
+-  GVfsGoogleUploadStream *self = (GVfsGoogleUploadStream *) object;
+-
+-  if (self->thread != NULL)
++  else
+     {
+-      g_cancellable_cancel (self->cancellable);
+-      upload_stream_close (G_OUTPUT_STREAM (self), NULL, NULL);
++      kept_range = soup_message_headers_get_one (soup_message_get_response_headers (msg), "Range");
++      if (kept_range != NULL && g_str_has_prefix (kept_range, "bytes=0-"))
++        kept = g_ascii_strtoll (kept_range + strlen ("bytes=0-"), NULL, 10) + 1;
++      if (kept > self->sent && kept <= end)
++        {
++          g_byte_array_remove_range (self->piece, 0, kept - self->sent);
++          self->sent = kept;
++          return TRUE;
++        }
+     }
+ 
+-  G_OBJECT_CLASS (g_vfs_google_upload_stream_parent_class)->dispose (object);
+-}
+-
+-/**
+- * upload_stream_finalize:
+- *
+- * Releases upload state, including resource keys, after disposal stops the worker.
+- */
+-static void
+-upload_stream_finalize (GObject *object)
+-{
+-  GVfsGoogleUploadStream *self = (GVfsGoogleUploadStream *) object;
+-
+-  if (self->cancelled_id != 0)
+-    g_cancellable_disconnect (self->source_cancellable, self->cancelled_id);
+-  g_clear_object (&self->source_cancellable);
+-  g_clear_object (&self->cancellable);
+-  g_clear_object (&self->pipe_in);
+-  g_clear_object (&self->pipe_out);
+-  g_clear_object (&self->service);
+-  g_clear_object (&self->result);
+-  g_clear_error (&self->error);
+-  g_free (self->upload_uri);
+-  g_free (self->resource_keys);
+-  g_free (self->content_type);
+-
+-  G_OBJECT_CLASS (g_vfs_google_upload_stream_parent_class)->finalize (object);
+-}
+-
+-/**
+- * g_vfs_google_upload_stream_class_init:
+- *
+- * Installs the stream operations and upload lifecycle cleanup.
+- */
+-static void
+-g_vfs_google_upload_stream_class_init (GVfsGoogleUploadStreamClass *klass)
+-{
+-  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+-  GOutputStreamClass *stream_class = G_OUTPUT_STREAM_CLASS (klass);
+-
+-  object_class->dispose = upload_stream_dispose;
+-  object_class->finalize = upload_stream_finalize;
+-  stream_class->write_fn = upload_stream_write;
+-  stream_class->close_fn = upload_stream_close;
+-}
+-
+-/**
+- * g_vfs_google_upload_stream_init:
+- *
+- * Gives each upload its own cancellable so disposal does not cancel its caller.
+- */
+-static void
+-g_vfs_google_upload_stream_init (GVfsGoogleUploadStream *self)
+-{
+-  self->cancellable = g_cancellable_new ();
++  g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Google did not take the upload");
++  return FALSE;
+ }
+ 
+ /**
+- * g_vfs_google_service_open_upload_stream_sync:
++ * g_vfs_google_upload_new_sync:
+  * @self: the Google service
+  * @file_id: (nullable): existing file ID, or NULL to create a file
+  * @title: (nullable): title for a new file
+  * @parent_id: (nullable): API parent ID for a new file
+  * @content_type: content MIME type
+- * @if_match: (nullable): caller's token to forward as an `If-Match` header
+- *   on session initiation; Drive v3 enforcement is unverified
+  * @resource_keys: (nullable): ID/key pairs for items referenced by this request,
+  *   formatted as `id/key,id/key`; %NULL or empty omits the header
+- * @cancellable: (nullable): cancellation for the full write session
++ * @cancellable: (nullable): optional #GCancellable
+  * @error: return location for an error
+  *
+- * Opens an unknown-length resumable upload for backend writes. Closing the
+- * stream waits for completion; finish_upload() retrieves the resulting file.
+- *
+- * Returns: (transfer full): an upload stream, or NULL on error
++ * Returns: (transfer full): an upload to write to, or NULL on error
+  */
+-GOutputStream *
+-g_vfs_google_service_open_upload_stream_sync (GVfsGoogleService *self,
+-                                               const gchar *file_id, const gchar *title,
+-                                               const gchar *parent_id, const gchar *content_type,
+-                                               const gchar *if_match, const gchar *resource_keys,
+-                                               GCancellable *cancellable,
+-                                               GError **error)
++GVfsGoogleUpload *
++g_vfs_google_upload_new_sync (GVfsGoogleService *self, const gchar *file_id, const gchar *title,
++                              const gchar *parent_id, const gchar *content_type,
++                              const gchar *resource_keys, GCancellable *cancellable, GError **error)
+ {
+-  g_autofree gchar *upload_uri = NULL;
+-  GVfsGoogleUploadStream *stream;
+-  gint pipe_fds[2];
++  GVfsGoogleUpload *upload;
++  gchar *uri;
+ 
+-  upload_uri = g_vfs_google_service_resumable_upload_init_sync (
+-      self, file_id, title, parent_id, content_type, -1, if_match, resource_keys, cancellable, error);
+-  if (upload_uri == NULL)
++  uri = g_vfs_google_service_resumable_upload_init_sync (self, file_id, title, parent_id, content_type,
++                                                         -1, NULL, resource_keys, cancellable, error);
++  if (uri == NULL)
+     return NULL;
+ 
+-  if (!g_unix_open_pipe (pipe_fds, O_CLOEXEC, error))
+-    return NULL;
++  upload = g_new0 (GVfsGoogleUpload, 1);
++  upload->service = g_object_ref (self);
++  upload->uri = uri;
++  upload->content_type = g_strdup (content_type);
++  upload->resource_keys = g_strdup (resource_keys);
++  upload->piece = g_byte_array_new ();
++  return upload;
++}
+ 
+-  stream = g_object_new (g_vfs_google_upload_stream_get_type (), NULL);
+-  stream->service = g_object_ref (self);
+-  stream->upload_uri = g_steal_pointer (&upload_uri);
+-  stream->resource_keys = g_strdup (resource_keys);
+-  stream->content_type = g_strdup (content_type);
+-  stream->pipe_in = g_unix_input_stream_new (pipe_fds[0], TRUE);
+-  stream->pipe_out = g_unix_output_stream_new (pipe_fds[1], TRUE);
+-  if (cancellable != NULL)
+-    {
+-      stream->source_cancellable = g_object_ref (cancellable);
+-      stream->cancelled_id = g_cancellable_connect (cancellable,
+-                                                   G_CALLBACK (upload_stream_cancelled),
+-                                                   stream->cancellable, NULL);
+-    }
+-  stream->thread = g_thread_new ("google-upload", upload_stream_thread, stream);
+-  return G_OUTPUT_STREAM (stream);
++/** Takes up to @count bytes and returns how many, or -1 on error. */
++gssize
++g_vfs_google_upload_write_sync (GVfsGoogleUpload *self, const void *buffer, gsize count,
++                                GCancellable *cancellable, GError **error)
++{
++  /* A full piece waits for more, as the last one must not be empty. */
++  if (self->piece->len == UPLOAD_PIECE_SIZE && !upload_send (self, NULL, cancellable, error))
++    return -1;
++
++  count = MIN (count, UPLOAD_PIECE_SIZE - self->piece->len);
++  g_byte_array_append (self->piece, buffer, count);
++  return count;
+ }
+ 
+-/**
+- * g_vfs_google_service_finish_upload:
+- * @stream: a closed stream returned by open_upload_stream_sync()
+- * @error: return location for an error
+- *
+- * Retrieves committed metadata after the backend has closed its upload stream.
+- *
+- * Returns: (transfer full): the uploaded file, or NULL on error
+- */
++/** Ends the upload: only now Google has a new file, or new contents of the old one. */
+ GVfsGoogleFile *
+-g_vfs_google_service_finish_upload (GOutputStream *stream, GError **error)
++g_vfs_google_upload_finish_sync (GVfsGoogleUpload *self, GCancellable *cancellable, GError **error)
+ {
+-  GVfsGoogleUploadStream *self;
++  GVfsGoogleFile *result = NULL;
+ 
+-  g_return_val_if_fail (G_TYPE_CHECK_INSTANCE_TYPE (stream,
+-                        g_vfs_google_upload_stream_get_type ()), NULL);
+-  self = (GVfsGoogleUploadStream *) stream;
+-  if (!g_output_stream_is_closed (stream))
+-    {
+-      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_PENDING,
+-                           "Upload stream must be closed before finishing");
+-      return NULL;
+-    }
+-  if (self->error != NULL)
+-    {
+-      g_propagate_error (error, g_error_copy (self->error));
+-      return NULL;
+-    }
+-  return g_object_ref (self->result);
++  while (result == NULL && upload_send (self, &result, cancellable, error))
++    ;
++  return result;
++}
++
++void
++g_vfs_google_upload_free (GVfsGoogleUpload *self)
++{
++  g_object_unref (self->service);
++  g_free (self->uri);
++  g_free (self->content_type);
++  g_free (self->resource_keys);
++  g_byte_array_unref (self->piece);
++  g_free (self);
+ }
+ 
+ /**
+diff --git a/daemon/gvfsgoogleservice.h b/daemon/gvfsgoogleservice.h
+index 1a67df4..ea3f45a 100644
+--- a/daemon/gvfsgoogleservice.h
++++ b/daemon/gvfsgoogleservice.h
+@@ -100,12 +100,20 @@ GVfsGoogleFile *g_vfs_google_service_multipart_upload_file_sync (
+     GCancellable *cancellable,
+     GError **error);
+ 
+-GOutputStream *g_vfs_google_service_open_upload_stream_sync (
++typedef struct _GVfsGoogleUpload GVfsGoogleUpload;
++
++GVfsGoogleUpload *g_vfs_google_upload_new_sync (
+     GVfsGoogleService *self, const gchar *file_id, const gchar *title, const gchar *parent_id,
+-    const gchar *content_type, const gchar *if_match, const gchar *resource_keys,
++    const gchar *content_type, const gchar *resource_keys,
+     GCancellable *cancellable, GError **error);
+ 
+-GVfsGoogleFile *g_vfs_google_service_finish_upload (GOutputStream *stream, GError **error);
++gssize g_vfs_google_upload_write_sync (GVfsGoogleUpload *self, const void *buffer, gsize count,
++                                       GCancellable *cancellable, GError **error);
++
++GVfsGoogleFile *g_vfs_google_upload_finish_sync (GVfsGoogleUpload *self, GCancellable *cancellable,
++                                                 GError **error);
++
++void g_vfs_google_upload_free (GVfsGoogleUpload *self);
+ 
+ gchar *g_vfs_google_service_resumable_upload_init_sync (
+     GVfsGoogleService *self, const gchar *file_id, const gchar *title, const gchar *parent_id,

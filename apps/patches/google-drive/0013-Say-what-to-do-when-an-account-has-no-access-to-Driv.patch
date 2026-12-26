@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 18:02:52 -0500
+Subject: [PATCH] Say what to do when an account has no access to Drive
+
+A Google account that was added before the sign-in asked for Drive, or with that
+box left empty on Google's page, can't be mounted. The message was Google's own,
+"Request had insufficient authentication scopes". Now it says to remove the account
+and add it again.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsbackendgoogle.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/daemon/gvfsbackendgoogle.c b/daemon/gvfsbackendgoogle.c
+index 141a04e..2eb0c57 100644
+--- a/daemon/gvfsbackendgoogle.c
++++ b/daemon/gvfsbackendgoogle.c
+@@ -1908,7 +1908,14 @@ g_vfs_backend_google_mount (GVfsBackend  *_self,
+   self->shared_drives = g_vfs_google_service_list_shared_drives_sync (self->service, cancellable, &error);
+   if (error != NULL)
+     {
+-      g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
++      /* An account from before Drive was asked for, or a box left empty on Google's page. */
++      if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED) &&
++          strcasestr (error->message, "insufficient") != NULL)
++        g_vfs_job_failed_literal (G_VFS_JOB (job), G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED,
++                                  _("This account has no access to Google Drive. Remove it in Settings > "
++                                    "Online Accounts, and add it again."));
++      else
++        g_vfs_job_failed_from_error (G_VFS_JOB (job), error);
+       g_error_free (error);
+       goto out;
+     }

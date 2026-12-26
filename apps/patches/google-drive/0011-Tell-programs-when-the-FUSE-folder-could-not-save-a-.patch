@@ -1,0 +1,292 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 18:02:52 -0500
+Subject: [PATCH] Tell programs when the FUSE folder could not save a file
+
+Programs that don't know gvfs write through its folder in /run/user. An upload
+that failed counted as saved there: the error was thrown away when the file was
+closed, and close() had long returned by then. "mv" of a local file onto a drive
+or a share then deleted the only copy.
+
+Now the upload ends in flush(), whose answer is what close() returns. The kernel
+flushes at every close() of a copy of the descriptor, and a shell's ">" makes some
+before anything is written. So the upload only ends when no program has the file
+open for writing any more, which /proc tells: about 10 ms for each file that was
+written. fsync() ends it too, since only that shows that a file is saved. A program
+that writes on after it works where the backend can add to a file (SMB, SFTP),
+and gets an error elsewhere (WebDAV, Google Drive), where it was told before
+that all was saved.
+
+An upload is no longer cut when a program closes the same file after reading it.
+A drive that can't add to a file answers "busy" to who wants to read one that is
+being written. Errors while renaming, truncating and reading back are passed on too.
+
+A program that truncates the file it has just opened can write on. It got an error,
+and an empty file took the place of the old one.
+
+Not told: who doesn't look at close(), such as a shell about its own "echo >",
+and who ends without closing. For them it is in the journal.
+
+Upstream: can be offered, to gvfs. It helps all its backends.
+---
+ client/gvfsfusedaemon.c | 143 +++++++++++++++++++++++++++++++++-------
+ 1 file changed, 119 insertions(+), 24 deletions(-)
+
+diff --git a/client/gvfsfusedaemon.c b/client/gvfsfusedaemon.c
+index 85eb196..dbc4b31 100644
+--- a/client/gvfsfusedaemon.c
++++ b/client/gvfsfusedaemon.c
+@@ -81,6 +81,7 @@ typedef struct {
+   gpointer  stream;
+   goffset   pos;
+   goffset   size;
++  gint      error; /* why what was written could not be saved, or 0 */
+ } FileHandle;
+ 
+ static GThread        *subthread             = NULL;
+@@ -96,6 +97,7 @@ static GMutex          mount_list_mutex      = {NULL};
+ static time_t          daemon_creation_time;
+ static uid_t           daemon_uid;
+ static gid_t           daemon_gid;
++static const gchar    *mountpoint;
+ 
+ static GMutex          global_mutex          = {NULL};
+ static GHashTable     *global_path_to_fh_map = NULL;
+@@ -249,9 +251,13 @@ file_handle_unref (FileHandle *file_handle)
+     }
+ }
+ 
++/* Only the end of an upload says if it worked: fh->error is for whoever can
++ * still tell the program. */
+ static void
+ file_handle_close_stream (FileHandle *file_handle)
+ {
++  GError *error = NULL;
++
+   g_debug ("file_handle_close_stream\n");
+   if (file_handle->stream)
+     {
+@@ -262,7 +268,12 @@ file_handle_close_stream (FileHandle *file_handle)
+           break;
+           
+         case FILE_OP_WRITE:
+-          g_output_stream_close (file_handle->stream, NULL, NULL);
++          if (!g_output_stream_close (file_handle->stream, NULL, &error))
++            {
++              g_warning ("%s: %s", file_handle->path, error->message);
++              file_handle->error = -errno_from_error (error);
++              g_error_free (error);
++            }
+           break;
+           
+         default:
+@@ -985,10 +996,9 @@ setup_input_stream (GFile *file, FileHandle *fh)
+         {
+           g_debug ("setup_input_stream: doing write\n");
+ 
+-          g_output_stream_close (fh->stream, NULL, NULL);
+-          g_object_unref (fh->stream);
+-          fh->stream = NULL;
+-          fh->size = -1;
++          file_handle_close_stream (fh);
++          if (fh->error)
++            return fh->error;
+         }
+     }
+ 
+@@ -1086,7 +1096,14 @@ open_common (const gchar *path, struct fuse_file_info *fi, GFile *file, int outp
+   set_pid_for_file (file);
+ 
+   if (fi->flags & O_WRONLY || fi->flags & O_RDWR)
+-    result = setup_output_stream (file, fh, fi->flags | output_flags);
++    {
++      if (!fh->stream)
++        fh->error = 0;
++      result = setup_output_stream (file, fh, fi->flags | output_flags);
++    }
++  /* Reading would end the upload here, and what follows could not be added. */
++  else if (fh->op == FILE_OP_WRITE && !g_seekable_can_seek (G_SEEKABLE (fh->stream)))
++    result = -EBUSY;
+   else
+     result = setup_input_stream (file, fh);
+ 
+@@ -1215,6 +1232,7 @@ vfs_create (const gchar *path, mode_t mode, struct fuse_file_info *fi)
+               file_handle_close_stream (fh);
+               fh->stream = file_output_stream;
+               fh->size = 0;
++              fh->error = 0;
+               fh->op = FILE_OP_WRITE;
+ 
+               g_mutex_unlock (&fh->mutex);
+@@ -1240,6 +1258,73 @@ vfs_create (const gchar *path, mode_t mode, struct fuse_file_info *fi)
+   return result;
+ }
+ 
++/* The kernel flushes a file at every close(), also when the program, or one that
++ * it started, goes on writing with a copy of the descriptor, as with every ">" of
++ * a shell. It doesn't say which close() is the last. But the descriptor that is
++ * closed is gone from /proc by then, so another one there means: not yet. */
++static gboolean
++is_open_for_writing (const gchar *path)
++{
++  g_autofree gchar *target = g_strconcat (mountpoint, path, NULL);
++  g_autoptr(GDir) proc = g_dir_open ("/proc", 0, NULL);
++  const gchar *pid, *fd;
++
++  while (proc != NULL && (pid = g_dir_read_name (proc)) != NULL)
++    {
++      g_autofree gchar *fds_path = g_strdup_printf ("/proc/%s/fd", pid);
++      g_autoptr(GDir) fds = g_ascii_isdigit (*pid) ? g_dir_open (fds_path, 0, NULL) : NULL;
++
++      while (fds != NULL && (fd = g_dir_read_name (fds)) != NULL)
++        {
++          g_autofree gchar *fd_path = g_build_filename (fds_path, fd, NULL);
++          g_autofree gchar *link = g_file_read_link (fd_path, NULL);
++          struct stat sbuf;
++
++          /* The link's own permissions are those of the descriptor. */
++          if (g_strcmp0 (link, target) == 0 && lstat (fd_path, &sbuf) == 0 && sbuf.st_mode & S_IWUSR)
++            return TRUE;
++        }
++    }
++
++  return FALSE;
++}
++
++static gint
++finish_writing (const gchar *path, struct fuse_file_info *fi, gboolean at_once)
++{
++  FileHandle *fh = get_file_handle_from_info (fi);
++  gint result = 0;
++
++  if (fh)
++    {
++      g_mutex_lock (&fh->mutex);
++      if (fh->op == FILE_OP_WRITE && (at_once || !is_open_for_writing (path)))
++        file_handle_close_stream (fh);
++      result = fh->error;
++      g_mutex_unlock (&fh->mutex);
++      file_handle_unref (fh);
++    }
++
++  g_debug ("finish_writing: %s -> %s\n", path, g_strerror (-result));
++
++  return result;
++}
++
++/* close() returns what this returns. */
++static gint
++vfs_flush (const gchar *path, struct fuse_file_info *fi)
++{
++  return finish_writing (path, fi, FALSE);
++}
++
++/* A file is only known to be saved once its stream is closed. The next write
++ * opens it again, or fails where the backend can't add to a file. */
++static gint
++vfs_fsync (const gchar *path, gint datasync, struct fuse_file_info *fi)
++{
++  return finish_writing (path, fi, TRUE);
++}
++
+ static gint
+ vfs_release (const gchar *path, struct fuse_file_info *fi)
+ {
+@@ -1250,7 +1335,9 @@ vfs_release (const gchar *path, struct fuse_file_info *fi)
+   if (fh)
+     {
+       g_mutex_lock (&fh->mutex);
+-      file_handle_close_stream (fh);
++      /* Not what another program is still writing. */
++      if (fh->op != FILE_OP_WRITE || !is_open_for_writing (path))
++        file_handle_close_stream (fh);
+       g_mutex_unlock (&fh->mutex);
+ 
+       /* get_file_handle_from_info () adds a "working ref", so unref twice. */
+@@ -1682,7 +1769,10 @@ vfs_rename (const gchar *old_path, const gchar *new_path, unsigned int vfs_flags
+           file_handle_close_stream (fh);
+         }
+ 
+-      g_file_move (old_file, new_file, flags, NULL, NULL, NULL, &error);
++      if (fh && fh->error)
++        g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED, "it could not be saved");
++      else
++        g_file_move (old_file, new_file, flags, NULL, NULL, NULL, &error);
+ 
+       if (error)
+         {
+@@ -1926,22 +2016,23 @@ truncate_stream (GFile *file, FileHandle *fh, off_t size)
+     {
+       g_seekable_truncate (fh->stream, size, NULL, &error);
+     }
++  else if (size == 0 && fh->size == 0)
++    {
++      /* Nothing was written yet: to close it would make an empty file. */
++    }
+   else if (size == 0)
+     {
+-      g_output_stream_close (fh->stream, NULL, NULL);
+-      g_object_unref (fh->stream);
+-      fh->stream = NULL;
++      file_handle_close_stream (fh);
++      fh->error = 0;
++      fh->pos = 0;
+ 
++      /* What is written next goes to this stream: many backends can't add to a
++       * file. The last close() ends it. */
+       fh->stream = g_file_replace (file, 0, FALSE, 0, NULL, &error);
+-
+       if (fh->stream != NULL)
+         {
+-          /* The stream created by g_file_replace() won't always replace
+-           * the file until it's been closed. So close it now to make
+-           * future operations consistent. */
+-          g_output_stream_close (fh->stream, NULL, NULL);
+-          g_object_unref (fh->stream);
+-          fh->stream = NULL;
++          fh->op = FILE_OP_WRITE;
++          fh->size = 0;
+         }
+     }
+   else if (file_handle_get_size (fh, &current_size))
+@@ -2058,16 +2149,16 @@ vfs_truncate (const gchar *path, off_t size)
+                   g_seekable_truncate (G_SEEKABLE (file_output_stream), size, NULL, &error);
+             }
+ 
+-          if (error)
++          if (file_output_stream)
+             {
+-              result = -errno_from_error (error);
+-              g_error_free (error);
++              g_output_stream_close (G_OUTPUT_STREAM (file_output_stream), NULL, error ? NULL : &error);
++              g_object_unref (file_output_stream);
+             }
+ 
+-          if (file_output_stream)
++          if (error)
+             {
+-              g_output_stream_close (G_OUTPUT_STREAM (file_output_stream), NULL, NULL);
+-              g_object_unref (file_output_stream);
++              result = -errno_from_error (error);
++              g_error_free (error);
+             }
+         }
+ 
+@@ -2522,6 +2613,8 @@ static struct fuse_operations vfs_oper =
+ 
+   .open        = vfs_open,
+   .create      = vfs_create,
++  .flush       = vfs_flush,
++  .fsync       = vfs_fsync,
+   .release     = vfs_release,
+ 
+   .read        = vfs_read,
+@@ -2599,6 +2692,8 @@ main (gint argc, gchar *argv [])
+       return 1;
+     }
+ 
++  mountpoint = opts.mountpoint;
++
+   fuse = fuse_new (&args, &vfs_oper, sizeof (vfs_oper), NULL /* user data */);
+   if (fuse == NULL)
+     return 1;

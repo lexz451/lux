@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:54:30 -0500
+Subject: [PATCH] Wait and ask again when Google has had too many requests
+
+Google answers 429 or 403 then and expects the request again, later each time;
+its documentation asks for this. It became an error in the program. The same
+goes for a server error, but only for requests that come to the same when they
+are done twice. Gives up after four times, about 15 seconds.
+
+A request that was sent again went over HTTP/2, which the merge request avoids
+since libsoup crashed with it. It is told HTTP/1.1 each time now.
+
+Upstream: can be offered, to merge request 323.
+---
+ daemon/gvfsgoogleservice.c | 81 +++++++++++++++++++++++++++++++++++---
+ 1 file changed, 75 insertions(+), 6 deletions(-)
+
+diff --git a/daemon/gvfsgoogleservice.c b/daemon/gvfsgoogleservice.c
+index 85c210b..2e48e67 100644
+--- a/daemon/gvfsgoogleservice.c
++++ b/daemon/gvfsgoogleservice.c
+@@ -381,6 +381,55 @@ get_access_token_sync (GVfsGoogleService *self, const gchar *rejected_token,
+   return res;
+ }
+ 
++/* How often a refused request is sent again: after 1, 2, 4 and 8 seconds. */
++#define MAX_RETRIES 4
++
++/**
++ * wait_to_retry:
++ * @msg: an answered request
++ * @body: (nullable): the start of the answer
++ * @length: length of @body
++ * @retries: how often it was sent again so far
++ * @cancellable: (nullable)
++ *
++ * Google answers 429, or 403 with a reason, when there were too many requests,
++ * and wants them again later, each time after a longer wait. Nothing was done
++ * then, so any request may be sent again. After a server error only those may that
++ * come to the same when they are done twice.
++ *
++ * Returns: %TRUE, after waiting, if the request should be sent again.
++ */
++static gboolean
++wait_to_retry (SoupMessage *msg, const gchar *body, gsize length, guint *retries,
++               GCancellable *cancellable)
++{
++  guint status = soup_message_get_status (msg);
++  const gchar *query = g_uri_get_query (soup_message_get_uri (msg));
++  gboolean retry = FALSE;
++  gint64 end;
++
++  if (status == 429)
++    retry = TRUE;
++  else if (status == SOUP_STATUS_FORBIDDEN)
++    retry = body != NULL && g_strstr_len (body, length, "ateLimitExceeded") != NULL;
++  else if (status >= 500)
++    retry = !g_str_equal (soup_message_get_method (msg), "POST") ||
++            (query != NULL && strstr (query, "uploadType=resumable") != NULL);
++
++  if (!retry || *retries >= MAX_RETRIES)
++    return FALSE;
++
++  end = g_get_monotonic_time () + (G_USEC_PER_SEC << *retries) + g_random_int_range (0, G_USEC_PER_SEC / 2);
++  while (g_get_monotonic_time () < end)
++    {
++      if (g_cancellable_is_cancelled (cancellable))
++        return FALSE;
++      g_usleep (G_USEC_PER_SEC / 20);
++    }
++  (*retries)++;
++  return TRUE;
++}
++
+ /**
+  * send_authenticated:
+  * @self: the Google service
+@@ -398,6 +447,7 @@ send_authenticated (GVfsGoogleService *self, SoupMessage *msg,
+                     GCancellable *cancellable, GError **error)
+ {
+   g_autofree gchar *token = NULL;
++  guint retries = 0;
+ 
+   token = get_access_token_sync (self, NULL, cancellable, error);
+   if (token == NULL)
+@@ -406,11 +456,22 @@ send_authenticated (GVfsGoogleService *self, SoupMessage *msg,
+   /* Allow the initial request and one retry after HTTP 401. */
+   for (guint attempt = 0; attempt < 2; attempt++)
+     {
+-      GInputStream *stream;
++      GInputStream *stream = NULL;
+       gchar *replacement;
++      gchar start[4096];
++      gsize length = 0;
+ 
+       set_auth_header (msg, token);
+-      stream = soup_session_send (get_thread_session (), msg, cancellable, error);
++      do
++        {
++          g_clear_object (&stream);
++          /* libsoup forgets it with each answer. */
++          soup_message_set_force_http1 (msg, TRUE);
++          stream = soup_session_send (get_thread_session (), msg, cancellable, error);
++          if (stream != NULL && soup_message_get_status (msg) >= 400)
++            g_input_stream_read_all (stream, start, sizeof start, &length, cancellable, NULL);
++        }
++      while (stream != NULL && wait_to_retry (msg, start, length, &retries, cancellable));
+       if (stream == NULL || attempt == 1 ||
+           soup_message_get_status (msg) != SOUP_STATUS_UNAUTHORIZED)
+         return stream;
+@@ -449,6 +510,7 @@ send_and_read_authenticated (GVfsGoogleService *self, SoupMessage *msg,
+ {
+   g_autofree gchar *token = NULL;
+   g_autofree gchar *content_type = NULL;
++  guint retries = 0;
+ 
+   token = get_access_token_sync (self, NULL, cancellable, error);
+   if (token == NULL)
+@@ -460,13 +522,20 @@ send_and_read_authenticated (GVfsGoogleService *self, SoupMessage *msg,
+   /* Allow the initial request and one retry after HTTP 401. */
+   for (guint attempt = 0; attempt < 2; attempt++)
+     {
+-      GBytes *body;
++      GBytes *body = NULL;
+       gchar *replacement;
+ 
+       set_auth_header (msg, token);
+-      if (request_body != NULL)
+-        soup_message_set_request_body_from_bytes (msg, content_type, request_body);
+-      body = soup_session_send_and_read (get_thread_session (), msg, cancellable, error);
++      do
++        {
++          g_clear_pointer (&body, g_bytes_unref);
++          soup_message_set_force_http1 (msg, TRUE);
++          if (request_body != NULL)
++            soup_message_set_request_body_from_bytes (msg, content_type, request_body);
++          body = soup_session_send_and_read (get_thread_session (), msg, cancellable, error);
++        }
++      while (body != NULL && wait_to_retry (msg, g_bytes_get_data (body, NULL), g_bytes_get_size (body),
++                                            &retries, cancellable));
+       if (body == NULL || attempt == 1 ||
+           soup_message_get_status (msg) != SOUP_STATUS_UNAUTHORIZED)
+         return body;

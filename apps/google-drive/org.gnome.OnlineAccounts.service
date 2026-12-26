@@ -1,0 +1,4 @@
+# In /usr/local/share, where D-Bus looks before Fedora's own: Google Drive (apps/google-drive.md).
+[D-BUS Service]
+Name=org.gnome.OnlineAccounts
+Exec=/usr/lib/lux-gvfs/run goa-daemon
