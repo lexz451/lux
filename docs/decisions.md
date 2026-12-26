@@ -2345,8 +2345,12 @@ measurements, the tested rules and the state of each change.
   undone it silently, or left two releases that crash each other.
 - **The switch asks for a new sign-in:** an account from before has no right to Drive, and only Google can
   give it. A setting in `/etc/goa.conf` was the alternative: only an administrator can change it.
-- **Tried** in a container without a network, with a pretend Google, over HTTP/1.1 and HTTP/2, with
-  checks for memory errors, and with a Windows and a WebDAV share (`apps/tests/google-drive/`). No real
+- **What two reviews found** is fixed and has tests: a recording cut and pasted into My Drive while it was still
+  written lost its end; an incomplete list passed for a whole folder; Merge didn't work for copies; a
+  move that failed had been done. Left as limits, since the backend can't change them: Undo after Delete in Files does
+  nothing, and Text Editor saves over a change from the web without asking.
+- **Tried** in a container without a network, with a pretend Google (the backend speaks HTTP/1.1 only, as its author
+  chose; the accounts service also HTTP/2), with checks for memory errors, and with a Windows and a WebDAV share (`apps/tests/google-drive/`). No real
   account: whether the real Google does as its documentation says is open.
 - **Cutting-edge** side of 70/30: unmerged code. The way back is Drive's trash and its versions.
 - **Alternatives:** the author's packages (the same faults); rclone as a mounted folder (a sign-in

@@ -31,22 +31,31 @@ There is always a way back. Nothing is deleted for good, a transfer that failed 
 reported as done, and no original goes before its copy is known to be whole.
 
 - **Deleted, overwritten and moved-off files** go to Drive's trash, where they stay for
-  30 days. The code has no request left that deletes for good.
-- **A save over a file** makes a new version. Drive keeps the old ones for
-  about 30 days.
+  30 days. The code has no request left that deletes for good. They come back on drive.google.com
+  only: Undo in Files does nothing after Delete (Limits).
+- **A save over a file** makes a new version. Drive keeps the old ones for about 30 days, and at
+  most 100 of them: a program that saves every minute pushes the first ones out within two hours.
 - **Reading** compares size and checksum with Google's at the end. If they differ, the last read
-  fails, so a move off the drive stops before the original goes.
+  fails, so a move off the drive stops before the original goes. A list of a folder that Google
+  calls incomplete is an error too.
 - **Writing** is done when Google has the same bytes. The new version is made by the last
   piece, so a program that is killed or cancels leaves the old file as it was.
+- **A file that is moved onto the drive** is read once more before it is deleted here. If something was
+  still writing to it, there is an error and it stays here; what arrived is on the drive too. What `mv` and other programs without
+  gvfs do themselves is as between any two disks.
+- **A move or copy over a file that can't be put in the trash,** as someone else's in a
+  shared folder, fails and changes nothing: only its owner can put it there.
 - **Programs that don't know gvfs** (`cp`, `mv`, `rsync`, most that aren't GNOME's) write through a
   folder in `/run/user`, and get an error when the file wasn't saved. Fedora's folder tells
   them that all went well, and `mv` then deletes the only copy, also on a WebDAV share.
   Lux's own is used for every drive and share, also while Google Drive is off.
 - **What such a program could not save** is kept in "Not saved on Google Drive" in the home
-  folder, with a notification: not every program looks at the error.
-- **Changed on the web** since a program opened it: the save is refused, if the program
-  says what it had read. Text Editor does, by the time of the
-  change, so not within the same second. Others write a new version over it.
+  folder, with a notification, when the upload fails at its end or something crashes: not every
+  program looks at that error. When it fails in the middle, only the program is told, and nothing is
+  kept: what came from a pipe or a download is lost then.
+- **Changed on the web** since a program opened it: the save is refused if the program says
+  which version it had read. Most don't: they write a new version over it without a word, and the
+  one from the web is in Drive's history. **Text Editor is one of them,** as with files on this disk.
 - **Google Docs, Sheets and Slides** can't be moved off, only copied: what arrives is an
   export (.docx, .xlsx, .pptx), not the document. The move leaves that export here, says
   why, and the document stays.
@@ -57,8 +66,13 @@ reported as done, and no original goes before its copy is known to be whole.
 
 On the drive itself:
 
+- **Undo in Files after Delete does nothing,** and says nothing: Files looks in the trash of this
+  computer. The file is in the trash on drive.google.com. Undoing a move or a new name works.
 - **Changed on the web in the moment it is moved off:** the copy here is the version that was
   read, and the newer one is in Drive's trash.
+- **Added to a folder elsewhere in the last seconds before it is moved off or deleted:** if Google's
+  list doesn't show it yet, it goes to the trash with the folder, and isn't here.
+- **Someone else's Google document** in a folder of yours can be removed on drive.google.com only.
 - **What was changed on the web** shows when the folder is opened or asked for again, not by
   itself in an open window.
 - **A failed upload starts over.** There is no going on where it broke off.
@@ -67,8 +81,12 @@ On the drive itself:
 
 Through the folder in `/run/user`, for programs that don't know gvfs:
 
-- **Such a program that is killed while it writes** leaves half a file as the new version: gvfs
-  can't tell that from the end of a file. The old version is in Drive's history.
+- **Such a program that is killed or gives up while it writes** leaves what it had written as the new
+  version, half a file or an empty one: gvfs can't tell that from the end of a file. The old version is in
+  Drive's history. Python's `f.truncate()` without a number is such a case: it asks for the place in the
+  file, which the drive can't tell, and an error ends the program.
+- **A program that changes a file through a memory map after closing it** loses that part without an
+  error. That is rare.
 - **Adding to a file** (`>>`) and changing a part of one isn't possible on Google Drive and WebDAV:
   programs get an error, and the file stays as it was. On Windows shares it works.
 - **LibreOffice can't save there,** on Google Drive and WebDAV, for that reason. It says so, the old
@@ -93,9 +111,9 @@ Each patch says at its top what it does and whether it can be offered to GNOME. 
 | **1** | builds the backend in gvfs's release, without the rest of the merge request |
 | **2, 3** | an answer isn't read past its end; `+` in names |
 | **4, 6** | the drive goes on while many files are open, or one answer is missing |
-| **5** | asks again when Google has had too many requests |
+| **5** | asks again when Google has had too many requests, always over HTTP/1.1 |
 | **7** | every file is shown, also when two have the same name |
-| **8** | nothing is deleted for good |
+| **8** | nothing is deleted for good, a move that fails is undone, and folders are merged when copied |
 | **9** | files are read whole, and as they are now |
 | **10** | files are saved whole or not at all |
 | **11** | the folder in `/run/user` tells programs when a file could not be saved |
@@ -140,6 +158,7 @@ with the new versions brings it back.
 apps/build-google-drive.sh             # in the lux-settings toolbox, which also needs rest-devel
 apps/tests/google-drive/run.sh         # every test, about 20 minutes
 apps/tests/google-drive/run.sh save    # one group of them
+apps/build-google-drive.sh --source    # only see if every patch fits, as CI does
 ```
 
 **Never start this in your own session or in a toolbox, not even to look.** gvfs and GNOME
@@ -215,7 +234,8 @@ Signing in:
 What failed before Lux's patches:
 
 4. **Merge two folders.** Make a folder "Trip" at home with a file "b", copy it onto the drive, and
-   choose Merge. On the web, "Trip" has "a" and "b".
+   choose Merge. On the web, "Trip" has "a" and "b". Then make "Trip" in another folder of the drive,
+   and copy that one over it too.
 5. **Move a Google Doc off.** Cut it and paste it in the home folder. It has to stay on the web.
 6. **Move a file that was changed on the web.** With the drive open in Files, change the text file on
    the web so that it gets longer, then cut it here and paste it in the home folder. Is what you added in it?
@@ -228,7 +248,9 @@ What failed before Lux's patches:
 Saving:
 
 10. Change the text file in Text Editor and save it twice. On the web, does it have three versions?
-11. Open it in Text Editor, change it on the web, and save here. You should be asked.
+11. Open it in Text Editor, change it on the web, and save here. You aren't asked: is the version from
+    the web in its history on drive.google.com? Then delete the file in Files, and
+    bring it back from the trash there.
 12. Copy the film onto the drive and back. Is it the same (`sha256sum`)? This is the first time that
     the upload in pieces meets the real Google: if every larger save fails, it's this.
 13. Copy the film up and switch the network off half way. Is there an error, and on the web

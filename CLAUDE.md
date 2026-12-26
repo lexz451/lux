@@ -321,7 +321,7 @@ image/vm.sh
 CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull
 request in a Fedora 45 container: format, clippy and tests of the shell and the
 settings pages, the theme generator, `shellcheck --severity=warning` on the
-scripts, the patches for GNOME Settings, and the compositor build with its
+scripts, the patches for GNOME Settings and Google Drive, and the compositor build with its
 tests. It doesn't build the image; `image/check-copies.sh` checks that
 `image/Containerfile` copies all that the compositor, the shell, the settings pages
 and `lux-image-install` need.
