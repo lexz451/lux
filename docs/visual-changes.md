@@ -1,422 +1,303 @@
 # Visual changes, checked
 
-A list of 21 visual changes (L-01 to L-21) for apps, the shell, the launcher
-and the login and lock screens, checked on 2026-12-23 against main (`caaec3b`)
-and the installed versions: GTK 4.24.2, libadwaita 1.10.0, Wayfire 0.11,
-gtklock 4.0.0, Vicinae 0.31.2, GNOME Settings 51.2.1. This page is the list as
-Lux would build it. Where the two differ, this page is the corrected one.
-Alex decided on 2026-12-23 what Lux takes from it: see "Decided" below, the
-**State** line of each change, and `decisions.md`.
+Two lists of visual changes for apps, the shell, the launcher and the login and
+lock screens, as Lux built them:
 
-**How it was checked.** App rules: throwaway libadwaita windows in headless
-sessions of their own, with the rules in the user's `gtk.css`, where Lux's
-would be. Light, dark, high contrast and Large Text, at 100% and 167%, sizes
-and colors read from screenshots. "Contrast" is the WCAG ratio; 4.5 is the
+- **The first list** (L-01 to L-21), checked on 2026-12-23 against main
+  (`caaec3b`) with GTK 4.24.2, libadwaita 1.10.0, Wayfire 0.11, gtklock 4.0.0,
+  Vicinae 0.31.2 and GNOME Settings 51.2.1.
+- **The second list** (`change-list-2026-12-26.md`, L-01 to L-24), built on
+  2026-12-26. It has one look, near black with pastel accents, and four bigger
+  parts: see-through app windows, events, weather and Lux's own Vicinae.
+
+Where they differ, what counts is: Alex's answers (`decisions.md`,
+2026-12-26), then what is measured here, then the second list.
+
+**Where it was measured.** On 2026-12-26 mostly in headless sessions of their
+own: `lux-dev` on Fedora 44 (GTK 4.22.5, libadwaita 1.9.4), on an Apple M2's
+GPU; Settings in `lux-settings` on Fedora 45 (libadwaita 1.10.0). Sizes from the
+first check were measured on libadwaita 1.10.0. **Nothing of 2026-12-26 was seen
+on a real screen or in a real session.** "Contrast" is the WCAG ratio; 4.5 is the
 usual minimum for text, 3 for controls.
-
-## Summary
-
-- **Sound as written:** L-02, L-13, L-15; L-11 too. L-12 is already there.
-- **Right idea, wrong rule or value:** L-01, L-03, L-04, L-05, L-07, L-08,
-  L-16, L-17, L-18, L-20. Corrected below.
-- **Against something settled, or more than a restyle:** L-06, L-09, L-10,
-  L-14, L-19, L-21 and the dock part of L-04.
-- **What Lux has already and the list says it doesn't:** the shade that keeps
-  the top bar readable on a bright picture, dock corners per icon size, open
-  tiles and the power menu as cards, set times for motion, title bars like
-  libadwaita's.
 
 ## Decided
 
 | Question | Answer |
 | --- | --- |
-| 1. Accent colors: cap at 0.55 (L-01) | Yes |
-| 2. CSS rules for app widgets | Yes for L-16, L-17, L-18 and L-20; L-21 is dropped |
-| 3. The dock: glass or the panes' surface (L-04) | Glass |
-| 4. Top bar on bright pictures (L-06) | Black or white text, else the solid bar, measured behind the text only; no more shade |
-| 5. Pane motion (L-10) | Stays GNOME Shell's |
-| 6. AM or PM on the lock screen | No; the time follows the 12 or 24-hour choice |
-| 7. Login and lock screen (L-09) | Account card, field and measured veil; **dark veil and white text in both styles**; no account switching |
-| 8. Calendar events (L-14) | Later, with a calendar app |
-| 9. Weather (L-19) | Later; off until a city is picked, never automatic location |
+| Light style | None. One near black dark style (2026-12-26) |
+| Accent colors | Pastels, `oklch(from … 0.80 min(c, 0.09) h)` (2026-12-26). Replaces the cap at 0.55 |
+| Secondary text in apps | Adwaita's own 55%; 65% with see-through windows. Replaces 75% and 55% |
+| The dock | The panes' surface (the second list). Replaces the glass of 2026-12-23 |
+| Top bar on bright pictures (L-06) | Black or white text, else a solid surface, measured behind the text only |
+| Pane motion (L-10) | Stays GNOME Shell's |
+| Focus ring (L-21) | Stays 2px |
+| Dock hover fill (L-08) | None |
+| AM or PM on the lock screen | Yes (2026-12-26) |
+| Unlock fade | Yes, as a Lux plugin (2026-12-26) |
+| Login and lock screen (L-09) | Account card, field and measured veil; dark veil and white text; no account switching |
+| See-through app windows (L-23) | Behind a switch, off by default |
+| Vicinae (L-24) | Built by Lux with a patch |
+| Calendar events (L-14) | Real data, only where a calendar app brings Evolution Data Server |
+| Weather (L-19) | Off until a city is picked, never automatic location |
 
 ## Tokens
 
-| Token | Verdict |
+As built. The shell's are in `shell/src/surface.rs`, apps' in
+`theme/palette.toml` and `theme/generate.py`.
+
+| Token | Value |
 | --- | --- |
-| `--lux-surface` 92% | Fine. Today 88%, in `shell/src/surface.rs` |
-| `--lux-line` | Keep it **inside** the edge, as now. Drawn outside, a dark pane's line disappears over a bright picture, because it is white at 10%; at 167% the two sides also came out different |
-| `--lux-tile`, hover, pressed | Fine. Lux's names are `--lux-fill`, `-hover`, `-active`; keep those |
-| `--lux-text-dim` | Dark needs **75%**, not 65%: over a white picture 65% gives 4.7 on hover but 3.9 pressed; 75% gives 5.7 and 4.6. Light at 60% passes everywhere (4.6 at worst) |
-| `--lux-accent` | Use it for fills. For event dots and other small marks use `--accent-color`: capped blue on a dark pane is 3.2, red 2.9, purple 2.7 |
-| `--lux-on-wallpaper`, `--lux-on-veil` | With L-06; on the veil it is always white |
-| `--lux-focus` | Is libadwaita's `--accent-color`; no new token |
-| Radii 6, 9, 12, 20, padding 8 | Fine (L-03) |
-| Dock radii | See L-08 |
-| `--lux-shadow` | Fine, the same as libadwaita's menus |
-| `--lux-ease` | Fine; Wayfire takes it as `cubic-bezier 0.25 0.46 0.45 0.94` |
-| Type | Body text is 14.7px (11pt), not 15px. Give sizes in `rem`, so that Large Text works: 15px is about 1.02rem, 14px 0.955rem, 13px 0.886rem, 12px 0.818rem |
+| Surface | `#171717` at 70% while `lux-glass` says it limits the brightness behind, else 92%. Also 92% at start, on any error, when the plugin goes, and with high contrast |
+| Edge line | 1px, white at 14%, **inside** the edge. Drawn outside, a dark pane's line disappears over a bright picture, and at 167% the two sides came out different |
+| Tile, hover, pressed | `--lux-fill`, `-hover`, `-active` (Lux's names, not the list's `--lux-tile`) |
+| On an accent | `--lux-on-accent`, `#0a0a0a` |
+| Dim text in the shell | 75%, not the list's 72%: measured in the first check, where 65% failed over a white picture |
+| Radii | 6, 9, 12, 20; padding 8 |
+| Type | Body text is 14.7px (11pt), not 15px. Sizes are in `rem`, so that Large Text works: 15px is about 1.02rem, 14px 0.955rem, 13px 0.886rem, 12px 0.818rem |
 
-The list says today's faint text drops to 3.9 on a dark tile. It doesn't: with
-today's 75% it is 5.1 on hover and 4.4 pressed.
+**Contrast, shell.** Text at rest in both panes, over a white and a black
+picture, at 100% and 167%, and over white without the plugin: the lowest was
+6.0 (the second line of a tile that's off, over white, at 100%). Not measured:
+OSD, dialogs, dock label, previews, menus, hover and pressed.
 
-**Time format.** *Do, changed. Small to medium, partly a feature.* State:
-**built**. Notifications show no time of day ("5m ago", "Yesterday"), so
-nothing changes there. Every format was fixed to 24 hours: `clock.rs`, `greeter/view.rs`, `session/lux-lock`.
-Read `org.gnome.desktop.interface clock-format` in the shell and `lux-lock`,
-ship `'12h'` as the image's default with a schema override, and show Settings'
-format row again (`settings/patches/0002`). GNOME's own default is `'24h'`, so
-without the override nothing changes. The login screen can't read the user's
-choice and takes the system default. Vicinae formats its own clock
-(`launcher_window.clock.format`), so its config must follow.
-*Check:* both formats, midnight and noon, and the change while the shell runs.
+**Surface over pure white, 70%, with `lux-glass`:** 47,47,47 (expected 46.7) at
+scales 1 and 1.67.
+
+**Contrast, apps.** White text on a pastel is about 1.9:1, a known trade-off;
+the shell, the launcher, the lock screen and high contrast use `#0a0a0a`.
+
+## Time format
+
+State: **built**.
+
+`org.gnome.desktop.interface clock-format` sets 12 or 24 hours for the top bar,
+the launcher and the lock screen; Lux's default is 12 hours
+(`20_lux.gschema.override`). Notifications show no time of day. The login screen
+can't read the user's choice and takes the system default; with 12 hours it shows
+AM or PM too (L-09).
 
 ## Each change
 
-Sizes: **S** values or a few lines in one or two files; **M** new logic, or
-several files; **L** a new data source, process or settings page.
+### L-01 Accent lightness cap
 
-### L-01 Accent colors that carry white text
-
-State: **built**.
-
-**Do as written.** S. `theme/generate.py`.
-
-```css
-:root { --accent-bg-color: oklab(from @accent_bg_color min(l, 0.55) a b); }
-```
-
-- Follows a change of accent while the app runs, in light and dark. The list's
-  table is right to within one step per channel.
-- White on hover: green 3.9, teal 3.9, slate 4.0, yellow 4.1, blue 4.1, pink
-  4.4; the others pass. Pressed, all pass.
-- An app that sets `--accent-bg-color` itself on its window loses it, also when
-  it sets it on a window class. One that uses `@define-color` keeps its hue, but
-  capped. Files' gray list selection is set further in and is unaffected.
-- The generator also has to cap the color in the Vicinae themes and `lock.css`
-  under `accents/`. Leave `accents/*/color` alone: that is what `lux-bridge`
-  reports to apps, which look for the nearest of GNOME's nine.
-- *Check:* all nine in both styles, with switches and checks in dark.
+State: **removed** on 2026-12-26; the pastels of L-22 replace it.
 
 ### L-02 Readable secondary text
 
-State: **built**.
-
-**Do as written.** S. `theme/generate.py`.
-
-```css
-:root { --dim-opacity: 75%; }
-@media (prefers-color-scheme: dark) { :root { --dim-opacity: 55%; } }
-@media (prefers-contrast: more) { :root { --dim-opacity: 90%; } }
-```
-
-- Light goes from 3.2 to 5.7 on a window, 5.4 on a sidebar. Dark (5.8) and high
-  contrast (9.0 and 13.1) stay exactly as they were.
-- The media rules only work in the user's `gtk.css`. Loaded by a program of its
-  own they were ignored.
-- `--dim-opacity` also sets shortcuts in menus and some icons.
-- Vicinae's `muted` text is 55% in the generator: change it with this (L-05).
+State: **removed** on 2026-12-26. Apps have Adwaita's 55% again, which on a dark
+window gave 5.8 when measured before. The light values are gone with the light
+style.
 
 ### L-03 Panes and tiles on Adwaita's corners
 
-State: **built**.
+State: **built** (2026-12-23, values checked again 2026-12-26).
 
-**Do, changed.** M. `surface.rs`, `style.rs`, `command_center/`,
-`notifications/`.
-
-- Mostly values: corners 26 to 20, cards 17 to 12, pills to 9 or 12, padding 12
-  to 8. A trial with CSS alone gave the look, apart from paddings set in code.
-- Already there: open tiles as cards, one at a time; Bluetooth devices with
-  connect; the power menu as a card with Suspend, Restart, Power Off and Log
-  Out; scrolling. Only their looks change.
-- The list leaves these out; keep them: the Settings button, the brightness and
-  keyboard backlight sliders, the Dark Style, Airplane Mode and Do Not Disturb
-  tiles, stacks of notifications and their expand button.
-- The power menu asks only when something blocks it. Asking every time is a
-  change of behavior; not recommended.
-- The calendar is GTK's, which always shows six weeks. Five rows need a
-  calendar of our own: do that with L-14, not here.
-- *Check:* tiles unavailable, on, open and under the keyboard, at 167%.
-- The notification pane has no surface around it any more: each card, "Clear All"
-  and the calendar is one (`decisions.md`, "The notification pane as separate
-  groups").
+- Corners 20 for panes, 12 for cards, 9 for buttons, 6 for small ones.
+- "Clear All" keeps its corner of 12.
+- The calendar is now Lux's own (`shell/src/notifications/calendar.rs`) and shows
+  only the weeks of the month: arrow keys, Page Up and Down, scroll; the week
+  starts as the locale says.
+- The Dark Style tile is gone. Five tiles are left, so the last row has one tile
+  and an empty half: **for Alex's eyes.**
+- A pane open past midnight keeps the old "today" until it's opened again (as
+  before).
 
 ### L-04 One surface for the whole shell
 
-State: **built, without the dock**.
+State: **built**, the dock included.
 
-**Do, changed.** S. `surface.rs`.
-
-The shared stylesheet exists and already covers panes, banners, OSD and
-dialogs. Change its values as in Tokens. The dock and the capture toolbar have
-stylesheets of their own.
-*Check:* white and black pictures, both styles, every state.
+Panes, banners, OSD, dialogs, the dock with its labels and previews and the
+launcher share the surface. The capture toolbar has its color and line but stays
+solid: it draws over its own picture, so nothing behind it is blurred.
 
 ### L-05 The launcher joins the shell
 
-State: **built**.
+State: **built**. Not seen at 70%.
 
-**Do, changed: generated, not written by hand.** S. `theme/generate.py`,
-`session/wayfire.ini`.
-
-- Two hand-written files would be overwritten at the next change of accent:
-  `lux-bridge` installs generated themes. Add the keys for borders, footer,
-  shortcut and selection to `vicinae_theme()`, and font, opacity and rounding
-  to `VICINAE_SETTINGS`. All of the list's keys work in 0.31.2.
-- **Missing from the list: blur.** At 92% what's behind shows through sharply.
-  Add `app_id is "vicinae-zone"` to `blur_by_default`; "vicinae" is only its
-  ordinary windows.
-- The selected row came out within one or two steps of the theme's color, so
-  it needs no correction.
+One theme, `lux`, generated for both of Vicinae's slots (`lux-light` and
+`lux-dark` are removed). `lux-bridge` writes `vicinae/lux-surface.json` with 0.70
+with the limit, else 0.92. `vicinae-zone` is in `blur_by_default`. A nested
+Vicinae didn't read that file before 2026-12-26.
 
 ### L-06 Top bar height, and text that follows the wallpaper
 
-State: **built** on 2026-12-23.
+State: **built** (2026-12-23); the bar over maximized windows changed 2026-12-26.
 
-**Do, changed: measured behind the text only.** S for the height, M for the color.
-`lib.rs`, `background.rs`, `panel.rs`, `style.rs`.
-
-- "Disappears on a bright wallpaper" is out of date since the shade.
-- The bar's height is one constant, `PANEL_HEIGHT`; panes and windows follow.
-- How a picture is cropped depends on the screen, so it's measured per screen,
-  after cropping, and again when the picture, the style's picture, a screen, its
-  scale or the width of the text changes. `lux-shell` does it, from the pixels
-  it keeps for the background: the process that decodes the picture would have
-  to read the file again each time (`shell/src/luminance.rs`, `legible.rs`).
-- Lux's own wallpaper is dark there (0.01) and gives white text.
-- The solid bar for maximized windows stays, and wins.
-- There is no crossfade between wallpapers, so none has to be followed.
-- *Check:* two screens with different shapes; a picture half black, half white.
+- The bar is 30px. It takes black or white text by the picture behind the text
+  (`shell/src/luminance.rs`, `legible.rs`), measured per screen.
+- Over maximized or fullscreen windows, with high contrast and on pictures
+  neither color reads on, it is the panes' surface: 70% with the limit, solid
+  `#171717` without it.
 
 ### L-07 Hover, pressed and focus in the shell
 
-State: **built, with the 2px ring**.
-
-**Do, changed.** S. `surface.rs`, `style.rs`, `notifications/style.rs`.
-
-Most shapes follow already. New: accent tiles get darker on hover instead of
-lighter (white on it goes from 4.9 to 5.8; today 3.8 to 3.3), and one focus ring
-everywhere, 2px like the apps.
+State: **built, with the 2px ring**. Hover and pressed on accent tiles take the
+list's shades (darker, not lighter).
 
 ### L-08 Dock corners for each icon size
 
-State: **built, without the hover fill**.
-
-**Do, changed.** S. `dock/layout.rs` with its tests, `dock/style.rs`.
-
-- There is a corner per size already: 15, 18 and 24. The list's 16, 18 and 22
-  are a fine correction.
-- 8px of padding makes the dock 52, 60 and 80 high instead of 48, 56 and 76.
-  The space between icons is 4px today; 8 makes the dock wider, too.
-- Leave out the hover fill "on the icon's own box": an icon covers it, so only
-  bits at its corners would show. The dock shows names instead, as decided.
-- *Check:* magnification, and the dot at each size.
+State: **built, without the hover fill**. Corners per icon size since
+2026-12-23; now on the panes' surface.
 
 ### L-09 Login and lock screen
 
-State: **built, with the dark veil only**.
+State: **built**: dark veil since 2026-12-23, AM or PM since 2026-12-26.
 
-**Do, changed, as two pieces of work.** M each. Lock:
-`session/lock/lock.ui`, `theme/generate.py`, `session/lux-lock`,
-`background.rs`. Login: `shell/src/greeter/`.
+- AM or PM stands after the lock screen's time, at 36px and weight 600, with no
+  patch to gtklock. The 10px gap from the time wasn't measured.
+- It's left out in some 40 languages where `AM` and `PM` aren't as long as each
+  other (Hindi, Bengali), and where gtklock's translations can change the words
+  (Czech, Serbian, and German with them, though German was right).
+- Seen with both Lux's gtklock and Fedora's: Czech, Serbian and German show the
+  time alone; French, Russian and English show PM. Midnight, noon, 24 hours,
+  167% and screens of 640x400 and 360x640 were seen before that change.
+- **On the login screen** AM or PM is a label of its own after the time (36px,
+  600, 10px apart, on the clock's baseline), in the words GLib gives, as in the
+  panel; where it gives none, there is none. It's left out on screens less than
+  400px wide, where "12:00 AM" (365px) was cut off. A long word in some language
+  could still be cut off a little above 400px. Unlike the lock screen, it shows
+  in Czech, Serbian and languages whose two words differ in length. Seen with a
+  stand-in for greetd: midnight, the turn to noon while open, 167% at 1280x800,
+  and 100% at 400, 360 and 320 wide; 1280x800 at 100%, 24 hours, German and Arabic
+  before the narrow-screen rule (Arabic without a font for it). Not tried: a real
+  login, and the two screens side by side.
+- The login screen's field and selected account are at 92%: they are drawn over
+  the program's own picture, which nothing blurs.
+- One veil for every shape of screen (`decisions.md`, 2026-12-23, login and lock
+  screen). **Never put markup or long text in gtklock's time format:** a line
+  wider than the screen ends the program.
+- No switching accounts from the lock screen.
 
-- They are two programs: gtklock (GTK3, no CSS variables or `color-mix`) and
-  `lux-greeter` (GTK4). They can look alike but share only generated colors.
-- The layout works in gtklock, tried with its real program: accounts 61% down
-  with a grid of equal rows, account card, field and reserved message line.
-- **Never put markup or long text in gtklock's time format.** It is shown as
-  plain text, and a line wider than the screen ends the program. The session
-  stays locked, but behind Wayfire's crash picture.
-- The veil's formula holds: 20 to 53% on 55 pictures, and all but the brightest
-  2% of the area reach about 4.5. Lux's own wallpaper needs 54% in
-  dark, not the drawings' 20, because of the snow. The light veil (46% there)
-  washed the picture out, so it is dropped.
-  Today's shade is a fixed 56% at the bottom.
-- `lux-shell` can measure for the lock screen when it makes its copy of the
-  picture. The login screen can't read the user's picture, style or accent: it
-  shows Lux's wallpaper, so its veil is a constant.
-- Another account from the lock screen: gtklock has no such thing and greetd
-  runs one session at a time. Use the list's fallback, only the locked account.
-- Keep the login screen's session picker.
-- *Check:* a wrong password, a long name, an expired password, two screens, and
-  a screen unplugged while locked. In the VM and as `luxdev`. Done in the VM and
-  in sessions of their own; not as `luxdev`.
-
-Built: one veil for every shape of screen, see `docs/decisions.md`
-(2026-12-23, login and lock screen).
+*Not tested:* a real lock in `luxdev`'s session, unlocking there, the running image.
 
 ### L-10 Motion
 
-State: **built for the launcher, hover and turning animations off; the panes stay as they are; the unlock fade is dropped**.
+State: **built**: launcher, hover and animations off (2026-12-23), the unlock
+fade (2026-12-26). The panes stay as they were.
 
-**Do, changed.** S.
-`session/wayfire.ini`, `style.rs`.
+- **Fade:** 250ms, `cubic-bezier 0.25 0.46 0.45 0.94`, from the lock screen's
+  last picture to the desktop (`lux-unlock`). With animations off there's none:
+  the value was read back over Wayfire's IPC, the fade itself not watched.
+- **A black cover while locked**, under the lock screen. It costs a short black
+  at each lock: 42 to 95ms with the real `lux-gtklock` (3 runs). **For Alex's
+  eyes.**
+- **Tried**, headless with a recorder reading every frame: unlock, a locker
+  killed and the next one, screens added, unplugged, turned, scaled, off and on,
+  a second lock during the fade, the real `lux-gtklock`. No frame of the desktop
+  while locked. Keys typed while locked didn't reach it; typed during the fade,
+  they did. An independent review found no fault.
+- One frame without any desktop was seen in the middle of a fade while a screen
+  changed, not reproduced and not explained. It's after the unlock.
 
-| What | Today | Verdict |
-| --- | --- | --- |
-| Panes | 150 ms fade, zoom, 6px rise | Keep |
-| Launcher | No animation | Add `app_id equals "vicinae-zone"` to `fade_enabled_for`. Tried, it follows the curve. The time is shared with the other fading overlays (`fade_duration`), and is the same both ways |
-| Hover, press | libadwaita's 200 ms where it applies | Do |
-| Lock to desktop | At once | Don't. Wayfire's session lock has no fade, so this means changing Wayfire's own plugin |
-| Top bar turns solid | 200 ms | There already |
+- **Before a sleep,** `lux-lock --wait` returns 0.2s after "locked", and waits for
+  a locker that crashes as it starts to come back, until 3.7s. Tried under a real
+  systemd in a container with a stand-in locker: locked at return with one or two
+  crashes and with a locker needing 6s. One that never starts lets the computer
+  sleep unlocked.
 
-Of the hover times only the dock's press differed (120 ms). The buttons of
-lux-decoration's title bars change at once: fading them is more than a time.
-
-Wayfire's animations didn't follow `gtk-enable-animations`. `lux-bridge` now
-turns them off with it (`shell/src/bridge/animations.rs`).
+*Not tested:* a real password, a real monitor or lid, suspend and wake, swayidle
+with logind, HDR, touch.
 
 ### L-11 Sidebar row height in Settings
 
-State: **built**.
-
-**Do as written.** S. A patch in `settings/patches/`.
-
-Built and measured: 43 to 36px, and every entry fits without scrolling in the
-default window. Search results with a description still fit.
+State: **built**. 43 to 36px; every entry fits without scrolling in the default
+window, and search results with a description still fit (libadwaita 1.10.0).
 
 ### L-12 Title bars for apps without their own
 
-State: **built**.
+State: **built**. `lux-decoration` is dark only: `#171717` focused, `#131313`
+unfocused, the light line inside the edge at white 14% as in `gtk.css`. Its
+`color_scheme` and `light_*` options are gone. Minimize and maximize are drawn
+too.
 
-**Done already.** `compositor/plugins/lux-decoration/`. Shadow, colors,
-corners, height and buttons are as listed. Three small differences from a
-libadwaita window are fixed:
-
-- the faint light line around the window in dark style is missing;
-- the separator is the bar's last pixel, not the first one below it;
-- the close button was 2px further in, and the buttons 2px further apart. Now
-  its center is 20px from the edge and they are 31px apart, as measured in a
-  libadwaita window.
-
-Lux draws minimize and maximize too; the list mentions only close. Keep them.
+*Not tested:* the new colors beside a libadwaita window on a screen; the
+drawing is rendered by the plugin's test.
 
 ### L-13 Accent swatches show the real colors
 
-State: **built**.
-
-**Do as written, with L-01.** S. The same patch as L-11 or one beside it.
-Built: all nine match the fill. GNOME's `style.css` has five of the nine classes
-twice; the second set counts, but change both.
+State: **built**. All nine match the pastel table (libadwaita 1.10.0).
+GNOME's `style.css` has five of the classes twice; change both.
 
 ### L-14 Calendar events
 
-State: **later**.
+State: **built**. Events show only where Evolution Data Server is installed: not
+on the normal image, on the preview apps' image.
 
-**A feature.** L.
+- `lux-events`, a process of its own, reads through `libecal`: repeats with
+  exceptions, moved days and time zones are worked out by it. Read only.
+  Cancelled events are left out.
+- A dot on days with events, the chosen day's list under the calendar, one event
+  open at a time, "Open in Calendar" only with such an app.
+- **Differences from the list:** the reminder has Adwaita's alarm clock (no bell
+  found among its icons); an event with nothing to show says "No details"; "Open
+  in Calendar" opens the app, not that day or event.
+- **Measured** with one small local calendar: Evolution Data Server's three
+  processes 52 MB (PSS), `lux-events` 16. First answer 250ms, later 9. It starts
+  when the pane is first opened and stays until logout.
+- **Tried** with the real EDS 3.60.2 and a local calendar, at 100% and 167%: none,
+  one deleted while the pane was open, eight, all day, a very long title, over
+  midnight, a weekly event across the end of summer time with one day left out
+  and one moved, a daily call in another time zone, keyboard only, the process
+  killed.
 
-- Evolution Data Server, tried with no account and no network: it has a local
-  calendar at once and answers over D-Bus, so GIO is enough, no new crate for
-  that.
-- Repeating events come back as their rule, not as days. Working out the days
-  needs a crate or the C library `libecal`: a decision of its own.
-- Accounts can be added in Settings > Online Accounts since 2026-12-25. Their
-  events come through Evolution Data Server, which isn't on the image yet.
-- Put the reading in a process of its own, not in `lux-notifications`: a
-  calendar must not take the notifications down.
+*Not tested:* Din, online calendars, many or large calendars, a slow one (it
+holds back all events, not the pane), a screen reader, Large Text, clicks with
+the pointer, animations off, Fedora 45's EDS 3.62 with this code.
 
 ### L-15 An icon for the Apps button
 
-State: **built** on 2026-12-23.
-
-**Do as written.** S. `panel.rs`, `style.rs`, an icon in the binary. The tiles
-are sharp at 100%; at 167% their edges are slightly soft and the dot is round.
-Set 16px: the bar makes its icons 14px. Keep the accessible name.
+State: **built** (2026-12-23). Sharp at 100%; slightly soft at 167%.
 
 ### L-16 Smaller switches
 
-State: **built**.
-
-**Do, changed.** S. `theme/generate.py`.
-
-The listed rule gives 38 by 22: the on and off symbols inside are 16px and hold
-the knob open. This gives 34 by 20 with a round 14px knob, everywhere tried:
-
-```css
-switch > slider { min-width: 14px; min-height: 14px; }
-switch > image { -gtk-icon-size: 14px; }
-```
-
-Switch rows can be clicked anywhere. About two dozen switches in Settings
-aren't switch rows, and some of those have only the switch to click.
+State: **built**. 34x20 with a round 14px knob, from
+`switch > slider { min-width: 14px; min-height: 14px; }` and
+`switch > image { -gtk-icon-size: 14px; }`. Seen on libadwaita 1.9.4 and 1.10.0.
 
 ### L-17 Tighter list rows
 
-State: **built**.
-
-**Do, changed.** S. `theme/generate.py`.
-
-Rows are 55px today, not 50: padding and a line come on top. The listed rule
-gives 49. For 44:
-
-```css
-row > box.header { min-height: 39px; }
-row.spin spinbutton { min-height: 0; }
-row.spin spinbutton > button.up,
-row.spin spinbutton > button.down,
-row.spin spinbutton > text { margin-top: 5px; margin-bottom: 4px; }
-```
-
-Entry, dropdown, slider and number rows are then all 44. Rows with a second
-line go from 55 to 53. With Large Text they grow.
+State: **built**. Rows of one line are 44: `row > box.header { min-height: 39px; }`
+and 5px and 4px margins on spin rows' parts. On libadwaita 1.9.4 a row with a
+subtitle is 55 and a number row 45 (53 and 44 on 1.10.0). No lines between rows
+(L-22).
 
 ### L-18 Smaller caption and buttons in dialogs
 
-State: **built**.
-
-**Do, changed.** S. `theme/generate.py`.
-
-Buttons are 44px high with a corner of 12 today, not 34 and 9. Sizes in px
-ignore Large Text; these don't:
-
-```css
-dialog.alert .body { font-size: 0.886rem; }
-dialog.alert .response-area > button {
-  min-height: 24px; padding: 2px 12px; font-size: 0.955rem; border-radius: 9px;
-}
-```
-
-- `border-radius` is an addition: without it the corner stays at 12.
-- The dialog changes shape: with less wide buttons, two short answers sit side
-  by side instead of stacked. That's the largest visible effect.
-- 28px is a small target for the most important buttons on the screen.
-- Older dialogs (`AdwMessageDialog`) aren't reached and stay as they are.
+State: **built**. `dialog.alert .body` at 0.886rem; answers 28 high with corner 9.
+The dialog changes shape: two short answers sit side by side. `AdwMessageDialog`
+isn't reached.
 
 ### L-19 Weather
 
-State: **later**.
+State: **built**. A 16px icon and temperature in the clock button, a five-day
+tile under the calendar.
 
-**A feature.** L.
+- Data through libgweather, in a process of its own (`lux-weather`). A city from
+  its offline list (4349 entries; Berlin is there, Rostock isn't); the forecast
+  is for the city's **airport**. Every 30 minutes, 5 after a failure. Nothing is
+  asked without a city. Values go after 3 hours.
+- **Differences from the list:** when the values are wide (-12/-23, 104/101), the
+  icons move up beside the weekdays, else the pane got about 25px wider. A day's
+  icon is the worst weather lasting a third of its daylight.
+- MET Norway's credit is in the tile's tooltip and, with its link, on the Weather
+  page of Settings. The US service gives none.
+- **Tried:** the real service for Berlin (Germany) and Berlin (New Hampshire);
+  made-up sun, rain, snow at -12 and fog at 104, at 100% and 167%; no network;
+  the process killed (both parts gone, no gap).
 
-- `libgweather` is on the image already: `gnome-settings-daemon` needs it. It
-  asks MET Norway, the US weather service or OpenWeatherMap, which needs a key.
-  Read the services' terms on naming the source before shipping.
-- It is a C library; whether a maintained Rust crate wraps it wasn't checked. A
-  process of its own, not the panel's, keeps a crash or a slow network away from the bar.
-- It needs a page in Settings for the city and the unit.
+*Not tested:* the 3 hour limit and days across time zones (unit tests only), a
+screen reader, Large Text, a low screen, waking from sleep, a place without a
+station near, Fedora 45 with this code.
 
 ### L-20 Smaller text in menus
 
-State: **built**.
-
-**Do, changed.** S. `theme/generate.py`.
-
-```css
-popover.menu > contents { font-size: 0.886rem; }
-popover.menu accelerator { font-size: 0.818rem; }
-```
-
-Rows stay 32px. The listed px sizes work but ignore Large Text. The rule also
-reaches the lists of dropdowns and combo rows, which then are smaller than the
-value shown in the row, and the shell's tray and dock menus.
+State: **built**. `popover.menu > contents` at 0.886rem, shortcuts 0.818rem. Rows
+stay 32. It reaches dropdown lists and the shell's tray and dock menus too.
 
 ### L-21 Thinner focus ring
 
-State: **dropped**.
-
-**Don't.** S. As listed, `*:focus-within` changes the 1px edge
-around every window while something in it has the focus. It misses expanders,
-whose ring is on an inner part. If it's wanted anyway, this has neither fault:
+State: **dropped**. As listed, `*:focus-within` changes the 1px edge around every
+window. If wanted anyway:
 
 ```css
 @media not (prefers-contrast: more) {
@@ -429,44 +310,117 @@ whose ring is on an inner part. If it's wanted anyway, this has neither fault:
 }
 ```
 
-At 100% it is still two pixels, the outer one at half strength. The ring is 2.3
-in light and 3.5 in dark today, under and just over the usual 3.
+### L-22 Near black with pastel accents
 
-## What the list leaves out
+State: **built**. The only style.
 
-- **OSD, banners, power and battery dialogs** use the shared surface and change
-  with L-04. The OSD is a pill, and the dialogs' buttons are too: decide them
-  with L-03. Suggested: the OSD stays a pill, the buttons get corner 9.
-- **Capture toolbar and thumbnail:** own colors and corners (18 and 12); bring
-  them along with L-03.
-- **Tray and dock menus:** ordinary GTK menus, change with L-20.
-- **GTK3 apps:** none of the app rules
-  reach them. They keep GTK3's sizes and text. Since 2026-12-23 they have the
-  palette, the accent color, and Lux's header bars where they draw their own.
-- **Flatpak apps** don't read the user's `gtk.css`, so L-01 to L-21 don't reach
-  them. Accent and style do.
-- **Open question 2:** yes, `gtk.css` loads at user priority, where the header
-  bar rule is. The rules belong in the generator.
+- **Apps:** `#171717` windows, `#101010` content, `#232323` menus and dialogs,
+  white at 14% around windows, menus and dialogs, no lines between list rows.
+  Accent and status colors are pastels. Accent text is white, `#0a0a0a` in high
+  contrast. A program that forces the light style keeps Adwaita's plain one.
+- **Beyond the list:** the row line rule covers rows inside an opened expander;
+  an unfocused header bar stays `#171717` in apps, Lux's title bars get
+  `#131313`.
+- **All nine accents** matched the list's table exactly, on a switch and a
+  suggested button, in the shell, and in the Settings swatches.
+- **The dark style** is the schema default. `lux-bridge` always answers "prefer
+  dark" through the portal and never writes the user's `color-scheme`. A stored
+  light value stays for programs that read the setting themselves. A Flatpak
+  GTK 3 app with a stored `gtk-theme` of `adw-gtk3` may stay light (not tried).
+- **GTK 3 and Qt** get the dark palette; GTK 3 was seen with adw-gtk3 6.5.
 
-## Build order
+*Not tested:* Qt, Large Text, the lock screen and title bars seen together with
+the new files, Vicinae at its surface color, real screens.
 
-1. **Theme generator (built):** L-01, L-02 and L-05, with L-13 and L-11 in the Settings
-   patches, L-16, L-17, L-18 and L-20.
-2. **Shell surface:** L-04, then L-03 with L-07.
-3. **On their own:** L-08; L-15 and the bar's height; the time format; L-10;
-   the three details of L-12.
-4. **L-06**, then **L-09**, which uses the same measuring.
-5. **L-14 and L-19**, each planned as a feature.
+### L-23 See-through app windows
 
-1, 2 and 3 can go in parallel. The time format and L-09 share `lux-lock`, and
-L-09 and step 1 share the generator: not at the same time. L-15, L-06 and L-03
-all touch `style.rs`: one after the other.
+State: **built, off by default** (Settings > Appearance).
+
+- **The switch** (`~/.config/lux/windows.ini`) has `lux-glass` blur and limit
+  app windows, and once it says it does, turns the link `~/.config/gtk-4.0/gtk.css`
+  from `gtk.css` to `gtk-glass.css`. A `gtk.css` of the user's own stays, and the
+  windows with it.
+- **GTK reads the file when an app starts:** open apps change when they're
+  started again. Turning off therefore leaves the plugin on until logout, so that
+  no open window is see-through without blur.
+- **Rules beyond the list** (Alex allowed them): a sidebar sliding over content
+  is solid (the text behind showed at 2.67:1, then 1.00). So are dialogs, whose
+  text had the page behind it, and the knobs of sliders and switches, which let
+  the track through. The three rules are in `theme/README.md`.
+- **Measured** against a magenta background (libadwaita 1.9.4, GTK 4.22.5):
+  `AdwDialog`, `AdwAlertDialog`, `AdwPreferencesDialog` and `AdwAboutDialog`,
+  wide and narrow, at 100% and 167%. Dialog backgrounds and enabled knobs (off,
+  on, hover, pressed) came out the same as in solid windows. Left as they are:
+  dimmed text is a little brighter (about 134px of a dimmed entry title), and a
+  disabled slider or switch shows the window behind.
+- **A slow switch** (up to 11s seen) comes from the test host's limit of inotify
+  instances (128 for a user, about 130 in use). A program that starts with none
+  free looks at the file every 5s instead. With inotify the link turned in 5 to
+  145ms, without in 3.5 to 4.8s (80 turns, all done). No code changed. How many a
+  real session uses isn't measured.
+- Page slides looked at in part, at 420px (Settings) and 380px (a demo): no page
+  showed through another.
+- **Clipping:** corner 15, none when maximized, tiled or fullscreen. Windows that
+  say they're opaque are skipped; GTK leaves 15px at the sides out of that, so up
+  to 16px at each edge may be missing.
+- **Cost**, headless on an M2 at 2880x1800, three windows of 1000x600 at scale 2
+  over a moving picture: 8.2ms a frame, 4.5 without glass, 14 with Wayfire's own
+  blur (one run each, a moving GTK drawing, not a video).
+
+*Not tested:* Files, the contrast of text in see-through app windows, how it looks
+over real blur on a screen, battery, a slower GPU, the closing fade of a
+see-through window, two desktops logged in at once (apps started in the other one
+are then see-through without blur).
+
+### L-24 Colored section icons
+
+State: **built**, Settings and Vicinae.
+
+- **Settings:** each section's symbol in a pastel, in the sidebar, the narrow
+  window and search results; clear with high contrast at 167% (libadwaita 1.10.0).
+  Lux's own: Dock purple, Lock Screen yellow, Screen Capture red, Startup Apps
+  orange, Weather blue. The Wi-Fi row wasn't seen (no network service).
+- **Vicinae:** Lux's build takes the tiles off its symbols; app icons stay. Seen
+  in the clipboard, power, file, terminal and restart commands, on Fedora 44.
+  "Set Default Terminal" and a few like it have a fixed gray in Vicinae's code.
+
+*Not tested:* the image stage and RPM, a build on Fedora 45, a crash in a real
+session, extensions, dictation, snippets.
+
+## What the lists leave out
+
+- **OSD, banners, power and battery dialogs** use the shared surface.
+- **Tray and dock menus** are ordinary GTK menus and change with L-20.
+- **GTK 3 apps:** none of the size rules reach them. They have the palette, the
+  accent color and Lux's header bars where they draw their own.
+- **Flatpak apps** don't read the user's `gtk.css`, so none of it reaches them.
+  Accent and style do.
+
+## The image
+
+Built on 2026-12-26 **stage by stage, on aarch64** (4.86 GB), and looked at
+inside with a throwaway container. **It was not started in a VM, and
+`image/build.sh` was not run through in one go** (it needs about 16 GB free; its
+one try was stopped at 1455 MB free).
+
+- **Proven:** every line of `image/Containerfile`'s stages for the compositor,
+  the shell, the settings app, Vicinae and the final image, except that the final
+  image's eight `COPY --from` lines took the saved results of the other stages.
+  `bootc lint`: 13 passed, 1 warning (`var-tmpfiles`).
+- **Seen inside:** no missing library in Lux's programs, plugins or Vicinae,
+  except the three of `lux-events`, whose unit's condition says to skip it;
+  `lux-glass` and `lux-unlock` with their metadata, both in `wayfire.ini`; both
+  styles, the lock screen's dark one only, and `prefer-dark`.
+- **Not proven:** the whole build in one go, the newest base images, x86_64, the
+  preview apps' stages, and anything running.
 
 ## Not tested
 
-- Real screens, a real login, and Flatpak apps.
+- Real screens, a real login, a real session as `luxdev`, x86_64 for what was
+  built on 2026-12-26, and the new image running (above).
+- Suspend and wake, with a lid and from the menu; look at the first picture on
+  waking.
 - Wi-Fi, Bluetooth, sound and battery parts of the panes: the test sessions had
-  no such services.
-- Fetching weather, and Evolution Data Server's size on the
-  image itself (309 MB is what it adds to a toolbox without WebKit).
-- The keyboard through the whole shell, and screen readers.
+  no such services. The OSD on 2026-12-26, `lux-polkit` (only built).
+- Flatpak apps, Qt, Large Text in the new parts, the keyboard through the whole
+  shell, and screen readers.

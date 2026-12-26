@@ -2405,3 +2405,163 @@ measurements, the tested rules and the state of each change.
 - **Cutting-edge** side of 70/30: unmerged code. The way back is Drive's trash and its versions.
 - **Alternatives:** the author's packages (the same faults); rclone as a mounted folder (a sign-in
   and settings of its own, and no part of Online Accounts); waiting until GNOME takes the merge request.
+
+## 2026-12-26 · One near black look with pastel accents, and four bigger parts
+
+Alex's answers to the second visual change list (`change-list-2026-12-26.md`, as it
+was given). `visual-changes.md` has the state of each change and the tested rules.
+
+- **Only a dark style** (L-22): near black, neutral grays, pastel accents. The light style
+  goes, with the Dark Style tile and the choice in Settings > Appearance. A program that
+  forces light itself keeps Adwaita's plain light look. Replaces the accent cap at 0.55 (L-01)
+  and the readable secondary text (L-02) of 2026-12-23. *Costs:* white text on a pastel
+  button has a contrast of about 1.9:1, where 4.5 is the usual minimum; high contrast goes
+  back to dark text. Who wants a light desktop has none.
+- **More CSS rules for apps:** the outline of windows, dialogs and menus, and no lines
+  between list rows.
+- **The lock screen shows AM or PM, and unlocking fades** (L-09, L-10). Both reverse 2026-12-23.
+  The fade is a plugin of Lux's own, not a fork of Wayfire. The desktop must never show
+  before the lock is really gone.
+- **Kept from 2026-12-23,** against the list: the 2px focus ring (L-21), the panes' motion as
+  GNOME Shell's (L-10), and no hover fill in the dock (L-08).
+- **See-through app windows** (L-23) behind a switch, off by default until Alex has seen them
+  and their cost is measured.
+- **Vicinae built by Lux** (L-24), with a patch that takes the tiles off its symbols.
+  *Costs:* a patch to carry through each update.
+- **Calendar events and weather now** (L-14, L-19), not later. Real data only, each read by a process
+  of its own. Weather is off until the user picks a city, never automatic location.
+- **The weather library's contact is Lux's GitHub page** (`https://github.com/lexz451/lux`).
+  libgweather sends one with each request. *Costs:* it asks for an email or a contact form
+  and advises against a bug tracker, and the address has Alex's user name in it.
+- **Events only where a calendar app is:** Evolution Data Server doesn't go on the normal
+  image (about 125 MB of memory). Events show wherever it's installed, as on the preview image.
+- **Three rules more with see-through windows:** a sidebar that slides over the content is solid,
+  which the list has for this case (the text behind showed through at 2.67:1), and so are
+  dialogs, whose text had the page behind it, and the knobs of sliders and switches, which
+  let the track through.
+- **Alternatives:** keeping light beside it (every change checked twice); the list's sample
+  data for events and weather (a desktop that shows made-up appointments).
+
+## 2026-12-26 · The brightness limit and see-through windows are a Lux plugin, lux-glass
+
+- **Decision:** a plugin of Lux's own blurs behind the surfaces in `blur_by_default`, and behind
+  app windows when asked, and keeps what's behind at 40% brightness at most. It takes the
+  surfaces over from Wayfire's blur and uses that blur's library and settings. Programs ask it
+  over Wayfire's IPC (`lux-glass/state`, `watch`) and draw their surface at 70% only while it
+  says the limit is there, else at 92%. See-through app windows use a second complete style,
+  `gtk-glass.css`: `lux-bridge` turns the link `~/.config/gtk-4.0/gtk.css` to it, only when
+  that is a link to Lux's and only once the plugin says windows are blurred.
+- **Why:** over a white picture, faint text on a 70% surface drops to about 3:1 without the
+  limit, and Wayfire's blur has none. A plugin needs no fork and no patch. Any failure leaves
+  surfaces at 92% and windows solid. One complete file settles the order of the styles and
+  can't fail on a missing import.
+- **Costs:** code that follows `plugins/blur/` and uses protected parts of Wayfire's blur, to
+  check at each release (`compositor/README.md`). Frame time over a moving picture: 8.2 ms with
+  three glass windows, 4.5 without, 14 with Wayfire's blur (headless, M2, one run each); battery
+  isn't measured. GTK reads `gtk.css` only when an app starts, so open apps change when started
+  again; turning off leaves the plugin on until logout. After a crash of the whole computer the
+  link stays see-through, also in the user's other desktops, until Lux has run again.
+  Dialogs and the knobs of sliders and switches are kept solid by rules on parts inside
+  libadwaita (`theme/README.md`), to measure again at each release.
+- **A slow switch** where a user has used up the 128 inotify instances (seen on the development
+  host): changes to Lux's settings files are then seen within about 5 s. Nothing changed for it,
+  and the limit on the image isn't raised: how many a real session uses isn't measured.
+- **Alternatives:** a patch to Wayfire's blur (against the rule to carry only merged ones);
+  solid surfaces only (no see-through look); rewriting one `gtk.css` (could lose the user's).
+
+## 2026-12-26 · The unlock fade is a plugin beside Wayfire's session lock, with a black cover
+
+- **Decision:** `lux-unlock` leaves Wayfire's `session-lock` to do all locking and unlocking. When
+  a screen is unlocked, it keeps the lock screen's last picture and fades it in 250 ms. While a
+  screen is locked it draws black under the lock screen, without a time limit. `lux-lock --wait`
+  also waits 0.2 s after "locked" before the computer sleeps, and gives a locker that crashes as it
+  starts about four seconds to come back.
+- **Why:** the fade needs the compositor, and nothing may show the desktop early. The picture
+  starts only for a screen Wayfire has already unlocked. The cover closes a gap in Wayfire 0.11,
+  which leaves the desktop visible until the locker has drawn (not reported upstream, Alex's
+  choice); without it the wait before sleep didn't help.
+- **Costs:** a short black at each lock (42 to 95 ms with `lux-gtklock`); to check at each
+  Wayfire and wlroots release. A locker that never starts still lets the computer sleep
+  unlocked, and the journal says so: stopping the sleep instead is open. Not tried with a real
+  suspend or monitor.
+- **Alternatives:** changing Wayfire's plugin (a fork); no fade (the list and Alex want one); no
+  cover, keeping locks without a black flash (the desktop stays visible while a slow locker
+  starts); waiting for a drawn frame over IPC (more code than the fixed wait).
+
+## 2026-12-26 · Weather through libgweather, in a process of its own
+
+- **Decision:** `lux-weather` asks libgweather, through the crate `libgweather` 4.8, for the city
+  the user picked from its offline list, and serves the panel and the notification pane over the
+  session bus. It asks nothing without a city. The contact it sends is Lux's GitHub page
+  (`2026-12-26`, above).
+- **Why:** it is on the image already (`gnome-settings-daemon`), has the services, caching and a
+  city list that is searched without sending what one types, and its crate brings no async
+  runtime. A process of its own keeps a crash or a slow network away from the bar.
+- **Costs:** the list has 4349 cities and misses some (Rostock), and a forecast is for the city's
+  airport. MET Norway asks to be credited, and counts all requests of all installs together. A
+  US city's forecast comes from the US service, chosen by Lux, since libgweather never falls back
+  from it. The whole shell needs `libgweather-devel` to build.
+- **Alternatives:** MET Norway directly (the same data, with our own HTTP, parsing and geocoder);
+  Open-Meteo (every town and daily high and low, but its free use is non-commercial only, which a
+  shared image can't promise).
+
+## 2026-12-26 · Events through libecal, in a process of its own
+
+- **Decision:** `lux-events` reads Evolution Data Server's calendars with its C library `libecal`,
+  declared by hand in `shell/src/events/eds.rs`, where all its unsafe code is. It never creates,
+  changes or removes. Its unit is skipped where the library is missing or another version
+  than it was built with.
+- **Why:** libecal works out repeating events with exceptions, moved days and time zones, which
+  no Rust crate does together with reading the server; no crate binds it. A process of its own
+  can crash without taking the notifications.
+- **Costs:** the declarations have to be checked at each new Evolution Data Server (3.60 on
+  Fedora 44, 3.62 on 45; tried with 3.60), and the whole shell needs its `-devel` packages to
+  build. The server starts at the first opening of the pane and stays until logout: 52 MB with one
+  small calendar. With `lux-dev` on another release than the host, `luxdev`'s session has no
+  events.
+- **Alternatives:** the server's private D-Bus interface with a crate for repeats (more to keep
+  right); `gnome-shell-calendar-server` (only in `gnome-shell`'s package, and it watches
+  reminders too); Python through gi (a Python package).
+
+## 2026-12-26 · Lux's Vicinae is built from the package's release, and falls back to the package
+
+- **Decision:** `apps/build-vicinae.sh` builds only `vicinae` and `vicinae-server` at the pinned
+  release (0.31.2, commit checked) with the patch. The package stays installed for the helpers and
+  themes. `lux-vicinae` starts Lux's server only with the package's exact version and all its
+  libraries, and not after two crashes in a session; else the packaged one.
+- **Why:** a helper needs a file capability a build in a home folder can't have; with the same
+  version the two never mix.
+- **Costs:** 16 minutes to build with 3 jobs on an M2, 1.6 GB while building, 36 MB installed.
+  A COPR update brings the tiles back until the pin moves. The image build only warns of that.
+- **Alternatives:** building all of Vicinae (the capability); leaving the tiles; asking upstream
+  for a setting (drafted in `apps/patches/vicinae/upstream-request.md`, not sent).
+
+## 2026-12-26 · AM or PM on the lock screen, with gtklock's time format
+
+- **Decision:** `session/lux-lock` gives gtklock a time format with AM or PM in smaller text,
+  only when the two words are as long as each other and gtklock has no translation that could
+  change them.
+- **Why:** no patch to gtklock, and Fedora's still works. A wrong guess shows broken words, and
+  a line wider than the screen ends gtklock.
+- **Costs:** left out in some 40 languages, and in German though it was right.
+- **The login screen** is Lux's own program, so AM or PM is a label of its own there, in the words
+  GLib gives, as in the panel, and left out under 400 px of width, where it was cut off. So the
+  two screens differ in the languages the lock screen leaves it out in.
+- **Alternatives:** a patch to gtklock or a module (more to carry); AM and PM at the time's size
+  (too wide on narrow screens).
+
+## 2026-12-26 · Lux never writes the user's color-scheme, but always answers dark
+
+- **Decision:** the schema default is `prefer-dark`, and `lux-bridge` always answers "prefer dark"
+  to the settings portal, whatever is stored. Lux's programs don't read the setting.
+- **Why:** the setting is shared with the user's other desktops, and there would be no way back
+  to what they had.
+- **Costs:** a program that reads the stored setting itself stays light for who chose light.
+- **Alternatives:** setting it at each login (changes the other desktop).
+
+## 2026-12-26 · Crates glib-unix and libgweather
+
+- **Decision:** `glib-unix` (gtk-rs, as `gio-unix`), for `lux-bridge` to see SIGTERM and turn the
+  style link back; `libgweather` (the World/Rust bindings of gtk-rs), for `lux-weather`.
+- **Why:** widely used and maintained, and each replaces code we'd write by hand. Neither brings
+  an async runtime.
