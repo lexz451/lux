@@ -2319,7 +2319,7 @@ measurements, the tested rules and the state of each change.
   signing in with a real Google account was seen to work. The cutting-edge side: all three are
   weeks or a few months old, mostly by one person each, so Lux has to be ready to carry them.
 - **Why these:** in hands-on tests they did best what an ordinary user does all day, and took Lux's
-  colors. Lux has 17 patches for them, first of all against losing something
+  colors. Lux has 22 patches for them, first of all against losing something
   (`apps/README.md`). One gap is left: a task typed in Din while its server is down is lost.
 - **Way back:** mail and online calendars stay on their servers. Din's own calendars are plain
   `.ics` files with backups, and Kiwi has only a list of cities.
@@ -2341,8 +2341,16 @@ measurements, the tested rules and the state of each change.
   Evolution Data Server 125. To settle before they're on for everyone.
 - **Tried** in containers and a VM (aarch64), with local servers. **Not tried:** any real account,
   x86_64, and the whole preview image built in one go.
-- **Before it's on for everyone** also: Open-Meteo's terms (free for non-commercial use only),
-  which Kiwi's forecasts come from.
+- **Offline, Din refuses to change repeating events** in online calendars (2026-12-26). Evolution Data
+  Server sends such a change wrongly, and from then on that calendar never syncs again. The
+  other way, a patch for Evolution Data Server, means building that too: only if this gets in
+  people's way. By its source (3.62.2) it's one condition in `ecmb_upload_local_changes_sync`:
+  an event whose address on the server is known has to be sent as a change, not as new. Not tried.
+- **Before it's on for everyone** also: Open-Meteo's terms (free for non-commercial use only). Kiwi's
+  forecasts come from there, and Din's weather, which is off until the user turns on its online
+  extras; its search for places then asks photon.komoot.io and nominatim.openstreetmap.org.
+- **Before an image with them is published:** the licence texts of the Rust libraries inside Kiwi and
+  Penguin Mail, one file per program made from its `Cargo.lock`. Satty lacks them too.
 - **Alternatives tried:**
   - Mail: Geary 51 (no Microsoft accounts, a web link can attach a local file, mail that sticks
     unnoticed in its outbox), Evolution (the safest, and what to fall back on, but it looks and

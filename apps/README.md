@@ -26,9 +26,10 @@ password store and your online accounts. A VM or a throwaway container has its o
 
 ### Trying them
 
-In an image of their own, beside the normal one and half a GB larger. On top of the normal build
-the first time takes about ten minutes, most of it Penguin Mail, 5 GB of memory and 7 GB
-of disk. The VM has one disk, so this replaces the one it has:
+In an image of their own, beside the normal one and half a GB larger. **This build hasn't been
+run in one go yet.** Estimated from its single stages, the first time takes about ten minutes
+on top of the normal build, most of it Penguin Mail, at least 5 GB of memory (more when stages
+run side by side) and 7 GB of disk. The VM has one disk, so this replaces the one it has:
 
 ```sh
 image/build.sh --preview-apps
@@ -74,11 +75,28 @@ own there, which Google is said to block.
   also with Din closed. Din sees it on D-Bus and leaves them to it, so each comes once. It
   still reminds of its own tasks and of when to leave. Its own reminders look better, but
   its helper reads the calendars once a day: an event added on the phone at noon for the
-  evening would be missed.
+  evening would be missed. When the calendar service crashes, systemd starts the reminders'
+  one again with it (a drop-in from `image/stage/lux-image-preview-apps`).
 - **Defaults:** `session/lux-mimeapps.list` gives calendar files to Din and mail links to
   Penguin Mail where they're installed.
 - **Penguin Mail starts at login,** in the panel's tray, for users made after it was
   installed (`penguin-skel/`). It only tells of new mail while it runs.
+
+### What they can't do yet
+
+- **Din, offline:** a repeating event in an online calendar can't be changed, only deleted as a
+  whole; Din says so. Evolution Data Server would never sync that calendar again. A single
+  event restored offline from Recently Deleted is missing in the window until Din is started
+  again; the server has it.
+- **Din:** a crash loses the event being typed, and a typed task is lost when its server can't
+  be reached.
+- **Invitations take two steps:** "Yes" in Penguin Mail only answers. "Add to Calendar" beside it
+  puts the meeting in Din; the first time it asks which app to use.
+- **Penguin Mail, offline:** reading, archiving and deleting a message is undone, with a technical
+  error. Sending waits in the Outbox. A message being written can't be put aside as a draft:
+  its window stays open, but a copy is on this computer. The sidebar counts a waiting
+  message only after its first try has failed.
+- **Kiwi Weather** writes numbers with a point in every language, and shortens some long titles.
 
 ### What is patched
 
@@ -87,11 +105,11 @@ yet.
 
 | | Patches |
 | --- | --- |
-| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when the server can't be reached |
-| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first |
+| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when it can't be stored · **8** offline, repeating events aren't changed, which stopped a calendar's sync for good · **9** an invitation opens also when Din is closed · **10** stored events show at once, and sync as soon as the network is back · **11** Enter on an event edits it, not deletes it |
+| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first · **6** a draft opens only once, so it can't be sent twice |
 | Kiwi Weather | **1** Lux's look, the region's units · **2** the desktop's 12 or 24 hours · **3** cities in other scripts · **4** no language runs off the window · **5** the last forecast without a network, with its age |
 
-Against losing something: Din 1, 2, 3, 5 and 7, and Penguin Mail 4. No update without them,
+Against losing something: Din 1, 2, 3, 5, 7, 8 and 11, and Penguin Mail 4 and 6. No update without them,
 or without a look at whether upstream does it now.
 
 Din brings 20 Python packages in a folder of its own, `/usr/lib/din`, which no other program
