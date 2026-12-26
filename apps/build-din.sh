@@ -51,7 +51,9 @@ dest=$out$prefix
 rm -rf build/din/meson "$dest"
 # Fedora's python3, by the path its package gives it.
 export PATH="/usr/bin:$PATH"
-meson setup build/din/meson "$src" --prefix="$prefix" -Dvendordir="$prefix/lib/din" > /dev/null
+log=build/din/meson.log
+meson setup build/din/meson "$src" --prefix="$prefix" -Dvendordir="$prefix/lib/din" > "$log" ||
+    { cat "$log" >&2; exit 1; } # its errors go to standard output
 meson install -C build/din/meson --quiet
 mkdir -p "$dest/lib"
 cp -r build/din/packages "$dest/lib/din"
