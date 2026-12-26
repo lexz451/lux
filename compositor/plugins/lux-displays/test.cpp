@@ -123,9 +123,8 @@ int main()
     check("half a position", one("position", "1920"), "none");
     check("position with more", one("position", "1,2,3"), "none");
     check("upside down", one("transform", "180"), "180");
-    check("a quarter turn", one("transform", "90"), "none");
-    std::istringstream turned("[output:DP-1]\ntransform=90\n");
-    check("a quarter turn in wayfire.ini", lux::read_ini(turned, {"output:DP-1"}, true).transform, "90");
+    check("sideways", one("transform", "90"), "90");
+    check("sideways and flipped", one("transform", "270_flipped"), "270_flipped");
     check("turned a little", one("transform", "45"), "none");
 
     std::istringstream both("[DP-1]\nmode=800x600\noff=true\n[A B C]\nmode=1024x768\nscale=2\n");

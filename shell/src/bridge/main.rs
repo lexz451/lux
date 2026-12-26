@@ -13,7 +13,7 @@ mod screensaver;
 mod shortcuts;
 
 use gtk::{gio, glib};
-use lux_shell::{layouts, own_settings, real_session};
+use lux_shell::{layouts, locked, own_settings, real_session};
 
 const USAGE: &str = "usage: lux-bridge [switch-layout]";
 
@@ -54,12 +54,4 @@ fn main() -> glib::ExitCode {
     }
     main_loop.run();
     glib::ExitCode::SUCCESS
-}
-
-/// Whether the screen is locked (session/lux-lock).
-fn locked() -> bool {
-    let mut systemctl = std::process::Command::new("systemctl");
-    systemctl.args(["--user", "--quiet", "is-active", "lux-lock.service"]);
-    // Nested, it would be the host's.
-    real_session() && systemctl.status().is_ok_and(|status| status.success())
 }

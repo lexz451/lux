@@ -181,18 +181,19 @@ fn apps_button() -> gtk::Button {
     button.add_css_class("lux-apps");
     button.set_tooltip_text(Some("Apps"));
     button.update_property(&[gtk::accessible::Property::Label("Apps")]);
-    button.connect_clicked(|_| toggle_vicinae());
+    button.connect_clicked(|_| vicinae("toggle"));
     button
 }
 
-fn toggle_vicinae() {
+/// Tell the launcher to `toggle` or `close` its window.
+pub fn vicinae(command: &str) {
     match gio::Subprocess::newv(
-        &["vicinae".as_ref(), "toggle".as_ref()],
+        &["vicinae".as_ref(), command.as_ref()],
         gio::SubprocessFlags::NONE,
     ) {
         // Reaped when it exits.
         Ok(process) => process.wait_async(None::<&gio::Cancellable>, |_| {}),
-        Err(err) => eprintln!("lux-shell: vicinae toggle: {err}"),
+        Err(err) => eprintln!("lux-shell: vicinae {command}: {err}"),
     }
 }
 

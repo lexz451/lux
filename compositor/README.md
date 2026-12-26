@@ -8,7 +8,13 @@ Wayfire, built for Lux, and Lux's own Wayfire plugins.
   libraries relative to themselves, so the prefix can be copied anywhere:
   `session/install-dev.sh` puts it in `luxdev`'s `~/.local/lib/lux-compositor`.
   The image builds it for `/usr/lib/lux-compositor` (`LUX_COMPOSITOR_PREFIX`).
-  `build.sh --clean` starts over (needed after changing the version).
+  It starts over by itself when it or a patch changes, and with `--clean`.
+- `patches/`: fixes for Wayfire that the release doesn't have yet. **Only commits
+  that Wayfire has merged,** as GitHub gives them (`COMMIT.patch`), so each one goes
+  away with the next release: the build stops at a patch that is in it already, or
+  that fits only nearly. Delete it then, and with the last one the lines in
+  `build.sh` that apply them.
+  - `0001`: blur on a screen turned sideways (Wayfire's #3171).
 - `plugins/`: Lux's plugins, C++17 against Wayfire's plugin API, built with
   Meson. Rebuilt by `build.sh` and by `dev/reload.sh`; a running Wayfire
   keeps the old build, so open a new nested session to see changes.
@@ -101,7 +107,7 @@ nothing jumps.
   largest one in the shape of the picture, because Wayfire stretches it to the whole
   screen.
   - A screen has its own picture again while the other one is unplugged, off, under a
-    closed lid or turned (Wayfire would copy it upside down), and when screens name
+    closed lid or turned (Wayfire would copy it turned), and when screens name
     themselves or each other in a circle: the first of them by connector breaks it.
     Of a chain, all show the last one's.
   - The mirrored screen's pointer is drawn into its picture, so that the others show
