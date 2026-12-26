@@ -4,12 +4,13 @@
 #   - a user gtk.css that sets libadwaita's CSS variables and the header bar
 #     height
 #
-# The starting values are libadwaita's own defaults, so the first build is a
-# faithful match. Change them here, never in the generated files.
+# Lux has one style: near black, in neutral grays. Change the colors here, never
+# in the generated files.
 #
 # Colors are hex: #rrggbb, or #rrggbbaa for translucent ones.
 # The accent color isn't here: the user picks it in Settings (ACCENTS in
-# generate.py).
+# generate.py). The *_bg colors of destructive, success, warning and error are
+# made pastels like it.
 # Each color key becomes a libadwaita variable: `headerbar_bg` -> `--headerbar-bg-color`.
 
 [window]
@@ -20,84 +21,55 @@ radius = 15
 # 30px. Even, so the buttons center, and at least 36.
 titlebar_height = 38
 
-[light]
-destructive_bg = "#e01b24"
-destructive_fg = "#ffffff"
-success_bg = "#2ec27e"
-success_fg = "#ffffff"
-warning_bg = "#e5a50a"
-warning_fg = "#000000cc"
-error_bg = "#e01b24"
-error_fg = "#ffffff"
-
-window_bg = "#fafafb"
-window_fg = "#000006cc"
-view_bg = "#ffffff"
-view_fg = "#000006cc"
-
-headerbar_bg = "#ffffff"
-headerbar_fg = "#000006cc"
-headerbar_border = "#000006cc"
-headerbar_backdrop = "#fafafb"
-headerbar_shade = "#0000061f"
-headerbar_darker_shade = "#0000061f"
-
-sidebar_bg = "#ebebed"
-sidebar_fg = "#000006cc"
-sidebar_backdrop = "#f2f2f4"
-sidebar_shade = "#00000612"
-sidebar_border = "#00000612"
-
-card_bg = "#ffffff"
-card_fg = "#000006cc"
-card_shade = "#00000612"
-
-dialog_bg = "#fafafb"
-dialog_fg = "#000006cc"
-
-popover_bg = "#ffffff"
-popover_fg = "#000006cc"
-popover_shade = "#00000612"
-
-shade = "#00000612"
-
 [dark]
 destructive_bg = "#c01c28"
-destructive_fg = "#ffffff"
+destructive_fg = "#0a0a0a"
 success_bg = "#26a269"
-success_fg = "#ffffff"
+success_fg = "#0a0a0a"
 warning_bg = "#cd9309"
-warning_fg = "#000000cc"
+warning_fg = "#0a0a0a"
 error_bg = "#c01c28"
-error_fg = "#ffffff"
+error_fg = "#0a0a0a"
 
-window_bg = "#222226"
+window_bg = "#171717"
 window_fg = "#ffffff"
-view_bg = "#1d1d20"
+view_bg = "#101010"
 view_fg = "#ffffff"
 
-headerbar_bg = "#2e2e32"
+headerbar_bg = "#171717"
 headerbar_fg = "#ffffff"
 headerbar_border = "#ffffff"
-headerbar_backdrop = "#222226"
+headerbar_backdrop = "#171717"
 headerbar_shade = "#0000065c"
 headerbar_darker_shade = "#00000ce6"
 
-sidebar_bg = "#2e2e32"
+sidebar_bg = "#171717"
 sidebar_fg = "#ffffff"
-sidebar_backdrop = "#28282c"
+sidebar_backdrop = "#131313"
 sidebar_shade = "#00000640"
-sidebar_border = "#0000065c"
+sidebar_border = "#ffffff24"
 
-card_bg = "#ffffff14"
+secondary_sidebar_bg = "#171717"
+secondary_sidebar_fg = "#ffffff"
+secondary_sidebar_backdrop = "#131313"
+secondary_sidebar_shade = "#00000640"
+secondary_sidebar_border = "#ffffff24"
+
+card_bg = "#ffffff08"
 card_fg = "#ffffff"
 card_shade = "#0000065c"
 
-dialog_bg = "#36363a"
+dialog_bg = "#232323"
 dialog_fg = "#ffffff"
 
-popover_bg = "#36363a"
+popover_bg = "#232323"
 popover_fg = "#ffffff"
 popover_shade = "#00000640"
+
+thumbnail_bg = "#2a2a2a"
+thumbnail_fg = "#ffffff"
+
+overview_bg = "#131313"
+overview_fg = "#ffffff"
 
 shade = "#00000640"
