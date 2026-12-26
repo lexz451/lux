@@ -2337,7 +2337,8 @@ measurements, the tested rules and the state of each change.
   Google Drive off. It finishes the upload when nobody has the file open for writing any more. To
   finish at the first close was simpler, and cuts what a shell writes; to make the folder read-only for
   cloud drives was the way out if this hadn't worked. A copy of what failed stays in the home folder
-  for programs that don't look at the error.
+  for programs that don't look at the error. It also no longer ends, with every share in it, when
+  many programs use one file at once, as Fedora's can.
 - **Beside Fedora's packages, not in their place:** folders of its own, a drop-in for gvfs's unit and a
   D-Bus file in `/usr/local`. When Fedora has other releases than these were built for, Fedora's own
   start, without Google Drive. To replace Fedora's library was simpler, but an update would have
