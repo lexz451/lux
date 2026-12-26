@@ -58,7 +58,8 @@ it is itself, which is why the same script also works in `luxdev`'s home.
 Two programs look only in the user's folder. At login `lux-session` makes these
 if they're missing:
 
-- `~/.config/gtk-4.0/gtk.css`: a link to Lux's.
+- `~/.config/gtk-4.0/gtk.css`: a link to Lux's. Beside that one is `gtk-glass.css`,
+  for see-through app windows.
 - `~/.config/vicinae/settings.json`: imports Lux's.
 
 `~/.config/lux/wayfire.ini` replaces Lux's `wayfire.ini` as a whole. Who makes
@@ -206,6 +207,16 @@ To try it without a reader, in the VM as root: libfprint has a virtual one, with
 `FP_VIRTUAL_DEVICE=/run/fpvirt/sock` in fprintd's environment, `RuntimeDirectory=fpvirt`
 and `semanage permissive -a fprintd_t`. It takes `SCAN name` on that socket while it
 waits for a finger.
+
+## Weather and calendar events
+
+- **Weather** is in every image: `lux-weather` gets it with `libgweather`, which
+  `gnome-settings-daemon` needs anyway. It asks for nothing until a city is set in
+  Settings.
+- **Calendar events** in the notification pane need Evolution Data Server, so they show only
+  on the image with the preview apps. `lux-events` is in both; on the normal one its unit is
+  skipped. `stage/lux-image-requires` leaves its libraries out, or they would bring Evolution
+  Data Server along.
 
 ## For the next steps
 

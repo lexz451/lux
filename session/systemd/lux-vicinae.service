@@ -10,7 +10,8 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-ExecStart=/usr/bin/env vicinae server --replace
+# Lux's own build, or the packaged one.
+ExecStart=/usr/bin/env lux-vicinae server --replace
 Restart=on-failure
 RestartSec=1
 TimeoutStopSec=5

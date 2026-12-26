@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 11:30:00 -0500
+Subject: [PATCH] Color the symbols instead of a tile behind them
+
+Vicinae draws its own symbols in white on a colored tile, and has no setting or
+theme color for that. On Lux the symbol itself has the color, as in Settings.
+Pictures an extension brings, and app icons, stay as they are.
+
+Upstream: only as a setting ("no tiles"), not asked for yet. With one, this
+patch and Lux's own build can go.
+---
+ src/server/src/ui/image/url.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/server/src/ui/image/url.cpp b/src/server/src/ui/image/url.cpp
+index 342043a..6878a90 100644
+--- a/src/server/src/ui/image/url.cpp
++++ b/src/server/src/ui/image/url.cpp
+@@ -70,7 +70,16 @@ ImageURL ImageURL::resolved() const {
+     out.setFill(ThemeService::instance().theme().resolve(*fill));
+   else if (type() == ImageURLType::Builtin || type() == ImageURLType::Symbol)
+     out.setFill(ThemeService::instance().theme().resolve(SemanticColor::Foreground));
+-  if (auto bg = backgroundTint()) out.setBackgroundTint(ThemeService::instance().theme().resolve(*bg));
++  if (auto bg = backgroundTint()) {
++    auto const color = ThemeService::instance().theme().resolve(*bg);
++    // No tile: the symbol itself takes the color the tile would have.
++    if (type() == ImageURLType::Builtin || type() == ImageURLType::Symbol) {
++      out.setFill(color);
++      out._bgTint.reset();
++    } else {
++      out.setBackgroundTint(color);
++    }
++  }
+   if (out.type() == ImageURLType::Local) out.setName(resolveThemedLocalPath(out.name()));
+   return out;
+ }
+-- 
+2.56.1

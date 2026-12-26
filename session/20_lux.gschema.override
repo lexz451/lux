@@ -3,3 +3,5 @@
 # copy of their own (session/install-dev.sh, dev/reload.sh).
 [org.gnome.desktop.interface]
 clock-format='12h'
+# Lux has only a dark style.
+color-scheme='prefer-dark'

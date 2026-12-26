@@ -1,0 +1,50 @@
+#!/bin/sh
+# Vicinae, the launcher: Lux's own build (apps/build-vicinae.sh), or the packaged one
+# where that is missing or doesn't work. lux-vicinae.service runs its server with it:
+#
+#   lux-vicinae server --replace
+#   lux-vicinae --check             which one it would be, for the image's build
+#
+# Everything else (vicinae toggle) is the packaged program, which talks to either.
+# Installed beside lux-session.
+set -eu
+
+package=/usr/bin/vicinae
+me=$(readlink -f "$0")
+# dev/bin/vicinae names the folder itself.
+folder=${LUX_VICINAE:-$(dirname "$(dirname "$me")")/lib/lux-vicinae}
+
+version() { "$1" version 2>/dev/null | sed -n '1s/^Version \(v[0-9.]*\).*/\1/p' | grep .; }
+
+# Why Lux's own can't run; nothing when it can.
+problem() {
+    [ -x "$folder/vicinae" ] && [ -x "$folder/vicinae-server" ] || { echo "it isn't installed"; return; }
+    # Built for libraries that an update has replaced: Qt's private parts change often.
+    # ldd names what's missing, a library or only a version of it.
+    if ldd "$folder/vicinae" "$folder/vicinae-server" 2>&1 | grep -q 'not found'; then
+        echo "a library it needs is missing or another version"
+        return
+    fi
+    if [ -x "$package" ]; then
+        # Its helpers are the package's (apps/build-vicinae.sh).
+        own=$(version "$folder/vicinae") || own=
+        theirs=$(version "$package") || theirs=
+        [ -n "$own" ] && [ "$own" = "$theirs" ] || { echo "it is ${own:-broken}, the package ${theirs:-unknown}"; return; }
+    fi
+    # Only the unit in a real session counts: nested, systemd is the host's.
+    [ "${LUX_SESSION:-}" = 1 ] || return 0
+    crashes=$(systemctl --user show -P NRestarts lux-vicinae.service 2>/dev/null) || crashes=0
+    [ "${crashes:-0}" -lt 2 ] || echo "it crashed $crashes times"
+}
+
+why=$(problem)
+if [ "${1:-}" = --check ]; then
+    [ -n "$why" ] || exit 0
+    echo "lux-vicinae: Lux's own Vicinae won't be used: $why" >&2
+    exit 1
+fi
+if [ -z "$why" ]; then
+    exec "$folder/vicinae" "$@"
+fi
+echo "lux-vicinae: the packaged Vicinae instead of Lux's: $why" >&2
+exec "$package" "$@"

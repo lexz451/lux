@@ -18,7 +18,8 @@ jobs:
     env:
       PACKAGES: >-
         git cargo rust rustfmt clippy gtk4-devel libadwaita-devel
-        gtk4-layer-shell-devel python3 ShellCheck patch xz
+        gtk4-layer-shell-devel libgweather-devel evolution-data-server-devel
+        libical-glib-devel python3 ShellCheck patch xz
     steps:
       # dnf's metadata and downloaded packages, so the install mostly skips
       # the mirrors. A new cache each week (per package list), seeded from the
@@ -70,7 +71,7 @@ jobs:
       - name: Scripts
         run: >
           shellcheck --severity=warning dev/*.sh dev/bin/vicinae session/install-dev.sh
-          session/lux-session session/lux-lock compositor/build.sh settings/build.sh
+          session/lux-session session/lux-lock session/lux-vicinae compositor/build.sh settings/build.sh
           apps/*.sh apps/google-drive/run apps/tests/google-drive/*.sh
           image/build.sh image/check-copies.sh image/vm.sh image/stage/* image/files/usr/libexec/*
           image/fedora/*.sh image/fedora/*/build.sh

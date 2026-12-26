@@ -33,7 +33,8 @@ FROM registry.fedoraproject.org/fedora:${FEDORA} AS shell
 RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
     git cargo rust rpm-build python3 gtk4-devel libadwaita-devel gtk4-layer-shell-devel \
-    meson gcc gtk3-devel gtk-session-lock-devel pam-devel
+    meson gcc gtk3-devel gtk-session-lock-devel pam-devel \
+    libgweather-devel evolution-data-server-devel libical-glib-devel
 WORKDIR /lux
 ENV CI=1
 # Not all of apps/: a change to a preview app would build the shell again.
@@ -51,6 +52,29 @@ COPY image/stage /usr/local/bin
 COPY session session
 # Where everything goes, in /out.
 RUN lux-image-install /out && lux-image-requires /out > /requires
+
+# --- Vicinae, the launcher ------------------------------------------------------
+# Lux's build of the program and its server. The package from the COPR brings the rest,
+# and what this one is built with that Fedora has older or not at all.
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS vicinae
+COPY image/repos/vicinae.repo /etc/yum.repos.d/
+COPY image/repos/RPM-GPG-KEY-vicinae /etc/pki/rpm-gpg/
+RUN --mount=type=cache,id=lux-dnf-vicinae,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
+    git cmake ninja-build gcc-c++ npm rpm-build glaze numen-devel \
+    qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
+    qt6-qtmultimedia-devel qt6-qtshadertools-devel qt6-qtsvg-devel \
+    qt6-qttools-devel qtkeychain-qt6-devel layer-shell-qt-devel \
+    kf6-syntax-highlighting-devel libqalculate-devel openssl-devel \
+    wayland-devel wayland-protocols-devel libxcb-devel xcb-util-keysyms-devel \
+    libxkbcommon-devel libxkbcommon-x11-devel systemd-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-vicinae.sh apps/
+COPY apps/patches/vicinae apps/patches/vicinae
+RUN apps/build-vicinae.sh && rm -r apps/build/vicinae
+COPY image/stage /usr/local/bin
+RUN lux-image-requires apps/build/prefix > /requires
 
 # --- The settings app ----------------------------------------------------------
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS settings
@@ -82,6 +106,7 @@ COPY image/repos/RPM-GPG-KEY-* /etc/pki/rpm-gpg/
 COPY --from=compositor /requires /tmp/requires/compositor
 COPY --from=shell /requires /tmp/requires/shell
 COPY --from=settings /requires /tmp/requires/settings
+COPY --from=vicinae /requires /tmp/requires/vicinae
 
 COPY image/packages /tmp/packages
 RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
@@ -105,7 +130,10 @@ RUN --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/var/tmp \
 
 COPY --from=compositor /usr/lib/lux-compositor /usr/lib/lux-compositor
 COPY --from=settings /lux/settings/build/usr/usr /usr
+COPY --from=vicinae /lux/apps/build/prefix /usr
 COPY --from=shell /out/ /
+# The COPR may have a newer Vicinae than apps/build-vicinae.sh: it works, with tiles.
+RUN lux-vicinae --check || echo "WARNING: move apps/build-vicinae.sh to the package's version" >&2
 
 RUN --mount=type=tmpfs,target=/run \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \

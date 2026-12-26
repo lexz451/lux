@@ -1,0 +1,19 @@
+[Unit]
+Description=Lux calendar events
+PartOf=lux-session.target
+After=graphical-session-pre.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# A crash loop stops at the fifth start within a minute.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+# Evolution Data Server isn't everywhere: the image has it only with the preview apps.
+# Without its libraries, or with others than this was built with, it's skipped, and the
+# notification pane has no events.
+ExecCondition=/bin/sh -c '! ldd "$$(command -v lux-events)" | grep -q "not found"'
+ExecStart=/usr/bin/env lux-events
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=5

@@ -17,6 +17,9 @@ systemd user units and the Wayfire config.
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
   `lux-bridge` applies the mouse, touchpad and keyboard settings, passes the
   accent color to apps and Vicinae, and keeps the screen on for apps that ask.
+  `lux-weather` gets the weather for the panel. `lux-events` reads the calendars of
+  Evolution Data Server for the notification pane; where that or the version it was
+  built with is missing, its unit is skipped.
   `lux-tray` holds back the apps that open at login until the tray is up.
   `lux-ibus` runs IBus, only for who types with an input method. See below.
 - `lux-lock`, `lock/`: the lock screen. See below.
@@ -30,7 +33,7 @@ systemd user units and the Wayfire config.
   (`compositor/README.md`).
 - `portals/`: which program answers the desktop portals' requests
   (`lux-portals.conf`), `lux-bridge` as the one for the accent color
-  and the light or dark style (`lux.portal` and its D-Bus service file), and
+  and the dark style (`lux.portal` and its D-Bus service file), and
   the screen sharing settings. See below.
 - `sound/`: additions to PipeWire's and WirePlumber's settings: music at its own
   sample rate, a short buffer for musicians' programs, and the two choices of
@@ -42,8 +45,8 @@ systemd user units and the Wayfire config.
   `/home/luxdev/.local/bin/lux-session`, so only the `luxdev` test user can
   start it.
 - `install-dev.sh`: copies the current toolbox build of `lux-shell`, the
-  generated `gtk.css`, `lux-session`, the systemd units, the built Wayfire and `wayfire.ini`
-  (with the generated `[lux-decoration]` section) and Vicinae's Lux themes
+  generated styles, `lux-session`, the systemd units, the built Wayfire and `wayfire.ini`
+  (with the generated `[lux-decoration]` section) and Vicinae's Lux theme
   and settings into `luxdev`'s home,
   and installs the session file. Rerun after every rebuild. See the root
   `CLAUDE.md`.
@@ -83,6 +86,12 @@ Google's and Microsoft's sign-in pages open Settings again without asking
 (`settings/README.md`, "Online accounts"), and closes a window with several tabs
 without asking, so that logging out doesn't wait for it.
 
+## Which Vicinae runs
+
+`lux-vicinae.service` starts its server through `lux-vicinae`: Lux's own build, whose
+symbols have no tiles, or the packaged one when that is missing or doesn't work
+(`apps/README.md`).
+
 ## Vicinae's first window
 
 Vicinae has a short setup of its own at a user's first login. New Lux users
@@ -92,9 +101,9 @@ never changes one that is. The setup asks for what Lux has set already, and
 teaches the shortcut, which Lux's own first-start setup will have to do
 (`docs/roadmap.md`).
 
-Its theme menu also has a fault (0.31.2): in light style it says "Lux Dark",
-and picking that keeps the launcher dark in light style. For who did that in an
-earlier Lux: remove `theme` from `~/.config/vicinae/settings.json`.
+There is one Lux theme, `lux`. An earlier Lux had `lux-light` and `lux-dark`:
+`lux-session` removes those two files, and puts the new name in their place where
+`~/.config/vicinae/settings.json` names them. Another theme someone chose stays.
 
 ## Typing Chinese, Japanese and Korean
 
@@ -200,8 +209,8 @@ Super+L, the command center's lock button and `loginctl lock-session` lock the s
 It also locks when idle and always before the computer sleeps, which it does on the lock
 screen at a press of the power button and, if you turn that on, by itself on battery.
 While the screen is dark, a press only turns it on.
-The locker is gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py`
-for light and dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains
+The locker is gtklock, in Lux's own build (`lux-gtklock`), styled by `theme/generate.py`,
+always dark, with `lock/lock.ui` as its layout; `lux-lock` starts it and explains
 its options.
 It has the accent color and the wallpaper chosen in Settings. The picture is a
 copy that `lux-shell` keeps, scaled down, in `~/.local/share/lux/lock/picture.jpg`,
@@ -263,8 +272,12 @@ If the screen should ever stay dark, Super+L turns it on. After a sleep it comes
 on by itself.
 
 Before a sleep, logind waits for the lock: 5 seconds at most, 10 on the image
-(`image/files/usr/lib/systemd/logind.conf.d/50-lux.conf`). It takes about half a
-second.
+(`image/files/usr/lib/systemd/logind.conf.d/50-lux.conf`). It takes under
+a second, 0.2 of it so that the locked picture is on the screen before the computer
+sleeps: the last picture before a sleep is the first one after it. That needs the
+`lux-unlock` plugin too (`compositor/README.md`). A locker that crashes as it starts
+gets about four seconds to come back. One that never starts doesn't stop the sleep: the
+computer then sleeps unlocked, and `journalctl --user` says so.
 
 To try the lock screen with a monitor that drops off and comes back, as many do
 on waking, unplug and replug its cable while locked: the password field must
@@ -272,10 +285,14 @@ still be there and take what you type.
 
 ## What stays for the user's other desktops
 
-- The style: `~/.config/gtk-4.0/gtk.css` holds for GTK 4 apps everywhere. Lux
-  adds it only where there is none; delete it to be rid of it.
-- What Lux's settings app and command center change in GNOME's settings: light or
-  dark, accent color, mouse, keyboard. GNOME reads the same ones.
+- The style: `~/.config/gtk-4.0/gtk.css`, a link to Lux's `gtk.css`, holds for GTK 4
+  apps everywhere. Lux adds it only where there is none; delete it to be rid of it.
+  (`install-dev.sh` moves the copy an earlier Lux made to `gtk.css.before-link`. A
+  file Lux didn't generate stays, and apps then don't get Lux's style.)
+  With see-through windows it's a link to `gtk-glass.css`, and `lux-session` turns it
+  back at the start and end of a session if `lux-bridge` couldn't.
+- What Lux's settings app and command center change in GNOME's settings: accent
+  color, mouse, keyboard. GNOME reads the same ones.
 - `gtk-theme` is given back when the session ends. After a crash or a power cut
   Lux's stays, until the next Lux session has ended:
   `~/.local/state/lux/gtk-theme` has the original until then.
@@ -291,10 +308,17 @@ by nothing else.
 ## Time format and animations
 
 - `org.gnome.desktop.interface clock-format` (Settings > System > Date & Time)
-  sets 12 or 24 hours for the top bar, the launcher and, without AM or PM, the
-  lock screen. Lux's default is 12 hours (`20_lux.gschema.override`).
+  sets 12 or 24 hours for the top bar, the launcher and the lock screen. AM or PM is
+  small beside the lock screen's time (`time_format` in `lux-lock` has how); in
+  some 40 languages, Hindi and Bengali among them, it's left out there, because the
+  two words aren't as long as each other, and in Czech, German and Serbian, where
+  gtklock's translations can bring in other words. Lux's default is 12 hours (`20_lux.gschema.override`).
   `install-dev.sh` gives `luxdev` its own copy of the schema for that: run it
   again after an update of `gsettings-desktop-schemas`.
+- `org.gnome.desktop.interface color-scheme`: Lux has only a dark style and doesn't
+  follow this. Its default is `prefer-dark`, for programs that read the setting
+  themselves. A value someone chose, on another desktop too, is never changed:
+  `lux-bridge` tells apps that ask the portal to be dark.
 - `org.gnome.desktop.interface enable-animations` turns off Wayfire's
   animations too, not only those of apps.
 
@@ -394,7 +418,7 @@ that don't scale themselves are tiny.
 ## Portals
 
 Browsers and Flatpak apps open files, share the screen, take screenshots and
-read the light or dark style through `xdg-desktop-portal`. D-Bus starts it on
+read the dark style through `xdg-desktop-portal`. D-Bus starts it on
 the first request, and it ends with the session.
 
 Every libadwaita app, Lux's own included, takes the accent color from there and
