@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 00:46:57 -0500
+Subject: [PATCH] Bring an open draft to the front, not open it twice
+
+A message that began as a new one, or that a crash left, had saved itself as a
+draft while its window was open. "Edit Draft" opened a second window on it, and
+the message could be sent from both. The list of open drafts knew only those
+opened with that button. Now the open windows are asked too.
+
+Upstream: yes, as it is. It uses nothing of the patches before it.
+---
+ app/src/app/composing.rs   | 6 ++++++
+ app/src/ui/composer/mod.rs | 6 ++++++
+ app/src/ui/window.rs       | 4 ++++
+ 3 files changed, 16 insertions(+)
+
+diff --git a/app/src/app/composing.rs b/app/src/app/composing.rs
+index 2d05886..611a189 100644
+--- a/app/src/app/composing.rs
++++ b/app/src/app/composing.rs
+@@ -231,6 +231,12 @@ impl App {
+         Some(composer)
+     }
+ 
++    /// The window that is writing this draft, if one is.
++    pub fn writing(&self, account: AccountId, draft_id: &str) -> Option<Rc<Composer>> {
++        let composers = self.composers.borrow();
++        composers.iter().find(|c| c.writes(account, draft_id)).cloned()
++    }
++
+     /// Opens the messages again that were being written when an earlier
+     /// run ended, and that no server or outbox has.
+     pub(super) async fn reopen_left(self: Rc<Self>) {
+diff --git a/app/src/ui/composer/mod.rs b/app/src/ui/composer/mod.rs
+index 326065e..c74fb98 100644
+--- a/app/src/ui/composer/mod.rs
++++ b/app/src/ui/composer/mod.rs
+@@ -2046,6 +2046,12 @@ impl Composer {
+         self.redirect_row.set_visible(asked.is_some());
+     }
+ 
++    /// Whether the server's draft `draft_id` is the one this window saves over.
++    pub fn writes(&self, account: mailrs_domain::AccountId, draft_id: &str) -> bool {
++        let draft = self.collect();
++        draft.is_some_and(|d| d.account_id == account && d.draft_id.as_deref() == Some(draft_id))
++    }
++
+     /// The draft as the fields describe it now.
+     fn collect(&self) -> Option<Draft> {
+         let identity = self.identity()?;
+diff --git a/app/src/ui/window.rs b/app/src/ui/window.rs
+index 957e31a..5e13cf0 100644
+--- a/app/src/ui/window.rs
++++ b/app/src/ui/window.rs
+@@ -3387,6 +3387,10 @@ impl MainWindow {
+                 .await
+                 .ok()
+                 .flatten();
++            // One that began as a new message, or that a crash left.
++            if let Some(open) = draft_id.as_deref().and_then(|id| app.writing(account_id, id)) {
++                return open.window().present();
++            }
+             let waiting = match draft_id.clone() {
+                 Some(id) => {
+                     let outbox = this.core.outbox();
