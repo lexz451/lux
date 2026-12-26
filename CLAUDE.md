@@ -96,9 +96,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
-  package (Satty, the screenshot editor) or has only an older release of (gtklock), and Google
-  Drive in Files, a preview (`apps/google-drive.md`): it reaches real accounts, so never start
-  it on the host or in a toolbox
+  package (Satty, the screenshot editor) or has only an older release of (gtklock).
+  Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
+  Google Drive in Files (`apps/google-drive.md`), trials and off by default: never start
+  them on the host or in a toolbox, where they would reach the real accounts
 - `compositor/`: Wayfire build script, patches and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units,
@@ -323,8 +324,8 @@ request in a Fedora 45 container: format, clippy and tests of the shell and the
 settings pages, the theme generator, `shellcheck --severity=warning` on the
 scripts, the patches for GNOME Settings and Google Drive, and the compositor build with its
 tests. It doesn't build the image; `image/check-copies.sh` checks that
-`image/Containerfile` copies all that the compositor, the shell, the settings pages
-and `lux-image-install` need.
+`image/Containerfile` copies all that the compositor, the shell, the settings pages,
+the preview apps and `lux-image-install` need.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:

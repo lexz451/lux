@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 14:00:28 -0500
+Subject: [PATCH] Open in the desktop's look and the region's units
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kiwi opens over an animated sky and in °C. On Lux it starts in its Adwaita
+style, which takes Lux's colors, and in US units where the region (LC_MEASUREMENT)
+uses them. Both stay a choice in its Preferences.
+
+Upstream: the units, yes. The style is Lux's own choice.
+---
+ src/settings.rs | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/src/settings.rs b/src/settings.rs
+index 8517879..43263c7 100644
+--- a/src/settings.rs
++++ b/src/settings.rs
+@@ -29,8 +29,8 @@ pub struct Settings {
+ impl Default for Settings {
+     fn default() -> Self {
+         Settings {
+-            imperial: false,
+-            adwaita: false,
++            imperial: us_units(),
++            adwaita: true,
+             animations: true,
+             location: false,
+             top_bar: false,
+@@ -42,6 +42,13 @@ impl Default for Settings {
+     }
+ }
+ 
++/// Whether the region set for measurements (LC_MEASUREMENT) uses US units, as glibc knows it.
++fn us_units() -> bool {
++    // SAFETY: _NL_MEASUREMENT_MEASUREMENT, a glibc item whose answer points to one byte.
++    let p = unsafe { libc::nl_langinfo(11 << 16) };
++    !p.is_null() && unsafe { *p.cast::<u8>() } == 2
++}
++
+ /// Missing or unreadable settings fall back to the defaults.
+ pub fn load(dir: &Path) -> Settings {
+     fs::read_to_string(dir.join("settings.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+@@ -90,7 +97,7 @@ mod tests {
+         fs::create_dir_all(&d).unwrap();
+         fs::write(d.join("settings.json"), r#"{"imperial": true}"#).unwrap();
+         let s = load(&d);
+-        assert!(s.imperial && !s.adwaita && !s.location && s.animations);
++        assert!(s.imperial && s.adwaita && !s.location && s.animations);
+         fs::write(d.join("settings.json"), "{not json").unwrap();
+         assert_eq!(load(&d), Settings::default());
+         let mut s = Settings::default();

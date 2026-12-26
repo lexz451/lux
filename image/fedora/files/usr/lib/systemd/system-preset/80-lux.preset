@@ -1,0 +1,3 @@
+# Lux's login screen is on once it's installed. Where there is another one
+# already, that one stays, as with every login screen on Fedora.
+enable greetd.service

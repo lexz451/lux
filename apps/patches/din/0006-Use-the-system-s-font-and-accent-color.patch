@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:42:44 -0500
+Subject: [PATCH] Use the system's font and accent color
+
+Lux's gtk.css already gives Din its palette and accent color. What it can't
+reach: the font (Din brings Lexend), dark text on the accent color in dark
+mode, and the gray band over the chosen week in the small calendar.
+
+Upstream: no. These are its design (design/taara).
+---
+ src/din/taara-dark.css | 3 +--
+ src/din/taara.css      | 4 ++--
+ 2 files changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/src/din/taara-dark.css b/src/din/taara-dark.css
+index 743a3ca..08ac0fb 100644
+--- a/src/din/taara-dark.css
++++ b/src/din/taara-dark.css
+@@ -1,7 +1,6 @@
+ /* Taara UI dark colours for GTK. Generated from tokens.json by build_code.py: edit that, not this. */
+ :root {
+   --accent-bg-color: #deddda;
+-  --accent-fg-color: #241f31;
+   --accent-color: #deddda;
+   --window-bg-color: #1c1c1e;
+   --window-fg-color: #ffffff;
+@@ -31,7 +30,7 @@
+   --taara-separator: #38383a;
+   --taara-control-edge: #76767a;
+   --taara-track: #3a3a3c;
+-  --taara-tint: rgba(222,221,218,0.28);
++  --taara-tint: color-mix(in srgb, var(--accent-bg-color) 28%, transparent);
+   --taara-hover: rgba(222,221,218,0.1);
+   --taara-star: #f5c211;
+   --taara-inkline: #2c2c30;
+diff --git a/src/din/taara.css b/src/din/taara.css
+index 57fa6ce..9367376 100644
+--- a/src/din/taara.css
++++ b/src/din/taara.css
+@@ -32,7 +32,7 @@
+   --taara-separator: #e3e6ea;
+   --taara-control-edge: #7b858f;
+   --taara-track: #d6dade;
+-  --taara-tint: rgba(36,31,49,0.14);
++  --taara-tint: color-mix(in srgb, var(--accent-bg-color) 14%, transparent);
+   --taara-hover: rgba(36,31,49,0.07);
+   --taara-star: #f5c211;
+   --taara-inkline: #2b2833;
+@@ -43,7 +43,7 @@
+ }
+ 
+ /* ---------- type ---------- */
+-window, popover, tooltip { font-family: "Lexend", sans-serif; font-size: 14px; }
++window, popover, tooltip { font-size: 14px; }
+ .title-1 { font-size: 32px; font-weight: 400; }
+ .title-2 { font-size: 20px; font-weight: 600; }
+ .heading, .title-4 { font-size: 16px; font-weight: 600; }

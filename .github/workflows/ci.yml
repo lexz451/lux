@@ -73,6 +73,7 @@ jobs:
           session/lux-session session/lux-lock compositor/build.sh settings/build.sh
           apps/*.sh apps/google-drive/run apps/tests/google-drive/*.sh
           image/build.sh image/check-copies.sh image/vm.sh image/stage/* image/files/usr/libexec/*
+          image/fedora/*.sh image/fedora/*/build.sh
 
       # Not built: that takes minutes, and its many packages.
       - name: Settings patches

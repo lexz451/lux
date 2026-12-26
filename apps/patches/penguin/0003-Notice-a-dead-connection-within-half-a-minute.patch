@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 16:00:14 -0500
+Subject: [PATCH] Notice a dead connection within half a minute
+
+When a line went dead without a word (Wi-Fi out of reach, a router started
+anew), a command or a message being sent waited for ten minutes. Shortening that
+limit would cut off large attachments on slow lines. Now the system watches the
+line itself: when nothing that was sent arrives for 30 seconds, it is over, and
+a slow upload that moves may take as long as it needs. A quiet line is asked
+every 30 seconds. Opening a new line still gives up after a minute. Linux only;
+elsewhere all stays as it was.
+
+Upstream: yes, as it is. The crate, socket2, is there already, through tokio.
+---
+ Cargo.lock      |  1 +
+ imap/Cargo.toml |  2 ++
+ imap/src/tls.rs | 15 +++++++++++++++
+ 3 files changed, 18 insertions(+)
+
+diff --git a/Cargo.lock b/Cargo.lock
+index bb7a6b2b..17642bf2 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2761,6 +2761,7 @@ dependencies = [
+  "mailrs-tls",
+  "rustls",
+  "rustls-platform-verifier",
++ "socket2",
+  "thiserror 2.0.21",
+  "tokio",
+  "tokio-rustls",
+diff --git a/imap/Cargo.toml b/imap/Cargo.toml
+index 3e993808..c95002d9 100644
+--- a/imap/Cargo.toml
++++ b/imap/Cargo.toml
+@@ -20,6 +20,8 @@ lettre.workspace = true
+ mail-parser.workspace = true
+ rustls.workspace = true
+ rustls-platform-verifier.workspace = true
++# Tells the system when to give up on a dead line; tokio already brings it.
++socket2 = { version = "0.6.7", features = ["all"] }
+ thiserror.workspace = true
+ tokio.workspace = true
+ tokio-rustls.workspace = true
+diff --git a/imap/src/tls.rs b/imap/src/tls.rs
+index f36b5739..3f8bd003 100644
+--- a/imap/src/tls.rs
++++ b/imap/src/tls.rs
+@@ -24,6 +24,10 @@ use crate::refusal::{Doing, Refusal, clipped, refusal};
+ /// A connection to a mail server once TLS runs.
+ pub type Tls = TlsStream<TcpStream>;
+ 
++/// How long what was sent may go without a sign that it arrived.
++#[cfg(target_os = "linux")]
++const DEAD_AFTER: std::time::Duration = std::time::Duration::from_secs(30);
++
+ /// The longest line read before TLS starts. A greeting is one short line.
+ const LINE_LIMIT: u64 = 8192;
+ 
+@@ -48,6 +52,17 @@ pub(crate) async fn connect(server: &Server) -> Result<TcpStream, ImapError> {
+     // second waits for the server's delayed ACK, about 40 ms a command.
+     // A failure here only costs that delay, so it is not an error.
+     let _ = tcp.set_nodelay(true);
++    // A line that went dead says nothing, and a command sent on it would
++    // wait out the client's ten minutes. The system hears the line itself:
++    // a slow upload keeps being acknowledged and may take as long as it
++    // needs, and a quiet line is asked now and then whether it still is.
++    #[cfg(target_os = "linux")]
++    {
++        let line = socket2::SockRef::from(&tcp);
++        let asked = socket2::TcpKeepalive::new().with_time(DEAD_AFTER);
++        let _ = line.set_tcp_keepalive(&asked.with_interval(DEAD_AFTER / 3));
++        let _ = line.set_tcp_user_timeout(Some(DEAD_AFTER));
++    }
+     Ok(tcp)
+ }
+ 

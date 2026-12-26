@@ -21,3 +21,8 @@ audio/x-vorbis+ogg=org.gnome.Decibels.desktop
 video/mp4=org.gnome.Showtime.desktop
 video/webm=org.gnome.Showtime.desktop
 video/x-matroska=org.gnome.Showtime.desktop
+# Apps on trial, on no normal image (apps/README.md). Penguin Mail takes calendar
+# files too.
+x-scheme-handler/mailto=io.github.c9dev.PenguinMail.desktop
+message/rfc822=io.github.c9dev.PenguinMail.desktop
+text/calendar=io.github.taara_apps.Din.desktop

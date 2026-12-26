@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 00:43:15 -0500
+Subject: [PATCH] Wait for the calendars before adding a file's events
+
+When the file started Din, "There's no calendar you can add events to" was all
+it said: the file was read before the calendars were connected. Now it waits
+for them, up to eight seconds.
+
+Upstream: can go there as it is.
+---
+ src/din/window.py | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/din/window.py b/src/din/window.py
+index 5af9e6a..0fe4077 100644
+--- a/src/din/window.py
++++ b/src/din/window.py
+@@ -2970,7 +2970,11 @@ class Window(Adw.ApplicationWindow):
+                     next_file,
+                 )
+ 
+-        next_file()
++        # When the file starts Din, its calendars are only there a moment later.
++        late = datetime.now() + timedelta(seconds=8)
++        self._when(
++            lambda: (self.default_calendar() and not self.backend.busy) or datetime.now() > late, next_file
++        )
+         return True
+ 
+     def import_events(self, plan, file_name: str, then=None) -> None:

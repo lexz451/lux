@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 00:43:15 -0500
+Subject: [PATCH] Show and sync online calendars without a wait
+
+Din waited up to 30 seconds for the server before it showed what Evolution Data
+Server has stored: after the network had dropped, the calendar looked empty for
+that long. And once the network was back, what was changed offline could wait
+for up to an hour, because Evolution refreshes by itself only once an hour. Now
+the stored events show at once, and each calendar syncs when it is online again.
+
+Upstream: can go there as it is.
+---
+ src/din/model/eds.py | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index 1ef0348..ecf75b6 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -427,7 +427,10 @@ class Backend(GObject.Object):
+                 if uid not in known:
+                     cal = Calendar(source, kind)
+                     known[uid] = cal
+-                    ECal.Client.connect(source, SOURCE_TYPES[kind], 30, None, self._on_connected, cal)
++                    # Without waiting for the server: what Evolution has stored shows at once.
++                    ECal.Client.connect(
++                        source, SOURCE_TYPES[kind], GLib.MAXUINT32, None, self._on_connected, cal
++                    )
+         for cal in (*self.calendars.values(), *self.task_lists.values()):
+             if cal.source is None:
+                 continue
+@@ -948,12 +951,25 @@ class Backend(GObject.Object):
+             self.notify("busy")
+             self.emit("calendars-changed")
+             return
++        # (ECal.Client has a connect() of its own.)
++        GObject.Object.connect(cal.client, "notify::readonly", lambda *_args: self._on_readonly(cal))
++        GObject.Object.connect(cal.client, "notify::online", lambda *_args: self._on_online(cal))
+         cal.client.get_view("#t", None, self._on_view, cal)
+         if cal.kind == "events":
+             cal.client.get_backend_property(
+                 ECal.BACKEND_PROPERTY_CAL_EMAIL_ADDRESS, None, self._on_email, cal
+             )
+ 
++    def _on_readonly(self, cal: Calendar) -> None:
++        """Known only once the server answered, the first time."""
++        self._store(cal, cal.components(), clone=False)
++        self.emit("calendars-changed")
++
++    def _on_online(self, cal: Calendar) -> None:
++        """Send what was changed offline now: by itself, Evolution does that once an hour."""
++        if cal.client.is_online() and cal.client.check_refresh_supported():
++            cal.client.refresh(None, lambda *_args: None)
++
+     def _on_email(self, client, result, cal: Calendar) -> None:
+         try:
+             cal.email = ical.email_of(client.get_backend_property_finish(result)[1])

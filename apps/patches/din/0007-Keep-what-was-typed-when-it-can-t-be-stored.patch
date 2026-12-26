@@ -1,0 +1,296 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Fri, 25 Dec 2026 13:43:41 -0500
+Subject: [PATCH] Keep what was typed when it can't be stored
+
+The editor closed before the event was stored: when the server couldn't be
+reached, everything typed was lost, with only a short message. Now it stays
+open until the calendar has the event, or says what went wrong. An event typed
+in Quick Add opens in the editor then. Cancelling the question which repeats
+to change comes back to the editor too. Closing the editor then asks first. A
+window closed while an event is being stored comes back if that fails.
+
+Upstream: can go there as it is.
+---
+ src/din/application.py    | 10 +++++--
+ src/din/widgets/editor.py | 29 +++++++++++++++++---
+ src/din/window.py         | 56 ++++++++++++++++++++++++++++-----------
+ 3 files changed, 74 insertions(+), 21 deletions(-)
+
+diff --git a/src/din/application.py b/src/din/application.py
+index 575df83..9cf9df0 100644
+--- a/src/din/application.py
++++ b/src/din/application.py
+@@ -193,11 +193,17 @@ class Application(Adw.Application):
+         if not (self.backend.writing or window.accounts.unsent):
+             return False
+         window.set_visible(False)
+-        self._when_written(window.destroy)
++        self._when_written(self._unless_lost(window.destroy))
+         return True
+ 
+     def _quit(self) -> None:
+-        self._when_written(self.quit)
++        self._when_written(self._unless_lost(self.quit))
++
++    def _unless_lost(self, then: Callable[[], None]) -> Callable[[], None]:
++        """then, but the window comes back when a change couldn't be stored meanwhile: it says
++        so, and has what was typed."""
++        lost = self.window.lost if self.window else 0
++        return lambda: self.window.present() if self.window and self.window.lost > lost else then()
+ 
+     def _when_written(self, then: Callable[[], None]) -> None:
+         """Quit only once every change is in its calendar, and in the undo history. A
+diff --git a/src/din/widgets/editor.py b/src/din/widgets/editor.py
+index 0d1fe3d..ea907e3 100644
+--- a/src/din/widgets/editor.py
++++ b/src/din/widgets/editor.py
+@@ -302,7 +302,7 @@ class EventEditor(Adw.Dialog):
+         *,
+         heading: str,
+         calendars: list[CalendarChoice],
+-        on_save: Callable[[Event], None],
++        on_save: Callable[[Event, Callable[[str | None], None]], None],
+         on_delete: Callable[[], None] | None = None,
+         calendar_color: str | None = None,
+         new: bool = False,
+@@ -421,9 +421,10 @@ class EventEditor(Adw.Dialog):
+         if self._readonly:
+             self._make_readonly()
+         else:
++            self._unsaved = False  # storing it failed: closing asks, whatever changed since
+             confirm_discard(
+                 self,
+-                self.result_event,
++                lambda: (self._unsaved, self.result_event()),
+                 _("Discard Event?") if new else _("Discard Changes?"),
+                 _("The new event won’t be added.")
+                 if new
+@@ -1255,12 +1256,30 @@ class EventEditor(Adw.Dialog):
+         if not self.save_button.get_sensitive():
+             return
+         event = self.result_event()
+-        self.force_close()
+         if self._on_count_down and event.counted != self._initial.counted:
+             self._on_count_down(event.counted)
+         # Nothing else changed: don't write it again, or ask which repeats to change.
+         if self._new or event != replace(self._initial, counted=event.counted):
+-            self._on_save(event)
++            self.get_child().set_sensitive(False)
++            try:
++                self._on_save(event, self.saved)
++            except Exception:  # its calendar is gone, say
++                self.saved(_("Couldn’t save the change"))
++                raise
++        else:
++            self.force_close()
++
++    def saved(self, problem: str | None) -> None:
++        """None: it's stored. Else what went wrong ("": it was called off): all that was typed
++        stays here."""
++        if problem is None:
++            self.force_close()
++            return
++        self._unsaved = self._unsaved or bool(problem)
++        self.readonly_banner.set_title(problem)
++        self.readonly_banner.set_revealed(bool(problem))
++        self.get_child().set_sensitive(True)
++        self.title_row.grab_focus_without_selecting()  # greyed out, nothing had it: Escape did nothing
+ 
+     def _delete(self) -> None:
+         self.force_close()
+@@ -1274,6 +1293,8 @@ def confirm_discard(dialog: Adw.Dialog, current: Callable[[], object], heading:
+     initial = current()
+ 
+     def attempt(_dialog):
++        if not dialog.get_child().get_sensitive():
++            return  # it's being saved
+         if current() == initial:
+             dialog.force_close()
+             return
+diff --git a/src/din/window.py b/src/din/window.py
+index 29b372b..4ddd2bc 100644
+--- a/src/din/window.py
++++ b/src/din/window.py
+@@ -474,6 +474,7 @@ class Window(Adw.ApplicationWindow):
+         mode = config["open-with"] or config["view"]
+         if mode not in self._shown_views():
+             mode = "month"
++        self.lost = 0  # changes that couldn't be stored (see Application._unless_lost)
+         self._opening = True  # a window that opens very narrow starts in the agenda
+         self.connect("map", lambda *_args: GLib.idle_add(self._opened))
+         # Remember whether the sidebar was open (not while it's an overlay).
+@@ -1653,6 +1654,7 @@ class Window(Adw.ApplicationWindow):
+         calendars: list[str] = (),
+         keeps: list[Callable[[], Deleted]] = (),
+         toggles: Collection[str] = (),
++        tell: Callable[[str | None], None] = lambda _problem: None,
+     ) -> None:
+         """Run backend operations off the UI thread, in order; record undo on success.
+ 
+@@ -1662,7 +1664,7 @@ class Window(Adw.ApplicationWindow):
+         this write is saved. calendars: the ones changed, when there are several ops,
+         so each file is written once. keeps: one for each op, if they delete: what to
+         keep in Recently Deleted (see Backend.plan_keep). toggles: the entries there that
+-        this change brings back.
++        this change brings back. tell: how it went, for the editor (see EventEditor.saved).
+         """
+         batch = self.backend.batch(calendars)
+ 
+@@ -1693,11 +1695,14 @@ class Window(Adw.ApplicationWindow):
+                     self._save_trash()
+                 print(f"Din: {label} failed: {error.message}", file=sys.stderr)
+                 self.toast(failure or _("Couldn’t save the change"))
++                self.lost += 1
++                tell(f"{failure}: {error.message}")
+                 if on_failure:
+                     on_failure()
+                 self._forget_drops(drops)
+                 self.refresh()
+                 return
++            tell(None)
+             self._saved_drops(drops)
+             snaps = snapshots(results) if callable(snapshots) else snapshots
+             if toggles:
+@@ -1770,9 +1775,9 @@ class Window(Adw.ApplicationWindow):
+ 
+     def _editor(
+         self, draft: Event, heading: str, on_save, on_delete=None, new=False, on_count_down=None
+-    ) -> None:
++    ) -> EventEditor:
+         cal = self.backend.calendar(draft.calendar)
+-        EventEditor(
++        editor = EventEditor(
+             draft,
+             heading=heading,
+             calendars=self._calendar_choices(),
+@@ -1786,7 +1791,9 @@ class Window(Adw.ApplicationWindow):
+             me=self.my_email,
+             on_count_down=on_count_down,
+             on_template=self._save_as_template,
+-        ).present(self)
++        )
++        editor.present(self)
++        return editor
+ 
+     def new_event(self) -> None:
+         """Ctrl+N, Enter, the + button: the quick add popover, under whichever
+@@ -1916,11 +1923,11 @@ class Window(Adw.ApplicationWindow):
+         reminder = self.config["all-day-reminder" if all_day else "default-reminder"]
+         return [] if reminder is None or reminder < 0 else [reminder]
+ 
+-    def _edit_new(self, draft: Event) -> None:
+-        self._editor(
++    def _edit_new(self, draft: Event) -> EventEditor:
++        return self._editor(
+             draft,
+             _("New Event"),
+-            lambda ev: self._add([ev], _("Add “{title}”").format(title=ev.title)),
++            lambda ev, tell: self._add([ev], _("Add “{title}”").format(title=ev.title), tell=tell),
+             new=True,
+         )
+ 
+@@ -1930,7 +1937,13 @@ class Window(Adw.ApplicationWindow):
+         ev = self._quick_event()
+         self.quick_add_popover.popdown()
+         if ev:
+-            self._add([ev], _("Add “{title}”").format(title=ev.title), remember=False)
++            self._add(
++                [ev],
++                _("Add “{title}”").format(title=ev.title),
++                remember=False,
++                # Not stored: the editor opens with what was typed.
++                tell=lambda problem: problem and self._edit_new(ev).saved(problem),
++            )
+ 
+     def _quick_edit(self) -> None:
+         ev = self._quick_event()
+@@ -1964,9 +1977,10 @@ class Window(Adw.ApplicationWindow):
+         done: str | None = None,
+         toggles: Collection[str] = (),
+         remember: bool = True,
++        tell: Callable[[str | None], None] = lambda _problem: None,
+     ) -> None:
+         """Create events; select them once they appear. drops: one per event, if dragged.
+-        done: the toast. toggles: see _write. remember: new events go in this calendar."""
++        done: the toast. toggles, tell: see _write. remember: new events go in this calendar."""
+         for ev in events:
+             cal = self.backend.calendar(ev.calendar)
+             if cal is None or cal.readonly:
+@@ -1997,6 +2011,7 @@ class Window(Adw.ApplicationWindow):
+             drops=drops,
+             calendars=[ev.calendar for ev in events],
+             toggles=toggles,
++            tell=tell,
+         )  # undo = remove them
+ 
+     def _with_series_rule(self, occ: Occurrence, ev: Event) -> Event:
+@@ -2080,7 +2095,7 @@ class Window(Adw.ApplicationWindow):
+         self._editor(
+             draft,
+             _("Event Details") if draft.readonly else _("Edit Event"),
+-            lambda ev: self._save_occurrence(occ, ev, "change"),
++            lambda ev, tell: self._save_occurrence(occ, ev, "change", tell=tell),
+             None if draft.readonly else lambda: self.delete_occurrence(occ),
+             on_count_down=lambda on: self._count_down(key, on),
+         )
+@@ -2256,9 +2271,16 @@ class Window(Adw.ApplicationWindow):
+         self._refresh_lists()
+ 
+     def _save_occurrence(
+-        self, occ: Occurrence, edited: Event, kind: str, drop: Drop | None = None, done: str | None = None
++        self,
++        occ: Occurrence,
++        edited: Event,
++        kind: str,
++        drop: Drop | None = None,
++        done: str | None = None,
++        tell: Callable[[str | None], None] = lambda _problem: None,
+     ) -> None:
+-        """kind: "change" or "move". drop: a dragged event, shown in place. done: the toast."""
++        """kind: "change" or "move". drop: a dragged event, shown in place. done: the toast.
++        tell: see _write."""
+         ev = occ.event
+         snapshots = [self.backend.snapshot(ev.calendar, ev.uid)]
+         if edited.calendar and edited.calendar != ev.calendar:
+@@ -2267,6 +2289,7 @@ class Window(Adw.ApplicationWindow):
+ 
+         def apply(scope: str | None):
+             if scope is None:
++                tell("")
+                 self._forget_drops(drops)
+                 self.refresh()  # put a dragged event back where it was
+                 return
+@@ -2274,11 +2297,13 @@ class Window(Adw.ApplicationWindow):
+                 op = self.backend.plan_save(occ, edited, scope)
+             except KeyError:
+                 self._forget_drops(drops, refresh=True)
+-                self.toast(_("That calendar isn’t available right now"))
++                self.toast(problem := _("That calendar isn’t available right now"))
++                tell(problem)
+                 return
+             except (ValueError, OverflowError):  # past the end of time, or a rule that makes no sense
+                 self._forget_drops(drops, refresh=True)
+-                self.toast(_("Couldn’t save “{title}”").format(title=ev.title))
++                self.toast(problem := _("Couldn’t save “{title}”").format(title=ev.title))
++                tell(problem)
+                 return
+ 
+             def saved(results) -> None:
+@@ -2297,6 +2322,7 @@ class Window(Adw.ApplicationWindow):
+                 saved,
+                 failure=_("Couldn’t save “{title}”").format(title=ev.title),
+                 drops=drops,
++                tell=tell,
+             )
+ 
+         series = self.backend.series(occ)
+@@ -2454,7 +2480,7 @@ class Window(Adw.ApplicationWindow):
+             self._editor(
+                 draft,
+                 _("Duplicate Event"),
+-                lambda ev: self._add([ev], _("Duplicate “{title}”").format(title=ev.title)),
++                lambda ev, tell: self._add([ev], _("Duplicate “{title}”").format(title=ev.title), tell=tell),
+                 new=True,
+             )
+         elif self.selection:

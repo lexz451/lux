@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 00:43:15 -0500
+Subject: [PATCH] Refuse changes to repeating events while offline
+
+Evolution Data Server uploads later what was changed offline, but gets
+repeating events wrong. An occurrence that was changed on its own is sent as
+"must not exist yet": the server refuses it, that ends the whole upload, and
+the calendar never syncs again, with no message. "This and following" left
+events doubled. Now these changes are refused while the computer is offline,
+with the reason, and what was typed or could be undone stays. Deleting a whole
+series, new series and single events go on working offline.
+
+Upstream: yes. Not needed once Evolution Data Server sends such a change as
+one to the existing series (3.62.2 doesn't).
+---
+ src/din/model/eds.py | 34 +++++++++++++++++++++++++++++++---
+ src/din/window.py    | 11 +++++++++--
+ 2 files changed, 40 insertions(+), 5 deletions(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index bc5855f..1ef0348 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -42,6 +42,7 @@ from gi.repository import ECal, Gio, GLib, GObject
+ from gi.repository import EDataServer as E
+ from gi.repository import ICalGLib as I
+ 
++from ..i18n import _
+ from . import holidays, ical, trash
+ from .accounts import Account, AccountStore, Link
+ from .backups import Backups
+@@ -1664,6 +1665,7 @@ class Backend(GObject.Object):
+             return self._plan_split(occ, comp, cal, tzids)
+ 
+         def op() -> None:
++            self._refuse_offline(cal, occ.event.uid)
+             self._add_zones(client, tzids)
+             # Din's own files do this by themselves (FileClient._move_detached).
+             if mod == ECal.ObjModType.ALL and isinstance(client, ECal.Client):
+@@ -1706,6 +1708,7 @@ class Backend(GObject.Object):
+         rid, batch, changed = occ.rid, self.batch([cal.uid]), self._changed_from(occ)
+ 
+         def op() -> str:
++            self._refuse_offline(cal, uid)
+             now = datetime.now()
+             if ical.too_many(master, now, now + timedelta(days=366)):
+                 raise GLib.Error("This event repeats too often to split")
+@@ -1745,6 +1748,7 @@ class Backend(GObject.Object):
+         batch = self.batch([old.uid, new.uid])
+ 
+         def op() -> None:
++            self._refuse_offline(old, uid)
+             with batch:
+                 self._add_zones(new.client, tzids)
+                 new.client.create_object_sync(comp, FLAGS, None)
+@@ -1769,9 +1773,28 @@ class Backend(GObject.Object):
+             rid, mod = None, ECal.ObjModType.ALL
+         else:
+             rid, mod = ical.rid_string(occ.rid), MOD_TYPES[scope]
+-        if scope == Scope.FUTURE:
+-            return lambda: self._cut_series(cal, uid, rid, changed)
+-        return lambda: client.remove_object_sync(uid, rid, mod, FLAGS, None)
++
++        def op() -> None:
++            if scope != Scope.ALL:
++                self._refuse_offline(cal, uid)
++            if scope == Scope.FUTURE:
++                self._cut_series(cal, uid, rid, changed)
++            else:
++                client.remove_object_sync(uid, rid, mod, FLAGS, None)
++
++        return op
++
++    def _refuse_offline(self, cal: Calendar, *uids: str) -> None:
++        """On the worker. What's changed offline is sent later, but for repeating events
++        Evolution gets that wrong: one changed occurrence, and the calendar never syncs again."""
++        client, kinds = cal.client, (I.PropertyKind.RRULE_PROPERTY, I.PropertyKind.RECURRENCEID_PROPERTY)
++        if not isinstance(client, ECal.Client) or client.is_online() or not client.check_refresh_supported():
++            return
++        # Not _stored(): offline that still has what was deleted, which undo may bring back.
++        comps = [comp for uid in uids for comp, _ev in list(cal.items.get(uid, {}).values())]
++        if any(comp.get_first_property(kind) for comp in comps for kind in kinds):
++            text = _("You’re offline, so this repeating event can’t be changed")
++            raise GLib.Error.new_literal(Gio.io_error_quark(), text, int(Gio.IOErrorEnum.NOT_CONNECTED))
+ 
+     def _changed_from(self, occ: Occurrence) -> list[str]:
+         """The occurrences changed on their own from occ on, by recurrence id."""
+@@ -1865,6 +1888,7 @@ class Backend(GObject.Object):
+                 snapshot = self.snapshot(calendar_uid, entry.uid)
+ 
+                 def back() -> None:
++                    self._refuse_offline(cal, entry.uid)
+                     with self.batch([calendar_uid]):
+                         client.modify_object_sync(series, ECal.ObjModType.ALL, FLAGS, None)
+                         if entry.changed:
+@@ -2058,6 +2082,9 @@ class Backend(GObject.Object):
+         there = [(cal.client, *snap[:2]) for snap in snaps if (cal := self.calendar(snap[0])) and cal.client]
+ 
+         def op() -> list:
++            for calendar, uid, comps in snaps:
++                if comps and (cal := self.calendar(calendar)):  # else it's deleted as a whole
++                    self._refuse_offline(cal, uid)
+             with batch:
+                 before = [
+                     (calendar, uid, [c.as_ical_string() for c in self._stored(client, uid)])
+@@ -2108,6 +2135,7 @@ class Backend(GObject.Object):
+         replaced = len({c.get_uid() for c in events if c.get_uid() in stored})
+ 
+         def op(plan: ImportPlan) -> int:
++            self._refuse_offline(cal, *touched)
+             with getattr(client, "batch", nullcontext)():
+                 return send(plan)
+ 
+diff --git a/src/din/window.py b/src/din/window.py
+index 4ddd2bc..5af9e6a 100644
+--- a/src/din/window.py
++++ b/src/din/window.py
+@@ -164,6 +164,11 @@ def describe_occurrence(occ: Occurrence, calendar_name: str = "") -> str:
+     return spoken_event(occ, calendar_name, date_format(N_("%A, %B %-d")))
+ 
+ 
++def _reason(error: GLib.Error) -> str:
++    """Why a change was refused, when there's more to say than that (Backend._refuse_offline)."""
++    return error.message if error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_CONNECTED) else ""
++
++
+ def describe_when(start: datetime, end: datetime, all_day: bool, full: bool = False) -> str:
+     """ "Thu, November 26 · 6:00 – 7:00 PM"; full: "Thursday, November 26 · …". With the
+     year when it isn't this one."""
+@@ -1694,7 +1699,7 @@ class Window(Adw.ApplicationWindow):
+                     self.trash.drop({e.id for e in left})
+                     self._save_trash()
+                 print(f"Din: {label} failed: {error.message}", file=sys.stderr)
+-                self.toast(failure or _("Couldn’t save the change"))
++                self.toast(_reason(error) or failure or _("Couldn’t save the change"))
+                 self.lost += 1
+                 tell(f"{failure}: {error.message}")
+                 if on_failure:
+@@ -2784,7 +2789,9 @@ class Window(Adw.ApplicationWindow):
+         def restored(before, error) -> None:
+             if error is not None:
+                 print(f"Din: undo failed: {error.message}", file=sys.stderr)
+-                self.toast(_("Couldn’t undo the change"))
++                self.toast(_reason(error) or _("Couldn’t undo the change"))
++                if _reason(error):
++                    source.append((label, snapshots, deleted))  # it can be undone later
+             else:
+                 target.append((label, before, deleted))
+                 if deleted:

@@ -50,6 +50,9 @@ toolbox run -c lux-settings sudo dnf builddep -y gnome-control-center
 toolbox run -c lux-settings sudo dnf install -y cargo rust rustfmt clippy git patch
 ```
 
+Two of the preview apps are built in it too (`apps/README.md`); Penguin Mail also needs
+`webkitgtk6.0-devel`.
+
 ```sh
 settings/build.sh             # into settings/build/prefix
 settings/build.sh --luxdev    # for luxdev; session/install-dev.sh copies it

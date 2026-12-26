@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Going back
+Comment=Says at login when this is a snapshot, or when the last change was cut off
+Exec=/usr/bin/lux-back --notify
+NoDisplay=true

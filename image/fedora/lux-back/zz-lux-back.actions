@@ -1,0 +1,4 @@
+# After btrfs-patrol's own hook: without a snapshot that can be started from the
+# menu, "raise_error=1" stops dnf before it changes anything.
+pre_transaction:::enabled=host-only raise_error=1:/usr/bin/lux-back --check-dnf ${tmp.lux_back}
+post_transaction:::enabled=host-only:/usr/bin/lux-back --after-dnf

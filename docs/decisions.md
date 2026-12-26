@@ -2312,6 +2312,56 @@ measurements, the tested rules and the state of each change.
 - **Alternative:** a marker that notices a failed wake and turns it off (only worth it if a
   laptop fails).
 
+## 2026-12-25 · Din, Penguin Mail and Kiwi Weather, as a trial that is off
+
+- **Decision (Alex):** Din for the calendar, Penguin Mail for mail and Kiwi Weather for the
+  weather, built by Lux with patches. **Not on the normal image and shown to nobody** until
+  signing in with a real Google account was seen to work. The cutting-edge side: all three are
+  weeks or a few months old, mostly by one person each, so Lux has to be ready to carry them.
+- **Why these:** in hands-on tests they did best what an ordinary user does all day, and took Lux's
+  colors. Lux has 22 patches for them, first of all against losing something
+  (`apps/README.md`). One gap is left: a task typed in Din while its server is down is lost.
+- **Way back:** mail and online calendars stay on their servers. Din's own calendars are plain
+  `.ics` files with backups, and Kiwi has only a list of cities.
+- **Din's 20 Python packages stay in Din's own folder (Alex),** where no other program sees them.
+  Fedora lacks ten of them, and one is too old.
+- **Google's calendars go in Din,** through Online Accounts. Penguin Mail's own calendar asks for a
+  second sign-in, which Google is said to block.
+- **How:** `image/build.sh --preview-apps` builds a second image on top of the normal one, whose
+  build doesn't change. `image/vm.sh preview-apps` puts them into a running VM.
+- **Reminders come from Evolution Data Server's service,** not from Din's helper: once each, with Din
+  open, closed and never opened (tried with online and local events). The helper's look better,
+  but it reads the calendars only once a day, so it would miss what the phone added since.
+- **Logging out and straight back in:** left over from before, Evolution Data Server no longer got at
+  passwords in the password store, and a calendar with a password of its own stopped updating.
+  One from Online Accounts went on. `lux-session` stops these services too now.
+- **Cost:** about 450 MB on the image, 140 of them the apps; the rest is Evolution Data Server
+  and WebKitGTK, in two versions because that server's package needs both. 185 MB of memory
+  from the login on, before anything is opened: Penguin Mail waiting in the tray 60,
+  Evolution Data Server 125. To settle before they're on for everyone.
+- **Tried** in containers and a VM (aarch64), with local servers. **Not tried:** any real account,
+  x86_64, and the whole preview image built in one go.
+- **Offline, Din refuses to change repeating events** in online calendars (2026-12-26). Evolution Data
+  Server sends such a change wrongly, and from then on that calendar never syncs again. The
+  other way, a patch for Evolution Data Server, means building that too: only if this gets in
+  people's way. By its source (3.62.2) it's one condition in `ecmb_upload_local_changes_sync`:
+  an event whose address on the server is known has to be sent as a change, not as new. Not tried.
+- **Before it's on for everyone** also: Open-Meteo's terms (free for non-commercial use only). Kiwi's
+  forecasts come from there, and Din's weather, which is off until the user turns on its online
+  extras; its search for places then asks photon.komoot.io and nominatim.openstreetmap.org.
+- **Before an image with them is published:** the licence texts of the Rust libraries inside Kiwi and
+  Penguin Mail, one file per program made from its `Cargo.lock`. Satty lacks them too.
+- **Alternatives tried:**
+  - Mail: Geary 51 (no Microsoft accounts, a web link can attach a local file, mail that sticks
+    unnoticed in its outbox), Evolution (the safest, and what to fall back on, but it looks and
+    works unlike the rest), Thunderbird (reads no Online Accounts, so a second sign-in, and
+    Lux could never show its calendar), Stamp 0.6 (looks right, but doesn't search the text of
+    messages and wasn't reliable in the combined inbox; look again around GNOME 52).
+  - Calendar: GNOME Calendar 51 (an event soon after midnight can stop it from starting, until a
+    waiting change is merged; a new event is lost without a word when the server is down).
+  - Weather: GNOME Weather 50 (shows 0° and sun without a network, and lacks towns as large as
+    Rostock).
+
 ## 2026-12-25 · Google Drive in Files, from GNOME's unmerged backend, as a preview
 
 - **Decision:** `apps/build-google-drive.sh` builds gvfs's new Google Drive backend (merge request

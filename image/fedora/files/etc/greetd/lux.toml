@@ -1,0 +1,12 @@
+# Lux's login screen, for greetd: greetd's own config.toml stays as it is
+# (greetd.service.d/lux-config.conf names this file instead).
+[terminal]
+vt = 1
+
+[general]
+# /usr/lib/pam.d/lux-login: with a fingerprint first. greetd's own also stays.
+service = "lux-login"
+
+[default_session]
+command = "/usr/libexec/lux-login"
+user = "greetd"

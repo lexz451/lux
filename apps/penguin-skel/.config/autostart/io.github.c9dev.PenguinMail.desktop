@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Penguin Mail
+Exec=penguin-mail --background
+Icon=io.github.c9dev.PenguinMail
