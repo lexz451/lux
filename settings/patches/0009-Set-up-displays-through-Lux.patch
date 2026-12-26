@@ -175,7 +175,7 @@ index eb2ddb3..3359fdc 100644
  
  static void
 diff --git a/panels/display/cc-display-settings.c b/panels/display/cc-display-settings.c
-index f63732b..faa12ea 100644
+index f63732b..042f0b8 100644
 --- a/panels/display/cc-display-settings.c
 +++ b/panels/display/cc-display-settings.c
 @@ -105,6 +105,10 @@ on_auto_orientation_changed_cb (CcDisplaySettings *self)
@@ -352,7 +352,7 @@ index 39d0ee8..6a2ae52 100644
  
  sources += gnome.compile_resources(
 diff --git a/shell/lux-hidden.c b/shell/lux-hidden.c
-index 97ce462..91e26bf 100644
+index 844d129..5ac6321 100644
 --- a/shell/lux-hidden.c
 +++ b/shell/lux-hidden.c
 @@ -14,8 +14,8 @@
@@ -366,7 +366,7 @@ index 97ce462..91e26bf 100644
  
  /* Page, then the widget's name in the page's .blp. "group:" hides the whole
   * group the widget is in, for groups that have no name. */
-@@ -30,6 +30,11 @@ static const struct {
+@@ -33,6 +33,11 @@ static const struct {
      { "power", "suspend_on_ac_group" },
      { "power", "suspend_notice_group" },
  

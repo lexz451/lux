@@ -24,6 +24,7 @@ mod ini;
 mod lock;
 mod lock_config;
 mod pro_audio;
+mod see_through;
 #[path = "../../../shell/src/shortcuts.rs"]
 mod shortcuts;
 mod shortcuts_page;
@@ -32,7 +33,13 @@ mod startup;
 #[allow(dead_code)]
 #[path = "../../../shell/src/wayfire.rs"]
 mod wayfire;
+mod weather;
+#[allow(dead_code)]
+#[path = "../../../shell/src/weather_config.rs"]
+mod weather_config;
 mod widgets;
+#[path = "../../../shell/src/windows_config.rs"]
+mod windows_config;
 
 // The pages' types, for the list in `cc-panel-loader.c`.
 
@@ -52,6 +59,11 @@ pub extern "C" fn cc_lux_startup_panel_get_type() -> glib::ffi::GType {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_weather_panel_get_type() -> glib::ffi::GType {
+    page_type::<weather::WeatherPanel>()
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
     page_type::<dock::DockPanel>()
 }
@@ -60,6 +72,12 @@ pub extern "C" fn cc_dock_panel_get_type() -> glib::ffi::GType {
 #[unsafe(no_mangle)]
 pub extern "C" fn cc_lux_sound_group_get_type() -> glib::ffi::GType {
     page_type::<sound::SoundGroup>()
+}
+
+/// A group in GNOME's Appearance page (`cc-background-panel.blp`).
+#[unsafe(no_mangle)]
+pub extern "C" fn cc_lux_windows_group_get_type() -> glib::ffi::GType {
+    page_type::<see_through::SeeThroughGroup>()
 }
 
 /// Not in the list: GNOME's Keyboard page opens it (`cc-keyboard-panel.c`).

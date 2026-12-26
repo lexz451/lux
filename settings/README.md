@@ -19,7 +19,7 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   doesn't know them, the group is hidden.
 - `patches/0006`: the sidebar's rows are 36px high instead of 43.
 - `patches/0007`: the accent colors on the Appearance page as Lux shows them,
-  capped in lightness (`theme/README.md`).
+  as pastels (`theme/README.md`).
 - `patches/0008`: key repeat on the Keyboard page, from GNOME's Accessibility
   page, which is left out.
 - `patches/0011`: the Fingerprint row on the Users page without GDM, whose setting
@@ -31,9 +31,13 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   no longer hangs Settings when animations are off.
 - `patches/0014`: the switch for Google Drive in Files on the Online Accounts page. It shows
   only on an image that has Google Drive (`apps/google-drive.md`).
-- `pages/`: the Dock, Lock Screen, Screen Capture and Startup Apps pages. They share the code
+- `patches/0015`: each section's symbol in a color of its own, in the sidebar and in
+  search results. A new section needs a line in `shell/style.css`, or it stays white.
+- `patches/0016`: the Weather page, and the switch for see-through windows on the
+  Appearance page.
+- `pages/`: the Dock, Lock Screen, Screen Capture, Startup Apps and Weather pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
-  `dock/config.rs`, `capture/config.rs`). `lock_config.rs` is the page's own,
+  `dock/config.rs`, `capture/config.rs`, `weather_config.rs`, `windows_config.rs`). `lock_config.rs` is the page's own,
   since `session/lux-lock` is a script; a test compares the two.
   `data/wallpapers.xml` lists Lux's wallpapers on the Appearance page, and
   `data/backgrounds/README.md` says where they come from.
@@ -96,7 +100,8 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
-| Appearance | light or dark style; accent color; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | | the accent color, for apps and Vicinae |
+| Appearance | accent color; see-through windows, off by default (open apps change when started again); background: Lux's wallpaper, those installed for GNOME, or a picture of your own | Light or dark style: Lux has one, a dark one | the accent color, for apps and Vicinae |
+| Weather | the city, searched in the list on the computer, or off; Celsius or Fahrenheit; who the data is from. The search and that name come from `lux-weather` | Automatic location: Lux has none | `lux-weather` |
 | Dock | icon size, magnification, window previews, the trash, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off; time until a computer on battery sleeps (shown only with a battery) | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |

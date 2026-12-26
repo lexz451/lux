@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 11:09:19 -0500
+Subject: [PATCH] Color the sidebar's symbols
+
+Each section's symbol in a pastel of its own, with no tile behind it, also
+in search results.
+---
+ shell/cc-panel-list.c |  3 +++
+ shell/style.css       | 13 +++++++++++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
+index e869421..c1b9f2b 100644
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -243,6 +243,9 @@ row_data_new (CcPanelCategory category, const gchar *id, const gchar *name, cons
+ 
+     /* Icon */
+     image = g_object_new (GTK_TYPE_IMAGE, "accessible-role", GTK_ACCESSIBLE_ROLE_PRESENTATION, "icon-name", icon, NULL);
++    /* Lux: the section's color (style.css). */
++    g_autofree gchar *icon_class = g_strconcat ("panel-icon-", id, NULL);
++    gtk_widget_add_css_class (image, icon_class);
+ 
+     gtk_grid_attach (GTK_GRID (grid), image, 0, 0, 1, 1);
+ 
+diff --git a/shell/style.css b/shell/style.css
+index d2327da..47ff165 100644
+--- a/shell/style.css
++++ b/shell/style.css
+@@ -941,3 +941,16 @@ row.split-row box.header {
+   margin-top: 9px;
+   margin-bottom: 3px;
+ }
++
++/* Lux: the sidebar's symbols, in the pastels of theme/generate.py, the same
++ * whatever the accent. Sections of one kind share a color. */
++.panel-icon-wifi, .panel-icon-network, .panel-icon-bluetooth,
++.panel-icon-online-accounts { color: #97c1f7; }
++.panel-icon-mouse, .panel-icon-keyboard { color: #74cde0; }
++.panel-icon-power { color: #97ce9c; }
++.panel-icon-lock { color: #e0b67b; }
++.panel-icon-applications, .panel-icon-startup { color: #f0ab90; }
++.panel-icon-notifications, .panel-icon-capture { color: #f2a7a4; }
++.panel-icon-sound { color: #eca6c4; }
++.panel-icon-background, .panel-icon-dock, .panel-icon-display { color: #d5ace5; }
++.panel-icon-printers, .panel-icon-system { color: #abc1d5; }
