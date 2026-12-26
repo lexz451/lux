@@ -16,8 +16,8 @@ Name:           lux-desktop
 Version:        %{lux_version}
 Release:        1%{?dist}
 Summary:        The Lux desktop: shell, compositor and session
-# Lux's own; Wayfire is MIT.
-License:        GPL-3.0-or-later AND MIT
+# Lux's own; Wayfire is MIT, gtklock GPL-3.0.
+License:        GPL-3.0-or-later AND GPL-3.0-only AND MIT
 URL:            https://github.com/lexz451/lux
 Source0:        lux-desktop.tar
 ExclusiveArch:  aarch64 x86_64
@@ -34,6 +34,7 @@ Recommends:     lux-settings = %{version}-%{release}
 Recommends:     lux-repos
 Recommends:     satty
 Provides:       bundled(wayfire) = 0.11.0
+Provides:       bundled(gtklock) = 5.0.1
 
 %description
 Lux, a desktop on Wayfire: panel, dock, notifications, screen capture, lock
@@ -159,6 +160,8 @@ fi
 %{_bindir}/lux-bridge
 %{_bindir}/lux-capture
 %{_bindir}/lux-dock
+%{_bindir}/lux-gtklock
+%license %{_datadir}/licenses/lux-gtklock/LICENSE
 %{_bindir}/lux-ibus
 %{_bindir}/lux-lock
 %{_bindir}/lux-notifications

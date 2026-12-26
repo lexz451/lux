@@ -52,7 +52,7 @@ if [ -n "$from_image" ]; then
         get "/usr/bin/lux-$program" "$src/shell/target/release/"
     done
     for file in bin/satty share/applications/satty.desktop share/licenses/satty/LICENSE \
-        share/icons/hicolor/scalable/apps/satty.svg; do
+        share/icons/hicolor/scalable/apps/satty.svg bin/lux-gtklock share/licenses/lux-gtklock/LICENSE; do
         mkdir -p "$src/apps/build/prefix/$(dirname "$file")"
         get "/usr/$file" "$src/apps/build/prefix/$file"
     done
