@@ -52,7 +52,7 @@ button.lux-account:hover {
 }
 .lux-ask .suggested {
   background-color: var(--accent-bg-color);
-  color: var(--accent-fg-color);
+  color: var(--lux-on-accent);
 }
 .lux-ask .suggested:hover {
   background-image: image(var(--lux-shade-hover));
@@ -61,7 +61,7 @@ button.lux-account:hover {
   background-image: image(var(--lux-shade-active));
 }
 .lux-ask .suggested:focus:focus-visible {
-  outline-color: white;
+  outline-color: var(--lux-on-accent);
   outline-offset: -4px;
 }
 ";

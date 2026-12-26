@@ -18,8 +18,8 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     (`src/command_center/`): buttons for a screenshot, the settings,
     locking and power, each only there when its program is; volume, with an
     arrow to choose the output when there are several (`src/audio/outputs.rs`,
-    needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode, dark
-    style, airplane mode and do not disturb (a switch of `lux-notifications`);
+    needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode,
+    airplane mode and do not disturb (a switch of `lux-notifications`);
     and, while something plays, a card for it (`src/command_center/media.rs`).
     The power page (`src/power.rs`) has
     Suspend, Restart and Power Off through systemd-logind and Log Out
@@ -29,16 +29,14 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     (`src/power_key.rs`), Ctrl+Alt+Backspace (`lux-shell leave`) and the launcher
     (`lux-shell log-out`, `restart` and `power-off`) open the same questions.
     Suspend, Restart and Power Off only act when `LUX_SESSION=1`, which
-    `session/lux-session` sets; nested they only print what they would do. Dark
-    style also acts when `LUX_NESTED=1`, which `dev/nested.sh` sets: that session
-    has its own settings. Run any other way, it only prints too.
+    `session/lux-session` sets; nested they only print what they would do.
   - the clock (`src/clock.rs`), a button that opens the notification pane.
     `src/notifications.rs` reaches `lux-notifications` for it.
 
 The bar is transparent over the background, with black or white text by how
 bright the picture is behind it (`src/legible.rs`, which measures with
-`src/luminance.rs`). It turns solid (header bar colors) where neither can be
-read, with high contrast, and while a window is maximized or fullscreen on its
+`src/luminance.rs`). It turns into a surface like the panes
+(solid `#171717` without the brightness limit below) where neither can be read, with high contrast, and while a window is maximized or fullscreen on its
 screen: `src/toplevels.rs` follows window states through
 wlr-foreign-toplevel-management. It is 30px tall. Its styles and the
 command center's are in `src/style.rs`, the shell's
@@ -52,6 +50,10 @@ them, opening one closes the other, and each opens once off the screen after the
 starts, so that the first opening is smooth. They share their look with the banners, the
 OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
 and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
+There is only a dark style, whatever GNOME's `color-scheme` says. The surfaces are at 70%
+while Lux's `lux-glass` plugin says that it limits how bright the blur gets, else, and with
+high contrast, at 92% (`follow_glass`). What's drawn on an accent color is dark
+(`--lux-on-accent`).
 `src/menus.rs` closes the tray's menus for Escape and clicks on the wallpaper.
 
 ## Several screens
@@ -97,8 +99,8 @@ process. What the programs share is in `src/lib.rs`: the open windows
 - Super+1 to 9 run `lux-dock activate <n>`, as if the nth app was clicked.
 - Every screen has one, with the same apps and all windows. Dragging an app from
   one to another moves it as within one, and each hides for its own windows.
-- It looks like macOS's: compact, floating off the bottom edge, and of glass,
-  which Wayfire blurs (`[blur]` in `session/wayfire.ini`).
+- It looks like macOS's: compact, floating off the bottom edge. Its surface is the
+  shared one of `src/surface.rs`.
 - Badges, progress bars and attention come from the LauncherEntry D-Bus
   signal (`badges.rs`), which browsers and chat apps send.
 - It stays on screen and windows stop above it. Its menu can make it slide
@@ -118,7 +120,8 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   the right dismisses it. They go after 5 seconds or the app's own time;
   critical ones stay.
 - The pane (`pane.rs`) opens from the date: notifications by app, newest
-  first, several of one app as a stack that its arrow opens, and a calendar.
+  first, several of one app as a stack that its arrow opens, and a calendar
+  (`calendar.rs`) with only the weeks of the month.
   Escape, a click outside or between the cards, or the date closes it. Up and
   Down go through the cards, Enter runs one, Delete closes it.
 - Banners and the pane are one list (`rows.rs`) in one window (`window.rs`),
@@ -148,6 +151,50 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   screen, or an empty one to close it) and `do-not-disturb`. The second is GNOME's `show-banners` setting in a real session, and only
   kept in memory in a nested one.
 - Its look is the shared one of `src/surface.rs`.
+
+## lux-weather
+
+The weather for the panel, beside the date, and for the five days under the calendar, in
+a process of its own. It asks nothing until `~/.config/lux/weather.ini` has a city
+(`src/weather_config.rs`), and never looks for the place itself.
+
+- Data comes through libgweather (`weather/source.rs`): the nearest airport for now, the
+  US weather service or MET Norway for the days ahead. Requests carry Lux's app ID, its
+  GitHub page as the contact, and the place in at most four decimals; for a city of
+  libgweather's list that is its airport. Every 30 minutes, 5 after a failure.
+- The panel and the pane read the state of its GApplication action `weather`
+  (`src/weather.rs`). Killed, offline for three hours or without a city, both parts are gone.
+- A day's symbol is the worst weather that lasts for a third of its daylight
+  (`weather/days.rs`).
+- `Search` on D-Bus finds cities for the settings, in libgweather's list on the computer.
+- The tile's tooltip names the source, which MET Norway's license asks for.
+
+## lux-events
+
+The events under the calendar, read only, from Evolution Data Server, in a process of its
+own that can't start where its library `libecal` is missing. The normal image doesn't have
+it: then the pane is as it was, without a word about events.
+
+- It starts Evolution Data Server when the pane is opened for the first time, not at
+  login. That then runs until the session ends.
+- libecal works out events that repeat, with exceptions, moved days and time zones. All
+  the calls to it, declared by hand, are in `events/eds.rs`. Cancelled events are left out.
+- On D-Bus it has `List` and the signal `Changed` (`src/events.rs`). It answers one
+  question after the other and waits for each calendar.
+- `notifications/events.rs` shows them: a dot on days with events, the chosen day's list,
+  one open at a time. "Open in Calendar" starts the app that opens calendar files, on
+  whatever day that shows, and is only there with such an app.
+
+## See-through app windows
+
+Off unless `~/.config/lux/windows.ini` has `see-through=true` under `[windows]`
+(`src/windows_config.rs`). `lux-bridge` (`src/bridge/windows.rs`) then has the
+`lux-glass` plugin blur what's behind app windows, and once that says it does, turns the
+link `~/.config/gtk-4.0/gtk.css` from Lux's `gtk.css` to its `gtk-glass.css`. A `gtk.css`
+that isn't Lux's link stays, and the windows with it. GTK reads the file when an app
+starts: open apps change when they are started again. The link names the solid style
+again when the session ends, for the user's other desktops; after a crash of the whole
+computer it stays as it was until Lux has run again.
 
 ## lux-polkit
 

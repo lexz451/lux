@@ -1,9 +1,21 @@
-//! The look the notification pane, the command center, the banners, the OSD,
-//! Lux's dialogs and lux-capture share, with Adwaita's corners, shadow and
-//! curves: a nearly opaque surface that Wayfire blurs what's behind ([blur]
+//! The look the notification pane, the command center, the banners, the dock,
+//! the OSD, Lux's dialogs and lux-capture share, with Adwaita's corners, shadow
+//! and curves: a near black surface that Wayfire blurs what's behind ([blur]
 //! in session/wayfire.ini, by layer-shell namespace), with cards, rows and
 //! buttons on it as light fills of the text color. Every size, color and shape
 //! they have in common is here. Text sizes are in rem, for Large Text.
+//!
+//! The surface is at 70% while the compositor holds back how bright the blur
+//! gets (compositor/plugins/lux-glass), at 92% otherwise: over a white picture
+//! 70% alone would leave the small text unreadable. So it starts at 92%, and
+//! goes back to it when the plugin or the connection goes.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gtk::glib;
+
+use crate::wayfire;
 
 /// A pane's width.
 pub const WIDTH: i32 = 384;
@@ -20,14 +32,21 @@ pub const REVEAL: u32 = 150;
 
 const CSS: &str = "
 :root {
-  --lux-surface: color-mix(in srgb, var(--window-bg-color) 92%, transparent);
-  /* 10%, and more with high contrast. */
-  --lux-line: color-mix(in srgb, var(--window-fg-color) calc(var(--border-opacity) * 2 / 3), transparent);
+  /* libadwaita's --window-bg-color as Lux has it (theme/palette.toml). Not that
+     one: with see-through app windows (bridge/windows.rs) it is, too. */
+  --lux-base: #171717;
+  --lux-surface: color-mix(in srgb, var(--lux-base) 92%, transparent);
+  /* The panel, where it isn't see-through. */
+  --lux-bar-surface: var(--lux-base);
+  /* 14%, and more with high contrast. */
+  --lux-line: color-mix(in srgb, var(--window-fg-color) calc(var(--border-opacity) * 14 / 15), transparent);
   --lux-fill: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
   --lux-fill-hover: color-mix(in srgb, var(--window-fg-color) 12%, transparent);
   --lux-fill-active: color-mix(in srgb, var(--window-fg-color) 20%, transparent);
-  /* Over a color with white text on it, which gets easier to read. */
-  --lux-shade-hover: rgb(0 0 6 / 10%);
+  /* What's drawn on an accent color, and what darkens one under the pointer
+     and pressed. libadwaita's --accent-fg-color is white, for its switches. */
+  --lux-on-accent: #0a0a0a;
+  --lux-shade-hover: rgb(10 10 10 / 10%);
   --lux-shade-active: rgb(0 0 6 / 20%);
   /* A pane, a card or tile in it, a button, and a small button. */
   --lux-radius: 20px;
@@ -130,8 +149,58 @@ window.lux-pane {
 }
 ";
 
+/// Over blur that is held back in brightness. At a higher priority than `CSS`.
+const GLASS: &str = "
+:root {
+  --lux-surface: color-mix(in srgb, var(--lux-base) 70%, transparent);
+  --lux-bar-surface: var(--lux-surface);
+}
+";
+
+/// The shared look, always dark, also when no portal says so.
 pub fn load() {
+    adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
     add_css(CSS);
+}
+
+/// See-through surfaces, for as long as they can be read. For programs whose
+/// windows Wayfire blurs.
+pub fn follow_glass() {
+    let Some(display) = gtk::gdk::Display::default() else {
+        return;
+    };
+    let provider = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+    );
+    let limited = Rc::new(Cell::new(false));
+    let show = {
+        let limited = Rc::clone(&limited);
+        move || {
+            // Who asked for more contrast gets less of what's behind.
+            let glass = limited.get() && !adw::StyleManager::default().is_high_contrast();
+            provider.load_from_string(if glass { GLASS } else { "" });
+        }
+    };
+    adw::StyleManager::default().connect_high_contrast_notify({
+        let show = show.clone();
+        move |_| show()
+    });
+    glib::spawn_future_local(async move {
+        let result = wayfire::watch_glass(|glass| {
+            if limited.replace(glass.limit) != glass.limit {
+                show();
+            }
+        })
+        .await;
+        if let Err(err) = result {
+            eprintln!("surfaces at 92%: {err}");
+        }
+        limited.set(false);
+        show();
+    });
 }
 
 /// Add a program's CSS, on top of libadwaita's and the generated gtk.css.

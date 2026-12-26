@@ -1,5 +1,6 @@
 //! The pane under the date: the notifications by app, a button that clears
-//! them, and a calendar. Each is a surface by itself, with the desktop between
+//! them, and a calendar with the weather of the days ahead and the events of the
+//! chosen one. Each is a surface by itself, with the desktop between
 //! them. The banners (`banners.rs`) are the same list in the same window
 //! (`window.rs`): one that shows as the pane opens is its top card.
 
@@ -14,9 +15,12 @@ use lux_shell::PANEL_HEIGHT;
 use lux_shell::shift::Shift;
 use lux_shell::surface::{GAP, PADDING, REVEAL};
 
+use crate::calendar::Calendar;
 use crate::card::{self, Act, Card, Place};
 use crate::center::Center;
 use crate::edges::Edges;
+use crate::events::Events;
+use crate::forecast;
 use crate::notification::{Notification, ago};
 use crate::reply::Field;
 use crate::rows::{Key, Motion, Row, Rows};
@@ -29,6 +33,8 @@ const SHADOW: i32 = 18;
 /// The least room for the notifications. On a screen too low for that and the
 /// calendar, the calendar scrolls with them.
 const LEAST: i32 = 160;
+/// And for events under the calendar: an open one.
+const LEAST_EVENTS: i32 = 160;
 
 pub struct Pane {
     pub window: Rc<Window>,
@@ -44,7 +50,8 @@ pub struct Pane {
     below: Shift,
     bottom: gtk::Box,
     clear: gtk::Button,
-    calendar: gtk::Calendar,
+    calendar: Rc<Calendar>,
+    events: Rc<Events>,
     /// Groups that show all their notifications.
     expanded: RefCell<HashSet<String>>,
     /// The notifications there were at the last change of the list.
@@ -62,18 +69,27 @@ impl Pane {
         clear.set_margin_end(GAP);
         clear.set_margin_top(GAP);
 
-        let calendar = gtk::Calendar::new();
-        calendar.add_css_class("lux-calendar");
-        calendar.add_css_class("lux-surface");
-        calendar.set_margin_start(GAP);
-        calendar.set_margin_end(GAP);
-        calendar.set_margin_top(GAP);
-        calendar.set_margin_bottom(PADDING);
-        card::set_label(&calendar, "Calendar");
+        let calendar = Calendar::new();
+        let month = &calendar.root;
+        month.add_css_class("lux-surface");
+        month.set_margin_start(GAP);
+        month.set_margin_end(GAP);
+        month.set_margin_top(GAP);
+        month.set_margin_bottom(PADDING);
+        let forecast = forecast::tile();
+        month.append(&forecast);
+        let weak = Rc::downgrade(center);
+        let events = Events::new(&calendar, move |app| {
+            if let Some(center) = weak.upgrade() {
+                center.open_app(app);
+                center.pane().close();
+            }
+        });
+        month.append(&events.root);
 
         let bottom = gtk::Box::new(gtk::Orientation::Vertical, 0);
         bottom.append(&clear);
-        bottom.append(&calendar);
+        bottom.append(month);
         let below = Shift::new(&bottom);
         below.set_visible(false);
 
@@ -114,6 +130,7 @@ impl Pane {
                 bottom,
                 clear,
                 calendar,
+                events,
                 expanded: RefCell::default(),
                 known: RefCell::default(),
                 refresh_waits: Cell::new(false),
@@ -134,6 +151,14 @@ impl Pane {
                 }
             }
         });
+        for part in [&forecast, &this.events.root] {
+            let weak = Rc::downgrade(&this);
+            part.connect_visible_notify(move |_| {
+                if let Some(this) = weak.upgrade().filter(|this| this.is_open()) {
+                    this.place_calendar();
+                }
+            });
+        }
         let pointer = gtk::EventControllerMotion::new();
         let weak = Rc::downgrade(&this);
         pointer.connect_contains_pointer_notify(move |pointer| {
@@ -220,10 +245,10 @@ impl Pane {
         self.window.window.set_title(Some("Notification Center"));
         self.rows.list.set_margin_bottom(0);
         self.edges.set_whole(false);
+        self.calendar.reset();
+        self.events.reset();
+        self.events.ask();
         self.place_calendar();
-        if let Ok(today) = glib::DateTime::now_local() {
-            self.calendar.set_date(&today);
-        }
         self.below.set_visible(true);
         self.below.set_hidden(if below { 1.0 } else { 0.0 });
         if below {
@@ -240,13 +265,41 @@ impl Pane {
     /// Below the list, or at its end on a low screen.
     fn place_calendar(&self) {
         let height = self.window.height().unwrap_or(i32::MAX);
-        let (_, calendar, _, _) = self.calendar.measure(gtk::Orientation::Vertical, -1);
-        let (_, clear, _, _) = self.clear.measure(gtk::Orientation::Vertical, -1);
-        let fits = height.saturating_sub(PANEL_HEIGHT + calendar + clear) >= LEAST;
+        let tall = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Vertical, -1).1;
+        let calendar = &self.calendar.root;
+        // The events scroll by themselves in what room there is.
+        let scroll = &self.events.scroll;
+        // Its own, not whether the pane shows already.
+        let listed = self.events.root.get_visible();
+        scroll.set_vscrollbar_policy(gtk::PolicyType::Automatic);
+        scroll.set_max_content_height(0);
+        let least = if listed { LEAST_EVENTS } else { 0 };
+        // Not lower than its scrollbar.
+        let list = if scroll.get_visible() {
+            tall(scroll.upcast_ref())
+        } else {
+            0
+        };
+        let calendar_only = tall(calendar.upcast_ref()) - list;
+        let used = PANEL_HEIGHT + calendar_only + tall(self.clear.upcast_ref());
+        let room = height.saturating_sub(used + LEAST);
+        let fits = room >= least;
+        if fits {
+            scroll.set_max_content_height(room);
+        } else {
+            scroll.set_max_content_height(-1);
+            scroll.set_vscrollbar_policy(gtk::PolicyType::Never);
+        }
         let place = if fits { &self.bottom } else { &self.scrolled };
-        if self.calendar.parent().as_ref() != Some(place.upcast_ref()) {
-            self.calendar.unparent();
-            place.append(&self.calendar);
+        if calendar.parent().as_ref() != Some(place.upcast_ref()) {
+            let focus = self
+                .focus()
+                .is_some_and(|focus| focus.is_ancestor(calendar));
+            calendar.unparent();
+            place.append(calendar);
+            if focus {
+                self.calendar.grab_focus();
+            }
         }
     }
 

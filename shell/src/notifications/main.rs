@@ -7,9 +7,12 @@
 //! there) and `do-not-disturb`. `src/notifications.rs` is the panel's side.
 
 mod banners;
+mod calendar;
 mod card;
 mod center;
 mod edges;
+mod events;
+mod forecast;
 mod history;
 mod image;
 mod markup;

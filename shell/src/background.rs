@@ -1,8 +1,8 @@
 //! Desktop background: a layer-shell surface on the background layer that
 //! fills the output, so the desktop isn't the compositor's bare background.
 //!
-//! It shows the picture chosen in Settings (GNOME's `picture-uri`, or
-//! `picture-uri-dark` in dark style), scaled to cover the output. Without one,
+//! It shows the picture chosen in Settings (GNOME's `picture-uri-dark`, or
+//! `picture-uri` without one), scaled to cover the output. Without one,
 //! or when it can't be read, it shows Lux's own wallpaper
 //! (`assets/wallpaper.jpg`, built into the binary). Behind it is a gradient
 //! from `style.rs`, seen where the picture has transparent parts, or takes
@@ -35,7 +35,6 @@ use crate::shared::Shared;
 static WALLPAPER: &[u8] = include_bytes!("../assets/wallpaper.jpg");
 
 const BACKGROUND_SCHEMA: &str = "org.gnome.desktop.background";
-const INTERFACE_SCHEMA: &str = "org.gnome.desktop.interface";
 
 /// A file being written changes many times.
 const WAIT: Duration = Duration::from_millis(300);
@@ -117,8 +116,8 @@ enum Decoded {
 type Choice = Option<PathBuf>;
 
 struct Wallpaper {
-    /// Background and interface. None where they're the host user's.
-    settings: Option<(gio::Settings, gio::Settings)>,
+    /// None where they're the host user's.
+    settings: Option<gio::Settings>,
     /// The windows' widgets, one each. They share the texture.
     views: RefCell<Vec<glib::WeakRef<gtk::Picture>>>,
     texture: RefCell<Option<gdk::Texture>>,
@@ -135,19 +134,10 @@ struct Wallpaper {
 
 impl Wallpaper {
     fn new() -> Rc<Self> {
-        let installed = |schema| {
-            gio::SettingsSchemaSource::default()
-                .is_some_and(|all| all.lookup(schema, true).is_some())
-        };
-        let settings = (lux_shell::own_settings()
-            && installed(BACKGROUND_SCHEMA)
-            && installed(INTERFACE_SCHEMA))
-        .then(|| {
-            (
-                gio::Settings::new(BACKGROUND_SCHEMA),
-                gio::Settings::new(INTERFACE_SCHEMA),
-            )
-        });
+        let installed = gio::SettingsSchemaSource::default()
+            .is_some_and(|all| all.lookup(BACKGROUND_SCHEMA, true).is_some());
+        let settings =
+            (lux_shell::own_settings() && installed).then(|| gio::Settings::new(BACKGROUND_SCHEMA));
         let wallpaper = Rc::new(Self {
             settings,
             views: RefCell::default(),
@@ -159,12 +149,8 @@ impl Wallpaper {
             monitor: RefCell::default(),
             file_changed: Cell::new(false),
         });
-        if let Some((background, interface)) = &wallpaper.settings {
-            for (settings, key) in [
-                (background, "picture-uri"),
-                (background, "picture-uri-dark"),
-                (interface, "color-scheme"),
-            ] {
+        if let Some(settings) = &wallpaper.settings {
+            for key in ["picture-uri", "picture-uri-dark"] {
                 let weak = Rc::downgrade(&wallpaper);
                 settings.connect_changed(Some(key), move |_, _| {
                     if let Some(wallpaper) = weak.upgrade() {
@@ -188,13 +174,9 @@ impl Wallpaper {
     /// The user's choice. A setting nobody changed says GNOME's wallpaper, so
     /// only what the user set counts.
     fn choice(&self) -> Choice {
-        let (background, interface) = self.settings.as_ref()?;
-        let set = |key: &str| background.user_value(key)?.get::<String>();
-        choose(
-            set("picture-uri"),
-            set("picture-uri-dark"),
-            interface.string("color-scheme") == "prefer-dark",
-        )
+        let settings = self.settings.as_ref()?;
+        let set = |key: &str| settings.user_value(key)?.get::<String>();
+        choose(set("picture-uri"), set("picture-uri-dark"))
     }
 
     /// Load the chosen picture, unless it is already there.
@@ -328,12 +310,11 @@ fn changed_since(path: &Path, time: SystemTime) -> bool {
     })
 }
 
-/// The picture for the style, from the settings' values. Only the light one
-/// set counts for both styles.
-fn choose(light: Option<String>, dark: Option<String>, is_dark: bool) -> Choice {
-    let light = light.filter(|uri| !uri.is_empty());
+/// The picture, from the settings' values: the one for the dark style, if there
+/// is one.
+fn choose(light: Option<String>, dark: Option<String>) -> Choice {
     let dark = dark.filter(|uri| !uri.is_empty());
-    let uri = if is_dark { dark.or(light) } else { light }?;
+    let uri = dark.or(light.filter(|uri| !uri.is_empty()))?;
     let file = if uri.starts_with('/') {
         gio::File::for_path(&uri)
     } else {
@@ -438,16 +419,15 @@ mod tests {
     }
 
     #[test]
-    fn chooses_by_style() {
+    fn chooses_the_dark_one() {
         let uri = |name: &str| Some(format!("file:///a/{name}%20x.jpg"));
         let path = |name: &str| Some(PathBuf::from(format!("/a/{name} x.jpg")));
-        assert_eq!(choose(uri("l"), uri("d"), false), path("l"));
-        assert_eq!(choose(uri("l"), uri("d"), true), path("d"));
-        assert_eq!(choose(uri("l"), None, true), path("l"));
-        assert_eq!(choose(uri("l"), Some(String::new()), true), path("l"));
-        assert_eq!(choose(None, uri("d"), false), None);
-        assert_eq!(choose(None, None, true), None);
-        let plain = choose(Some("/a/l x.jpg".into()), None, false);
+        assert_eq!(choose(uri("l"), uri("d")), path("d"));
+        assert_eq!(choose(uri("l"), None), path("l"));
+        assert_eq!(choose(uri("l"), Some(String::new())), path("l"));
+        assert_eq!(choose(None, uri("d")), path("d"));
+        assert_eq!(choose(None, None), None);
+        let plain = choose(Some("/a/l x.jpg".into()), None);
         assert_eq!(plain, path("l"));
     }
 

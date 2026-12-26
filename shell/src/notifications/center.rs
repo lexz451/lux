@@ -132,7 +132,7 @@ impl Center {
         });
     }
 
-    fn pane(&self) -> &Rc<Pane> {
+    pub fn pane(&self) -> &Rc<Pane> {
         self.pane.get().expect("set in new")
     }
 
@@ -328,7 +328,7 @@ impl Center {
     }
 
     /// Focus the app's window, or start it.
-    fn open_app(&self, app: &DesktopAppInfo) {
+    pub fn open_app(&self, app: &DesktopAppInfo) {
         let id = app.id().unwrap_or_default();
         let id = id.strip_suffix(".desktop").unwrap_or(&id);
         let class = app.startup_wm_class();

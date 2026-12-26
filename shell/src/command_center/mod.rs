@@ -7,21 +7,19 @@
 //! buttons for a screenshot, the settings, locking the screen and the
 //! power page; volume (with the list of sound outputs), screen brightness and
 //! keyboard backlight sliders; and
-//! quick action tiles (Wi-Fi, Bluetooth, power mode, dark style, airplane
-//! mode, do not disturb). Each row is followed by the details of what's
+//! quick action tiles (Wi-Fi, Bluetooth, power mode, airplane mode,
+//! do not disturb). Each row is followed by the details of what's
 //! expanded in it. Last, while there is something, what's playing: there
 //! nothing else moves when it comes and goes.
 //!
 //! Each part reads its state when the command center opens. The controls act
 //! on the machine for real, in a nested session too (it shares the host's
-//! audio, backlights, NetworkManager, BlueZ and power profiles). Dark style
-//! changes the nested session's own setting, never the host user's, and do
-//! not disturb is only kept in memory there.
+//! audio, backlights, NetworkManager, BlueZ and power profiles). Do not
+//! disturb is only kept in memory there.
 
 mod airplane;
 mod bluetooth;
 mod brightness;
-mod dark_style;
 mod do_not_disturb;
 mod keyboard;
 mod media;
@@ -136,30 +134,16 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
 
     // Tiles two to a row, each row followed by the details of its tiles, so
     // an expanded tile's list opens right under it.
-    add_tile_row(
-        &content,
-        &details,
-        &refreshes,
-        [
-            wifi::tile(&details, open_settings(&pane)),
-            bluetooth::tile(&details),
-        ],
-    );
-    add_tile_row(
-        &content,
-        &details,
-        &refreshes,
-        [power_mode::tile(&details), dark_style::tile()],
-    );
-    add_tile_row(
-        &content,
-        &details,
-        &refreshes,
-        [
-            airplane::tile(Rc::clone(&refresh_all)),
-            do_not_disturb::tile(notifications),
-        ],
-    );
+    let tiles = [
+        wifi::tile(&details, open_settings(&pane)),
+        bluetooth::tile(&details),
+        power_mode::tile(&details),
+        airplane::tile(Rc::clone(&refresh_all)),
+        do_not_disturb::tile(notifications),
+    ];
+    for tiles in tiles.chunks(2) {
+        add_tile_row(&content, &details, &refreshes, tiles);
+    }
 
     content.append(&media::card());
 
@@ -209,14 +193,18 @@ fn add_tile_row(
     column: &gtk::Box,
     details: &Details,
     refreshes: &RefCell<Vec<Refresh>>,
-    tiles: [(tile::Tile, Refresh); 2],
+    tiles: &[(tile::Tile, Refresh)],
 ) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
     row.set_homogeneous(true);
     row.set_margin_top(GAP);
     for (tile, refresh) in tiles {
         row.append(tile.widget());
-        refreshes.borrow_mut().push(refresh);
+        refreshes.borrow_mut().push(Rc::clone(refresh));
+    }
+    // One by itself is no wider than the others.
+    if tiles.len() == 1 {
+        row.append(&gtk::Box::new(gtk::Orientation::Horizontal, 0));
     }
     column.append(&row);
     column.append(&details.section());

@@ -1,4 +1,4 @@
-//! Clock at the right end of the panel: a button that opens and closes the
+//! Clock at the right end of the panel, with the weather before it: a button that opens and closes the
 //! notification pane, which lux-notifications shows.
 
 use std::rc::Rc;
@@ -6,6 +6,8 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::clock_format;
+use lux_shell::shared::Shared;
+use lux_shell::weather::{self, Weather};
 
 use crate::notifications::Notifications;
 
@@ -20,11 +22,18 @@ fn format(twelve_hours: bool) -> &'static str {
 }
 
 /// `screen` is the name of the one the panel is on.
-pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleButton {
+pub fn button(
+    notifications: &Rc<Notifications>,
+    weather: &Shared<Weather>,
+    screen: &str,
+) -> gtk::ToggleButton {
     let button = gtk::ToggleButton::new();
     button.set_has_frame(false);
     button.add_css_class("lux-clock");
-    button.set_child(Some(&clock()));
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    content.append(&weather_now(weather));
+    content.append(&clock());
+    button.set_child(Some(&content));
     button.set_tooltip_text(Some("Notifications"));
 
     // On while the pane is open here, whoever opened or closed it: a click
@@ -40,6 +49,29 @@ pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleBut
         show(button, &notifications.pane.get());
     });
     button
+}
+
+/// Gone while there is nothing to show.
+fn weather_now(weather: &Shared<Weather>) -> gtk::Box {
+    let icon = gtk::Image::new();
+    let temperature = gtk::Label::new(None);
+    temperature.add_css_class("numeric");
+    let shown = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    shown.add_css_class("lux-weather");
+    shown.append(&icon);
+    shown.append(&temperature);
+    weather.show_on(&shown, move |shown, weather| {
+        let now = weather.now.first();
+        shown.set_visible(now.is_some());
+        if let Some(now) = now {
+            icon.set_icon_name(Some(&now.icon));
+            icon.set_visible(!now.icon.is_empty());
+            temperature.set_label(&weather::degrees(now.temperature));
+            let spoken = weather::spoken(now);
+            temperature.update_property(&[gtk::accessible::Property::Label(&spoken)]);
+        }
+    });
+    shown
 }
 
 fn clock() -> gtk::Label {
