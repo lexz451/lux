@@ -30,7 +30,7 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$weather_bin" "$events_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-glass.css" "$theme/wayfire/lux-decoration.ini" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$weather_bin" "$events_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
     "$theme/vicinae/lux.json" "$theme/gtklock/dark.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
@@ -120,9 +120,10 @@ as_user -m 644 session/systemd/lux-* "$home/.local/share/systemd/user/"
 autostart=app-@autostart.service.d
 as_user -d "$home/.local/share/systemd/user/$autostart"
 as_user -m 644 "session/systemd/$autostart/lux.conf" "$home/.local/share/systemd/user/$autostart/"
-# The style of GTK 4 apps, solid and see-through: ~/.config/gtk-4.0/gtk.css is a
-# link to one of them, which lux-session makes when there is no file. An earlier
-# Lux copied its own there. One that Lux didn't generate is luxdev's and stays.
+# The style of GTK 4 apps: lux-session makes ~/.config/gtk-4.0/gtk.css a link to it
+# when there is no file. An earlier Lux copied its own there, or linked to
+# gtk-glass.css. One that Lux didn't generate is luxdev's and stays.
+rm -f "$home/.local/share/lux/gtk-glass.css"
 as_user -m 644 "$theme"/gtk-4.0/*.css "$home/.local/share/lux/"
 gtk_css=$home/.config/gtk-4.0/gtk.css
 if [ ! -L "$gtk_css" ] && [ -e "$gtk_css" ]; then

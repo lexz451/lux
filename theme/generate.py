@@ -87,7 +87,7 @@ ACCENT_FG = "#ffffff"  # text on a pastel in apps
 ON_ACCENT = "#0a0a0a"  # text on a pastel in the shell, and in high contrast
 # Status colors that are pastels too, with dark text.
 STATUS_COLORS = ("destructive", "success", "warning", "error")
-# Secondary text behind a see-through window (gtk-glass.css). Elsewhere it is
+# Secondary text behind a see-through window (glass_css). Elsewhere it is
 # libadwaita's own.
 GLASS_DIM_OPACITY = 0.65
 

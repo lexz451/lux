@@ -17,7 +17,7 @@ dev/reload.sh              # or once, by hand
   folder's session is open.
 - `reload.sh` builds in the `lux-dev` toolbox (shell, theme, compositor),
   copies the styles into `.dev-data/lux/`, with `.dev-config/gtk-4.0/gtk.css` a
-  link to one of them, writes `.dev-config/wayfire.ini` from
+  link to Lux's, writes `.dev-config/wayfire.ini` from
   `session/wayfire.ini` plus the generated `[lux-decoration]` section
   (Wayfire reloads it on change), and stops the panel and the other programs so
   the loops restart them (picking up `gtk.css`). It stops only what this folder's

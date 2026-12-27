@@ -190,11 +190,22 @@ it; without it the pane is as it was, without a word about events.
 Off unless `~/.config/lux/windows.ini` has `see-through=true` under `[windows]`
 (`src/windows_config.rs`). `lux-bridge` (`src/bridge/windows.rs`) then has the
 `lux-glass` plugin blur what's behind app windows, and once that says it does, turns the
-link `~/.config/gtk-4.0/gtk.css` from Lux's `gtk.css` to its `gtk-glass.css`. A `gtk.css`
-that isn't Lux's link stays, and the windows with it. GTK reads the file when an app
-starts: open apps change when they are started again. The link names the solid style
-again when the session ends, for the user's other desktops; after a crash of the whole
-computer it stays as it was until Lux has run again.
+link `~/.config/gtk-4.0/lux-windows.css` from an empty file to `gtk-see-through.css`. Lux's
+`gtk.css` imports it at its end; a `gtk.css` of the user's own doesn't, and the windows stay
+solid. The link names the empty file again when the session ends, for the user's other
+desktops; after a crash of the whole computer it stays as it was until Lux has run again.
+
+**Open apps change at once.** GTK reads `gtk.css` when an app starts and keeps it, but it goes
+through it again when a setting changes that media queries ask for, and then loads what it
+imports from disk again. So after turning the link `lux-bridge`, which is a backend of the
+settings portal, announces `reduced-motion` as changed and as what it was, right after each
+other (`accent.rs`). Nothing is stored. It isn't done at login, and an app without that portal
+changes when it's started again. Check it at each release of GTK (`gtkcssprovider.c`,
+`maybe_rerender_style_sheet`).
+
+**The terminal** (`src/bridge/terminal.rs`) paints its own background and has a setting for it in
+each profile. Lux sets 70% where the user had 100%, and takes it back with the switch and at
+the end of the session. A profile the user changes meanwhile is theirs.
 
 ## lux-polkit
 
