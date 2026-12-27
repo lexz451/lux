@@ -2641,3 +2641,20 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   make them higher, so that the bar stays 38px. In Din it was 46px high down to its line.
 - **Why:** one high button stretches all others. A patch of one line for Din moves the line under its bar, for 4px above and
   below the buttons.
+
+## 2026-12-26 · See-through windows change at once, and in more apps
+
+- **Decision:** the style that differs is a file of its own, which `gtk.css` imports, and `lux-bridge` has
+  open apps read it again by announcing another value for reduced motion for a moment. Files, Text
+  Editor and Penguin Mail get rules in `gtk-see-through.css`, and the terminal's profiles 70%. The
+  switch stays off by default.
+- **Why:** open apps kept the old look until they were started again, and four of the apps people use
+  most didn't take part. GTK has no call to read `gtk.css` again; libadwaita keeps the color
+  scheme and the contrast to itself, so reduced motion is the only signal left.
+- **Way back:** nothing is stored for it. A user's own value is what is announced last, and if
+  `lux-bridge` is killed in between, it announces it when it starts again (tried). The terminal's
+  profiles are noted: a value the user chose is never touched, and one left behind is put right.
+- **Costs:** a program that listens to reduced motion sees it change and change back. It works through
+  something GTK does inside, which a release may change: then apps change when they're started
+  again, as before.
+- **Alternatives:** patching libadwaita or `LD_PRELOAD` (ruled out); telling people to start apps again.

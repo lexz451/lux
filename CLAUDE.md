@@ -29,8 +29,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
-  window, which applies the input settings, passes on the accent color, answers the
-  Displays page, runs night light and IBus's input methods, and keeps
+  window, which applies the input settings, passes on the accent color, turns see-through
+  windows on and off (also the terminal's), answers the Displays page, runs night light and IBus's input methods, and keeps
   the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
   calendars for the panel and the notifications; both parts are hidden without them. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
@@ -64,7 +64,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   text and button size of alert dialogs and menus, the outline of windows, dialogs
   and menus, the lines between list rows, and, only with see-through windows, a solid
   background for a sidebar that slides over the content, for dialogs and for the knobs
-  of sliders and switches. They name parts inside
+  of sliders and switches, and the window's color for Files, Text Editor's page and Penguin Mail. They name parts inside
   libadwaita, which may change in any release: measure them again at each one
   (`theme/README.md`). Any other rule needs asking. Don't patch libadwaita.
   GTK 3 and Qt programs get adw-gtk3 with the same palette and accent color, which

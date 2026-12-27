@@ -44,8 +44,10 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 ## See-through windows
 
 `gtk-see-through.css` has rules for what its variables don't reach, all in the dark, not
-high-contrast query. The first three keep things solid. They name parts inside libadwaita, which may change in any release:
-measure them again at each one, with see-through windows on.
+high-contrast query. The first three keep things solid, the others reach apps with a
+background of their own. They name parts inside libadwaita and these apps, which may
+change in any release: measure them again at each one, with see-through windows on. In
+1.10 the sidebar's name changed.
 
 - **A sidebar that slides over the content** in a narrow window:
   `overlay-split-view > widget.overlay-pane` (`.background` before libadwaita 1.10). With the window's 70% the text
