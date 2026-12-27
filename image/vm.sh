@@ -10,8 +10,9 @@
 #   image/vm.sh ssh ...       a shell, or a command, in it as the user "test"
 #   image/vm.sh monitor CMD   a command for QEMU's monitor, for example
 #                             "screendump /tmp/lux.png -f png" or "sendkey ret"
-#   image/vm.sh preview-apps  put the preview apps and Google Drive (apps/README.md), as
-#                             built on this computer, into it until it restarts
+#   image/vm.sh apps          put the calendar, mail and weather apps and Google Drive
+#                             (apps/README.md), as built on this computer, into it
+#                             until it restarts
 #   image/vm.sh stop          shut it down
 #
 # The user "test" gets the password in .image-vm/password, made up on the first
@@ -29,7 +30,7 @@ ssh_port=${LUX_VM_SSH_PORT:-2223} # dev/vm.sh has 2222
 memory=${LUX_VM_MEMORY:-6144}
 cpus=${LUX_VM_CPUS:-6}
 
-. image/preview-apps.sh
+. image/apps.sh
 
 die() { echo "image/vm.sh: $*" >&2; exit 1; }
 
@@ -192,11 +193,13 @@ disk) make_disk ;;
         -smbios "type=11,path=$dir/credentials/dropin"
     ;;
 ssh) shift; vm_ssh "$@" ;;
-preview-apps) preview_apps ;;
+apps) add_apps ;;
 monitor) monitor "${2:?a command for the monitor}" ;;
 stop)
     running || die "the VM isn't running"
-    monitor system_powerdown
+    # Not the power button first: when someone is logged in, Lux asks before it turns off.
+    # sudo reads the password from here.
+    vm_ssh 'sudo -S -p "" systemctl poweroff' < "$dir/password" 2>/dev/null || monitor system_powerdown
     ;;
-*) sed -n '7,16s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '7,17s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

@@ -30,7 +30,7 @@ cp -r build/din/luxdev/$home/. build/kiwi/prefix/. build/penguin/prefix/. \
     build/google-drive/luxdev/out/$home/. "$out/local/"
 cp ../shell/target/events/release/lux-events "$out/local/bin/"
 cp -r penguin-skel/. "$out/skel/"
-# As image/stage/lux-image-preview-apps does: after a crash of the calendar service, the
+# As image/stage/lux-image-apps does: after a crash of the calendar service, the
 # one for reminders would go on without any.
 mkdir -p "$out/local/share/systemd/user/evolution-calendar-factory.service.d"
 cat > "$out/local/share/systemd/user/evolution-calendar-factory.service.d/lux.conf" <<'EOF'

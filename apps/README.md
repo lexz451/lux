@@ -9,10 +9,10 @@ built in a toolbox and never installed to `/usr`.
 | `build-satty.sh` | Satty, the screenshot editor | yes |
 | `build-gtklock.sh` | gtklock, the lock screen's program | yes |
 | `build-vicinae.sh` | Vicinae, the launcher, with symbols without tiles | yes |
-| `build-din.sh` | Din, a calendar | preview |
-| `build-penguin.sh` | Penguin Mail | preview |
-| `build-kiwi.sh` | Kiwi Weather | preview |
-| `build-google-drive.sh` | Google Drive in Files (`google-drive.md`) | preview, and a switch |
+| `build-din.sh` | Din, a calendar | yes |
+| `build-penguin.sh` | Penguin Mail | yes |
+| `build-kiwi.sh` | Kiwi Weather | yes |
+| `build-google-drive.sh` | Google Drive in Files (`google-drive.md`) | yes, behind a switch |
 
 `patches/NAME/` has Lux's patches for a program, `penguin-skel/` what a new user's home gets
 for Penguin Mail.
@@ -56,39 +56,32 @@ The first build took 16 minutes with 3 jobs on an M2 and 1.6 GB of disk in
 `apps/build/vicinae`, which can be deleted afterwards: then the next one starts over.
 As many files compile at once as memory allows (`LUX_JOBS` sets it).
 
-## The preview apps
+## Calendar, mail and weather
 
-Three apps on trial (`docs/decisions.md`, 2026-12-25). **They are off:** no normal image has
-them, and nobody is shown them, until signing in with a real Google account was seen to
-work.
+Three apps with Lux's patches, on the image since 2026-12-26 (`docs/decisions.md`). **Signing in
+with a real Google account wasn't tried yet:** see the list below.
 
 **Never start them on your own desktop or in a toolbox.** A toolbox shares your home, your
 password store and your online accounts. A VM or a throwaway container has its own.
 
 ### Trying them
 
-In an image of their own, beside the normal one and half a GB larger. **This build hasn't been
-run in one go yet.** Estimated from its single stages, the first time takes about ten minutes
-on top of the normal build, most of it Penguin Mail (Google Drive takes one), at least 5 GB of memory (more when stages
-run side by side) and 7 GB of disk. The VM has one disk, so this replaces the one it has:
-
 ```sh
-image/build.sh --preview-apps
-LUX_IMAGE=localhost/lux-preview-apps image/vm.sh disk
+image/build.sh
+image/vm.sh disk      # makes the VM's disk new
 image/vm.sh
 ```
 
-Or in the VM you have (for the one with regular Fedora, `image/fedora/README.md`), without a new image or disk. They are gone when it restarts, what you
-did in them isn't: run the last line again. Its image must be from after they came to Lux
-(2026-12-25), or calendar files open in Penguin Mail:
+A change to one of them, in a VM that runs, without a new image or disk (for the one with
+regular Fedora, `image/fedora/README.md`). It is gone when the VM restarts, what you did in
+the apps isn't:
 
 ```sh
 apps/build-din.sh --usr      # in the toolbox lux-settings (settings/README.md)
 apps/build-penguin.sh        # there too, with webkitgtk6.0-devel installed in it
 apps/build-kiwi.sh           # in lux-dev
 apps/build-google-drive.sh   # in lux-settings, with rest-devel installed in it
-image/vm.sh                  # start it; the rest from another terminal
-image/vm.sh preview-apps     # then log out and in again
+image/vm.sh apps             # then log out and in again
 ```
 
 ### For `luxdev`
@@ -110,9 +103,9 @@ sudo session/install-dev.sh
 `rm -r apps/build/luxdev` and `install-dev.sh` again take the programs out. Mails, events and accounts
 stay in `luxdev`'s home. Google Drive is still off until its switch is turned on.
 
-What's left to try before they can be on for everyone:
+What's left to try, first with an account that may break:
 
-1. Settings > Online Accounts > Google, with an account that may break. In Din: its
+1. Settings > Online Accounts > Google, with that account. In Din: its
    calendars show up; add, move and delete an event, look at it on the phone, and the
    other way around. In Penguin Mail: Add Account > Google offers that account first; read,
    send, archive, and see new mail announced with the window closed.
@@ -125,7 +118,7 @@ own there, which Google is said to block.
 
 ### What comes with them
 
-- **Fedora's packages** are in `image/stage/lux-image-preview-apps`, with what each is for.
+- **Fedora's packages** are in `image/stage/lux-image-apps`, with what each is for.
   The largest are Evolution Data Server and WebKitGTK.
 - **Evolution Data Server** holds the calendars. `lux-session` stops it at the end of a
   session and at the start of one: who logs in again within 10 seconds would otherwise get
@@ -135,7 +128,7 @@ own there, which Google is said to block.
   still reminds of its own tasks and of when to leave. Its own reminders look better, but
   its helper reads the calendars once a day: an event added on the phone at noon for the
   evening would be missed. When the calendar service crashes, systemd starts the reminders'
-  one again with it (a drop-in from `image/stage/lux-image-preview-apps`).
+  one again with it (a drop-in from `image/stage/lux-image-apps`).
 - **Defaults:** `session/lux-mimeapps.list` gives calendar files to Din and mail links to
   Penguin Mail where they're installed.
 - **Penguin Mail starts at login,** in the panel's tray, for users made after it was

@@ -1,7 +1,7 @@
 # Google Drive in Files
 
-A preview. With it, a Google account from Settings > Online Accounts puts the drive in the
-sidebar of Files. Only the preview image has it (below), and there it's off until the user turns it on.
+With it, a Google account from Settings > Online Accounts puts the drive in the
+sidebar of Files. It's on the image, and off until the user turns it on.
 
 GNOME switched Google Drive off in GNOME 50: the library it stood on had nobody left. A
 new backend for gvfs, the part of GNOME that mounts such things, is waiting in merge request 323
@@ -10,7 +10,7 @@ GNOME Online Accounts in Fedora 45, with Lux's patches.
 
 **No real account was tried with these patches.** All that is said here was seen with a pretend
 Google (`tests/google-drive/`) or read in the code and in Google's documentation. Until Alex has
-tried it with a real one (below), it stays a preview.
+tried it with a real one (below), it stays off by default.
 
 ## Turning it on
 
@@ -177,16 +177,14 @@ in the script along, run it, and run the tests. It stops at a patch that doesn't
 the merge request moves,** look at what it changed first: patches it has taken over go. When Fedora
 ships Google Drive itself, all of this goes but patches 11 and 14, which are for every drive.
 
-## On the preview image, and in a VM
+## On the image, and in a VM
 
-`image/build.sh --preview-apps` builds it in a stage of its own and puts it beside the other
-preview apps. The build stops if Fedora has moved on to another gvfs or GNOME Online Accounts,
-since `run` would leave Google Drive out from the start. The normal image doesn't have it. **That
-image hasn't been built in one go yet,** only this stage alone.
+`image/build.sh` builds it in a stage of its own. The build stops if Fedora has moved on to another
+gvfs or GNOME Online Accounts, since `run` would leave Google Drive out from the start.
 
-Without that image: `image/vm.sh preview-apps` and `image/fedora/vm.sh preview-apps` put
+A change to it, without a new image: `image/vm.sh apps` and `image/fedora/vm.sh apps` put
 `apps/build/google-drive/out` into a running VM. The switch in Settings shows only where these files
-are. `gvfs-goa` and `gvfs-fuse`, which it needs, are there on both already.
+are.
 
 For the `luxdev` user, `apps/build-luxdev.sh` builds it for that home (`README.md`): the same files, in
 `~/.local/lib`, `~/.local/share/systemd/user` and `~/.local/share/dbus-1`.

@@ -17,5 +17,5 @@ Wants=lux-weather.service lux-events.service
 # systemd turns into units. They wait for lux-tray.
 Wants=lux-tray.service xdg-desktop-autostart.target
 # Reminders of all calendars in Evolution Data Server, where it's installed. Fedora
-# leaves it off. Din, the calendar on trial, sees it and leaves them to it.
+# leaves it off. Din, the calendar, sees it and leaves them to it.
 Wants=evolution-alarm-notify.service

@@ -37,7 +37,7 @@ RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     libgweather-devel evolution-data-server-devel libical-glib-devel
 WORKDIR /lux
 ENV CI=1
-# Not all of apps/: a change to a preview app would build the shell again.
+# Not all of apps/: a change to another app would build the shell again.
 COPY apps/build-satty.sh apps/build-gtklock.sh apps/
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
 RUN apps/build-gtklock.sh
@@ -93,6 +93,56 @@ RUN rm -f settings/build/usr/usr/share/glib-2.0/schemas/gschemas.compiled \
 COPY image/stage /usr/local/bin
 RUN lux-image-requires settings/build/usr > /requires
 
+# --- Calendar, mail, weather and Google Drive in Files ----------------------------
+# apps/README.md, apps/google-drive.md. These share one cache, without the packages, to
+# take less of the disk.
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS din
+RUN --mount=type=cache,id=lux-dnf-apps,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core meson blueprint-compiler gettext desktop-file-utils patch python3 \
+    gtk4-devel libadwaita-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-din.sh apps/
+COPY apps/patches/din apps/patches/din
+RUN apps/build-din.sh --usr
+
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS kiwi
+RUN --mount=type=cache,id=lux-dnf-apps,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core cargo rust gettext gtk4-devel libadwaita-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-kiwi.sh apps/
+COPY apps/patches/kiwi apps/patches/kiwi
+RUN --mount=type=cache,target=/root/.cargo/registry apps/build-kiwi.sh && rm -r apps/build/kiwi/src
+
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS penguin
+RUN --mount=type=cache,id=lux-dnf-apps,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core cargo rust gettext gtk4-devel libadwaita-devel webkitgtk6.0-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-penguin.sh apps/
+COPY apps/patches/penguin apps/patches/penguin
+COPY apps/penguin-skel apps/penguin-skel
+RUN apps/build-penguin.sh
+
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS google-drive
+RUN --mount=type=cache,id=lux-dnf-apps,sharing=locked,target=/var/cache/libdnf5 \
+    dnf install -y --setopt=install_weak_deps=False \
+    git-core gcc meson gettext patch xz vala blueprint-compiler glib2-devel libsoup3-devel \
+    json-glib-devel gnome-online-accounts-devel libsecret-devel gcr-devel fuse3-devel \
+    gsettings-desktop-schemas-devel libadwaita-devel rest-devel keyutils-libs-devel dbus-devel \
+    krb5-devel libxml2-devel
+WORKDIR /lux
+ENV CI=1
+COPY apps/build-google-drive.sh apps/
+COPY apps/google-drive apps/google-drive
+COPY apps/patches/google-drive apps/patches/google-drive
+COPY apps/patches/goa apps/patches/goa
+RUN apps/build-google-drive.sh
+
 # --- The image -----------------------------------------------------------------
 FROM quay.io/fedora/fedora-bootc:${FEDORA} AS lux
 
@@ -128,12 +178,26 @@ RUN --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/var/tmp \
     dracut --force --kver "$kernel" "/usr/lib/modules/$kernel/initramfs.img" && \
     rmdir /var/roothome
 
+# Before Lux's own programs, which change more often: this installs packages too.
+COPY --from=din /lux/apps/build/din/usr/usr /usr
+COPY --from=kiwi /lux/apps/build/kiwi/prefix /usr
+COPY --from=penguin /lux/apps/build/penguin/prefix /usr
+COPY --from=google-drive /lux/apps/build/google-drive/out/usr /usr
+# Not left out from the start because Fedora has moved on.
+RUN /usr/lib/lux-gvfs/run --check
+COPY image/stage/lux-image-apps /tmp/
+RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
+    /tmp/lux-image-apps && rm /tmp/lux-image-apps
+
 COPY --from=compositor /usr/lib/lux-compositor /usr/lib/lux-compositor
 COPY --from=settings /lux/settings/build/usr/usr /usr
 COPY --from=vicinae /lux/apps/build/prefix /usr
 COPY --from=shell /out/ /
 # The COPR may have a newer Vicinae than apps/build-vicinae.sh: it works, with tiles.
 RUN lux-vicinae --check || echo "WARNING: move apps/build-vicinae.sh to the package's version" >&2
+
+# Without Evolution Data Server's libraries it would only be skipped, without a word.
+RUN ! ldd /usr/bin/lux-events | grep 'not found'
 
 RUN --mount=type=tmpfs,target=/run \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \
@@ -148,69 +212,4 @@ RUN --mount=type=tmpfs,target=/run \
     rm -f /etc/cron.daily/brave-origin && \
     # Nothing that belongs to a running system.
     rm -rf /var/log/* /var/cache/* /var/lib/dnf /var/lib/rpm-state /tmp/*
-RUN bootc container lint
-
-# --- Preview apps ----------------------------------------------------------------
-# A calendar, a mail program, a weather app and Google Drive in Files, on top of the
-# image above, and only with image/build.sh --preview-apps (apps/README.md,
-# apps/google-drive.md). Otherwise nothing from here on is built. These share one
-# cache, without the packages, to take less of the disk.
-FROM registry.fedoraproject.org/fedora:${FEDORA} AS din
-RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
-    dnf install -y --setopt=install_weak_deps=False \
-    git-core meson blueprint-compiler gettext desktop-file-utils patch python3 \
-    gtk4-devel libadwaita-devel
-WORKDIR /lux
-ENV CI=1
-COPY apps/build-din.sh apps/
-COPY apps/patches/din apps/patches/din
-RUN apps/build-din.sh --usr
-
-FROM registry.fedoraproject.org/fedora:${FEDORA} AS kiwi
-RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
-    dnf install -y --setopt=install_weak_deps=False \
-    git-core cargo rust gettext gtk4-devel libadwaita-devel
-WORKDIR /lux
-ENV CI=1
-COPY apps/build-kiwi.sh apps/
-COPY apps/patches/kiwi apps/patches/kiwi
-RUN --mount=type=cache,target=/root/.cargo/registry apps/build-kiwi.sh && rm -r apps/build/kiwi/src
-
-FROM registry.fedoraproject.org/fedora:${FEDORA} AS penguin
-RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
-    dnf install -y --setopt=install_weak_deps=False \
-    git-core cargo rust gettext gtk4-devel libadwaita-devel webkitgtk6.0-devel
-WORKDIR /lux
-ENV CI=1
-COPY apps/build-penguin.sh apps/
-COPY apps/patches/penguin apps/patches/penguin
-COPY apps/penguin-skel apps/penguin-skel
-RUN apps/build-penguin.sh
-
-FROM registry.fedoraproject.org/fedora:${FEDORA} AS google-drive
-RUN --mount=type=cache,id=lux-dnf-preview,sharing=locked,target=/var/cache/libdnf5 \
-    dnf install -y --setopt=install_weak_deps=False \
-    git-core gcc meson gettext patch xz vala blueprint-compiler glib2-devel libsoup3-devel \
-    json-glib-devel gnome-online-accounts-devel libsecret-devel gcr-devel fuse3-devel \
-    gsettings-desktop-schemas-devel libadwaita-devel rest-devel keyutils-libs-devel dbus-devel \
-    krb5-devel libxml2-devel
-WORKDIR /lux
-ENV CI=1
-COPY apps/build-google-drive.sh apps/
-COPY apps/google-drive apps/google-drive
-COPY apps/patches/google-drive apps/patches/google-drive
-COPY apps/patches/goa apps/patches/goa
-RUN apps/build-google-drive.sh
-
-FROM lux AS preview-apps
-COPY --from=din /lux/apps/build/din/usr/usr /usr
-COPY --from=kiwi /lux/apps/build/kiwi/prefix /usr
-COPY --from=penguin /lux/apps/build/penguin/prefix /usr
-COPY --from=google-drive /lux/apps/build/google-drive/out/usr /usr
-# Not left out from the start because Fedora has moved on.
-RUN /usr/lib/lux-gvfs/run --check
-COPY image/stage/lux-image-preview-apps /tmp/
-RUN --mount=type=cache,id=lux-dnf-image,target=/var/cache/libdnf5 --mount=type=tmpfs,target=/run \
-    /tmp/lux-image-preview-apps
-RUN rm -rf /var/log/* /var/cache/* /var/lib/dnf /var/lib/rpm-state /tmp/*
 RUN bootc container lint

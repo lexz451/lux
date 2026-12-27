@@ -2,7 +2,7 @@
 # Build Google Drive for Files, into apps/build/google-drive/out: gvfs's backend from
 # a merge request GNOME hasn't taken yet, gvfs's folder for other programs, which says
 # when a file could not be saved, and GNOME Online Accounts' library with Google's
-# "Files" switch, which Fedora leaves out. A trial, off by default: google-drive.md.
+# "Files" switch, which Fedora leaves out. Off until the user turns it on: google-drive.md.
 # Runs inside the lux-settings toolbox, which has all it needs but rest-devel; never
 # installs to /usr. Both are LGPL-2.0-or-later, with the patches in
 # patches/google-drive and patches/goa. The rest of both stays Fedora's.

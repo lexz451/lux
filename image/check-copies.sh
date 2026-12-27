@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check that image/Containerfile copies all that Lux's own programs are built
-# from, without building the image: follow its stages, those of the preview apps
-# too, in an empty folder with their own COPY lines, and only look at what is
+# from, without building the image: follow its stages
+# in an empty folder with their own COPY lines, and only look at what is
 # there or run cargo check where they build. Then lay out the files with
 # lux-image-install, with empty files in place of the programs. CI runs this; it
 # needs what builds the shell.

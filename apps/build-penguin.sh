@@ -1,7 +1,6 @@
 #!/bin/sh
-# Build Penguin Mail with Lux's patches into apps/build/penguin/prefix: a trial,
-# not in the image and not shown to anyone yet. Fedora doesn't package it. Runs
-# inside the lux-settings toolbox, which needs webkitgtk6.0-devel on top of the
+# Build Penguin Mail with Lux's patches into apps/build/penguin/prefix. Fedora
+# doesn't package it. Runs inside the lux-settings toolbox, which needs webkitgtk6.0-devel on top of the
 # packages in settings/README.md; never installs to /usr. GPL-3.0-or-later.
 # At run time it wants webkitgtk6.0 and gnome-online-accounts.
 #
