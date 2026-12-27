@@ -47,7 +47,7 @@ mod imp {
                 Err(err) => {
                     eprintln!("lux-settings: shortcuts: {err}");
                     let group = adw::PreferencesGroup::new();
-                    group.set_title("Shortcuts can only be changed in a Lux session");
+                    group.set_title("Shortcuts can’t be changed in this session");
                     widgets::set_groups(&*self.obj(), &[&group]);
                     return;
                 }

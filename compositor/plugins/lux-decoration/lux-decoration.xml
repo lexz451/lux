@@ -2,7 +2,7 @@
 <!-- lux-decoration options. Lux sets them from theme/palette.toml; these defaults are libadwaita's. -->
 <wayfire>
 	<plugin name="lux-decoration">
-		<_short>Lux decoration</_short>
+		<_short>Decoration</_short>
 		<_long>libadwaita-style title bars for windows that ask the compositor for one.</_long>
 		<category>Effects</category>
 		<option name="titlebar_height" type="int">

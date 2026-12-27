@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux notifications
+Description=Notifications
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # A crash loop stops at the fifth start within a minute.

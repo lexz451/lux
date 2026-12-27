@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux idle watch: locks the screen when idle and before sleep
+Description=Idle watch: locks the screen when idle and before sleep
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # Never in another desktop of the same user.

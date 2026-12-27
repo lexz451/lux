@@ -122,7 +122,7 @@ fn close_apps(name: &'static str, then: Rc<dyn Fn()>) {
         // There must always be a way out.
         Err(err) => {
             eprintln!("lux-shell: power: asking the windows to close: {err}");
-            let text = "Lux can't ask the open apps to close. Anything you haven't saved is lost.";
+            let text = "The open apps can't be asked to close. Anything you haven't saved is lost.";
             let go_ahead = Box::new(move || then());
             keep(
                 name,

@@ -127,7 +127,7 @@ index 99cdc2d..1aafecc 100644
    <metadata_license>CC0-1.0</metadata_license>
    <project_license>GPL-2.0-or-later</project_license>
 -  <name>Settings</name>
-+  <name>Lux Settings</name>
++  <name>Settings</name>
    <summary>Utility to configure the GNOME desktop</summary>
    <description>
      <p>
@@ -257,7 +257,7 @@ index 53a4c72..537a86c 100644
  
      return g_object_new (CC_TYPE_WINDOW, "application", application, "resizable", TRUE, "title",
 -                         _("Settings"), "icon-name", DEFAULT_WINDOW_ICON_NAME, "show-menubar", FALSE, "model", model,
-+                         "Lux Settings", "icon-name", DEFAULT_WINDOW_ICON_NAME, "show-menubar", FALSE, "model", model,
++                         "Settings", "icon-name", DEFAULT_WINDOW_ICON_NAME, "show-menubar", FALSE, "model", model,
                             NULL);
  }
  
@@ -303,7 +303,7 @@ index 7baffcc..183a3f3 100644
 @@ -1,15 +1,15 @@
  [Desktop Entry]
 -Name=Settings
-+Name=Lux Settings
++Name=Settings
  # Translators: Do NOT translate or transliterate this text (this is an icon file name)!
  Icon=@icon@
 -Exec=gnome-control-center

@@ -48,7 +48,7 @@ AmpliTube, and only one works well.
 - Wine, an ASIO driver and yabridge that are built for each other. Fedora has
   only Wine. Either rely on that COPR, or build the three ourselves: to settle.
 - One place for the buffer size and rate that PipeWire, WineASIO and the
-  program all follow, on the sound page in Lux Settings. Done 2026-12-23 for
+  program all follow, on the sound page in Settings. Done 2026-12-23 for
   PipeWire. WineASIO is a JACK program: with "Fixed buffersize" on, its default,
   it should follow without a registry key. To check with Wine.
 - Instrument input and output connected by themselves, to whatever interface

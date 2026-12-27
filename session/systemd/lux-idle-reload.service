@@ -1,6 +1,6 @@
 # Started by lux-idle-reload.path, and by lux-idle itself after a sleep.
 [Unit]
-Description=Lux idle watch, started again
+Description=Idle watch, started again
 ConditionEnvironment=LUX_SESSION=1
 StartLimitIntervalSec=0
 

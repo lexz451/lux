@@ -55,7 +55,7 @@ async fn hold(dark: &Rest) -> Result<Infallible, Box<dyn Error>> {
     // The key first: with the lock alone the button would do nothing.
     let key = wayfire::BoundKey::new("KEY_POWER").await?;
     let why = "Asks before the computer turns off";
-    let _lock = logind::inhibit("handle-power-key", "Lux", why).await?;
+    let _lock = logind::inhibit("handle-power-key", "Power button", why).await?;
     loop {
         key.pressed().await?;
         let now = glib::monotonic_time();

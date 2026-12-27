@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <wayfire>
 	<plugin name="lux-capture">
-		<_short>Lux capture</_short>
+		<_short>Capture</_short>
 		<_long>Pictures of single windows for lux-capture, over Wayfire's IPC.</_long>
 		<category>Utility</category>
 	</plugin>

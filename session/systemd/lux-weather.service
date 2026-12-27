@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux weather
+Description=Weather
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # Never in another desktop of the same user.

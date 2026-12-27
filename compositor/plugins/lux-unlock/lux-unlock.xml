@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <wayfire>
 	<plugin name="lux-unlock">
-		<_short>Lux unlock</_short>
+		<_short>Unlock</_short>
 		<_long>The lock screen fades out once the session is unlocked.</_long>
 		<category>Effects</category>
 		<option name="duration" type="animation">
