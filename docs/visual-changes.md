@@ -159,8 +159,8 @@ State: **built**: dark veil since 2026-12-23, AM or PM since 2026-12-26.
   in Czech, Serbian and languages whose two words differ in length. Seen with a
   stand-in for greetd: midnight, the turn to noon while open, 167% at 1280x800,
   and 100% at 400, 360 and 320 wide; 1280x800 at 100%, 24 hours, German and Arabic
-  before the narrow-screen rule (Arabic without a font for it). Not tried: a real
-  login, and the two screens side by side.
+  before the narrow-screen rule (Arabic without a font for it). A real
+  login with it was seen in the VM. Not tried: the two screens side by side.
 - The login screen's field and selected account are at 92%: they are drawn over
   the program's own picture, which nothing blurs.
 - One veil for every shape of screen (`decisions.md`, 2026-12-23, login and lock
@@ -398,9 +398,9 @@ session, extensions, dictation, snippets.
 
 ## The image
 
-Built on 2026-12-26 **stage by stage, on aarch64** (4.86 GB), and looked at
-inside with a throwaway container. **It was not started in a VM, and
-`image/build.sh` was not run through in one go** (it needs about 16 GB free; its
+Built on 2026-12-26 **stage by stage, on aarch64** (4.86 GB), looked at inside
+with a throwaway container, and started in a VM. **`image/build.sh` was not run
+through in one go** (it needs about 16 GB free; its
 one try was stopped at 1455 MB free).
 
 - **Proven:** every line of `image/Containerfile`'s stages for the compositor,
@@ -411,13 +411,20 @@ one try was stopped at 1455 MB free).
   except the three of `lux-events`, whose unit's condition says to skip it;
   `lux-glass` and `lux-unlock` with their metadata, both in `wayfire.ini`; both
   styles, the lock screen's dark one only, and `prefer-dark`.
-- **Not proven:** the whole build in one go, the newest base images, x86_64, the
-  preview apps' stages, and anything running.
+- **Seen in the VM** (1280x800, drawn without a graphics chip): login with the
+  password and AM or PM; panel, dock and panes; `lux-glass` with its limit on; the
+  lock screen, a wrong password refused, the right one, and the fade; Lux's Vicinae;
+  `lux-weather` running and `lux-events` skipped; no failed units. A sleep in the
+  kernel's test mode locked first, and the password unlocked after it.
+- **Not seen there:** the first picture on waking (the VM's graphics stayed off), a
+  full suspend, how smooth it is, see-through windows, and weather with a city.
+- **Not proven:** the whole build in one go, the newest base images, x86_64 and the
+  preview apps' stages.
 
 ## Not tested
 
-- Real screens, a real login, a real session as `luxdev`, x86_64 for what was
-  built on 2026-12-26, and the new image running (above).
+- Real screens, a real session as `luxdev`, and x86_64 for what was built on
+  2026-12-26.
 - Suspend and wake, with a lid and from the menu; look at the first picture on
   waking.
 - Wi-Fi, Bluetooth, sound and battery parts of the panes: the test sessions had

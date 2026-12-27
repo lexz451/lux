@@ -126,20 +126,18 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Alex's second visual change list: near black with pastel accents and no light
   style, see-through app windows behind a switch, an unlock fade, AM or PM on the
   lock screen, Vicinae built by Lux, events in the calendar and the weather for a
-  city the user picks. Built 2026-12-26, and seen only in headless sessions
-  (`visual-changes.md`). Still open:
+  city the user picks. Built 2026-12-26, and seen in nested and headless
+  sessions and in the image's VM (`visual-changes.md`). Still open:
   - Trying it in `luxdev`'s session and on a real screen: the look, a real unlock,
     a suspend by lid and from the menu, events and weather with real accounts, and
     the cost of see-through windows on battery.
-  - The image: built stage by stage on aarch64 and looked at inside, not started
-    in a VM, and `image/build.sh` not run through in one go (about 16 GB free
-    needed). So login, panel, panes, lock, fade and the units are untried there.
-    x86_64 and the preview apps' stages weren't built.
+  - The image: built stage by stage on aarch64 and started in a VM, where login,
+    panel, panes, lock, fade and the units work. `image/build.sh` wasn't run through
+    in one go (about 16 GB free needed), and x86_64 and the preview apps' stages
+    weren't built.
   - Events show only where Evolution Data Server is installed, which the normal
     image hasn't; and `lux-events` must be built against the host's release of it,
     so with `lux-dev` on Fedora 44 a `luxdev` session on Fedora 45 has none.
-  - A real login with AM or PM on the login screen, tried only against a
-    stand-in for greetd.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:
