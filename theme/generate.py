@@ -244,6 +244,20 @@ headerbar menubutton.circular > button {
   padding: 0;
 }
 
+/* Also where an app makes them higher itself. */
+headerbar button.text-button {
+  min-height: 24px;
+}
+
+/* Groups of buttons: 3px of padding around them. */
+headerbar toggle-group {
+  padding: 3px;
+}
+
+headerbar toggle-group > toggle {
+  min-height: 24px;
+}
+
 headerbar entry,
 headerbar spinbutton {
   min-height: 30px;
@@ -805,6 +819,13 @@ window.focused:not(.hidden) #clock-label {{
   caret-color: @accent_bg;
 }}
 
+#placeholder {{
+  margin-left: 12px;
+  margin-right: 6px;
+  color: {rgba(fg, 1)};
+  opacity: 0.75;
+}}
+
 /* An eye that gtklock adds when the field moves to another screen. Lux's layout has
    none, and it would do nothing. */
 #input-field image.right {{
@@ -890,6 +911,8 @@ def gtklock_accent_css(accent):
 
 # The theme Lux's stands on, as Fedora installs it (adw-gtk3-theme).
 ADW_GTK3 = "/usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css"
+# The strip behind the tabs of Brave and other Chromium browsers.
+TAB_STRIP = "#303030"
 # The file window's width in px. GTK 3 takes 60 times its font size, in px and
 # rounded, and three quarters of that as the height. Files' is 890x550.
 FILE_WINDOW_WIDTH = 900
@@ -949,6 +972,14 @@ headerbar:not(.default-decoration) entry {{
 headerbar:not(.default-decoration) button.titlebutton {{
   min-width: {circle}px;
   min-height: {circle}px;
+}}
+
+/* The strip behind Brave's tabs. The current tab has the window's color, always, so
+   the strip has another. Only Chromium asks for a header bar with this class: GTK's
+   own never have it. */
+headerbar.header-bar,
+headerbar.header-bar:backdrop {{
+  background: {TAB_STRIP};
 }}
 
 /* Dialogs have round corners at the bottom too. */
