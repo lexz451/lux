@@ -71,8 +71,9 @@ The height is `titlebar_height` in the palette (38px; libadwaita's is 46px).
 and vertical padding, also inside `.collapse-spacing` top bars). From 40px up,
 buttons keep libadwaita's size: 34px with a 24px circle. Under 40px, they
 shrink to the size libadwaita uses in its own compact header bars: 30px with a
-22px circle, and `gtk.css` shrinks the other header bar buttons and entries to
-30px too.
+22px circle, and `gtk.css` shrinks the other header bar buttons, groups of buttons and
+entries to 30px too, also where an app makes them higher itself (Din): the highest
+one stretches the bar.
 
 Apps that aren't libadwaita and draw their own title bars do so in their own
 style: GTK 3 apps follow the GTK 3 theme, whose header bars have the same height.

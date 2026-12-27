@@ -32,9 +32,9 @@ usual minimum for text, 3 for controls.
 | Pane motion (L-10) | Stays GNOME Shell's |
 | Focus ring (L-21) | Stays 2px |
 | Dock hover fill (L-08) | None |
-| AM or PM on the lock screen | Yes (2026-12-26) |
+| AM or PM on the lock and login screens | No, only the numbers, as macOS (2026-12-26, later the same day; it had been yes) |
 | Unlock fade | Yes, as a Lux plugin (2026-12-26) |
-| Login and lock screen (L-09) | Account card, field and measured veil; dark veil and white text; no account switching |
+| Login and lock screen (L-09) | Field and measured veil; picture and name straight on the wallpaper, without a card (2026-12-26); dark veil and white text; no account switching |
 | See-through app windows (L-23) | Behind a switch, off by default |
 | Vicinae (L-24) | Built by Lux with a patch |
 | Calendar events (L-14) | Real data, only where a calendar app brings Evolution Data Server |
@@ -73,8 +73,8 @@ State: **built**.
 `org.gnome.desktop.interface clock-format` sets 12 or 24 hours for the top bar,
 the launcher and the lock screen; Lux's default is 12 hours
 (`20_lux.gschema.override`). Notifications show no time of day. The login screen
-can't read the user's choice and takes the system default; with 12 hours it shows
-AM or PM too (L-09).
+can't read the user's choice and takes the system default. Both the
+lock and the login screen show only the numbers with 12 hours (L-09).
 
 ## Each change
 
@@ -141,28 +141,20 @@ State: **built, without the hover fill**. Corners per icon size since
 
 ### L-09 Login and lock screen
 
-State: **built**: dark veil since 2026-12-23, AM or PM since 2026-12-26.
+State: **built**: dark veil since 2026-12-23, without AM or PM and without a card since 2026-12-26.
 
-- AM or PM stands after the lock screen's time, at 36px and weight 600, with no
-  patch to gtklock. The 10px gap from the time wasn't measured.
-- It's left out in some 40 languages where `AM` and `PM` aren't as long as each
-  other (Hindi, Bengali), and where gtklock's translations can change the words
-  (Czech, Serbian, and German with them, though German was right).
-- Seen with both Lux's gtklock and Fedora's: Czech, Serbian and German show the
-  time alone; French, Russian and English show PM. Midnight, noon, 24 hours,
-  167% and screens of 640x400 and 360x640 were seen before that change.
-- **On the login screen** AM or PM is a label of its own after the time (36px,
-  600, 10px apart, on the clock's baseline), in the words GLib gives, as in the
-  panel; where it gives none, there is none. It's left out on screens less than
-  400px wide, where "12:00 AM" (365px) was cut off. A long word in some language
-  could still be cut off a little above 400px. Unlike the lock screen, it shows
-  in Czech, Serbian and languages whose two words differ in length. Seen with a
-  stand-in for greetd: midnight, the turn to noon while open, 167% at 1280x800,
-  and 100% at 400, 360 and 320 wide; 1280x800 at 100%, 24 hours, German and Arabic
-  before the narrow-screen rule (Arabic without a font for it). A real
-  login with it was seen in the VM. Not tried: the two screens side by side.
-- The login screen's field and selected account are at 92%: they are drawn over
-  the program's own picture, which nothing blurs.
+- **Only the numbers** with 12 hours, on both screens, as macOS does it.
+- **No card** behind picture and name: they stand on the darkened picture, the name
+  white with the clock's shadow. Of several people on the login screen, the chosen one
+  has a full picture and a bold name; the others' pictures are at 45% until the
+  pointer is over them, and their names at weight 500, in the same white. The keyboard's
+  focus is a white ring.
+- **Both screens at the same height:** 11 of 18 rows down, with the pixels left over in
+  the first rows, as GTK 3 divides them (`veil::account`).
+- **"Enter password" in the lock screen's field** is a label over it: GTK 3 hides an
+  entry's own while it has the focus, which this one always has.
+- The login screen's field is at 92%: it's drawn over the program's own picture, which
+  nothing blurs.
 - One veil for every shape of screen (`decisions.md`, 2026-12-23, login and lock
   screen). **Never put markup or long text in gtklock's time format:** a line
   wider than the screen ends the program.

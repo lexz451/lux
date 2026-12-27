@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 23:00:00 -0500
+Subject: [PATCH] Draw the line under the header bar at its edge
+
+The header bar drew it, inside the top bar's own padding of 3px. So the buttons
+had less room below than above. Now the top bar draws it.
+
+Upstream: can go there as it is.
+---
+ src/din/style.css | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/din/style.css b/src/din/style.css
+--- a/src/din/style.css
++++ b/src/din/style.css
+@@ -45,7 +45,7 @@
+ headerbar button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):not(.opaque):not(.raised):hover {
+   background-color: var(--taara-track);
+ }
+-.content-pane headerbar { border-bottom: 1px solid var(--taara-separator); }
++toolbarview.content-pane > .top-bar { border-bottom: 1px solid var(--taara-separator); }
+ windowcontrols > button.image-button { min-width: 24px; min-height: 24px; padding: 0 4px; }  /* round, not oval */
+ windowcontrols > button > image { background-color: var(--taara-fill); -gtk-icon-size: 12px; }
+ /* In dialogs, a plain ×. */

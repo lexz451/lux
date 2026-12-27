@@ -309,11 +309,8 @@ by nothing else.
 ## Time format and animations
 
 - `org.gnome.desktop.interface clock-format` (Settings > System > Date & Time)
-  sets 12 or 24 hours for the top bar, the launcher and the lock screen. AM or PM is
-  small beside the lock screen's time (`time_format` in `lux-lock` has how); in
-  some 40 languages, Hindi and Bengali among them, it's left out there, because the
-  two words aren't as long as each other, and in Czech, German and Serbian, where
-  gtklock's translations can bring in other words. Lux's default is 12 hours (`20_lux.gschema.override`).
+  sets 12 or 24 hours for the top bar, the launcher and the lock screen. The lock
+  screen and the login screen show only the numbers with 12 hours. Lux's default is 12 hours (`20_lux.gschema.override`).
   `install-dev.sh` gives `luxdev` its own copy of the schema for that: run it
   again after an update of `gsettings-desktop-schemas`.
 - `org.gnome.desktop.interface color-scheme`: Lux has only a dark style and doesn't

@@ -244,6 +244,31 @@ headerbar menubutton.circular > button {
   padding: 0;
 }
 
+/* Also where an app makes them higher itself, as Din does: the highest one
+   stretches all others. */
+headerbar button {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+headerbar button.text-button,
+headerbar :not(windowcontrols) > button.image-button:not(.circular) {
+  min-height: 24px;
+}
+
+headerbar :not(windowcontrols) > button.image-button:not(.circular) {
+  min-width: 24px;
+}
+
+/* Groups of buttons: 3px of padding around them. */
+headerbar toggle-group {
+  padding: 3px;
+}
+
+headerbar toggle-group > toggle {
+  min-height: 24px;
+}
+
 headerbar entry,
 headerbar spinbutton {
   min-height: 30px;
@@ -689,9 +714,8 @@ window {{
 
 def gtklock_css(colors):
     """The lock screen (gtklock, GTK3), for the layout in session/lock/lock.ui.
-    Text on the wallpaper is white; the account and the password
-    field stand on the shell's surface (shell/src/surface.rs), in the palette's
-    colors. Text sizes are in rem, for Large Text. lux-lock adds the accent color
+    Text on the wallpaper is white; the password field stands on the shell's
+    surface (shell/src/surface.rs), in the palette's colors. Text sizes are in rem, for Large Text. lux-lock adds the accent color
     (gtklock_accent_css) and the user's own picture (gtklock_picture_css).
     lux-greeter loads this too."""
     for key in ("window_bg", "window_fg"):
@@ -759,10 +783,6 @@ window.focused:not(.hidden) #clock-label {{
   border-radius: 12px;
 }}
 
-.lux-card {{
-  {surface}
-}}
-
 #avatar {{
   min-width: 56px;
   min-height: 56px;
@@ -776,13 +796,7 @@ window.focused:not(.hidden) #clock-label {{
 #user-label {{
   margin-top: 8px;
   font-size: 1.02rem;
-  font-weight: 600;
-}}
-
-.lux-card #user-label {{
-  color: {rgba(fg, 1)};
   font-weight: 700;
-  text-shadow: none;
 }}
 
 /* 240px wide and 36px high. */
@@ -803,6 +817,13 @@ window.focused:not(.hidden) #clock-label {{
   background: none;
   color: {rgba(fg, 1)};
   caret-color: @accent_bg;
+}}
+
+#placeholder {{
+  margin-left: 12px;
+  margin-right: 6px;
+  color: {rgba(fg, 1)};
+  opacity: 0.75;
 }}
 
 /* An eye that gtklock adds when the field moves to another screen. Lux's layout has
@@ -890,6 +911,8 @@ def gtklock_accent_css(accent):
 
 # The theme Lux's stands on, as Fedora installs it (adw-gtk3-theme).
 ADW_GTK3 = "/usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css"
+# The strip behind the tabs of Brave and other Chromium browsers.
+TAB_STRIP = "#303030"
 # The file window's width in px. GTK 3 takes 60 times its font size, in px and
 # rounded, and three quarters of that as the height. Files' is 890x550.
 FILE_WINDOW_WIDTH = 900
@@ -949,6 +972,14 @@ headerbar:not(.default-decoration) entry {{
 headerbar:not(.default-decoration) button.titlebutton {{
   min-width: {circle}px;
   min-height: {circle}px;
+}}
+
+/* The strip behind Brave's tabs. The current tab has the window's color, always, so
+   the strip has another. Only Chromium asks for a header bar with this class: GTK's
+   own never have it. */
+headerbar.header-bar,
+headerbar.header-bar:backdrop {{
+  background: {TAB_STRIP};
 }}
 
 /* Dialogs have round corners at the bottom too. */

@@ -60,7 +60,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   nine. One look only: a near black dark style, no light one. App windows can be
   see-through over blur, behind a switch that is off by default.
   CSS rules there only for what variables can't set, and only for
-  these: header bar height and button size, switch size, list row height, the
+  these: header bar height and the size of buttons and button groups there, switch size, list row height, the
   text and button size of alert dialogs and menus, the outline of windows, dialogs
   and menus, the lines between list rows, and, only with see-through windows, a solid
   background for a sidebar that slides over the content, for dialogs and for the knobs

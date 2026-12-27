@@ -129,6 +129,8 @@ gnome-calculator
 loupe
 papers
 decibels
+# What Decibels runs on. Its package doesn't ask for it, and without it it can't start.
+gjs
 showtime
 gvfs-fuse
 gvfs-mtp
