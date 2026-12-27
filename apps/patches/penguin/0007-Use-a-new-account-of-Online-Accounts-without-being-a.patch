@@ -1,0 +1,534 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 21:52:35 -0500
+Subject: [PATCH] Use a new account of Online Accounts without being asked
+
+Someone who signs in to Google in Settings expects their mail to be there. Penguin
+Mail knew of such an account only after Add Account > Google. Now a Google account of
+GNOME Online Accounts with its mail switched on is added by itself: when it is signed in
+there while Penguin Mail runs, also in the background, and at the first start, where the
+page for the first account stays away until it is known that there is none.
+
+What was used here once isn't added again by itself (the table goa_seen): an account
+that was removed in Penguin Mail stays away. Add Account > Google brings it back, and so
+does removing it in Settings and signing in again.
+
+With no account, closing the window ended the program, so it missed an account added
+later. It now stays in the tray while Online Accounts answers.
+
+The mail that is already there is downloaded without notifications, as after adding an
+account by hand. Microsoft accounts are not included: Penguin Mail reads them with a
+sign-in of its own, not through Online Accounts.
+
+Upstream: the idea can be offered; it changes what their settings promise (Online
+Accounts is only asked when it is used), and needs "Offer the
+Google account of Online Accounts first".
+---
+ app/src/app.rs         | 137 ++++++++++++++++++++++++++++++++++++++---
+ app/src/ui/window.rs   |  34 ++++------
+ client/src/core.rs     |   3 -
+ client/src/core/goa.rs | 117 ++++++++++++++++++++++++++---------
+ store/src/accounts.rs  |  19 ++++++
+ store/src/schema.rs    |   2 +
+ 6 files changed, 246 insertions(+), 66 deletions(-)
+
+diff --git a/app/src/app.rs b/app/src/app.rs
+index 46b633d..bd66f73 100644
+--- a/app/src/app.rs
++++ b/app/src/app.rs
+@@ -84,6 +84,9 @@ pub struct App {
+     /// Whether `accounts` holds what the store does, rather than the empty
+     /// list the app starts with.
+     accounts_read: Cell<bool>,
++    /// Whether Online Accounts was asked for accounts to add, or took too
++    /// long, so that a window without one may ask for the first.
++    looked_for_accounts: Cell<bool>,
+     /// Who is waiting for the first account load to answer: a mail file
+     /// opened before it has. Each is told once, when it does.
+     account_waiters: RefCell<Vec<futures::channel::oneshot::Sender<()>>>,
+@@ -211,6 +214,15 @@ pub struct App {
+ /// The longest a quit waits for the messages it sends on the way out.
+ const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+ 
++/// How long until an account of Online Accounts that could not be added is
++/// tried again, doubling up to the longest.
++const GOA_RETRY_FIRST: std::time::Duration = std::time::Duration::from_secs(15);
++const GOA_RETRY_LONGEST: std::time::Duration = std::time::Duration::from_secs(300);
++
++/// How long a window without an account waits for Online Accounts before
++/// it asks for the first one.
++const GOA_PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
++
+ impl App {
+     pub fn new(
+         gio_app: &gio::Application,
+@@ -250,6 +262,7 @@ impl App {
+             filter: RefCell::new(None),
+             accounts: RefCell::new(Vec::new()),
+             accounts_read: Cell::new(false),
++            looked_for_accounts: Cell::new(false),
+             account_waiters: RefCell::new(Vec::new()),
+             labels: RefCell::new(HashMap::new()),
+             label_order: RefCell::new(HashMap::new()),
+@@ -378,6 +391,7 @@ impl App {
+         });
+         app.watch_for_wake(&monitor);
+         app.load_accounts();
++        app.follow_online_accounts();
+         app.start_scheduler();
+         app.start_storage_checks();
+         app.start_event_reminders();
+@@ -760,8 +774,8 @@ impl App {
+     /// Once no window has been open for a minute, restarts the process in
+     /// the background. GTK, the graphics drivers, and WebKit cannot be
+     /// unloaded, so this is how a closed window gives its memory back.
+-    /// With no accounts there is nothing to keep running for, and the
+-    /// process ends instead.
++    /// With no accounts, and no Online Accounts to bring one later, there
++    /// is nothing to keep running for, and the process ends instead.
+     pub(crate) fn window_closed(self: &Rc<Self>) {
+         let open = self.open_windows.get().saturating_sub(1);
+         self.open_windows.set(open);
+@@ -778,7 +792,7 @@ impl App {
+             .accounts_read
+             .get()
+             .then(|| self.accounts.borrow().len());
+-        match after_last_window(self.core.demo, accounts) {
++        match after_last_window(self.core.demo, accounts, self.core.goa_answers()) {
+             AfterLastWindow::Stay => return,
+             AfterLastWindow::Quit => {
+                 tracing::info!("the window closed with no accounts; quitting");
+@@ -1299,6 +1313,91 @@ impl App {
+         });
+     }
+ 
++    /// Whether a window without an account may ask for the first one.
++    pub(crate) fn looked_for_accounts(&self) -> bool {
++        self.looked_for_accounts.get()
++    }
++
++    /// Adds the Google accounts the computer is signed in to, those there
++    /// at the start and those that come later, and tells the window what
++    /// Online Accounts says about the ones it has. What fails, as without a
++    /// network, is tried again.
++    fn follow_online_accounts(self: &Rc<Self>) {
++        let Some(changes) = self.core.follow_goa() else {
++            self.looked_for_accounts.set(true);
++            return;
++        };
++        let weak = Rc::downgrade(self);
++        glib::spawn_future_local(async move {
++            let mut wait = GOA_RETRY_FIRST;
++            let mut again = false;
++            loop {
++                let news = match again {
++                    true => glib::future_with_timeout(wait, changes.recv()).await.ok(),
++                    false => Some(changes.recv().await),
++                };
++                let Some(app) = weak.upgrade() else { return };
++                match news {
++                    Some(Ok(())) => {
++                        if let Some(window) = app.window() {
++                            window.refresh_goa_banner();
++                        }
++                    }
++                    Some(Err(_)) => return,
++                    None => wait = (wait * 2).min(GOA_RETRY_LONGEST),
++                }
++                again = !app.add_arrivals().await;
++                if !again {
++                    wait = GOA_RETRY_FIRST;
++                }
++            }
++        });
++        // Online Accounts can hang, and so can the network.
++        let weak = Rc::downgrade(self);
++        glib::timeout_add_local_once(GOA_PATIENCE, move || {
++            if let Some(app) = weak.upgrade() {
++                app.end_looking(false);
++            }
++        });
++    }
++
++    /// Adds what is new in Online Accounts. False when one could not be.
++    async fn add_arrivals(self: &Rc<Self>) -> bool {
++        let (mut added, mut all) = (false, true);
++        for arrival in self.core.goa_arrivals().await {
++            let id = arrival.id.clone();
++            match self.core.link_goa(arrival).await {
++                Ok(_) => {
++                    tracing::info!(id, "added an account of Online Accounts");
++                    added = true;
++                }
++                Err(err) => {
++                    tracing::warn!(id, error = %err, "could not add an account of Online Accounts");
++                    all = false;
++                }
++            }
++        }
++        if added && self.window().is_none() {
++            // The window reads them itself.
++            if let Err(err) = self.reload_accounts().await {
++                tracing::warn!(error = %err, "could not read the accounts");
++            }
++        }
++        self.end_looking(added);
++        all
++    }
++
++    /// Has the window read the accounts again, when some were `added` or it
++    /// waited to hear whether there are any.
++    fn end_looking(&self, added: bool) {
++        let first = !self.looked_for_accounts.replace(true);
++        if (added || first)
++            && let Some(window) = self.window()
++        {
++            window.looked_for_accounts();
++        }
++    }
++
+     /// Known correspondents, shared with composers and search.
+     pub fn contacts(self: &Rc<Self>) -> Contacts {
+         self.reload_contacts();
+@@ -2746,11 +2845,12 @@ enum AfterLastWindow {
+ }
+ 
+ /// `accounts` is how many accounts the store holds, `None` until the app
+-/// has read them.
+-fn after_last_window(demo: bool, accounts: Option<usize>) -> AfterLastWindow {
++/// has read them. `follows` is whether Online Accounts answers, which may
++/// bring one later.
++fn after_last_window(demo: bool, accounts: Option<usize>, follows: bool) -> AfterLastWindow {
+     match (demo, accounts) {
+         (true, _) => AfterLastWindow::Stay,
+-        (false, Some(0)) => AfterLastWindow::Quit,
++        (false, Some(0)) if !follows => AfterLastWindow::Quit,
+         (false, _) => AfterLastWindow::Shed,
+     }
+ }
+@@ -2889,21 +2989,38 @@ mod tests {
+ 
+     #[test]
+     fn closing_the_window_with_no_accounts_quits() {
+-        assert_eq!(after_last_window(false, Some(0)), AfterLastWindow::Quit);
++        assert_eq!(
++            after_last_window(false, Some(0), false),
++            AfterLastWindow::Quit
++        );
++    }
++
++    #[test]
++    fn closing_it_while_online_accounts_may_bring_one_keeps_waiting() {
++        assert_eq!(
++            after_last_window(false, Some(0), true),
++            AfterLastWindow::Shed
++        );
+     }
+ 
+     #[test]
+     fn closing_the_window_with_accounts_keeps_syncing() {
+-        assert_eq!(after_last_window(false, Some(2)), AfterLastWindow::Shed);
++        assert_eq!(
++            after_last_window(false, Some(2), false),
++            AfterLastWindow::Shed
++        );
+     }
+ 
+     #[test]
+     fn a_window_closed_before_the_accounts_are_read_does_not_quit() {
+-        assert_eq!(after_last_window(false, None), AfterLastWindow::Shed);
++        assert_eq!(after_last_window(false, None, false), AfterLastWindow::Shed);
+     }
+ 
+     #[test]
+     fn the_demo_stays_open_in_the_background() {
+-        assert_eq!(after_last_window(true, Some(0)), AfterLastWindow::Stay);
++        assert_eq!(
++            after_last_window(true, Some(0), false),
++            AfterLastWindow::Stay
++        );
+     }
+ }
+diff --git a/app/src/ui/window.rs b/app/src/ui/window.rs
+index 5e13cf0..565a3be 100644
+--- a/app/src/ui/window.rs
++++ b/app/src/ui/window.rs
+@@ -1668,7 +1668,8 @@ impl MainWindow {
+         // The demo shows the first-run page on request, for screenshots.
+         let first_run = self.core.demo && std::env::var_os("MAILRS_DEMO_FIRST_RUN").is_some();
+         let signed_in = data.iter().any(|(a, _)| a.provider.is_account());
+-        let page = if !signed_in || first_run {
++        // An account of Online Accounts may be about to come.
++        let page = if (!signed_in && app.looked_for_accounts()) || first_run {
+             "first-account"
+         } else {
+             "mail"
+@@ -1677,18 +1678,6 @@ impl MainWindow {
+         self.show_keyring_banner();
+         let live: HashSet<AccountId> = data.iter().map(|(a, _)| a.id).collect();
+         // Any account can need to sign in again, a calendar account too.
+-        let linked = data.iter().any(|(a, _)| {
+-            app.google_sign_in(a.id)
+-                .is_some_and(|s| s.on_online_accounts())
+-        });
+-        if let Some(changes) = self.core.set_goa_linked(linked) {
+-            let on_change = self.goa_changed();
+-            glib::spawn_future_local(async move {
+-                while changes.recv().await.is_ok() {
+-                    on_change();
+-                }
+-            });
+-        }
+         let reauth = data
+             .iter()
+             .map(|(a, _)| a)
+@@ -1938,17 +1927,13 @@ impl MainWindow {
+                 .is_some_and(|sign_in| sign_in.on_online_accounts())
+     }
+ 
+-    /// What the Online Accounts watch calls when something changed.
+-    fn goa_changed(self: &Rc<Self>) -> impl Fn() + 'static {
+-        let weak = Rc::downgrade(self);
+-        move || {
+-            if let Some(win) = weak.upgrade() {
+-                win.refresh_goa_banner();
+-            }
+-        }
++    /// The app added accounts of Online Accounts, or found none to add.
++    pub(crate) fn looked_for_accounts(self: &Rc<Self>) {
++        self.refresh_accounts(Reload::Yes);
+     }
+ 
+-    fn refresh_goa_banner(self: &Rc<Self>) {
++    /// Says what the last list of Online Accounts means for the accounts.
++    pub(crate) fn refresh_goa_banner(self: &Rc<Self>) {
+         // Only the latest of overlapping refreshes shows what it read.
+         let generation = self.goa_banner_reads.get() + 1;
+         self.goa_banner_reads.set(generation);
+@@ -3388,7 +3373,10 @@ impl MainWindow {
+                 .ok()
+                 .flatten();
+             // One that began as a new message, or that a crash left.
+-            if let Some(open) = draft_id.as_deref().and_then(|id| app.writing(account_id, id)) {
++            if let Some(open) = draft_id
++                .as_deref()
++                .and_then(|id| app.writing(account_id, id))
++            {
+                 return open.window().present();
+             }
+             let waiting = match draft_id.clone() {
+diff --git a/client/src/core.rs b/client/src/core.rs
+index 28b9ac3..9adf6d8 100644
+--- a/client/src/core.rs
++++ b/client/src/core.rs
+@@ -167,8 +167,6 @@ pub struct Core {
+     goa_state: Arc<goa::GoaState>,
+     /// The watch on it, while one runs.
+     goa_watch: RefCell<Option<tokio::task::JoinHandle<()>>>,
+-    /// Whether an account reads through Online Accounts.
+-    goa_linked: Cell<bool>,
+     /// The accounts `look_for_jmap` has looked at this run, found or not.
+     switch_looked: RefCell<HashSet<AccountId>>,
+     /// Where each kind of account keeps what signs it in: the keyring, or
+@@ -363,7 +361,6 @@ impl Core {
+             goa: online_accounts(demo),
+             goa_state: Arc::default(),
+             goa_watch: RefCell::new(None),
+-            goa_linked: Cell::new(false),
+             switch_looked: RefCell::default(),
+             secrets: match demo {
+                 true => Secrets::memory(),
+diff --git a/client/src/core/goa.rs b/client/src/core/goa.rs
+index 6854ef4..9d5f11d 100644
+--- a/client/src/core/goa.rs
++++ b/client/src/core/goa.rs
+@@ -81,6 +81,29 @@ async fn linked_accounts(
+     .await
+ }
+ 
++/// The accounts of `list` that read mail, are signed in, and were never
++/// used here. One the person removed from Penguin Mail was, so it stays
++/// away; signing in again in Online Accounts after removing it there makes
++/// another account. One whose address is already here counts as used.
++fn arrivals(
++    conn: &rusqlite::Connection,
++    list: Vec<GoaAccount>,
++) -> mailrs_store::Result<Vec<GoaAccount>> {
++    let mut new = Vec::new();
++    for account in list {
++        if accounts::goa_seen(conn, &account.id)? {
++            continue;
++        }
++        let address = account.identity.trim().to_lowercase();
++        if accounts::account_by_email(conn, &address)?.is_some() {
++            accounts::remember_goa(conn, &account.id)?;
++        } else if !account.mail_disabled && !account.attention_needed {
++            new.push(account);
++        }
++    }
++    Ok(new)
++}
++
+ impl Core {
+     /// The Google accounts Online Accounts holds, read now. Answers
+     /// `Unreachable` after the daemon fails to answer in time.
+@@ -129,6 +152,8 @@ impl Core {
+         let account = self
+             .call(async move {
+                 let account = goa_link::link(&connector, &goa_account, now_millis()).await?;
++                let goa_id = goa_account.id.clone();
++                db.write(move |c| accounts::remember_goa(c, &goa_id)).await?;
+                 if let Err(err) = start_again(&reach, &engine, &db, &account, false).await {
+                     tracing::warn!(account = account.id, error = %err, "could not start the linked account");
+                 }
+@@ -155,38 +180,39 @@ impl Core {
+         goa_notice::notices(&linked, list, failures)
+     }
+ 
+-    /// Records whether an account reads through Online Accounts, and
+-    /// starts or stops the watch to match.
+-    ///
+-    /// When this starts the watch it gives back the channel the watch
+-    /// writes to after each change and each failure, for the frontend to
+-    /// read on its main loop.
+-    pub fn set_goa_linked(self: &Rc<Self>, linked: bool) -> Option<async_channel::Receiver<()>> {
+-        self.goa_linked.set(linked);
+-        self.match_goa_watch()
++    /// Follows Online Accounts, on Linux only: gives back the channel the
++    /// watch writes to after its first read, each change and each failure,
++    /// for the frontend to read on its main loop. When something changes
++    /// under a linked account, that account stops and starts again on what
++    /// Online Accounts holds now.
++    pub fn follow_goa(self: &Rc<Self>) -> Option<async_channel::Receiver<()>> {
++        if !cfg!(target_os = "linux") || self.demo {
++            return None;
++        }
++        let (handle, changes) = self.watch_goa();
++        if let Some(old) = self.goa_watch.replace(Some(handle)) {
++            old.abort();
++        }
++        Some(changes)
+     }
+ 
+-    /// Follows Online Accounts only on Linux, and only while an account
+-    /// reads through it, so a person who never uses Online Accounts never
+-    /// wakes its daemon. When it changes under a linked account, that
+-    /// account stops and starts again on what it holds now.
+-    fn match_goa_watch(self: &Rc<Self>) -> Option<async_channel::Receiver<()>> {
+-        let wanted = cfg!(target_os = "linux") && !self.demo && self.goa_linked.get();
+-        let mut watch = self.goa_watch.borrow_mut();
+-        match (wanted, watch.is_some()) {
+-            (true, false) => {
+-                let (handle, changes) = self.watch_goa();
+-                *watch = Some(handle);
+-                Some(changes)
+-            }
+-            (false, true) => {
+-                if let Some(handle) = watch.take() {
+-                    handle.abort();
+-                }
+-                None
+-            }
+-            _ => None,
+-        }
++    /// Whether Online Accounts answered when it was last read.
++    pub fn goa_answers(&self) -> bool {
++        self.goa_state.last_accounts().is_some()
++    }
++
++    /// The accounts of the last list to add without being asked: see
++    /// [`arrivals`].
++    pub async fn goa_arrivals(&self) -> Vec<GoaAccount> {
++        let Some(list) = self.goa_state.last_accounts() else {
++            return Vec::new();
++        };
++        self.write(move |c| arrivals(c, list))
++            .await
++            .unwrap_or_else(|err| {
++                tracing::warn!(error = %err, "could not look for new accounts in Online Accounts");
++                Vec::new()
++            })
+     }
+ 
+     fn watch_goa(self: &Rc<Self>) -> (tokio::task::JoinHandle<()>, async_channel::Receiver<()>) {
+@@ -368,6 +394,37 @@ mod tests {
+         assert!(concerns(&same, None, &account, saved.as_deref()));
+     }
+ 
++    #[test]
++    fn an_account_arrives_once_and_not_after_it_was_removed_here() {
++        let dir = tempfile::tempdir().unwrap();
++        let conn = mailrs_store::open_connection(&dir.path().join("mail.db")).unwrap();
++        let ids = |list: Vec<GoaAccount>| -> Vec<String> {
++            let new = arrivals(&conn, list).unwrap();
++            new.into_iter().map(|a| a.id).collect()
++        };
++        let off = GoaAccount {
++            mail_disabled: true,
++            ..asking(false)[0].clone()
++        };
++        assert!(ids(vec![off]).is_empty(), "its mail is off");
++        assert!(ids(asking(true)).is_empty(), "it has to sign in again");
++        assert_eq!(ids(asking(false)), ["account_1_0"]);
++        assert_eq!(ids(asking(false)), ["account_1_0"], "not added yet");
++
++        // Added here, whichever way, then removed here.
++        let id = accounts::insert_account(&conn, "dana@example.com", 0).unwrap();
++        assert!(ids(asking(false)).is_empty());
++        accounts::delete_account(&conn, id).unwrap();
++        assert!(ids(asking(false)).is_empty(), "it came back by itself");
++
++        // Removed in Online Accounts too, and signed in there again.
++        let again = GoaAccount {
++            id: "account_2_0".into(),
++            ..asking(false)[0].clone()
++        };
++        assert_eq!(ids(vec![again]), ["account_2_0"]);
++    }
++
+     #[test]
+     fn failures_count_in_a_row_and_a_good_read_resets_them() {
+         let state = GoaState::default();
+diff --git a/store/src/accounts.rs b/store/src/accounts.rs
+index fcd11f8..c726801 100644
+--- a/store/src/accounts.rs
++++ b/store/src/accounts.rs
+@@ -529,6 +529,25 @@ pub fn relink_goa(conn: &Connection, id: AccountId, old: &str, new: &str) -> Res
+     Ok(())
+ }
+ 
++/// Whether the Online Accounts account `goa_id` was ever used here, or its
++/// address already had an account. Such a one is never added by itself.
++pub fn goa_seen(conn: &Connection, goa_id: &str) -> Result<bool> {
++    Ok(conn.query_row(
++        "SELECT EXISTS (SELECT 1 FROM goa_seen WHERE goa_id = ?1)",
++        params![goa_id],
++        |row| row.get(0),
++    )?)
++}
++
++/// Records that for [`goa_seen`]. It outlives the account here.
++pub fn remember_goa(conn: &Connection, goa_id: &str) -> Result<()> {
++    conn.execute(
++        "INSERT OR IGNORE INTO goa_seen (goa_id) VALUES (?1)",
++        params![goa_id],
++    )?;
++    Ok(())
++}
++
+ /// The sign-in of every Gmail account, read in one query. A row this
+ /// build cannot read, such as one a newer build wrote, is left out and
+ /// logged, as [`list_accounts`] leaves it out, so it stops no other
+diff --git a/store/src/schema.rs b/store/src/schema.rs
+index 67def21..06da08e 100644
+--- a/store/src/schema.rs
++++ b/store/src/schema.rs
+@@ -1460,6 +1460,8 @@ const KEEP_COPY_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+ pub fn open_connection(path: &Path) -> Result<Connection> {
+     let conn = open_with(path, MIGRATIONS)?;
+     repair_dates(&conn)?;
++    // Not a migration: their numbers are upstream's.
++    conn.execute_batch("CREATE TABLE IF NOT EXISTS goa_seen (goa_id TEXT PRIMARY KEY)")?;
+     Ok(conn)
+ }
+ 

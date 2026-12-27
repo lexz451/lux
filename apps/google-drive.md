@@ -17,9 +17,11 @@ tried it with a real one (below), it stays off by default.
 Settings > Online Accounts > **Google Drive in Files**, then add the Google account and allow
 access to Google Drive on Google's page. While it's off, Google is asked for nothing about Drive.
 
-**An account that was there before has to be removed and added again:** it hasn't asked Google for
-Drive, and only a new sign-in does. The switch says so, and so does Files when it opens
-such a drive. Turned off, the drive is gone from the sidebar at once, or at the next login if it was
+**An account that was there before has to sign in again:** it hasn't asked Google for
+Drive, and only a new sign-in does. A row below the switch has the button for it, for each
+account that Google doesn't let use Drive, and Files leads there when it opens such a drive.
+Google asks for everything again, not only for Drive, and all of it has to be allowed. The account stays
+the same one, so its mail and calendars go on. Turned off, the drive is gone from the sidebar at once, or at the next login if it was
 open.
 
 The switch is a file, `~/.config/lux/google-drive`. Lux's accounts library looks for it, and
@@ -118,13 +120,14 @@ Each patch says at its top what it does and whether it can be offered to GNOME. 
 | **10** | files are saved whole or not at all |
 | **11** | the folder in `/run/user` tells programs when a file could not be saved |
 | **12** | and keeps a copy of it |
-| **13** | an account without access to Drive is told what to do |
+| **13** | an account without access to Drive is led to Settings |
 | **14** | the folder in `/run/user` no longer ends when many programs use one file at once |
 
 | `patches/goa/` | |
 | --- | --- |
 | **1** | the sign-in asks for Drive only when it's on |
 | **2** | off until the switch in Settings |
+| **3** | the window closes after signing in again |
 
 The switch is `settings/patches/0014`.
 
@@ -198,10 +201,11 @@ folder with two files of the same name, and a folder "Trip" with a file "a".
 Signing in:
 
 1. Before turning it on, add the account. Google's page should not name Drive. In Files there is no
-   drive. Then turn it on: the drive shows, and opening it says to add the account again.
-2. Remove the account and add it again. Does Google's page say that GNOME wants to see, edit and
+   drive. Then turn it on: a row below asks to sign in again, and so does the drive in Files.
+2. Sign in there. Does Google's page say that GNOME wants to see, edit and
    delete all files on Drive, and does it let you go on? Someone else's account may be
-   refused where yours isn't.
+   refused where yours isn't. Afterwards the row is gone, and mail and calendars go on, also
+   an hour later. Once more with the box for Drive left empty: the row stays.
 3. Open the drive in Files. Is all of it there, and both files of one name?
 
 What failed before Lux's patches:

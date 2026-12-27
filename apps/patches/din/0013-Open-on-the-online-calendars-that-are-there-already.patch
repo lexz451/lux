@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 21:52:35 -0500
+Subject: [PATCH] Open on the online calendars that are there already
+
+At the first start Din asked to start fresh or to bring calendars over, also when an
+account in GNOME Online Accounts already had its calendars in Evolution Data Server. Those
+show up either way, so the question only stood in the way. Now Din opens on them, and
+does so too when they arrive while the page is open. Until it is known, at most two
+seconds, the window is empty.
+
+Calendars other programs keep on this computer aren't taken over: they are still offered
+in the accounts window, under Bring Calendars Over.
+
+Upstream: can be offered.
+---
+ src/din/model/eds.py | 15 +++++++++++++++
+ src/din/window.py    | 21 +++++++++++++++++++--
+ tests/test_eds.py    | 20 +++++++++++++++++++-
+ 3 files changed, 53 insertions(+), 3 deletions(-)
+
+diff --git a/src/din/model/eds.py b/src/din/model/eds.py
+index ecf75b6..42213f3 100644
+--- a/src/din/model/eds.py
++++ b/src/din/model/eds.py
+@@ -822,6 +822,16 @@ class Backend(GObject.Object):
+         copied = self.local.state["migrated"]
+         return [s for s in self._evolutions_own() if s.get_uid() not in copied]
+ 
++    def has_online_calendars(self) -> bool | None:
++        """Some from an account of the computer's (Settings, Online Accounts), or Evolution's.
++        None: not known yet, or Din's own calendars aren't read yet (begin() needs those)."""
++        if not (self._local_ready and self._registry_settled):
++            return None
++        return self.registry is not None and any(
++            source.get_extension(E.SOURCE_EXTENSION_CALENDAR).get_backend_name() in ONLINE_BACKENDS
++            for source in self.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)
++        )
++
+     def begin(self, bring: Collection[str]) -> None:
+         """The welcome page's answer: copy these Evolution calendars, leave out the rest."""
+         rest = [s.get_uid() for s in self.others_calendars() if s.get_uid() not in bring]
+@@ -2240,6 +2250,11 @@ def _items_of(kind: str, comps) -> list[I.Component]:
+     return [c for c in comps if c.isa() == wanted]
+ 
+ 
++# Evolution's names for calendars on a server that an account brings. Not a subscription or the
++# birthdays in the contacts: with only those there's still something to begin with.
++ONLINE_BACKENDS = ("caldav", "ews", "microsoft365")
++
++
+ def _is_local_source(source: E.Source) -> bool:
+     """One of Evolution's calendars kept on this computer."""
+     return (
+diff --git a/src/din/window.py b/src/din/window.py
+index 0fe4077..d9c0176 100644
+--- a/src/din/window.py
++++ b/src/din/window.py
+@@ -2893,8 +2893,25 @@ class Window(Adw.ApplicationWindow):
+         for name in self._paused:
+             self.lookup_action(name).set_enabled(False)
+         self._welcome = Welcome(lambda: self.begin([]), self.bring_calendars, self._begin_with_account)
+-        self.set_content(self._welcome)
+-        self.set_focus(self._welcome.first)
++        # An account of the computer's has calendars: they are what to begin with, also when it is
++        # added while the page is open. Until that is known the window stays empty, but not for long.
++        self.set_content(Adw.ToolbarView(content=Gtk.Box()))
++        self.get_content().add_top_bar(Adw.HeaderBar(show_title=False))
++        late = datetime.now() + timedelta(seconds=2)
++
++        def known() -> bool:
++            online = self.backend.has_online_calendars()
++            if online:
++                self.begin([])
++            return online is not None or datetime.now() > late
++
++        def ask() -> None:
++            if self._welcome is not None:
++                self.set_content(self._welcome)
++                self.set_focus(self._welcome.first)
++
++        self._when(known, ask)
++        self.backend.connect("calendars-changed", lambda *_args: known())
+ 
+     def begin(self, bring: list[str]) -> None:
+         if self._welcome is None:
+diff --git a/tests/test_eds.py b/tests/test_eds.py
+index 5d7dd9b..9a08e97 100644
+--- a/tests/test_eds.py
++++ b/tests/test_eds.py
+@@ -16,7 +16,7 @@ if not os.environ.get("DIN_EDS_TEST"):
+ 
+ from gi.repository import GLib
+ 
+-from din.model.eds import SHARED_PREFIX, Backend, LocalCalendar
++from din.model.eds import E, SHARED_PREFIX, Backend, LocalCalendar
+ from din.model.models import Event, Freq, Scope, Task
+ 
+ RANGE = (datetime(2026, 9, 1), datetime(2026, 12, 1))
+@@ -1108,6 +1108,24 @@ def test_the_first_start_asks(backend, tmp_path):
+     pump(again, lambda: isinstance(again.calendars.get(leave), LocalCalendar))
+ 
+ 
++def test_the_first_start_with_an_account(backend, tmp_path):
++    """Calendars of an account are there after begin([]), and it's known before that they are."""
++    fresh = Backend(local_root=tmp_path / "din", ask=True)
++    assert fresh.has_online_calendars() is None
++    pump(fresh, lambda: fresh.has_online_calendars() is not None)
++    assert not fresh.has_online_calendars()  # Evolution's own on this computer don't count
++    source = E.Source.new(None, None)
++    source.set_display_name("Work")
++    source.set_parent("caldav-stub")
++    source.get_extension(E.SOURCE_EXTENSION_CALENDAR).set_backend_name("caldav")
++    fresh.registry.commit_source_sync(source, None)
++    pump(fresh, fresh.has_online_calendars)
++    fresh.begin([])
++    pump(fresh, lambda: source.get_uid() in fresh.calendars)
++    fresh.registry.ref_source(source.get_uid()).remove_sync(None)
++    pump(fresh, lambda: source.get_uid() not in fresh.calendars)
++
++
+ def test_public_holidays(tmp_path):
+     """Made on this computer, not editable, and made again when they're out of date."""
+     pytest.importorskip("holidays")

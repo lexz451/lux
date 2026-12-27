@@ -29,7 +29,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
 - `patches/0013`: Online Accounts comes to the front when a sign-in in the browser is
   done, an app that asks twice gets one window, and a fault of GNOME Online Accounts
   no longer hangs Settings when animations are off.
-- `patches/0014`: the switch for Google Drive in Files on the Online Accounts page. It shows
+- `patches/0014`: the switch for Google Drive in Files on the Online Accounts page, and a row
+  to sign in again for an account that may not use Drive yet. It shows
   only on an image that has Google Drive (`apps/google-drive.md`).
 - `patches/0015`: each section's symbol in a color of its own, in the sidebar and in
   search results. A new section needs a line in `shell/style.css`, or it stays white.
