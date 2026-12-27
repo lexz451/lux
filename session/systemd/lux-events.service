@@ -9,7 +9,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-# Evolution Data Server isn't everywhere: the image has it only with the preview apps.
+# Evolution Data Server isn't everywhere: the image has it, luxdev's host may not.
 # Without its libraries, or with others than this was built with, it's skipped, and the
 # notification pane has no events.
 ExecCondition=/bin/sh -c '! ldd "$$(command -v lux-events)" | grep -q "not found"'

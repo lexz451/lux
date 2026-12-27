@@ -220,8 +220,8 @@ GNOME's `style.css` has five of the classes twice; change both.
 
 ### L-14 Calendar events
 
-State: **built**. Events show only where Evolution Data Server is installed: not
-on the normal image, on the preview apps' image.
+State: **built**. Events show only where Evolution Data Server is installed: on the
+image since 2026-12-26.
 
 - `lux-events`, a process of its own, reads through `libecal`: repeats with
   exceptions, moved days and time zones are worked out by it. Read only.

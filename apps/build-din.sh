@@ -1,6 +1,5 @@
 #!/bin/sh
-# Build Din, a calendar, into apps/build/din: a trial, not in the image and not
-# shown to anyone yet. Fedora doesn't package it. Runs inside the lux-settings
+# Build Din, a calendar, into apps/build/din. Fedora doesn't package it. Runs inside the lux-settings
 # toolbox, which has all it needs (settings/README.md); never installs to /usr.
 # GPL-3.0-or-later, with the patches in patches/din. To run, it needs Fedora's
 # evolution-data-server, python3-gobject, python3-lxml and python3-pyyaml.

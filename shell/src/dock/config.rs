@@ -18,6 +18,8 @@ const BROWSER: &str = "brave-origin.desktop";
 const DEFAULT_PINNED: &[&str] = &[
     "org.gnome.Nautilus.desktop",
     BROWSER,
+    "io.github.c9dev.PenguinMail.desktop",
+    "io.github.taara_apps.Din.desktop",
     "org.gnome.Ptyxis.desktop",
     "org.gnome.TextEditor.desktop",
     "io.github.lexz451.Lux.Settings.desktop",

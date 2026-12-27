@@ -55,7 +55,7 @@ image/fedora/build-rpms.sh       # Lux's packages; its Settings has the switch
 # and the four builds of apps/README.md, "Trying them"
 image/fedora/vm.sh headless && image/fedora/vm.sh wait
 image/fedora/vm.sh lux           # restarts
-sleep 20; image/fedora/vm.sh wait && image/fedora/vm.sh preview-apps
+sleep 20; image/fedora/vm.sh wait && image/fedora/vm.sh apps
 image/fedora/vm.sh stop && image/fedora/vm.sh save preview
 ```
 
@@ -284,7 +284,7 @@ image/fedora/vm.sh ssh            # user "test", password in .fedora-vm/password
 `image/fedora/vm.sh help` lists the rest: a window, cutting the power, and keeping
 the disk under a name to come back to. Alex's laptop has three: `ready` (Fedora with the
 way back), `lux` (updated, with Lux, Calendar and Contacts, nobody logged in yet) and, in a
-copy of that VM, `preview` (with the preview apps and Google Drive too). Calendar there is Fedora's
+copy of that VM, `preview` (with the apps and Google Drive too). Calendar there is Fedora's
 51.0 with one upstream fix (merge request 920), without which it can crash in week view.
 
 ### The way back: tried, and not

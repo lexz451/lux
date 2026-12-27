@@ -121,8 +121,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   look at on real hardware: whether the screen flickers when the session's Wayfire
   takes it over, NVIDIA's driver, two graphics cards.
 - Mail, calendar and weather: Penguin Mail, Din and Kiwi Weather, built with Lux's patches
-  2026-12-25 and off until a real Google account was seen to work with them. What is left to
-  try is in `apps/README.md`.
+  2026-12-25, and on the image since 2026-12-26 with calendar events and Google Drive in Files
+  (behind its switch). Still open: signing in with a real Google account. What is left to try
+  is in `apps/README.md` and `apps/google-drive.md`.
 - Alex's second visual change list: near black with pastel accents and no light
   style, see-through app windows behind a switch, an unlock fade, AM or PM on the
   lock screen, Vicinae built by Lux, events in the calendar and the weather for a
@@ -132,12 +133,10 @@ Built nested in the host's desktop session, in `lux-dev`.
     a suspend by lid and from the menu, events and weather with real accounts, and
     the cost of see-through windows on battery.
   - The image: built stage by stage on aarch64 and started in a VM, where login,
-    panel, panes, lock, fade and the units work. `image/build.sh` wasn't run through
-    in one go (about 16 GB free needed), and x86_64 and the preview apps' stages
-    weren't built.
-  - Events show only where Evolution Data Server is installed, which the normal
-    image hasn't; and `lux-events` must be built against the host's release of it:
-    for `luxdev`, `apps/build-luxdev.sh` does that, with the apps on trial.
+    panel, panes, lock, fade and the units work. On x86_64 built in one go
+    2026-12-26.
+  - For `luxdev`, `lux-events` must be built against the host's release of Evolution
+    Data Server: `apps/build-luxdev.sh` does that, with the calendar, mail and weather apps.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:

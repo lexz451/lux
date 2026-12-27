@@ -102,8 +102,8 @@ cups-pk-helper
 tecla
 
 # Online accounts (Settings). gvfs-goa, for their files in Files, comes with the first
-# anyway: named to say that it's wanted. Evolution Data Server comes only with the
-# preview apps, whose packages are in stage/lux-image-preview-apps.
+# anyway: named to say that it's wanted. What the calendar, mail and weather apps need is in
+# stage/lux-image-apps.
 gnome-online-accounts
 gvfs-goa
 

@@ -9,8 +9,6 @@ image:** it contains Brave Origin, whose terms on that are still open
 image/build.sh          # build the image (localhost/lux:latest)
 image/vm.sh             # start it in a window, making the VM's disk the first time
 image/vm.sh disk        # make the disk again, after building a new image
-
-image/build.sh --preview-apps    # another one, with three apps and Google Drive on trial (apps/README.md)
 ```
 
 Log in as `test`, with the password in `.image-vm/password`: `vm.sh` makes one
@@ -28,10 +26,11 @@ building, which `podman system df` shows.
 
 ## What is where
 
-- `Containerfile`: three stages build Wayfire with its plugins, the shell with
+- `Containerfile`: stages build Wayfire with its plugins, the shell with
   the theme, Satty and gtklock, and the settings app, with the same scripts as in the
   toolboxes. The one called `lux` is `fedora-bootc` plus packages plus their results.
-  After it come those of the preview apps, which a normal build skips.
+  Vicinae and the calendar, mail and weather apps with Google Drive (`apps/README.md`) have
+  stages of their own.
 - `packages`: what is installed besides the base, one name a line. Libraries
   aren't listed. `stage/lux-image-requires` finds what Lux's programs link to.
 - `stage/lux-image-install`: where the shell, the theme and the session's files
@@ -40,8 +39,8 @@ building, which `podman system df` shows.
 - `files/`: copied as is: the login and startup screens' settings, the language
   and the session file.
 - `stage/lux-image-plymouth`: the startup screen's pictures.
-- `stage/lux-image-preview-apps`: the packages the preview apps need, for their image
-  and for the VM. `preview-apps.sh` puts them into a running VM, this one or `fedora/`'s.
+- `stage/lux-image-apps`: the packages those apps need, for the image and for the VM.
+  `apps.sh` puts a new build of them into a running VM, this one or `fedora/`'s.
 - `repos/`: the repositories that aren't Fedora's (Brave's, and Vicinae's
   COPR), with their signing keys. If a key changes, the build stops until the
   new one is put here.
@@ -214,10 +213,9 @@ waits for a finger.
 - **Weather** is in every image: `lux-weather` gets it with `libgweather`, which
   `gnome-settings-daemon` needs anyway. It asks for nothing until a city is set in
   Settings.
-- **Calendar events** in the notification pane need Evolution Data Server, so they show only
-  on the image with the preview apps. `lux-events` is in both; on the normal one its unit is
-  skipped. `stage/lux-image-requires` leaves its libraries out, or they would bring Evolution
-  Data Server along.
+- **Calendar events** in the notification pane come from Evolution Data Server, which
+  `stage/lux-image-apps` installs for the calendar. The build stops if `lux-events` misses one of
+  its libraries: its unit would only be skipped, without a word.
 
 ## For the next steps
 

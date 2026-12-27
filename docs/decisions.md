@@ -2314,6 +2314,8 @@ measurements, the tested rules and the state of each change.
 
 ## 2026-12-25 · Din, Penguin Mail and Kiwi Weather, as a trial that is off
 
+**Changed 2026-12-26:** they are on the image ("Calendar, mail, weather and Google Drive are built in").
+
 - **Decision (Alex):** Din for the calendar, Penguin Mail for mail and Kiwi Weather for the
   weather, built by Lux with patches. **Not on the normal image and shown to nobody** until
   signing in with a real Google account was seen to work. The cutting-edge side: all three are
@@ -2364,6 +2366,8 @@ measurements, the tested rules and the state of each change.
     Rostock).
 
 ## 2026-12-25 · Google Drive in Files, from GNOME's unmerged backend, as a preview
+
+**Changed 2026-12-26:** it is on the image, still behind its switch.
 
 - **Decision:** `apps/build-google-drive.sh` builds gvfs's new Google Drive backend (merge request
   323, at a fixed commit) with Lux's patches, and the library of GNOME Online Accounts that
@@ -2436,6 +2440,7 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   and advises against a bug tracker, and the address has Alex's user name in it.
 - **Events only where a calendar app is:** Evolution Data Server doesn't go on the normal
   image (about 125 MB of memory). Events show wherever it's installed, as on the preview image.
+  **Changed 2026-12-26:** it is on the image now.
 - **Three rules more with see-through windows:** a sidebar that slides over the content is solid,
   which the list has for this case (the text behind showed through at 2.67:1), and so are
   dialogs, whose text had the page behind it, and the knobs of sliders and switches, which
@@ -2590,3 +2595,21 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   `apps/google-drive.md` says.
 - **Din by commit:** its authors moved the tag v2.0.1 (only a line in `.gitignore` differs), which stopped
   the build. The script now fetches the pinned commit itself.
+
+## 2026-12-26 · Calendar, mail, weather and Google Drive are built in
+
+- **Decision** (Alex): Din, Penguin Mail, Kiwi Weather, Google Drive in Files and the calendar events are
+  part of the image, not of a second one. "That's the idea": a desktop comes with these. This changes
+  the two decisions of 2026-12-25, which waited for a try with a real Google account. That try is
+  still to do.
+- **How:** their stages in `image/Containerfile` come before the image's. `image/build.sh --preview-apps`
+  is gone; `image/vm.sh apps` still puts a new build into a running VM.
+- **In the dock** (Alex): Mail and Calendar, after the browser. Who has changed their dock keeps it as it is.
+- **Google Drive keeps its switch, off:** turned on, Google is asked for the right to see, change and
+  delete everything on the drive, and Lux's patches haven't met the real Google.
+- **Way back:** mail, online calendars and the drive stay on their servers, and what is deleted on the
+  drive goes to its trash. An image from before has none of it: `bootc rollback`.
+- **Costs:** 530 MB on the image (5.38 GB, was 4.85), 9 minutes to build all of it on 12 of 24
+  processors, and 185 MB of memory from the login on, as measured on 2026-12-25.
+- **Before the image is shared** also: Open-Meteo's terms (non-commercial use only) and the license
+  texts of the Rust libraries inside Kiwi and Penguin Mail.

@@ -1,7 +1,6 @@
 #!/bin/sh
-# Build Kiwi Weather with Lux's patches into apps/build/kiwi/prefix: a trial, not
-# in the image and not shown to anyone yet. Fedora doesn't package it. Runs
-# inside the lux-dev toolbox; never installs to /usr. GPL-3.0-or-later. It finds
+# Build Kiwi Weather with Lux's patches into apps/build/kiwi/prefix. Fedora
+# doesn't package it. Runs inside the lux-dev toolbox; never installs to /usr. GPL-3.0-or-later. It finds
 # its translations beside itself, so the prefix can be copied anywhere. Nothing
 # in it looks for updates: only upstream's AppImage carries the address for that.
 #

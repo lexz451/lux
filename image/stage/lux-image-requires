@@ -3,8 +3,8 @@
 # names it (libgtk-4.so.1()(64bit)), for dnf to install in the image. Runs in
 # image/Containerfile's build stages, with the rpm-build package.
 #
-# Not for lux-events: that would bring Evolution Data Server, which only the preview
-# apps' image has. Its unit skips it elsewhere.
+# Not for lux-events: stage/lux-image-apps installs Evolution Data Server by name, and the
+# Containerfile checks that nothing is missing.
 set -eu
 files=$(find "$1" -type f ! -name lux-events \( -perm /111 -o -name '*.so*' \))
 printf '%s\n' "$files" | /usr/lib/rpm/find-provides | sort -u > /tmp/provides

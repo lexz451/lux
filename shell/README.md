@@ -172,8 +172,8 @@ a process of its own. It asks nothing until `~/.config/lux/weather.ini` has a ci
 ## lux-events
 
 The events under the calendar, read only, from Evolution Data Server, in a process of its
-own that can't start where its library `libecal` is missing. The normal image doesn't have
-it: then the pane is as it was, without a word about events.
+own that can't start where its library `libecal` is missing. The image has
+it; without it the pane is as it was, without a word about events.
 
 - It starts Evolution Data Server when the pane is opened for the first time, not at
   login. That then runs until the session ends.

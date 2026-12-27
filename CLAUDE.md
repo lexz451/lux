@@ -110,9 +110,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   package (Satty, the screenshot editor) or has only an older release of (gtklock), and
   Vicinae with one patch.
   Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
-  Google Drive in Files (`apps/google-drive.md`), trials and off by default: never start
-  them on the host or in a toolbox, where they would reach the real accounts. Only the
-  `luxdev` user has them (`apps/build-luxdev.sh`)
+  Google Drive in Files (`apps/google-drive.md`, behind a switch), all on the image: never start
+  them on the host or in a toolbox, where they would reach the real accounts. The
+  `luxdev` user can have them too (`apps/build-luxdev.sh`)
 - `compositor/`: Wayfire build script, patches and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units,
@@ -350,7 +350,7 @@ settings pages, the theme generator, `shellcheck --severity=warning` on the
 scripts, the patches for GNOME Settings and Google Drive, and the compositor build with its
 tests. It doesn't build the image; `image/check-copies.sh` checks that
 `image/Containerfile` copies all that the compositor, the shell, the settings pages,
-the preview apps and `lux-image-install` need.
+the apps and `lux-image-install` need.
 
 Real session as `luxdev` (see `session/README.md`). One-time host setup, each
 step run by Alex since sudo needs a password:
@@ -369,7 +369,7 @@ After building the shell, the theme and the compositor, install them for
 "Lux (dev)" on the login screen:
 
 ```sh
-apps/build-luxdev.sh           # optional: the apps on trial, Google Drive and calendar events
+apps/build-luxdev.sh           # optional: calendar, mail, weather, Google Drive and calendar events
 sudo session/install-dev.sh
 ```
 
