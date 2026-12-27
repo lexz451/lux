@@ -1,0 +1,39 @@
+Subject: Close the window after signing in again
+
+After signing in again to an account, as Settings has it done for Google Drive, the
+window stayed with its spinner although all had worked. With another account chosen on
+Google's page, it hid the message about that.
+
+Upstream: can go there as it is; their main branch has the same fault.
+
+--- a/src/goabackend/goaoauth2provider.c
++++ b/src/goabackend/goaoauth2provider.c
+@@ -1692,6 +1692,8 @@
+       return;
+     }
+ 
++  /* Lux: the window closes when it is done, as after adding an account. */
++  goa_provider_dialog_set_state (g_object_get_data (G_OBJECT (task), "goa-provider-dialog"), GOA_DIALOG_DONE);
+   g_task_return_boolean (task, TRUE);
+ }
+ 
+@@ -1731,12 +1733,13 @@
+   existing_identity = goa_account_get_identity (account);
+   if (g_strcmp0 (data->identity, existing_identity) != 0)
+     {
+-      g_task_return_new_error (task,
+-                               GOA_ERROR,
+-                               GOA_ERROR_FAILED,
+-                               _("Was asked to log in as %s, but logged in as %s"),
+-                               existing_identity,
+-                               data->identity);
++      /* Lux: this closes the window, so that the error can be seen. */
++      goa_provider_task_return_error (task,
++                                      g_error_new (GOA_ERROR,
++                                                   GOA_ERROR_FAILED,
++                                                   _("Was asked to log in as %s, but logged in as %s"),
++                                                   existing_identity,
++                                                   data->identity));
+       return;
+     }
+ 

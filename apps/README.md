@@ -105,10 +105,11 @@ stay in `luxdev`'s home. Google Drive is still off until its switch is turned on
 
 What's left to try, first with an account that may break:
 
-1. Settings > Online Accounts > Google, with that account. In Din: its
-   calendars show up; add, move and delete an event, look at it on the phone, and the
-   other way around. In Penguin Mail: Add Account > Google offers that account first; read,
-   send, archive, and see new mail announced with the window closed.
+1. Settings > Online Accounts > Google, with that account. Din opens on its
+   calendars, without its first page; add, move and delete an event, look at it on the phone, and the
+   other way around. Penguin Mail has the account by itself; read,
+   send, archive, and see new mail announced with the window closed. Does the first download of
+   a large mailbox go through, and is none of the old mail announced?
 2. The same the next day: Google's permission is renewed every hour, and has to be after a
    night asleep too.
 3. A reminder from Google's calendar comes once.
@@ -132,7 +133,13 @@ own there, which Google is said to block.
 - **Defaults:** `session/lux-mimeapps.list` gives calendar files to Din and mail links to
   Penguin Mail where they're installed.
 - **Penguin Mail starts at login,** in the panel's tray, for users made after it was
-  installed (`penguin-skel/`). It only tells of new mail while it runs.
+  installed (`penguin-skel/`). It only tells of new mail while it runs. It stays there without
+  an account too, to notice one that is added in Settings.
+- **A Google account from Settings is used by itself:** its calendars in Din, its mail in Penguin Mail
+  unless mail is switched off for it in Settings. Removed in Penguin Mail, it stays away until
+  Add Account > Google, or until it is removed in Settings and added again.
+- **Microsoft accounts** from Settings don't bring their mail: Penguin Mail signs in to
+  Microsoft itself (Add Account > Microsoft). Their calendars should show in Din; not tried.
 
 ### What they can't do yet
 
@@ -157,8 +164,8 @@ yet.
 
 | | Patches |
 | --- | --- |
-| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when it can't be stored · **8** offline, repeating events aren't changed, which stopped a calendar's sync for good · **9** an invitation opens also when Din is closed · **10** stored events show at once, and sync as soon as the network is back · **11** Enter on an event edits it, not deletes it · **12** as much room below the header bar's buttons as above |
-| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first · **6** a draft opens only once, so it can't be sent twice |
+| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when it can't be stored · **8** offline, repeating events aren't changed, which stopped a calendar's sync for good · **9** an invitation opens also when Din is closed · **10** stored events show at once, and sync as soon as the network is back · **11** Enter on an event edits it, not deletes it · **12** as much room below the header bar's buttons as above · **13** it opens on the online calendars that are there, without its first page |
+| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first · **6** a draft opens only once, so it can't be sent twice · **7** a Google account from Settings is added by itself |
 | Kiwi Weather | **1** Lux's look, the region's units · **2** the desktop's 12 or 24 hours · **3** cities in other scripts · **4** no language runs off the window · **5** the last forecast without a network, with its age |
 
 Against losing something: Din 1, 2, 3, 5, 7, 8 and 11, and Penguin Mail 4 and 6. No update without them,
