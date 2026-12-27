@@ -6,7 +6,9 @@
 #
 #   run gvfsd | goa-daemon | lux-settings [ARGUMENT...]
 #   run --check    # fails if they aren't: for the image's build
-here=/usr/lib/lux-gvfs
+# In lib/lux-gvfs, of /usr or of luxdev's ~/.local.
+here=$(dirname "$(readlink -f "$0")")
+base=$(dirname "$(dirname "$here")")
 program=$1
 shift
 
@@ -32,11 +34,11 @@ gvfsd-yes)
     ln -s /usr/share/gvfs/mounts/*.mount "$here/google.mount" "$mounts"
     export GVFS_DISABLE_FUSE=1 GVFS_MOUNTABLE_DIR="$mounts" GSETTINGS_SCHEMA_DIR="$here/schemas"
     ;;
-goa-daemon-yes | lux-settings-yes) export LD_LIBRARY_PATH=/usr/lib/lux-goa ;;
+goa-daemon-yes | lux-settings-yes) export LD_LIBRARY_PATH="$base/lib/lux-goa" ;;
 esac
 
 case $program in
 # Settings starts itself with this, and looks at LUX_GOOGLE_DRIVE.
-lux-settings) LUX_GOOGLE_DRIVE=$fits exec /usr/bin/lux-settings "$@" ;;
+lux-settings) LUX_GOOGLE_DRIVE=$fits exec "$base/bin/lux-settings" "$@" ;;
 *) exec "/usr/libexec/$program" "$@" ;;
 esac

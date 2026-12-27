@@ -7,10 +7,12 @@
 # installs to /usr. Both are LGPL-2.0-or-later, with the patches in
 # patches/google-drive and patches/goa. The rest of both stays Fedora's.
 #
-# It can only run from /usr on the image. Never run it in your own session: it would
-# find your own Google account. The tests bring a container (tests/google-drive).
+# Never run it in your own session: it would find your own Google account. It runs from
+# /usr on the image, or for the luxdev user. The tests bring a container
+# (tests/google-drive).
 #
 #   apps/build-google-drive.sh            # build it, if it isn't built
+#   apps/build-google-drive.sh --luxdev   # for luxdev's home, into build/google-drive/luxdev
 #   apps/build-google-drive.sh --fetch    # only download, to build without a network
 #   apps/build-google-drive.sh --source   # only download, and see if every patch fits
 #   apps/build-google-drive.sh --clean    # start over
@@ -36,7 +38,15 @@ fi
 downloads=$PWD/build/google-drive/downloads
 patches=${PATCHES:-$PWD/patches/google-drive}
 build=${BUILD:-$PWD/build/google-drive}
-prefix=/usr/lib/lux-gvfs
+# Where it will run from is written into the programs.
+if [ "${1:-}" = --luxdev ]; then
+    build=$build/luxdev base=/home/luxdev/.local
+    services=$base/share/dbus-1/services units=$base/share/systemd/user
+else
+    # D-Bus looks here before Fedora's own.
+    base=/usr services=/usr/local/share/dbus-1/services units=/usr/lib/systemd/user
+fi
+prefix=$base/lib/lux-gvfs
 
 [ "${1:-}" = --clean ] && rm -rf "$build"
 mkdir -p "$downloads" "$build"
@@ -113,7 +123,7 @@ done
 sed "s|@libexecdir@|$prefix/libexec|" "$build/gvfs/daemon/google.mount.in" > "$out$prefix/google.mount"
 install -D -m 644 -t "$out$prefix/schemas" "$build/gvfs/daemon/org.gnome.system.googledrive.gschema.xml"
 glib-compile-schemas "$out$prefix/schemas"
-install -D -m 644 -t "$out/usr/share/licenses/lux-gvfs" "$build/gvfs/COPYING"
+install -D -m 644 -t "$out$base/share/licenses/lux-gvfs" "$build/gvfs/COPYING"
 
 # --- GNOME Online Accounts: only the library with the providers differs ---------
 # Fedora's options, plus google_files.
@@ -121,14 +131,18 @@ meson setup "$build/goa/meson" "$build/goa" --prefix=/usr --libdir=lib64 --build
     -Dfedora=true -Dgoogle_files=true \
     -Ddocumentation=false -Dman=false -Dintrospection=false -Dvapi=false > "$build/goa.log"
 DESTDIR=$build/dest meson install -C "$build/goa/meson" --quiet >> "$build/goa.log"
-install -D -m 755 "$build/dest/usr/lib64/libgoa-backend-1.0.so.2.0.0" "$out/usr/lib/lux-goa/libgoa-backend-1.0.so.2"
-install -D -m 644 -t "$out/usr/share/licenses/lux-goa" "$build/goa/COPYING"
+install -D -m 755 "$build/dest/usr/lib64/libgoa-backend-1.0.so.2.0.0" "$out$base/lib/lux-goa/libgoa-backend-1.0.so.2"
+install -D -m 644 -t "$out$base/share/licenses/lux-goa" "$build/goa/COPYING"
 
 # --- How they are found: beside Fedora's files, none of which is replaced --------
 sed "s/@GVFS_VERSION@/$GVFS_VERSION/; s/@GOA_VERSION@/$GOA_VERSION/" google-drive/run > "$build/run"
 install -D -m 755 "$build/run" "$out$prefix/run"
-install -D -m 644 google-drive/gvfs-daemon.conf "$out/usr/lib/systemd/user/gvfs-daemon.service.d/lux-gvfs.conf"
-install -D -m 644 -t "$out/usr/local/share/dbus-1/services" google-drive/org.gnome.OnlineAccounts.service
+for file in "gvfs-daemon.conf $units/gvfs-daemon.service.d/lux-gvfs.conf" \
+    "org.gnome.OnlineAccounts.service $services/org.gnome.OnlineAccounts.service"; do
+    to=$out${file#* }
+    mkdir -p "${to%/*}"
+    sed "s|=/usr/lib/lux-gvfs/|=$prefix/|" "google-drive/${file%% *}" > "$to"
+done
 
 rm -rf "$build/dest"
 echo "$stamp" > "$build/stamp"

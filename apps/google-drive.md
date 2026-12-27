@@ -161,7 +161,7 @@ apps/tests/google-drive/run.sh save    # one group of them
 apps/build-google-drive.sh --source    # only see if every patch fits, as CI does
 ```
 
-**Never start this in your own session or in a toolbox, not even to look.** gvfs and GNOME
+**Never start this in your own session or in a toolbox, not even to look** (`luxdev`'s is fine)**.** gvfs and GNOME
 Online Accounts would find your own Google account, passwords and files there. `run.sh`
 takes a container without a network, in which Google's names lead to the pretend one, with a
 Windows and a WebDAV share beside it. Its image stands on `localhost/lux:latest` and takes about 1 GB
@@ -187,6 +187,9 @@ image hasn't been built in one go yet,** only this stage alone.
 Without that image: `image/vm.sh preview-apps` and `image/fedora/vm.sh preview-apps` put
 `apps/build/google-drive/out` into a running VM. The switch in Settings shows only where these files
 are. `gvfs-goa` and `gvfs-fuse`, which it needs, are there on both already.
+
+For the `luxdev` user, `apps/build-luxdev.sh` builds it for that home (`README.md`): the same files, in
+`~/.local/lib`, `~/.local/share/systemd/user` and `~/.local/share/dbus-1`.
 
 ## Trying it with a real account
 
