@@ -461,6 +461,12 @@ def glass_css(colors):
     background-color: var(--window-bg-color);
   }}
 
+  /* The page of Text Editor has a background of its own, from its color scheme. */
+  textview.sourceview,
+  textview.sourceview > text {{
+    background-color: transparent;
+  }}
+
   /* A sidebar that slides over the content, in a narrow window, is solid: the
      text behind it would show through. */
   overlay-split-view > widget.background {{
