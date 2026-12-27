@@ -41,6 +41,14 @@ done
 
 as_user() { install -o "$user" -g "$user" "$@"; }
 
+# The apps on trial from the last time: out first, so that none stays which isn't
+# built any more. As luxdev, whose folder it is.
+trial_list=$home/.local/share/lux/apps-on-trial
+if [ -e "$trial_list" ]; then
+    # shellcheck disable=SC2016
+    runuser -u "$user" -- sh -c 'cd "$1/.local" && xargs -d "\n" rm -f -- < "$2" && rm "$2"' sh "$home" "$trial_list"
+fi
+
 # Parents first: install -d gives the owner only to the last folder of each
 # path, and would leave ~/.config and ~/.local owned by root.
 as_user -d "$home/.config" "$home/.local" "$home/.local/share"
@@ -79,12 +87,17 @@ as_user -m 755 session/lux-ibus "$home/.local/bin/lux-ibus"
 # apps/build-vicinae.sh made it.
 as_user -m 755 session/lux-vicinae "$home/.local/bin/lux-vicinae"
 rm -rf "$home/.local/lib/lux-vicinae"
-if [ -e "$apps/lib/lux-vicinae/vicinae-server" ]; then
+# The one built for the host first: the other may need another Qt than the host has.
+vicinae=apps/build/prefix-luxdev/lib/lux-vicinae
+[ -e "$vicinae/vicinae-server" ] || vicinae=$apps/lib/lux-vicinae
+if [ -e "$vicinae/vicinae-server" ]; then
     as_user -d "$home/.local/lib" "$home/.local/lib/lux-vicinae"
-    as_user -m 755 "$apps/lib/lux-vicinae/vicinae" "$apps/lib/lux-vicinae/vicinae-server" \
-        "$home/.local/lib/lux-vicinae/"
+    as_user -m 755 "$vicinae/vicinae" "$vicinae/vicinae-server" "$home/.local/lib/lux-vicinae/"
+    if ldd "$vicinae/vicinae-server" 2>&1 | grep -q 'not found'; then
+        echo "Lux's own Vicinae doesn't fit this system, so the launcher is the packaged one, with tiles; build it with apps/build-vicinae.sh --luxdev" >&2
+    fi
 else
-    echo "no Vicinae of Lux's own: the launcher is the packaged one, with tiles; build it with apps/build-vicinae.sh" >&2
+    echo "no Vicinae of Lux's own: the launcher is the packaged one, with tiles; build it with apps/build-vicinae.sh --luxdev" >&2
 fi
 as_user -d "$home/.local/share/lux" "$home/.local/share/lux/lock"
 # Of an earlier Lux, which had a light style too.
@@ -183,6 +196,25 @@ chown -R "$user:$user" "$home/.local/lib/lux-compositor"
 if [ -d settings/build/luxdev ]; then
     cp -r settings/build/luxdev/home/luxdev/.local/. "$home/.local/"
     chown -R "$user:$user" "$home/.local"
+fi
+
+# The calendar, mail, weather app and Google Drive, on trial: only when
+# apps/build-luxdev.sh built them. What is installed is noted, to take it out again.
+trial=apps/build/luxdev
+if [ -d "$trial/local" ]; then
+    tar -C "$trial/local" --owner=0 --group=0 -c . |
+        runuser -u "$user" -- tar -C "$home/.local" --no-same-owner --no-overwrite-dir -x
+    # Defaults, only where luxdev has none.
+    (cd "$trial/skel" && find . -type f) | while read -r file; do
+        # shellcheck disable=SC2016
+        runuser -u "$user" -- sh -c '[ -e "$1" ] || { mkdir -p "${1%/*}" && cat > "$1"; }' \
+            sh "$home/$file" < "$trial/skel/$file"
+    done
+    (cd "$trial/local" && find . ! -type d) | runuser -u "$user" -- tee "$trial_list" > /dev/null
+    runuser -u "$user" -- update-desktop-database -q "$home/.local/share/applications" || true
+    for package in python3-lxml evolution-data-server evolution-ews-core webkitgtk6.0 gvfs-goa gvfs-fuse; do
+        rpm -q --quiet "$package" || echo "the apps on trial need $package: sudo dnf install $package" >&2
+    done
 fi
 
 # Lux's defaults for GNOME's settings, over a copy of the schema they change:

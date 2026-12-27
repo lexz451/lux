@@ -4,7 +4,7 @@
 # To add a process: a lux-<name>.service like the ones here, and its name in
 # Wants=.
 [Unit]
-Description=Lux session
+Description=Desktop session
 # The standard "a desktop is running" target, for units that aren't Lux's.
 BindsTo=graphical-session.target
 Wants=graphical-session-pre.target

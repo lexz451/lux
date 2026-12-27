@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <wayfire>
 	<plugin name="lux-glass">
-		<_short>Lux glass</_short>
+		<_short>Glass</_short>
 		<_long>Blur with a limit on its brightness, so that text on see-through surfaces can be read over any picture. For the surfaces and with the settings of the blur plugin.</_long>
 		<category>Effects</category>
 		<option name="windows" type="bool">

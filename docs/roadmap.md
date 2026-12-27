@@ -136,8 +136,8 @@ Built nested in the host's desktop session, in `lux-dev`.
     in one go (about 16 GB free needed), and x86_64 and the preview apps' stages
     weren't built.
   - Events show only where Evolution Data Server is installed, which the normal
-    image hasn't; and `lux-events` must be built against the host's release of it,
-    so with `lux-dev` on Fedora 44 a `luxdev` session on Fedora 45 has none.
+    image hasn't; and `lux-events` must be built against the host's release of it:
+    for `luxdev`, `apps/build-luxdev.sh` does that, with the apps on trial.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:

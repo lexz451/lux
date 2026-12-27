@@ -3,7 +3,7 @@
 # the Wayfire plugins it talks to first. In no target: for everyone else nothing
 # of it runs.
 [Unit]
-Description=IBus, input methods for Lux
+Description=IBus, input methods
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # Never in another desktop of the same user, which runs its own.

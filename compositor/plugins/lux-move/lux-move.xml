@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <wayfire>
 	<plugin name="lux-move">
-		<_short>Lux move</_short>
+		<_short>Move</_short>
 		<_long>Keeps windows below the panel while they are dragged.</_long>
 		<category>Window Management</category>
 	</plugin>

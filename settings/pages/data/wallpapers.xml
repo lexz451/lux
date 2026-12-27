@@ -4,7 +4,7 @@
      No colors: the page would look for them too to tell what is chosen. -->
 <wallpapers>
   <wallpaper deleted="false">
-    <name>Lux</name>
+    <name>Mountains</name>
     <filename>@FOLDER@/wallpaper.jpg</filename>
     <filename-dark>@FOLDER@/wallpaper.jpg</filename-dark>
     <options>zoom</options>

@@ -108,7 +108,7 @@ index cdcbe71..3f87a40 100644
 +        works ? "A preview. Turn it on, then add your Google account and allow access to Google Drive. "
 +                "If the account is already here, remove it and add it again. Files you delete there "
 +                "go to the trash on drive.google.com, and only come back there."
-+              : "Not available after the last update of Fedora. An update of Lux brings it back.");
++              : "Not available after the last update. A later one brings it back.");
 +    adw_switch_row_set_active (self->drive_row, g_file_test (file, G_FILE_TEST_EXISTS));
 +    g_signal_connect_object (self->drive_row, "notify::active", G_CALLBACK (on_drive_switched), self,
 +                             G_CONNECT_SWAPPED);
@@ -149,7 +149,7 @@ index acc981e..d7c508f 100644
 +static void
 +start_with_google_drive (gchar **argv)
 +{
-+    const char *run = "/usr/lib/lux-gvfs/run";
++    const char *run = GNOMELOCALEDIR "/../../lib/lux-gvfs/run";
 +    g_autoptr(GStrvBuilder) args = g_strv_builder_new ();
 +    g_auto(GStrv) all = NULL;
 +

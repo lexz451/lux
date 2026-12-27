@@ -42,7 +42,7 @@ index b39e079..d429ab8 100644
 +{
 +    AdwDialog *dialog;
 +
-+    dialog = adw_alert_dialog_new ("Page Not Available", "Lux Settings doesn't have the page this app asked for.");
++    dialog = adw_alert_dialog_new ("Page Not Available", "Settings doesn't have the page this app asked for.");
 +    adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
 +    adw_dialog_present (dialog, GTK_WIDGET (self->window));
 +}

@@ -2566,3 +2566,27 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   style link back; `libgweather` (the World/Rust bindings of gtk-rs), for `lux-weather`.
 - **Why:** widely used and maintained, and each replaces code we'd write by hand. Neither brings
   an async runtime.
+
+## 2026-12-26 · Nothing people see is named after Lux
+
+- **Decision** (Alex): Lux is a codename, so no feature carries it: Settings, not Lux Settings. Names of
+  programs, files, IDs and D-Bus services keep `lux-`; nobody sees them. The desktop as a whole still
+  has the name in the list of sessions, on the startup screen and in the packages.
+- **Why:** the name may change, and a feature is named after what it does.
+- **Costs:** where GNOME Settings is installed too, both are called Settings; each shows only in its own
+  desktop. Penguin Mail's "Updates come with the system" is in English in every language.
+
+## 2026-12-26 · The apps on trial also for luxdev
+
+- **Decision** (Alex): Din, Penguin Mail, Kiwi Weather, Google Drive in Files and the calendar events can be
+  installed into `luxdev`'s home (`apps/build-luxdev.sh`, `session/install-dev.sh`). They stay off the
+  normal image. Google Drive keeps its switch.
+- **Why:** to try them on real hardware. `luxdev` has its own accounts and password store; the
+  rule against starting them on the host was about Alex's own.
+- **How:** paths are written into the programs, so these are builds of their own. `lux-events` is built in
+  `lux-settings`, which has the host's release of Evolution Data Server. What was
+  installed is listed in `~/.local/share/lux/apps-on-trial`, to take it out again.
+- **Costs:** `python3-lxml` on the host. No real account was tried yet: a spare one first, as
+  `apps/google-drive.md` says.
+- **Din by commit:** its authors moved the tag v2.0.1 (only a line in `.gitignore` differs), which stopped
+  the build. The script now fetches the pinned commit itself.

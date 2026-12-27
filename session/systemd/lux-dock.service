@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux dock
+Description=Dock
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # A crash loop stops at the fifth start within a minute.

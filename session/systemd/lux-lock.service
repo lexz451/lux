@@ -1,6 +1,6 @@
 # Started by lux-lock when the screen should lock, not with the session.
 [Unit]
-Description=Lux lock screen
+Description=Lock screen
 PartOf=lux-session.target
 # Never in another desktop of the same user.
 ConditionEnvironment=LUX_SESSION=1

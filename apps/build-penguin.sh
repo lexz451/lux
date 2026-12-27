@@ -46,8 +46,8 @@ git fetch --quiet --depth 1 https://github.com/c9dev/penguin-mail.git "$PENGUIN_
 git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
 # Git allows no fuzz: a patch that only nearly fits needs a look.
 git apply "$OLDPWD"/patches/penguin/*.patch
-# Preferences names who brings the updates, in every language.
-sed -i '/Updates come from dnf/,+1s/dnf/Lux/' client/src/packaging.rs po/*.po
+# Preferences says who brings the updates. The new words are in English everywhere.
+sed -i 's/Updates come from dnf/Updates come with the system/' client/src/packaging.rs
 
 # Crates and objects go into the build folder, to be deleted with it. --locked:
 # the crate versions of the release. packaging-rpm: no updates of its own. The

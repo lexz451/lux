@@ -47,6 +47,11 @@ toolbox run -c lux-dev sudo dnf install -y cmake ninja-build npm glaze numen-dev
 apps/build-vicinae.sh
 ```
 
+**For `luxdev`:** `apps/build-vicinae.sh --luxdev`, in `lux-settings` with the same packages. It runs
+only with the Qt it was built with, and `lux-dev` may have another than the host. An image built from the
+same version and patch has one that fits a host with the same Fedora: copy `/usr/lib/lux-vicinae` from it
+to `apps/build/prefix-luxdev/lib/`, as was done on 2026-12-26. `install-dev.sh` says so when it doesn't fit.
+
 The first build took 16 minutes with 3 jobs on an M2 and 1.6 GB of disk in
 `apps/build/vicinae`, which can be deleted afterwards: then the next one starts over.
 As many files compile at once as memory allows (`LUX_JOBS` sets it).
@@ -86,7 +91,24 @@ image/vm.sh                  # start it; the rest from another terminal
 image/vm.sh preview-apps     # then log out and in again
 ```
 
-Not in the `luxdev` session: they need packages the host would have to install.
+### For `luxdev`
+
+With Google Drive and the calendar events of the notification pane (Alex, 2026-12-26). `luxdev` has
+its own home, password store and accounts, so none of yours are reached. Everything goes into its
+home:
+
+```sh
+sudo dnf install python3-lxml     # once. The rest is on Fedora Workstation already, or
+                                  # install-dev.sh names it
+apps/build-luxdev.sh              # needs what the three scripts above need, and in lux-settings
+                                  # also what the google-drive stage of image/Containerfile installs,
+                                  # evolution-data-server-devel, libical-glib-devel,
+                                  # libgweather-devel and gtk4-layer-shell-devel
+sudo session/install-dev.sh
+```
+
+`rm -r apps/build/luxdev` and `install-dev.sh` again take the programs out. Mails, events and accounts
+stay in `luxdev`'s home. Google Drive is still off until its switch is turned on.
 
 What's left to try before they can be on for everyone:
 

@@ -559,8 +559,8 @@ def vicinae_theme(colors, accent):
 # Vicinae's libadwaita-dark theme, with Lux's palette.
 
 [meta]
-name = "Lux"
-description = "Lux's palette"
+name = "Pastel"
+description = "Near black with pastel accents"
 variant = "dark"
 inherits = "libadwaita-dark"
 

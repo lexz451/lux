@@ -2,7 +2,7 @@
 # Lux's settings app (settings/) asks it whether there is Bluetooth at all.
 # Runs without GNOME; from the gnome-settings-daemon package.
 [Unit]
-Description=Lux radio switches
+Description=Radio switches
 PartOf=lux-session.target
 After=graphical-session-pre.target
 ConditionPathExists=/usr/libexec/gsd-rfkill

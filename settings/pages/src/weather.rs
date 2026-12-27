@@ -129,7 +129,7 @@ mod imp {
             let shown = adw::PreferencesGroup::builder()
                 .description(
                     "In the top bar and under the calendar. Without a city there is no \
-                     weather, and Lux never finds out where you are by itself.",
+                     weather, and where you are is never looked up by itself.",
                 )
                 .build();
             shown.add(&chosen);

@@ -1,5 +1,5 @@
 [Unit]
-Description=Vicinae, the Lux launcher
+Description=Vicinae, the launcher
 PartOf=lux-session.target
 After=graphical-session-pre.target
 # The unit Vicinae's package brings. If a user enabled it, the two servers
