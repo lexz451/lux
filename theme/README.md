@@ -48,7 +48,7 @@ high-contrast query. The first three keep things solid. They name parts inside l
 measure them again at each one, with see-through windows on.
 
 - **A sidebar that slides over the content** in a narrow window:
-  `overlay-split-view > widget.background`. With the window's 70% the text
+  `overlay-split-view > widget.overlay-pane` (`.background` before libadwaita 1.10). With the window's 70% the text
   behind it showed through (2.67:1 against its surroundings).
 - **Dialogs:** `dialog-host > dialog sheet` gets the background variables of
   solid windows back, so libadwaita's own rules paint it solid. Without that a

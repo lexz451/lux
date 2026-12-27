@@ -475,7 +475,8 @@ def glass_css(colors):
   }}
 
   /* A sidebar that slides over the content, in a narrow window, is solid: the
-     text behind it would show through. */
+     text behind it would show through. The second name is libadwaita 1.9's. */
+  overlay-split-view > widget.overlay-pane,
   overlay-split-view > widget.background {{
     background-color: {to_hex(colors["window_bg"])};
   }}
