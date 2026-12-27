@@ -776,7 +776,7 @@ def t_right():
     """An account that was added before the sign-in asked for Drive."""
     ctl("/reset"); start(); sh(["gio", "mount", "-u", MOUNT], 10)
     rule("^GET /drive/v3/drives", times=99, status=403, reason="insufficientPermissions", domain="global", message="Request had insufficient authentication scopes."); r = sh(["gio", "mount", MOUNT])
-    say("an account without the right to Drive: the message says to add it again", r[0] != 0 and "add it again" in r[1], r)
+    say("an account without the right to Drive: the message says to sign in again", r[0] != 0 and "Sign in again" in r[1], r)
     ctl("/reset"); start()
 
 

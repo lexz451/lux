@@ -4,14 +4,20 @@ Date: Fri, 25 Dec 2026 18:15:38 -0500
 Subject: [PATCH] Add the switch for Google Drive
 
 A switch on the Online Accounts page, off by default, only where the image has
-Google Drive (apps/google-drive.md). It says there that an account from before has
-to be added again. The page needs the accounts library that knows Google Drive, so
-Settings starts itself once more through the script that finds it.
+Google Drive (apps/google-drive.md). An account that Google doesn't let use Drive, since
+it was added before, gets a row below the switch to sign in again. The account stays
+what it was, and its mail and calendars with it. Google itself is asked whether the
+account may: GNOME Online Accounts doesn't keep what was allowed. The page needs the
+accounts library that knows Google Drive, so Settings starts itself once more through
+the script that finds it.
+
+Upstream: can't be offered, the switch is Lux's own.
 ---
- .../cc-online-accounts-panel.blp              |  8 +++
- .../cc-online-accounts-panel.c                | 54 +++++++++++++++++++
- shell/main.c                                  | 24 +++++++++
- 3 files changed, 86 insertions(+)
+ .../cc-online-accounts-panel.blp              |   8 +
+ .../cc-online-accounts-panel.c                | 213 ++++++++++++++++++
+ panels/online-accounts/meson.build            |   1 +
+ shell/main.c                                  |  24 ++
+ 4 files changed, 246 insertions(+)
 
 diff --git a/panels/online-accounts/cc-online-accounts-panel.blp b/panels/online-accounts/cc-online-accounts-panel.blp
 index 5b08007..45cc615 100644
@@ -33,29 +39,219 @@ index 5b08007..45cc615 100644
              title: _("Connect an Account");
  
 diff --git a/panels/online-accounts/cc-online-accounts-panel.c b/panels/online-accounts/cc-online-accounts-panel.c
-index cdcbe71..3f87a40 100644
+index cdcbe71..8bae402 100644
 --- a/panels/online-accounts/cc-online-accounts-panel.c
 +++ b/panels/online-accounts/cc-online-accounts-panel.c
-@@ -22,7 +22,9 @@
+@@ -22,7 +22,10 @@
  
  #include <gio/gio.h>
  #include <glib/gi18n-lib.h>
 +#include <glib/gstdio.h>
++#include <libsoup/soup.h>
  #include <string.h>
 +#include <utime.h>
  
  #define GOA_API_IS_SUBJECT_TO_CHANGE
  #include <goa/goa.h>
-@@ -42,6 +44,8 @@ struct _CcOnlineAccountsPanel {
+@@ -42,6 +45,10 @@ struct _CcOnlineAccountsPanel {
  
      GtkFrame *accounts_frame;
      GtkListBox *accounts_listbox;
 +    GtkWidget *drive_group;
 +    AdwSwitchRow *drive_row;
++    GHashTable *drive_sign_ins; /* account ID to row */
++    SoupSession *soup;
      AdwBanner *offline_banner;
      GtkListBox *providers_listbox;
      GtkWidget *toast_overlay;
-@@ -549,6 +553,8 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
+@@ -371,15 +378,160 @@ add_provider (CcOnlineAccountsPanel *self, GoaProvider *provider)
+     g_list_store_insert_sorted (self->providers, provider, (GCompareDataFunc) sort_providers_func, self);
+ }
+ 
++/* Lux: Google Drive in Files, a preview (apps/google-drive.md). An account from before it was
++ * switched on hasn't asked Google for Drive, and someone may have left that box empty. Google is
++ * asked whether the account may use it; if not, a row below the switch has it sign in again. That
++ * is GNOME Online Accounts' own way: the account stays, and with it its mail and calendars. */
++static void look_for_drive_access_of_all (CcOnlineAccountsPanel *self);
++
++static void
++refresh_for_drive_cb (GObject *source, GAsyncResult *result, gpointer user_data)
++{
++    CcOnlineAccountsPanel *self = user_data;
++    g_autoptr(GError) error = NULL;
++
++    if (!goa_provider_refresh_account_finish (GOA_PROVIDER (source), result, &error)) {
++        /* Closed, maybe because another page was opened: self is gone then. */
++        if (g_error_matches (error, GOA_ERROR, GOA_ERROR_DIALOG_DISMISSED)
++            || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
++            return;
++
++        AdwToast *toast = adw_toast_new (error->message);
++
++        adw_toast_set_use_markup (toast, FALSE);
++        adw_toast_overlay_add_toast (ADW_TOAST_OVERLAY (self->toast_overlay), toast);
++    }
++
++    look_for_drive_access_of_all (self);
++}
++
++static void
++on_drive_sign_in_clicked (CcOnlineAccountsPanel *self, GtkButton *button)
++{
++    GoaObject *object = g_object_get_data (G_OBJECT (button), "account");
++    g_autoptr(GoaProvider) provider = goa_provider_get_for_provider_type ("google");
++
++    goa_provider_refresh_account (provider, self->client, object, GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (self))),
++                                  cc_panel_get_cancellable (CC_PANEL (self)), refresh_for_drive_cb, self);
++}
++
++static void
++show_drive_sign_in (CcOnlineAccountsPanel *self, GoaObject *object, gboolean needed)
++{
++    GoaAccount *account = goa_object_peek_account (object);
++    GtkWidget *row = g_hash_table_lookup (self->drive_sign_ins, goa_account_get_id (account));
++    g_autofree char *subtitle = NULL;
++    GtkWidget *button;
++
++    if (needed == (row != NULL))
++        return;
++
++    if (!needed) {
++        adw_preferences_group_remove (ADW_PREFERENCES_GROUP (self->drive_group), row);
++        g_hash_table_remove (self->drive_sign_ins, goa_account_get_id (account));
++        return;
++    }
++
++    subtitle = g_strdup_printf ("Files can't open the drive of %s yet. Allow all that Google asks about. "
++                                "Mail and calendars stay as they are.",
++                                goa_account_get_presentation_identity (account));
++    row = g_object_new (ADW_TYPE_ACTION_ROW, "title", "Sign in again to allow Google Drive", "use-markup", FALSE,
++                        "subtitle", subtitle, NULL);
++    button = g_object_new (GTK_TYPE_BUTTON, "label", "Sign In…", "valign", GTK_ALIGN_CENTER, NULL);
++    gtk_widget_add_css_class (button, "suggested-action");
++    g_object_set_data_full (G_OBJECT (button), "account", g_object_ref (object), g_object_unref);
++    g_signal_connect_object (button, "clicked", G_CALLBACK (on_drive_sign_in_clicked), self, G_CONNECT_SWAPPED);
++    adw_action_row_add_suffix (ADW_ACTION_ROW (row), button);
++    adw_preferences_group_add (ADW_PREFERENCES_GROUP (self->drive_group), row);
++    g_hash_table_insert (self->drive_sign_ins, g_strdup (goa_account_get_id (account)), row);
++}
++
++static void
++drive_answer_cb (GObject *source, GAsyncResult *result, gpointer user_data)
++{
++    g_autoptr(GoaObject) object = user_data;
++    CcOnlineAccountsPanel *self;
++    SoupMessage *message = soup_session_get_async_result_message (SOUP_SESSION (source), result);
++    g_autoptr(GBytes) body = soup_session_send_and_read_finish (SOUP_SESSION (source), result, NULL);
++    guint status;
++
++    /* Offline, or another page is open. */
++    if (body == NULL)
++        return;
++
++    self = g_object_get_data (G_OBJECT (message), "panel");
++    status = soup_message_get_status (message);
++    if (status == SOUP_STATUS_OK)
++        show_drive_sign_in (self, object, FALSE);
++    /* "Request had insufficient authentication scopes" */
++    else if (status == SOUP_STATUS_FORBIDDEN && adw_switch_row_get_active (self->drive_row)
++             && g_strstr_len (g_bytes_get_data (body, NULL), g_bytes_get_size (body), "nsufficient"))
++        show_drive_sign_in (self, object, TRUE);
++}
++
++static void
++drive_token_cb (GObject *source, GAsyncResult *result, gpointer user_data)
++{
++    CcOnlineAccountsPanel *self = user_data;
++    g_autoptr(GError) error = NULL;
++    g_autofree char *token = NULL;
++    g_autofree char *authorization = NULL;
++    g_autoptr(SoupMessage) message = NULL;
++    GDBusObject *object;
++
++    if (!goa_oauth2_based_call_get_access_token_finish (GOA_OAUTH2_BASED (source), &token, NULL, result, &error)) {
++        if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
++            g_message ("Could not ask about Google Drive: %s", error->message);
++        return;
++    }
++
++    object = g_dbus_interface_get_object (G_DBUS_INTERFACE (source));
++    if (object == NULL)
++        return;
++
++    message = soup_message_new ("GET", "https://www.googleapis.com/drive/v3/about?fields=kind");
++    authorization = g_strconcat ("Bearer ", token, NULL);
++    soup_message_headers_append (soup_message_get_request_headers (message), "Authorization", authorization);
++    g_object_set_data (G_OBJECT (message), "panel", self);
++    soup_session_send_and_read_async (self->soup, message, G_PRIORITY_DEFAULT,
++                                      cc_panel_get_cancellable (CC_PANEL (self)), drive_answer_cb,
++                                      g_object_ref (object));
++}
++
++static void
++look_for_drive_access (CcOnlineAccountsPanel *self, GoaObject *object)
++{
++    GoaOAuth2Based *oauth2 = goa_object_peek_oauth2_based (object);
++
++    if (!adw_switch_row_get_active (self->drive_row) || g_strcmp0 (g_getenv ("LUX_GOOGLE_DRIVE"), "yes") != 0
++        || oauth2 == NULL
++        || g_strcmp0 (goa_account_get_provider_type (goa_object_peek_account (object)), "google") != 0)
++        return;
++
++    if (self->soup == NULL)
++        self->soup = soup_session_new ();
++    goa_oauth2_based_call_get_access_token (oauth2, cc_panel_get_cancellable (CC_PANEL (self)), drive_token_cb, self);
++}
++
++static void
++look_for_drive_access_of_all (CcOnlineAccountsPanel *self)
++{
++    for (GtkWidget *child = gtk_widget_get_first_child (GTK_WIDGET (self->accounts_listbox)); child;
++         child = gtk_widget_get_next_sibling (child))
++        look_for_drive_access (self, cc_online_account_row_get_object (CC_ONLINE_ACCOUNT_ROW (child)));
++}
++
+ static void
+ on_account_added_cb (CcOnlineAccountsPanel *self, GoaObject *object)
+ {
+     add_account (self, object);
++    look_for_drive_access (self, object);
+ }
+ 
+ static void
+ on_account_removed_cb (CcOnlineAccountsPanel *self, GoaObject *object)
+ {
++    show_drive_sign_in (self, object, FALSE);
+     modify_row_for_account (self, object, remove_row_for_account_cb);
+ }
+ 
+@@ -429,6 +581,7 @@ goa_provider_get_all_cb (GObject *object, GAsyncResult *res, gpointer user_data)
+     for (const GList *iter = accounts; iter != NULL; iter = iter->next)
+         add_account (self, GOA_OBJECT (iter->data));
+ 
++
+     g_signal_connect_swapped (self->client, "account-added", G_CALLBACK (on_account_added_cb), self);
+ 
+     g_signal_connect_swapped (self->client, "account-removed", G_CALLBACK (on_account_removed_cb), self);
+@@ -440,6 +593,8 @@ goa_provider_get_all_cb (GObject *object, GAsyncResult *res, gpointer user_data)
+     /* With the client ready, check if we have a pending command */
+     gtk_widget_set_sensitive (GTK_WIDGET (self), TRUE);
+ 
++    look_for_drive_access_of_all (self);
++
+     if (self->parameters != NULL) {
+         g_autoptr(GVariant) parameters = NULL;
+ 
+@@ -526,6 +681,8 @@ cc_online_accounts_panel_finalize (GObject *object)
+     g_clear_weak_pointer (&self->add_dialog);
+     g_clear_object (&self->dialogs);
+     g_clear_handle_id (&self->come_back_id, g_source_remove);
++    g_clear_pointer (&self->drive_sign_ins, g_hash_table_unref);
++    g_clear_object (&self->soup);
+ 
+     G_OBJECT_CLASS (cc_online_accounts_panel_parent_class)->finalize (object);
+ }
+@@ -549,6 +706,8 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
  
      gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, accounts_frame);
      gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, accounts_listbox);
@@ -64,12 +260,11 @@ index cdcbe71..3f87a40 100644
      gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, offline_banner);
      gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, providers_listbox);
      gtk_widget_class_bind_template_child (widget_class, CcOnlineAccountsPanel, toast_overlay);
-@@ -557,6 +563,52 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
+@@ -557,6 +716,57 @@ cc_online_accounts_panel_class_init (CcOnlineAccountsPanelClass *klass)
      gtk_widget_class_bind_template_callback (widget_class, on_provider_row_activated_cb);
  }
  
-+/* Lux: Google Drive in Files, a preview (apps/google-drive.md). While this file exists,
-+ * Lux's accounts library offers it. */
++/* Lux: while this file exists, Lux's accounts library offers Google Drive. */
 +static char *
 +get_drive_file (void)
 +{
@@ -91,6 +286,13 @@ index cdcbe71..3f87a40 100644
 +
 +    /* The accounts service reads all accounts again when their file changes. */
 +    g_utime (accounts, NULL);
++
++    for (GtkWidget *child = gtk_widget_get_first_child (GTK_WIDGET (self->accounts_listbox)); child;
++         child = gtk_widget_get_next_sibling (child)) {
++        if (!adw_switch_row_get_active (self->drive_row))
++            show_drive_sign_in (self, cc_online_account_row_get_object (CC_ONLINE_ACCOUNT_ROW (child)), FALSE);
++    }
++    look_for_drive_access_of_all (self);
 +}
 +
 +static void
@@ -105,8 +307,7 @@ index cdcbe71..3f87a40 100644
 +    gtk_widget_set_sensitive (self->drive_group, works);
 +    adw_action_row_set_subtitle (
 +        ADW_ACTION_ROW (self->drive_row),
-+        works ? "A preview. Turn it on, then add your Google account and allow access to Google Drive. "
-+                "If the account is already here, remove it and add it again. Files you delete there "
++        works ? "A preview. Shows the drive of your Google account in Files. Files you delete there "
 +                "go to the trash on drive.google.com, and only come back there."
 +              : "Not available after the last update. A later one brings it back.");
 +    adw_switch_row_set_active (self->drive_row, g_file_test (file, G_FILE_TEST_EXISTS));
@@ -117,17 +318,30 @@ index cdcbe71..3f87a40 100644
  static void
  cc_online_accounts_panel_init (CcOnlineAccountsPanel *self)
  {
-@@ -566,6 +618,8 @@ cc_online_accounts_panel_init (CcOnlineAccountsPanel *self)
+@@ -566,6 +776,9 @@ cc_online_accounts_panel_init (CcOnlineAccountsPanel *self)
  
      gtk_widget_init_template (GTK_WIDGET (self));
  
++    self->drive_sign_ins = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
 +    show_drive_switch (self);
 +
      gtk_list_box_set_sort_func (self->accounts_listbox, sort_accounts_func, self, NULL);
  
      self->providers = g_list_store_new (GOA_TYPE_PROVIDER);
+diff --git a/panels/online-accounts/meson.build b/panels/online-accounts/meson.build
+index 32130ce..7d9462d 100644
+--- a/panels/online-accounts/meson.build
++++ b/panels/online-accounts/meson.build
+@@ -48,6 +48,7 @@ sources += gnome.compile_resources(
+ deps = common_deps + [
+   goa_dep,
+   dependency('goa-backend-1.0', version: goa_req_version),
++  dependency('libsoup-3.0'),
+ ]
+ 
+ online_accounts_panel_lib = static_library(
 diff --git a/shell/main.c b/shell/main.c
-index acc981e..d7c508f 100644
+index acc981e..a2a659b 100644
 --- a/shell/main.c
 +++ b/shell/main.c
 @@ -22,18 +22,42 @@
