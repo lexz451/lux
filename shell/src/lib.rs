@@ -1,11 +1,13 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
-//! `lux-bridge` (bridge/), `lux-greeter` (greeter/) and `lux-polkit` (polkit/).
+//! `lux-bridge` (bridge/), `lux-greeter` (greeter/), `lux-polkit` (polkit/),
+//! `lux-weather` (weather/) and `lux-events` (events/).
 
 pub mod apps;
 pub mod clock_format;
 pub mod dbus;
 pub mod decode;
+pub mod events;
 pub mod frames;
 pub mod ini;
 pub mod layouts;
@@ -25,6 +27,9 @@ pub mod toplevels;
 pub mod veil;
 pub mod wayfire;
 mod wayland_source;
+pub mod weather;
+pub mod weather_config;
+pub mod windows_config;
 
 /// The one place the app ID lives. Change it here if the codename changes.
 pub const APP_ID: &str = "io.github.lexz451.Lux";

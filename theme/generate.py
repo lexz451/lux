@@ -7,17 +7,21 @@ Outputs (under --out, default theme/build/):
   wayfire/lux-decoration.ini the [lux-decoration] section of wayfire.ini: the
                              same header bar for windows the compositor
                              decorates (compositor/plugins/lux-decoration)
-  vicinae/themes/lux-light.toml, lux-dark.toml
-                             Vicinae (the launcher) themes from the palette
-  vicinae/lux.json           Vicinae settings: Lux's themes, no tray icon,
+  gtk-4.0/gtk-glass.css      gtk.css with see-through app windows: the user's
+                             gtk.css links to it where the switch for them is
+                             on; not by default
+  vicinae/themes/lux.toml    Vicinae (the launcher) theme from the palette
+  vicinae/lux.json           Vicinae settings: Lux's theme, no tray icon,
                              no usage statistics;
                              imported by the user's settings.json
-  gtklock/light.css, dark.css, picture.css
+  gtklock/dark.css, picture.css
                              the lock screen's styles (session/lux-lock)
   accents/<name>/            what each accent color changes outside libadwaita:
-                             the two Vicinae themes, the two GTK 3 themes and
-                             the lock screen's colors, capped as in gtk.css,
-                             and the color itself
+                             the Vicinae theme, the GTK 3 theme and the lock
+                             screen's colors, as pastels like in gtk.css, and
+                             the color itself
+
+Lux has one style, a dark one: no light file is generated.
 
 Python standard library only (tomllib needs Python 3.11+).
 """
@@ -58,8 +62,8 @@ BACKDROP_OPACITY = 0.5  # headerbar:backdrop > windowhandle { filter: opacity(0.
 # libadwaita's accent colors (AdwAccentColor), by their name in GNOME's
 # `accent-color` setting. The user picks one in Settings. Apps, the panel, the
 # dock and the notifications get it from libadwaita, so gtk.css must not set it:
-# it only caps the lightness. lux-bridge and the lock screen need the same
-# values (accents/). Text on them is white.
+# it only makes a pastel of it. lux-bridge and the lock screen need the same
+# values (accents/).
 ACCENTS = {
     "blue": "#3584e4",
     "teal": "#2190a4",
@@ -72,14 +76,20 @@ ACCENTS = {
     "slate": "#6f8396",
 }
 DEFAULT_ACCENT = "blue"  # the setting's own default
-ACCENT_FG = "#ffffff"
-# The highest lightness (Oklab) an accent keeps where white text is on it: that
-# text then has a contrast of 4.5 or more with all nine.
-ACCENT_LIGHTNESS = 0.55
-# Opacity of secondary text (--dim-opacity). libadwaita's is 0.55, a contrast of
-# 3.2 in light style, where 0.75 gives 5.7. Dark style and high contrast keep
-# libadwaita's values.
-DIM_OPACITY = {"light": 0.75, "dark": 0.55, "contrast": 0.90}
+# The pastel: every accent and status color at this lightness (Oklab), with no
+# more than this chroma.
+PASTEL_LIGHTNESS = 0.80
+PASTEL_CHROMA = 0.09
+# The lightness libadwaita gives an accent used on a dark background: its focus
+# ring, links and standalone accent color. The lock screen's ring is the same.
+RING_LIGHTNESS = 0.85
+ACCENT_FG = "#ffffff"  # text on a pastel in apps
+ON_ACCENT = "#0a0a0a"  # text on a pastel in the shell, and in high contrast
+# Status colors that are pastels too, with dark text.
+STATUS_COLORS = ("destructive", "success", "warning", "error")
+# Secondary text behind a see-through window (gtk-glass.css). Elsewhere it is
+# libadwaita's own.
+GLASS_DIM_OPACITY = 0.65
 
 # Palette keys libadwaita knows. Each maps to `--<key with dashes>-color`.
 # Not the accent: see ACCENTS.
@@ -98,6 +108,7 @@ KNOWN_COLORS = {
     "dialog_bg", "dialog_fg",
     "popover_bg", "popover_fg", "popover_shade",
     "thumbnail_bg", "thumbnail_fg",
+    "overview_bg", "overview_fg",
     "shade", "scrollbar_outline",
 }
 class PaletteError(Exception):
@@ -127,9 +138,9 @@ def to_hex(c):
     return s
 
 
-def capped_accent(color):
-    """An accent color as gtk.css caps it: what CSS's
-    oklab(from color min(l, ACCENT_LIGHTNESS) a b) shows."""
+def pastel(color, lightness=PASTEL_LIGHTNESS):
+    """A color as a pastel: what CSS's
+    oklch(from color lightness min(c, PASTEL_CHROMA) h) shows."""
     def linear(v):
         v /= 255
         return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
@@ -144,9 +155,11 @@ def capped_accent(color):
         0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
         0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
         0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b))
-    lightness = min(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, ACCENT_LIGHTNESS)
     a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
     b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    chroma = (a * a + b * b) ** 0.5
+    if chroma > PASTEL_CHROMA:
+        a, b = a * PASTEL_CHROMA / chroma, b * PASTEL_CHROMA / chroma
     l, m, s = (v ** 3 for v in (
         lightness + 0.3963377774 * a + 0.2158037573 * b,
         lightness - 0.1055613458 * a - 0.0638541728 * b,
@@ -173,22 +186,19 @@ def load_palette(path):
             f"[window] titlebar_height: must be even and at least {MIN_TITLEBAR_HEIGHT}, "
             f"got {height}")
 
-    variants = {}
-    for name in ("light", "dark"):
-        section = data.get(name)
-        if not isinstance(section, dict):
-            raise PaletteError(f"missing [{name}] section")
-        unknown = set(section) - KNOWN_COLORS
-        if unknown:
-            raise PaletteError(f"[{name}] unknown color keys: {', '.join(sorted(unknown))}")
-        variants[name] = {k: parse_hex(v, f"[{name}] {k}") for k, v in section.items()}
+    section = data.get("dark")
+    if not isinstance(section, dict):
+        raise PaletteError("missing [dark] section")
+    unknown = set(section) - KNOWN_COLORS
+    if unknown:
+        raise PaletteError(f"[dark] unknown color keys: {', '.join(sorted(unknown))}")
+    colors = {k: parse_hex(v, f"[dark] {k}") for k, v in section.items()}
 
-    extra = set(data) - {"window", "light", "dark"}
+    extra = set(data) - {"window", "dark"}
     if extra:
         raise PaletteError(f"unknown sections: {', '.join(sorted(extra))}")
 
-    return window, variants
-
+    return window, colors
 
 # ---------------------------------------------------------------- geometry
 
@@ -198,6 +208,10 @@ def button_geometry(height):
 
 
 # ---------------------------------------------------------------- gtk.css
+
+def to_rgb_css(color, alpha):
+    return f"rgb({color[0]} {color[1]} {color[2]} / {alpha:.0%})"
+
 
 def css_var(key):
     return "--" + key.replace("_", "-") + "-color"
@@ -319,12 +333,116 @@ popover.menu accelerator {
 """
 
 
-def gtk_css(window, variants):
-    def block(colors, indent):
-        pad = " " * indent
-        lines = [f"{pad}{css_var(k)}: {to_hex(v)};" for k, v in colors.items()]
-        return "\n".join(lines)
+def css_pastel(color):
+    return f"oklch(from {color} {PASTEL_LIGHTNESS:g} min(c, {PASTEL_CHROMA:g}) h)"
 
+
+def dark_css(colors):
+    """The palette and the pastels. Behind prefers-color-scheme: a program that
+    forces the light style on itself keeps libadwaita's plain one."""
+    lines = [
+        f"    --accent-bg-color: {css_pastel('@accent_bg_color')};",
+        f"    --accent-fg-color: {ON_ACCENT};",
+    ]
+    for key, color in colors.items():
+        name, _, kind = key.rpartition("_")
+        value = to_hex(color)
+        if name in STATUS_COLORS and kind == "bg":
+            value = css_pastel(value)
+        lines.append(f"    {css_var(key)}: {value};")
+    variables = "\n".join(lines)
+    line = to_rgb_css(colors["window_fg"], 0.14)
+    return f"""\
+@media (prefers-color-scheme: dark) {{
+  :root {{
+{variables}
+  }}
+}}
+
+/* Not in high contrast, which keeps libadwaita's stronger outlines and lines,
+   and dark text on the pastels. */
+@media (prefers-color-scheme: dark) and (not (prefers-contrast: more)) {{
+  :root {{
+    --accent-fg-color: {ACCENT_FG};
+  }}
+
+  /* Near black casts hardly any shadow: a line shows where a window, a dialog
+     or a menu ends. */
+  window.csd,
+  floating-sheet > sheet {{
+    outline-color: {line};
+  }}
+
+  popover > contents {{
+    box-shadow: 0 0 0 1px {line}, 0 1px 5px 1px rgb(0 0 0 / 9%), 0 2px 14px 3px rgb(0 0 0 / 5%);
+  }}
+
+  /* No lines between the rows of a list. */
+  .boxed-list > row,
+  .boxed-list > row.expander row.header,
+  .boxed-list row.expander list.nested > row {{
+    border-bottom-color: transparent;
+  }}
+}}
+"""
+
+
+def glass_css(colors):
+    """Added at the end of gtk.css for gtk-glass.css: see-through app windows.
+    Only the window carries the surface's opacity, and what lies on it adds a
+    light tint, or their opacities would add up differently in every place.
+    Wayfire blurs and darkens what is behind them (compositor/plugins/lux-glass):
+    without that, this must not be loaded."""
+    window = to_rgb_css(colors["window_bg"], 0.70)
+    backdrop = "rgb(0 0 0 / 17%)"
+    # The variables changed below, as they are in solid windows.
+    solid = "\n".join(
+        f"    {css_var(key)}: {to_hex(colors[key])};"
+        for key in (
+            "window_bg",
+            "view_bg",
+            "headerbar_bg",
+            "sidebar_bg",
+            "sidebar_backdrop",
+            "secondary_sidebar_bg",
+            "secondary_sidebar_backdrop",
+        )
+    )
+    return f"""
+/* See-through windows. */
+@media (prefers-color-scheme: dark) and (not (prefers-contrast: more)) {{
+  :root {{
+    --window-bg-color: {window};
+    --view-bg-color: rgb(0 0 0 / 30%);
+    --headerbar-bg-color: transparent;
+    --sidebar-bg-color: transparent;
+    --sidebar-backdrop-color: {backdrop};
+    --secondary-sidebar-bg-color: transparent;
+    --secondary-sidebar-backdrop-color: {backdrop};
+    --dim-opacity: {GLASS_DIM_OPACITY:.0%};
+  }}
+
+  /* A sidebar that slides over the content, in a narrow window, is solid: the
+     text behind it would show through. */
+  overlay-split-view > widget.background {{
+    background-color: {to_hex(colors["window_bg"])};
+  }}
+
+  /* Dialogs are solid. */
+  dialog-host > dialog sheet {{
+{solid}
+  }}
+
+  /* The knobs too: libadwaita mixes their color with the view's. */
+  scale > trough > slider,
+  switch > slider {{
+    --view-bg-color: {to_hex(colors["view_bg"])};
+  }}
+}}
+"""
+
+
+def gtk_css(window, colors):
     height = window["titlebar_height"]
     box, _ = button_geometry(height)
     padding = (height - box) // 2
@@ -333,30 +451,14 @@ def gtk_css(window, variants):
 
     return f"""\
 /* Generated by theme/generate.py from theme/palette.toml. Do not edit. */
-/* Needs libadwaita 1.6+ (CSS variables) and GTK 4.16+ (prefers-color-scheme). */
+/* Needs libadwaita 1.6+ (CSS variables). Media queries with "and" and "not":
+   checked with GTK 4.22.5. */
 
 :root {{
   --window-radius: {window["radius"]}px;
-  /* The user's accent color, dark enough for white text. */
-  --accent-bg-color: oklab(from @accent_bg_color min(l, {ACCENT_LIGHTNESS}) a b);
-  --dim-opacity: {DIM_OPACITY["light"]:.0%};
-{block(variants["light"], 2)}
 }}
 
-@media (prefers-color-scheme: dark) {{
-  :root {{
-    --dim-opacity: {DIM_OPACITY["dark"]:.0%};
-{block(variants["dark"], 4)}
-  }}
-}}
-
-/* libadwaita's own value, which the ones above would weaken. */
-@media (prefers-contrast: more) {{
-  :root {{
-    --dim-opacity: {DIM_OPACITY["contrast"]:.0%};
-  }}
-}}
-
+{dark_css(colors)}
 /* Square corners on maximized, tiled and fullscreen windows. libadwaita
    already sets this, but :root is the window itself in GTK, so the radius
    above would override it. */
@@ -401,10 +503,11 @@ headerbar:not(.default-decoration) > windowhandle > box {{
 
 # ---------------------------------------------------------------- wayfire
 
-# Plugin option prefix -> palette color.
+# Plugin option prefix -> palette color. An unfocused title bar is darker, as an
+# unfocused window's sidebar is.
 DECORATION_COLORS = {
     "bg": "headerbar_bg",
-    "backdrop": "headerbar_backdrop",
+    "backdrop": "sidebar_backdrop",
     "fg": "headerbar_fg",
     "shade": "headerbar_shade",
 }
@@ -415,19 +518,17 @@ def wayfire_color(c):
     return " ".join(f"{v / 255:.4g}" for v in c[:3]) + f" {c[3]:.4g}"
 
 
-def decoration_ini(window, variants, color_scheme="light"):
+def decoration_ini(window, colors):
     lines = [
         "# Generated by theme/generate.py from theme/palette.toml. Do not edit.",
         "[lux-decoration]",
         f"titlebar_height = {window['titlebar_height']}",
         f"radius = {window['radius']}",
-        f"color_scheme = {color_scheme}",
     ]
-    for name in ("light", "dark"):
-        for option, key in DECORATION_COLORS.items():
-            if key not in variants[name]:
-                raise PaletteError(f"[{name}] {key}: needed for window title bars")
-            lines.append(f"{name}_{option} = {wayfire_color(variants[name][key])}")
+    for option, key in DECORATION_COLORS.items():
+        if key not in colors:
+            raise PaletteError(f"[dark] {key}: needed for window title bars")
+        lines.append(f"dark_{option} = {wayfire_color(colors[key])}")
     return "\n".join(lines) + "\n"
 
 
@@ -440,53 +541,51 @@ def flatten(fg, bg):
     return tuple(round(f * a + b * (1 - a)) for f, b in zip(fg[:3], bg[:3])) + (1.0,)
 
 
-def vicinae_theme(name, colors, accent):
-    """A Vicinae theme on top of its bundled libadwaita one, with the accent
-    color and the palette's colors where the palette has them, and the panes'
-    lines and fills (shell/src/surface.rs). Text colors for errors and
-    success stay libadwaita's: the palette only has their background
-    colors."""
+def vicinae_theme(colors, accent):
+    """A Vicinae theme on top of its bundled dark libadwaita one, with the
+    palette's colors and the pastels, and the panes' lines and fills
+    (shell/src/surface.rs)."""
     bg = colors["window_bg"]
 
-    def c(key, over=bg):
-        return to_hex(flatten(colors[key], over))
-
     def tint(opacity):  # the text color over the window's: dim text, lines, fills
-        fg = colors["window_fg"][:3]
-        return to_hex(flatten(fg + (opacity,), bg))
+        return to_hex(flatten(colors["window_fg"][:3] + (opacity,), bg))
 
-    accent = capped_accent(accent)
-    dim = tint(colors["window_fg"][3] * 0.75)
-    line = tint({"light": 0.08, "dark": 0.10}[name])
-    pretty = name.capitalize()
+    nine = {name: pastel(color) for name, color in ACCENTS.items()}
+    accent = pastel(accent)
+    dim = tint(0.68)
+    line = tint(0.14)
     return f"""\
 # Generated by theme/generate.py from theme/palette.toml. Do not edit.
-# Vicinae's libadwaita-{name} theme, with Lux's palette.
+# Vicinae's libadwaita-dark theme, with Lux's palette.
 
 [meta]
-name = "Lux {pretty}"
-description = "Lux's palette ({name})"
-variant = "{name}"
-inherits = "libadwaita-{name}"
+name = "Lux"
+description = "Lux's palette"
+variant = "dark"
+inherits = "libadwaita-dark"
 
+# The colors of the symbols, the same whatever the accent.
 [colors.accents]
-blue = "{accent}"
-green = "{c("success_bg")}"
-red = "{c("destructive_bg")}"
-orange = "{c("warning_bg")}"
-yellow = "{c("warning_bg")}"
+blue = "{nine["blue"]}"
+cyan = "{nine["teal"]}"
+green = "{nine["green"]}"
+yellow = "{nine["yellow"]}"
+orange = "{nine["orange"]}"
+red = "{nine["red"]}"
+magenta = "{nine["pink"]}"
+purple = "{nine["purple"]}"
 
 [colors.core]
 accent = "{accent}"
-accent_foreground = "{ACCENT_FG}"
-background = "{c("window_bg")}"
-foreground = "{c("window_fg")}"
-secondary_background = "{tint(0.07)}"
+accent_foreground = "{ON_ACCENT}"
+background = "{to_hex(bg)}"
+foreground = "{to_hex(colors["window_fg"])}"
+secondary_background = "{tint(0.06)}"
 border = "{line}"
 
 [colors.main_window]
 border = "{line}"
-footer = {{ background = "{tint(0.07)}" }}
+footer = {{ background = "{tint(0.06)}" }}
 
 [colors.settings_window]
 border = "{line}"
@@ -501,13 +600,14 @@ border = "{line}"
 default = "colors.core.foreground"
 muted = "{dim}"
 placeholder = "{dim}"
-selection = {{ background = "colors.core.accent", foreground = "{ACCENT_FG}" }}
+danger = "{pastel(to_hex(colors["destructive_bg"]), RING_LIGHTNESS)}"
+selection = {{ background = "colors.core.accent", foreground = "{ON_ACCENT}" }}
 
 [colors.list.item.hover]
 secondary_foreground = "{dim}"
 
 [colors.list.item.selection]
-background = "{tint({"light": 0.08, "dark": 0.10}[name])}"
+background = "{tint(0.10)}"
 secondary_foreground = "{dim}"
 """
 
@@ -515,11 +615,15 @@ secondary_foreground = "{dim}"
 # Merged into Vicinae's settings through settings.json's "imports"; the
 # user's own settings.json wins over it.
 VICINAE_SETTINGS = {
-    # The clock's format, 12 or 24 hours: lux-bridge writes it (bridge/clock.rs).
-    "imports": ["~/.config/vicinae/lux-clock.json"],
+    # What lux-bridge writes: the clock's format, 12 or 24 hours
+    # (bridge/clock.rs), and how see-through the window is, which depends on
+    # what Wayfire draws behind it. This file sets neither, or theirs would
+    # not count.
+    "imports": ["~/.config/vicinae/lux-clock.json", "~/.config/vicinae/lux-surface.json"],
+    # One theme for both, so that the launcher is never light.
     "theme": {
-        "light": {"name": "lux-light"},
-        "dark": {"name": "lux-dark"},
+        "light": {"name": "lux"},
+        "dark": {"name": "lux"},
     },
     # The panel's Apps button and Super+Space open Vicinae; no tray icon too.
     "tray": {"enabled": False},
@@ -546,7 +650,6 @@ VICINAE_SETTINGS = {
     # surface, which Wayfire blurs ([blur] in session/wayfire.ini).
     "font": {"normal": {"family": "Adwaita Sans"}},
     "launcher_window": {
-        "opacity": 0.92,
         "rounding": 20,
         "client_side_decorations": {"enabled": True, "border_width": 1},
     },
@@ -586,7 +689,7 @@ window {{
 
 def gtklock_css(colors):
     """The lock screen (gtklock, GTK3), for the layout in session/lock/lock.ui.
-    Text on the wallpaper is white in both styles; the account and the password
+    Text on the wallpaper is white; the account and the password
     field stand on the shell's surface (shell/src/surface.rs), in the palette's
     colors. Text sizes are in rem, for Large Text. lux-lock adds the accent color
     (gtklock_accent_css) and the user's own picture (gtklock_picture_css).
@@ -600,7 +703,7 @@ def gtklock_css(colors):
   background-image: none;
   border: none;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px {rgba(solid_fg, 0.1)}, 0 1px 5px 1px rgba(0, 0, 0, 0.09),
+  box-shadow: inset 0 0 0 1px {rgba(solid_fg, 0.14)}, 0 1px 5px 1px rgba(0, 0, 0, 0.09),
     0 2px 14px 3px rgba(0, 0, 0, 0.05);
   color: {rgba(fg, 1)};"""
     return f"""\
@@ -664,7 +767,7 @@ window.focused:not(.hidden) #clock-label {{
   min-width: 56px;
   min-height: 56px;
   border-radius: 50%;
-  background-color: rgba(70, 70, 78, 0.75);
+  background-color: rgba(70, 70, 70, 0.75);
   background-size: cover;
   background-position: center;
   color: #ffffff;
@@ -733,7 +836,7 @@ window.focused:not(.hidden) #clock-label {{
 }}
 
 #unlock-button:focus {{
-  outline: 2px solid @accent_bg;
+  outline: 2px solid @accent_ring;
   outline-offset: -2px;
 }}
 
@@ -778,16 +881,15 @@ window.focused:not(.hidden) #clock-label {{
 
 
 def gtklock_accent_css(accent):
-    return f"@define-color accent_bg {capped_accent(accent)};\n@define-color accent_fg {ACCENT_FG};\n"
+    return (f"@define-color accent_bg {pastel(accent)};\n"
+            f"@define-color accent_fg {ON_ACCENT};\n"
+            f"@define-color accent_ring {pastel(accent, RING_LIGHTNESS)};\n")
 
 
 # ---------------------------------------------------------------- GTK 3
 
 # The theme Lux's stands on, as Fedora installs it (adw-gtk3-theme).
-ADW_GTK3 = {
-    "light": "/usr/share/themes/adw-gtk3/gtk-3.0/gtk.css",
-    "dark": "/usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css",
-}
+ADW_GTK3 = "/usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css"
 # The file window's width in px. GTK 3 takes 60 times its font size, in px and
 # rounded, and three quarters of that as the height. Files' is 890x550.
 FILE_WINDOW_WIDTH = 900
@@ -803,12 +905,16 @@ def gtk3_colors(colors, accent):
             under = colors.get(key[:-2] + "bg", colors["window_bg"])
             color = flatten(color, flatten(under, colors["window_bg"]))
         values[key] = rgba(color, 1) if color[3] < 1 else to_hex(color)
-    values["accent_bg"] = capped_accent(accent)
+    for name in STATUS_COLORS:
+        key = f"{name}_bg"
+        if key in colors:
+            values[key] = pastel(to_hex(colors[key]))
+    values["accent_bg"] = pastel(accent)
     values["accent_fg"] = ACCENT_FG
     return "\n".join(f"@define-color {key}_color {value};" for key, value in values.items())
 
 
-def gtk3_css(name, window, colors, accent):
+def gtk3_css(window, colors, accent):
     """A GTK 3 theme: adw-gtk3 with the palette, the accent color and the sizes
     that differ from libadwaita's most. lux-bridge puts it in place."""
     height = window["titlebar_height"]
@@ -820,7 +926,7 @@ def gtk3_css(name, window, colors, accent):
     font = (FILE_WINDOW_WIDTH / 60 - 0.5) * 72 / 96
     return f"""\
 /* Generated by theme/generate.py from theme/palette.toml. Do not edit. */
-@import url("{ADW_GTK3[name]}");
+@import url("{ADW_GTK3}");
 
 {gtk3_colors(colors, accent)}
 
@@ -883,29 +989,28 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        window, variants = load_palette(args.palette)
+        window, colors = load_palette(args.palette)
     except (PaletteError, tomllib.TOMLDecodeError, OSError) as e:
         print(f"{args.palette}: {e}", file=sys.stderr)
         return 1
 
     out = args.out
     try:
-        ini = decoration_ini(window, variants)
-        lock = {name: gtklock_css(variants[name]) for name in ("light", "dark")}
+        ini = decoration_ini(window, colors)
+        lock = gtklock_css(colors)
     except PaletteError as e:
         print(f"{args.palette}: {e}", file=sys.stderr)
         return 1
-    write(out / "gtk-4.0" / "gtk.css", gtk_css(window, variants))
+    css = gtk_css(window, colors)
+    write(out / "gtk-4.0" / "gtk.css", css)
+    write(out / "gtk-4.0" / "gtk-glass.css", css + glass_css(colors))
     write(out / "wayfire" / "lux-decoration.ini", ini)
-    for name in ("light", "dark"):
-        write(out / "vicinae" / "themes" / f"lux-{name}.toml",
-              vicinae_theme(name, variants[name], ACCENTS[DEFAULT_ACCENT]))
-        write(out / "gtklock" / f"{name}.css", lock[name])
-        for accent, color in ACCENTS.items():
-            write(out / "accents" / accent / f"lux-{name}.toml",
-                  vicinae_theme(name, variants[name], color))
-            write(out / "accents" / accent / f"gtk3-{name}.css",
-                  gtk3_css(name, window, variants[name], color))
+    write(out / "vicinae" / "themes" / "lux.toml",
+          vicinae_theme(colors, ACCENTS[DEFAULT_ACCENT]))
+    write(out / "gtklock" / "dark.css", lock)
+    for accent, color in ACCENTS.items():
+        write(out / "accents" / accent / "lux.toml", vicinae_theme(colors, color))
+        write(out / "accents" / accent / "gtk3-dark.css", gtk3_css(window, colors, color))
     write(out / "gtklock" / "picture.css", gtklock_picture_css())
     for accent, color in ACCENTS.items():
         write(out / "accents" / accent / "lock.css", gtklock_accent_css(color))

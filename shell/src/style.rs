@@ -2,13 +2,14 @@
 //! gtk.css (whose CSS variables it uses). Loaded at application priority.
 
 const CSS: &str = "
-/* Behind the wallpaper (background.rs): a gradient from the accent color. */
+/* Behind the wallpaper (background.rs): a gradient from the accent color, dark
+   enough for the panel's white text. */
 window.lux-background {
-  background-color: var(--accent-bg-color);
+  background-color: black;
   background-image: linear-gradient(
     to bottom right,
-    var(--accent-bg-color),
-    color-mix(in srgb, var(--accent-bg-color) 45%, black)
+    color-mix(in srgb, var(--accent-bg-color) 45%, black),
+    color-mix(in srgb, var(--accent-bg-color) 20%, black)
   );
 }
 
@@ -46,10 +47,11 @@ window.lux-panel.black.opposite {
   --lux-bar-open: rgb(255 255 255 / 18%);
 }
 
-/* The header bar colors, to join a maximized window's header bar. */
+/* A surface like the others while what's behind can be blurred, else a header
+   bar's color. */
 window.lux-panel.solid {
-  background-color: var(--headerbar-bg-color);
-  color: var(--headerbar-fg-color);
+  background-color: var(--lux-bar-surface);
+  color: var(--window-fg-color);
 }
 
 /* The rules for the bar itself name its buttons by their place in the bar
@@ -70,7 +72,8 @@ window.lux-panel.solid {
   -gtk-icon-size: 14px;
 }
 
-.lux-bar > .lux-apps image {
+.lux-bar > .lux-apps image,
+.lux-bar > box > .lux-clock .lux-weather > image {
   -gtk-icon-size: 16px;
 }
 
@@ -107,7 +110,7 @@ window.lux-panel.solid {
 /* A recording (recording.rs) or a capture (sharing.rs): red, to be noticed. */
 .lux-bar > box > .lux-recording {
   background-color: var(--error-bg-color);
-  color: var(--error-fg-color);
+  color: var(--lux-on-accent);
 }
 .lux-bar > box > .lux-recording:hover {
   background-color: color-mix(in srgb, var(--error-bg-color) 85%, black);
@@ -143,7 +146,7 @@ window.lux-panel popover {
 }
 .lux-tile.on {
   background-color: var(--accent-bg-color);
-  color: var(--accent-fg-color);
+  color: var(--lux-on-accent);
 }
 .lux-tile > button {
   min-height: 48px;
@@ -169,11 +172,10 @@ window.lux-panel popover {
 .lux-tile.on > button:active {
   background-color: var(--lux-shade-active);
 }
-/* White, with the color still around it: at the edge it's lost on a light
-   pane. */
+/* Dark, with the color still around it: at the edge it's lost on the pane. */
 .lux-tile.on > button:focus:focus-visible,
 .lux-dialog .destructive-action:focus:focus-visible {
-  outline-color: white;
+  outline-color: var(--lux-on-accent);
   outline-offset: -4px;
 }
 .lux-tile.on .lux-dim {
@@ -197,7 +199,7 @@ window.lux-panel popover {
   background-repeat: no-repeat;
 }
 .lux-tile.on > .lux-arrow {
-  background-image: image(rgb(255 255 255 / 35%));
+  background-image: image(color-mix(in srgb, var(--lux-on-accent) 35%, transparent));
 }
 
 /* Points down while what it opens is open. */
@@ -254,7 +256,7 @@ window.lux-panel popover {
 }
 .lux-dialog .destructive-action {
   background-color: var(--destructive-bg-color);
-  color: var(--destructive-fg-color);
+  color: var(--lux-on-accent);
 }
 .lux-dialog .destructive-action:hover {
   background-image: image(var(--lux-shade-hover));
@@ -281,5 +283,6 @@ window.lux-panel popover {
 
 pub fn load() {
     lux_shell::surface::load();
+    lux_shell::surface::follow_glass();
     lux_shell::surface::add_css(CSS);
 }

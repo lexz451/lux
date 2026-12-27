@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::frames;
 
-/// Set config options, e.g. `("lux-decoration/color_scheme", "dark")`.
+/// Set config options, e.g. `("animate/duration", "0ms")`.
 /// Wayfire locks them, so a reload of its config file doesn't undo them.
 pub fn set_options(options: &[(&str, &str)]) -> io::Result<()> {
     let data: serde_json::Map<String, Value> = options
@@ -444,6 +444,37 @@ pub async fn watch_captures(on_change: impl Fn(Vec<Capturer>)) -> io::Result<()>
     }
 }
 
+/// What Lux's plugin does behind see-through surfaces
+/// (compositor/plugins/lux-glass).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glass {
+    /// It limits how bright the blur behind Lux's surfaces gets.
+    pub limit: bool,
+    /// And that behind app windows.
+    pub windows: bool,
+}
+
+fn parse_glass(message: &Value) -> Option<Glass> {
+    Some(Glass {
+        limit: message["limit"].as_bool()?,
+        windows: message["windows"].as_bool()?,
+    })
+}
+
+/// Call `on_change` with what the plugin does, now and at every change.
+/// Returns only when the connection ends.
+pub async fn watch_glass(on_change: impl Fn(Glass)) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let (input, output) = (connection.input_stream(), connection.output_stream());
+    frames::send(&output, &json!({"method": "lux-glass/watch", "data": {}})).await?;
+    loop {
+        let message = frames::receive(&input).await?;
+        let glass = parse_glass(&message);
+        on_change(glass.ok_or_else(|| io::Error::other(message.to_string()))?);
+    }
+}
+
 /// End what a program captures.
 pub fn end_capture(id: i64) -> io::Result<()> {
     let reply = call(&json!({"method": "lux-capture/end", "data": {"id": id}}))?;
@@ -552,6 +583,18 @@ mod tests {
             parse_capturers(&json!({"error": "No such method found!"})),
             None
         );
+    }
+
+    #[test]
+    fn reads_whether_the_blur_is_limited() {
+        let message = json!({"event": "lux-glass", "limit": true, "windows": false});
+        let glass = Glass {
+            limit: true,
+            windows: false,
+        };
+        assert_eq!(parse_glass(&message), Some(glass));
+        let missing = json!({"error": "No such method found!"});
+        assert_eq!(parse_glass(&missing), None);
     }
 
     #[test]

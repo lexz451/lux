@@ -3,14 +3,14 @@ From: Lux <lux@localhost>
 Date: Wed, 23 Dec 2026 13:57:52 -0500
 Subject: [PATCH] Show the accent colors as Lux has them
 
-Lux's gtk.css caps their lightness (ACCENT_LIGHTNESS in theme/generate.py), so
-that white text on them can be read. The first five are twice in this file.
+Lux's gtk.css makes pastels of them (PASTEL_LIGHTNESS and PASTEL_CHROMA in
+theme/generate.py). The first five are twice in this file.
 ---
  shell/style.css | 28 ++++++++++++++--------------
  1 file changed, 14 insertions(+), 14 deletions(-)
 
 diff --git a/shell/style.css b/shell/style.css
-index 3cbcbd4..d7291dd 100644
+index 3cbcbd4..d2327da 100644
 --- a/shell/style.css
 +++ b/shell/style.css
 @@ -170,23 +170,23 @@ flowboxchild.active-item .selected-check {
@@ -18,27 +18,27 @@ index 3cbcbd4..d7291dd 100644
  
  .blue {
 -  --accent-bg-color: var(--accent-blue);
-+  --accent-bg-color: oklab(from var(--accent-blue) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-blue) 0.80 min(c, 0.09) h);
  }
  
  .teal {
 -  --accent-bg-color: var(--accent-teal);
-+  --accent-bg-color: oklab(from var(--accent-teal) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-teal) 0.80 min(c, 0.09) h);
  }
  
  .green {
 -  --accent-bg-color: var(--accent-green);
-+  --accent-bg-color: oklab(from var(--accent-green) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-green) 0.80 min(c, 0.09) h);
  }
  
  .yellow {
 -  --accent-bg-color: var(--accent-yellow);
-+  --accent-bg-color: oklab(from var(--accent-yellow) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-yellow) 0.80 min(c, 0.09) h);
  }
  
  .orange {
 -  --accent-bg-color: var(--accent-orange);
-+  --accent-bg-color: oklab(from var(--accent-orange) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-orange) 0.80 min(c, 0.09) h);
  }background-preview {
    border-radius: 6px;
  }
@@ -47,47 +47,47 @@ index 3cbcbd4..d7291dd 100644
  
  .blue {
 -  --accent-bg-color: var(--accent-blue);
-+  --accent-bg-color: oklab(from var(--accent-blue) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-blue) 0.80 min(c, 0.09) h);
  }
  
  .teal {
 -  --accent-bg-color: var(--accent-teal);
-+  --accent-bg-color: oklab(from var(--accent-teal) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-teal) 0.80 min(c, 0.09) h);
  }
  
  .green {
 -  --accent-bg-color: var(--accent-green);
-+  --accent-bg-color: oklab(from var(--accent-green) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-green) 0.80 min(c, 0.09) h);
  }
  
  .yellow {
 -  --accent-bg-color: var(--accent-yellow);
-+  --accent-bg-color: oklab(from var(--accent-yellow) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-yellow) 0.80 min(c, 0.09) h);
  }
  
  .orange {
 -  --accent-bg-color: var(--accent-orange);
-+  --accent-bg-color: oklab(from var(--accent-orange) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-orange) 0.80 min(c, 0.09) h);
  }
  
  .red {
 -  --accent-bg-color: var(--accent-red);
-+  --accent-bg-color: oklab(from var(--accent-red) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-red) 0.80 min(c, 0.09) h);
  }
  
  .pink {
 -  --accent-bg-color: var(--accent-pink);
-+  --accent-bg-color: oklab(from var(--accent-pink) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-pink) 0.80 min(c, 0.09) h);
  }
  
  .purple {
 -  --accent-bg-color: var(--accent-purple);
-+  --accent-bg-color: oklab(from var(--accent-purple) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-purple) 0.80 min(c, 0.09) h);
  }
  
  .slate {
 -  --accent-bg-color: var(--accent-slate);
-+  --accent-bg-color: oklab(from var(--accent-slate) min(l, 0.55) a b);
++  --accent-bg-color: oklch(from var(--accent-slate) 0.80 min(c, 0.09) h);
  }
  
  /* Color Calibration */

@@ -24,8 +24,8 @@ Wayfire, built for Lux, and Lux's own Wayfire plugins.
 Title bars for windows that ask the compositor for one (foot, many Qt and
 X11 apps), drawn like a libadwaita header bar: background and shade line,
 centered bold title, circular window controls with Adwaita's icons, rounded
-top corners and libadwaita's window shadow, with its light line inside the edge in
-dark style. Maximized and tiled windows lose
+top corners and libadwaita's window shadow, with a light line inside the edge
+(white at 14%, as in the generated gtk.css). There's only a dark style. Maximized and tiled windows lose
 the corners and shadow, as in libadwaita. Apps that draw their own title bars
 (GTK, libadwaita, browsers) are left alone.
 
@@ -33,16 +33,14 @@ the corners and shadow, as in libadwaita. Apps that draw their own title bars
   outside a window's edge to resize.
 - Options (`[lux-decoration]` in `wayfire.ini`): `titlebar_height`, `radius`,
   `font`, `button_layout` (GTK's syntax, e.g. `:minimize,maximize,close`),
-  `color_scheme` (`light` or `dark`), the four colors of each scheme
-  (`light_bg`, `light_backdrop`, `light_fg`, `light_shade`, and `dark_*`), and
-  `ignore_views`. `theme/generate.py` writes them from `theme/palette.toml`;
-  the defaults in `lux-decoration.xml` are libadwaita's. The shell's dark
-  style tile sets `color_scheme` over Wayfire's IPC.
+  the four colors (`dark_bg`, `dark_backdrop`, `dark_fg`, `dark_shade`), and
+  `ignore_views`. `theme/generate.py` writes sizes and colors from
+  `theme/palette.toml`; the defaults in `lux-decoration.xml` are the same.
 - `draw.cpp` does all the drawing in Cairo and Pango, with no Wayfire types;
   `lux-decoration.cpp` is the Wayfire side (scene node, input, options),
   started from Wayfire's own decoration plugin (MIT).
 - `preview.cpp` composes windows the way the plugin draws them, focused and
-  unfocused, light and dark, at scale 1 and 2. It's the plugin's test:
+  unfocused, at scale 1 and 2. It's the plugin's test:
 
   ```sh
   toolbox run -c lux-dev meson test -C compositor/build/plugins
@@ -131,6 +129,44 @@ nothing jumps.
   size.
 - A nested Wayfire's window has no physical size, so it stays at 1.
 
+## lux-glass
+
+What's behind see-through surfaces: blurred, and never brighter than 40%, so that
+white text can be read over any picture. A surface of `#171717` at 70% is `#2f2f2f`
+over pure white, at scales 1 and 1.67.
+
+- **The blur is Wayfire's** (`libwayfire-blur-base`), with all settings of `[blur]`. So are
+  the surfaces: those in `blur_by_default`. Keep `blur` in the list of plugins, before
+  `lux-glass`: this one takes the surfaces over from it, and without this one they keep
+  Wayfire's blur, without the limit. Taken off the list while Wayfire runs, open surfaces
+  have no blur until they open again.
+- **App windows** only with `[lux-glass] windows = true` (off by default). Only inside the
+  window's edges, not under the shadow a program draws around itself: corners of 15, none
+  when maximized, tiled or fullscreen, none at the bottom under Lux's own title bars.
+- **Windows that say they're opaque are left out** and cost nothing. Programs can only name
+  rectangles, and GTK leaves out 15 px at the left and right for its round corners, so up to
+  16 px at each edge may be missing.
+- **Is the limit there?** `lux-glass/state` in Wayfire's IPC replies
+  `{"limit": true, "windows": false}`. `limit` is true only when the renderer is GLES and the
+  shaders compiled; `windows` when app windows have it too. `lux-glass/watch` replies the
+  same, and sends it again at each change; `false` for both when the plugin is unloaded.
+  Surfaces may be 70% only with `limit`, else 92%.
+- **A window captured by itself** has nothing behind it: its picture is see-through.
+- **Cost**, headless on an M2 at 2880x1800, with a moving picture over the whole screen
+  behind three windows of 1000x600 at scale 2: 8.2 ms for a frame, 4.5 without glass, 14 with
+  Wayfire's blur on the same windows. Wayfire's process took 46% of a core, at 122 frames a
+  second. Nothing is drawn again while nothing moves. Battery isn't measured.
+- **A bug in Wayfire's blur, avoided here:** a surface that reaches the right or bottom edge of
+  the screen could get a purple tint along its other edge, depending on its size
+  (`prepare()` in `lux-glass.cpp` says why). Without this plugin the tint is still there.
+  Wayfire has fixed it since 0.11 (#3114): with that release `prepare()` can go, and Wayfire's
+  own `prepare_blur()` do.
+- **At a new release:** `lux-glass.cpp` follows `plugins/blur/blur.cpp` and the last step of
+  `blur-base.cpp`, has its own copy of `prepare_blur()`, and uses protected members of
+  `wf_blur_base`. It finds Wayfire's own
+  blur on a surface by the name of a class (`WAYFIRES_BLUR`): if that changes, surfaces are
+  blurred twice.
+
 ## lux-input-method
 
 What Wayfire's own `input-method-v1` plugin lacks for IBus, which types Chinese,
@@ -172,6 +208,31 @@ keys that are one already, so Settings can't see them. It adds
 - One recording at a time, for the program that has the keyboard. It ends with the
   key, when the focus goes elsewhere (the lock screen takes it too), when the
   program closes its connection or crashes, or after 10 seconds.
+
+## lux-unlock
+
+After unlocking, the lock screen fades out in 250 ms instead of vanishing. Locking and
+unlocking stay Wayfire's own (`session-lock`); this only puts the lock screen's last
+picture on top once a screen is unlocked. Put `lux-unlock` in the list of plugins.
+
+- **The desktop never shows earlier through it.** The picture starts only when the locker's
+  surface goes away on a screen that Wayfire has already unlocked (`is_inhibited()`, which
+  only `session-lock` sets). When the locker crashes or a screen is unplugged, that mark is
+  still there, so there's no picture and no fade.
+- **A black cover while locked**, under all of the lock screen, from the moment Wayfire has
+  locked the screen, for as long as that lasts. Without it Wayfire 0.11 leaves the desktop
+  visible until the locker has drawn: at each lock, though it has already told the locker that
+  the screen is locked (`session/lux-lock` lets the computer sleep on that), and again when a
+  new locker takes over from a crashed one. With a quick locker locking is black for a frame,
+  with a slow one for longer.
+- Input goes to the desktop from the moment of unlocking, also during the fade. Locking again
+  during the fade ends it with the next frame.
+- One option, `[lux-unlock] duration` (`250ms cubic-bezier 0.25 0.46 0.45 0.94`). For no fade
+  set only the length: `0ms cubic-bezier 0.25 0.46 0.45 0.94`. Wayfire 0.11 ignores a plain
+  `0ms`.
+- **At a new release:** check in `session-lock.cpp` that `set_inhibited(false)` still comes only
+  with the locker's unlock request and before its surfaces go, and in wlroots that a lock
+  surface's `destroy` event does.
 
 ## lux-curtain
 

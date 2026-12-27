@@ -58,7 +58,8 @@ it is itself, which is why the same script also works in `luxdev`'s home.
 Two programs look only in the user's folder. At login `lux-session` makes these
 if they're missing:
 
-- `~/.config/gtk-4.0/gtk.css`: a link to Lux's.
+- `~/.config/gtk-4.0/gtk.css`: a link to Lux's. Beside that one is `gtk-glass.css`,
+  for see-through app windows.
 - `~/.config/vicinae/settings.json`: imports Lux's.
 
 `~/.config/lux/wayfire.ini` replaces Lux's `wayfire.ini` as a whole. Who makes
@@ -185,7 +186,8 @@ then `systemctl suspend`. `image/vm.sh monitor system_powerdown` is the power
 button and wakes it, but not on aarch64 with kernel 7.3.10: there only
 `image/vm.sh monitor system_reset` helps, also without a Lux session. With
 `echo devices > /sys/power/pm_test` first, the kernel wakes up
-by itself after 5 seconds, which is how sleep on battery was tried. The VM has no
+by itself after 5 seconds, which is how sleep on battery was tried. On aarch64 the VM's
+graphics then stay off (`virtio_gpu` errors) until `chvt 3; chvt 1`, as root. The VM has no
 battery: mount a folder with `BAT0/type` (`Battery`) and `BAT0/status` (`Discharging`)
 over `/sys/class/power_supply`.
 
@@ -206,6 +208,16 @@ To try it without a reader, in the VM as root: libfprint has a virtual one, with
 `FP_VIRTUAL_DEVICE=/run/fpvirt/sock` in fprintd's environment, `RuntimeDirectory=fpvirt`
 and `semanage permissive -a fprintd_t`. It takes `SCAN name` on that socket while it
 waits for a finger.
+
+## Weather and calendar events
+
+- **Weather** is in every image: `lux-weather` gets it with `libgweather`, which
+  `gnome-settings-daemon` needs anyway. It asks for nothing until a city is set in
+  Settings.
+- **Calendar events** in the notification pane need Evolution Data Server, so they show only
+  on the image with the preview apps. `lux-events` is in both; on the normal one its unit is
+  skipped. `stage/lux-image-requires` leaves its libraries out, or they would bring Evolution
+  Data Server along.
 
 ## For the next steps
 

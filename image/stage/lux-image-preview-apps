@@ -27,4 +27,4 @@ gtk-update-icon-cache -q -f /usr/share/icons/hicolor
 update-desktop-database -q
 
 # Stop here, not at a user's desk, when a library is missing.
-! ldd /usr/bin/penguin-mail /usr/bin/kiwi-weather | grep 'not found'
+! ldd /usr/bin/penguin-mail /usr/bin/kiwi-weather /usr/bin/lux-events | grep 'not found'

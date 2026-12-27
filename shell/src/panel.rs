@@ -7,6 +7,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use lux_shell::weather::{self, Weather};
 use lux_shell::{PANEL_HEIGHT, toplevels};
 
 use crate::command_center::{self, CommandCenter};
@@ -23,6 +24,7 @@ pub struct Services {
     recording: Rc<Recording>,
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
+    weather: Rc<Shared<Weather>>,
     /// The names of the screens with a maximized or fullscreen window.
     pub covered: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
@@ -45,6 +47,7 @@ impl Services {
             sharing: Sharing::new(&recording),
             recording,
             tray: Tray::new(),
+            weather: weather::follow(),
             covered,
             high_contrast,
         }
@@ -109,7 +112,7 @@ pub fn open(
 
     // The Apps button on the left; on the right the status icons, then
     // the date and time at the far end, as in macOS. The center stays empty.
-    let clock = clock::button(&services.notifications, name);
+    let clock = clock::button(&services.notifications, &services.weather, name);
     let status = services.command_center.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");

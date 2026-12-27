@@ -24,13 +24,15 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Shell UI:** GTK4 + gtk4-layer-shell (panel, dock, OSD, notifications).
 - **Launcher:** Vicinae, integrated rather than rebuilt: themes generated
   from the palette, Super+Space and the panel's Apps button toggle it, a
-  systemd user unit runs its server.
+  systemd user unit runs its server. Lux builds it itself with one small patch
+  (pastel symbols without tiles); the COPR's package is what to fall back on.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
   window, which applies the input settings, passes on the accent color, answers the
   Displays page, runs night light and IBus's input methods, and keeps
-  the screen on for apps. Each one restarts on its own:
+  the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
+  calendars for the panel and the notifications; both parts are hidden without them. Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops.
 - **Ending the session:** the power button, Ctrl+Alt+Backspace, the power menu and the
@@ -54,10 +56,15 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Styling:** libadwaita CSS variables in a user `gtk.css`, generated from one
   palette file in `theme/`. Not the accent color: the user picks it in
   Settings, and libadwaita gets it from the settings portal (`lux-bridge`).
-  The one thing `gtk.css` does to it is cap its lightness, so white text on it
-  can be read. CSS rules there only for what variables can't set, and only for
-  these: header bar height and button size, switch size, list row height, and
-  the text and button size of alert dialogs and menus. They name parts inside
+  The one thing `gtk.css` does to it is make it a pastel, with one formula for all
+  nine. One look only: a near black dark style, no light one. App windows can be
+  see-through over blur, behind a switch that is off by default.
+  CSS rules there only for what variables can't set, and only for
+  these: header bar height and button size, switch size, list row height, the
+  text and button size of alert dialogs and menus, the outline of windows, dialogs
+  and menus, the lines between list rows, and, only with see-through windows, a solid
+  background for a sidebar that slides over the content, for dialogs and for the knobs
+  of sliders and switches. They name parts inside
   libadwaita, which may change in any release: measure them again at each one
   (`theme/README.md`). Any other rule needs asking. Don't patch libadwaita.
   GTK 3 and Qt programs get adw-gtk3 with the same palette and accent color, which
@@ -96,7 +103,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
-  package (Satty, the screenshot editor) or has only an older release of (gtklock).
+  package (Satty, the screenshot editor) or has only an older release of (gtklock), and
+  Vicinae with one patch.
   Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
   Google Drive in Files (`apps/google-drive.md`), trials and off by default: never start
   them on the host or in a toolbox, where they would reach the real accounts
@@ -165,7 +173,8 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
   adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
-  wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel
+  wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel \
+  libgweather-devel evolution-data-server-devel libical-glib-devel
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -182,7 +191,9 @@ tray with. `pipewire-utils` has `pw-dump`, which the list of sound outputs
 reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
 `pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
 GTK 3 theme stands on. `wlsunset` is night light, and `gnome-settings-daemon` is
-only there for its settings. The last three build gtklock.
+only there for its settings. `gtk3-devel`, `gtk-session-lock-devel` and `pam-devel`
+build gtklock. The last three are for weather and calendar events; the whole shell needs
+them to build.
 
 ### Setting up another machine
 
@@ -264,6 +275,14 @@ session uses Fedora's older one):
 apps/build-gtklock.sh
 ```
 
+Build Vicinae, the launcher, with symbols without tiles (once, about 16 minutes and
+1.6 GB; optional, without it the packaged one runs). It needs more packages in `lux-dev`:
+see `apps/README.md`:
+
+```sh
+apps/build-vicinae.sh
+```
+
 Build the settings app, optional, in its own toolbox `lux-settings` (see
 `settings/README.md`):
 
@@ -289,7 +308,7 @@ Everyday loop: a nested session that stays open, updated on every change
 (see `dev/README.md`):
 
 ```sh
-dev/nested.sh              # or: dev/nested.sh dark
+dev/nested.sh
 dev/reload.sh --watch      # in another terminal
 dev/in-nested.sh nm-applet --indicator   # an app inside the session
 ```

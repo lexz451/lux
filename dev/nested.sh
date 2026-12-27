@@ -3,8 +3,8 @@
 # the host desktop, with lux-shell, lux-dock and lux-notifications restarted
 # whenever they exit. Apply changes with dev/reload.sh (or keep dev/reload.sh --watch running).
 #
-#   dev/nested.sh          light style
-#   dev/nested.sh dark     dark style
+#   dev/nested.sh              open it
+#   dev/nested.sh --running    whether this folder's session is open
 #
 # Close the window to end it. LUX_SESSION stays unset, so Suspend, Restart and
 # Power Off only print what they would do. The session has its own D-Bus session bus, so the
@@ -17,21 +17,30 @@ cd "$(dirname "$0")/.."
 # Written by the session for dev/in-nested.sh: its Wayland display and bus.
 session_env=.dev-data/session-env
 
+# This folder's session, not another Wayfire of the same user: by its command line.
+running() {
+    pgrep -u "$(id -u)" -f "^compositor/build/prefix/bin/wayfire -c $PWD/.dev-config/wayfire.ini\$" >/dev/null
+}
+
 # Restart a program whenever it exits, until Wayfire's socket goes away.
 keep_running() {
     # Apps started through the session's own D-Bus, such as the portals, open
     # in the session, not on the host's display, which the toolbox passes on.
     # Here, because any of these programs may be the first to start one.
     dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET
+    mkdir -p .dev-data/pids
     while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
-        "$1" || true
+        # Its PID is for dev/reload.sh. exec keeps it, and the program in front,
+        # where it gets Ctrl+C.
+        # shellcheck disable=SC2016
+        sh -c 'echo $$ > "$1"; exec "$2"' sh ".dev-data/pids/${1##*/}" "$1" || true
         sleep 1
     done
 }
 
 # What outlives Wayfire, stopped with the session.
 end_session() {
-    rm -f "$session_env"
+    rm -rf "$session_env" .dev-data/pids
     # Vicinae's server.
     if [ -s .dev-data/vicinae.pid ]; then
         kill "$(cat .dev-data/vicinae.pid)" 2>/dev/null || true
@@ -47,8 +56,7 @@ end_session() {
     fi
 }
 
-mode=${1:-light}
-case $mode in
+case ${1:-} in
 --inside)
     # In the toolbox, in a private mount namespace.
     #
@@ -58,7 +66,7 @@ case $mode in
     unset LUX_SESSION
     # Not the host's, which the toolbox passes on: it picks the portals.
     export XDG_CURRENT_DESKTOP=Lux
-    # As in session/lux-session: Qt programs follow the light or dark style.
+    # As in session/lux-session: Qt programs take GTK 3's colors.
     export QT_QPA_PLATFORMTHEME=gtk3
     export XDG_CONFIG_HOME="$PWD/.dev-config" XDG_DATA_HOME="$PWD/.dev-data"
     export XDG_STATE_HOME="$PWD/.dev-data/state"
@@ -84,19 +92,17 @@ case $mode in
     # Wayfire as built by compositor/build.sh, with Lux's plugins, on a bus of
     # its own that ends with it. The bus starts only here, after the exports:
     # apps it starts get its environment, and without these they'd use the
-    # host user's own settings and files. LUX_NESTED tells lux-shell that
-    # the settings are the session's own, so its dark style tile may change
-    # them; the starting style is set there first.
-    scheme=default
-    [ "$2" = light ] || scheme=prefer-dark
+    # host user's own settings and files. LUX_NESTED tells Lux's
+    # programs that the settings are the session's own, so they may change
+    # them. An older session may have left the light style there.
     # setpriv drops what unshare --keep-caps gave for the mount above: with it,
     # bubblewrap refuses to start, and GTK decodes most pictures in it.
     # shellcheck disable=SC2016
     LUX_NESTED=1 setpriv --ambient-caps=-all --inh-caps=-all dbus-run-session -- sh -c '
         echo "$DBUS_SESSION_BUS_ADDRESS" > .dev-data/bus-address
-        gsettings set org.gnome.desktop.interface color-scheme "$1"
+        gsettings set org.gnome.desktop.interface color-scheme prefer-dark
         exec compositor/build/prefix/bin/wayfire -c "$PWD/.dev-config/wayfire.ini"
-    ' sh "$scheme" || status=$?
+    ' || status=$?
     exit $status
     ;;
 --vicinae)
@@ -124,25 +130,33 @@ case $mode in
     keep_running ./shell/target/debug/lux-bridge
     exit 0
     ;;
-light | dark) ;;
+--weather)
+    # Its forecasts apart from those of the host's weather apps.
+    export XDG_CACHE_HOME="$PWD/.dev-data/cache"
+    keep_running ./shell/target/debug/lux-weather
+    exit 0
+    ;;
+--running)
+    running
+    exit
+    ;;
+"") ;;
 *)
-    echo "usage: $0 [light|dark]" >&2
+    echo "usage: $0 [--running]" >&2
     exit 2
     ;;
 esac
 
 # One at a time: dev/reload.sh and dev/in-nested.sh find "the" session.
-if pgrep -u "$(id -u)" -x wayfire >/dev/null; then
+if running; then
     echo "a nested Wayfire is already running; close it first" >&2
     exit 1
 fi
 
-# Title bars the compositor draws follow the same style (dev/reload.sh reads it).
 # .dev-config/lux: Lux's programs watch the files in it.
 mkdir -p .dev-config/lux
-echo "$mode" > .dev-config/color-scheme
 dev/reload.sh --build
 
 # unshare keeps the user ID, so the Wayland socket still works.
 exec toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps \
-    "$0" --inside "$mode"
+    "$0" --inside

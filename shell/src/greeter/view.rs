@@ -17,7 +17,7 @@ use crate::login::{Field, Login, Who};
 use crate::people::Person;
 
 /// What the lock screen's CSS doesn't have. What stands on the picture itself has
-/// white text and dark fills, in both styles, as the picture is darkened.
+/// white text and dark fills, as the picture is darkened.
 pub const CSS: &str = "
 .lux-veil {
   background: #000000;
@@ -26,8 +26,8 @@ pub const CSS: &str = "
 .lux-plain,
 .lux-corner > button,
 .lux-corner > dropdown > button {
-  --fill: rgb(34 34 38 / 40%);
-  --fill-active: rgb(34 34 38 / 60%);
+  --fill: rgb(23 23 23 / 40%);
+  --fill-active: rgb(23 23 23 / 60%);
   background: none;
   box-shadow: none;
   color: #ffffff;
@@ -47,7 +47,7 @@ pub const CSS: &str = "
   background: var(--fill-active);
 }
 .lux-plain:active {
-  background: rgb(34 34 38 / 80%);
+  background: rgb(23 23 23 / 80%);
 }
 .lux-face:focus:focus-visible,
 .lux-plain:focus:focus-visible,
@@ -58,6 +58,12 @@ pub const CSS: &str = "
 }
 .lux-face.lux-card:focus:focus-visible {
   outline-color: var(--accent-color);
+}
+#half-label {
+  font-size: 36px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 0 2px rgb(0 0 0 / 35%), 0 1px 5px rgb(0 0 0 / 65%);
 }
 #avatar {
   -gtk-icon-size: 32px;
@@ -109,7 +115,7 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     window.set_exclusive_zone(-1);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
 
-    let (time, (body, entry)) = (time(), body(login));
+    let (time, (body, entry)) = (time(monitor), body(login));
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&backdrop::view(login)));
     overlay.add_overlay(&time);
@@ -171,38 +177,71 @@ pub fn leave_picture(window: &gtk::Window) {
     }
 }
 
-/// The date and time, as gtklock's: without AM or PM. No user's choice yet, so
-/// it's the system's default format.
-fn time() -> gtk::Box {
-    let info = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    info.set_widget_name("info-box");
-    let clock = match twelve_hours(&gio::Settings::new(clock_format::SCHEMA)) {
-        true => "%-I:%M",
-        false => "%H:%M",
-    };
-    for (name, format) in [("date-label", "%A, %B %-d"), ("clock-label", clock)] {
+/// Screens less wide have no room for AM or PM after the time.
+const ROOM_FOR_HALF: i32 = 400;
+
+/// The date and time, as on the lock screen, with AM or PM smaller after it. No
+/// user's choice yet, so it's the system's default format.
+fn time(monitor: &gdk::Monitor) -> gtk::Box {
+    let twelve_hours = twelve_hours(&gio::Settings::new(clock_format::SCHEMA));
+    let label = |name: &str| {
         let label = gtk::Label::new(None);
         label.set_widget_name(name);
-        let update = move |label: &gtk::Label| {
-            let now = glib::DateTime::now_local().and_then(|now| now.format(format));
-            if let Ok(text) = now
-                && label.label() != text
-            {
+        label
+    };
+    let (date, clock, half) = (
+        label("date-label"),
+        label("clock-label"),
+        label("half-label"),
+    );
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    line.set_halign(gtk::Align::Center);
+    for label in [&clock, &half] {
+        label.set_valign(gtk::Align::BaselineFill);
+        line.append(label);
+    }
+    let info = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    info.set_widget_name("info-box");
+    info.append(&date);
+    info.append(&line);
+
+    let labels = [&date, &clock, &half].map(|label| label.downgrade());
+    let monitor = monitor.clone();
+    let update = move || {
+        let Ok(now) = glib::DateTime::now_local() else {
+            return true;
+        };
+        let [date, clock, half] = formats(twelve_hours);
+        let half = half.filter(|_| monitor.geometry().width() >= ROOM_FOR_HALF);
+        for (label, format) in labels.iter().zip([date, clock, half]) {
+            let Some(label) = label.upgrade() else {
+                return false;
+            };
+            // Without a text it takes no room, nor the space before it.
+            let text = format.and_then(|format| now.format(format).ok());
+            let text = text.unwrap_or_default();
+            label.set_visible(!text.is_empty());
+            if label.label() != text {
                 label.set_label(&text);
             }
-        };
-        update(&label);
-        let weak = label.downgrade();
-        glib::timeout_add_seconds_local(1, move || {
-            let Some(label) = weak.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            update(&label);
-            glib::ControlFlow::Continue
-        });
-        info.append(&label);
-    }
+        }
+        true
+    };
+    update();
+    glib::timeout_add_seconds_local(1, move || match update() {
+        true => glib::ControlFlow::Continue,
+        false => glib::ControlFlow::Break,
+    });
     info
+}
+
+/// Of the date, the time, and AM or PM.
+fn formats(twelve_hours: bool) -> [Option<&'static str>; 3] {
+    let (clock, half) = match twelve_hours {
+        true => ("%-I:%M", Some("%p")),
+        false => ("%H:%M", None),
+    };
+    [Some("%A, %B %-d"), Some(clock), half]
 }
 
 /// Who, the text field and what there is to say, and the text field alone.
@@ -533,4 +572,25 @@ fn power(login: &Rc<Login>) -> gtk::Box {
         });
     }
     corner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_the_time() {
+        let at = |hour, twelve_hours| {
+            let time = glib::DateTime::from_utc(2026, 12, 26, hour, 5, 0.0).unwrap();
+            let [_, clock, half] = formats(twelve_hours)
+                .map(|format| format.map(|format| time.format(format).unwrap().to_string()));
+            (clock.unwrap(), half)
+        };
+        let half = |text: &str| Some(text.to_owned());
+        assert_eq!(at(0, true), ("12:05".into(), half("AM")));
+        assert_eq!(at(9, true), ("9:05".into(), half("AM")));
+        assert_eq!(at(12, true), ("12:05".into(), half("PM")));
+        assert_eq!(at(0, false), ("00:05".into(), None));
+        assert_eq!(at(15, false), ("15:05".into(), None));
+    }
 }

@@ -10,13 +10,15 @@
 %global debug_package %{nil}
 # Wayfire's own libraries are for Lux's Wayfire only, not for Fedora's packages.
 %global __provides_exclude_from ^%{compositor}/.*$
+# Evolution Data Server only where it's installed: lux-events' unit skips it elsewhere.
+%global __requires_exclude_from ^%{_bindir}/lux-events$
 %global __requires_exclude ^lib(wf-(config|utils)|wayfire-[a-z-]+)\\.so.*$
 
 Name:           lux-desktop
 Version:        %{lux_version}
 Release:        1%{?dist}
 Summary:        The Lux desktop: shell, compositor and session
-# Lux's own; Wayfire is MIT, gtklock GPL-3.0.
+# Lux's own; Wayfire is MIT, gtklock and Vicinae GPL-3.0.
 License:        GPL-3.0-or-later AND GPL-3.0-only AND MIT
 URL:            https://github.com/lexz451/lux
 Source0:        lux-desktop.tar
@@ -35,6 +37,7 @@ Recommends:     lux-repos
 Recommends:     satty
 Provides:       bundled(wayfire) = 0.11.0
 Provides:       bundled(gtklock) = 5.0.1
+Provides:       bundled(vicinae) = 0.31.2
 
 %description
 Lux, a desktop on Wayfire: panel, dock, notifications, screen capture, lock
@@ -160,14 +163,19 @@ fi
 %{_bindir}/lux-bridge
 %{_bindir}/lux-capture
 %{_bindir}/lux-dock
+%{_bindir}/lux-events
 %{_bindir}/lux-gtklock
 %license %{_datadir}/licenses/lux-gtklock/LICENSE
 %{_bindir}/lux-ibus
 %{_bindir}/lux-lock
+%{_bindir}/lux-vicinae
+/usr/lib/lux-vicinae
+%license %{_datadir}/licenses/lux-vicinae/LICENSE
 %{_bindir}/lux-notifications
 %{_bindir}/lux-polkit
 %{_bindir}/lux-session
 %{_bindir}/lux-shell
+%{_bindir}/lux-weather
 %{compositor}
 %{_userunitdir}/lux-*
 %dir %{_userunitdir}/app-@autostart.service.d

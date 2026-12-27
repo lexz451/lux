@@ -491,7 +491,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
     }
 
     // Over the app's surface, as in a libadwaita window: the shade line under
-    // the title bar and, in dark style, the light line around the window.
+    // the title bar and the light line around the window.
     void render_front(const wf::scene::render_instruction_t& data)
     {
         if (fullscreen)
@@ -503,7 +503,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         double w = size.width, h = size.height, t = titlebar();
         grid_t grid{data, w, h, t};
         grid.rect(style.shade, 0, t, w, 1);
-        if (!shadowed || !style.outline)
+        if (!shadowed)
         {
             return;
         }
@@ -998,11 +998,6 @@ class lux_decoration_t : public wf::plugin_interface_t
     wf::option_wrapper_t<int> radius{"lux-decoration/radius"};
     wf::option_wrapper_t<std::string> font{"lux-decoration/font"};
     wf::option_wrapper_t<std::string> button_layout{"lux-decoration/button_layout"};
-    wf::option_wrapper_t<std::string> color_scheme{"lux-decoration/color_scheme"};
-    wf::option_wrapper_t<wf::color_t> light_bg{"lux-decoration/light_bg"};
-    wf::option_wrapper_t<wf::color_t> light_backdrop{"lux-decoration/light_backdrop"};
-    wf::option_wrapper_t<wf::color_t> light_fg{"lux-decoration/light_fg"};
-    wf::option_wrapper_t<wf::color_t> light_shade{"lux-decoration/light_shade"};
     wf::option_wrapper_t<wf::color_t> dark_bg{"lux-decoration/dark_bg"};
     wf::option_wrapper_t<wf::color_t> dark_backdrop{"lux-decoration/dark_backdrop"};
     wf::option_wrapper_t<wf::color_t> dark_fg{"lux-decoration/dark_fg"};
@@ -1016,12 +1011,10 @@ class lux_decoration_t : public wf::plugin_interface_t
         s.titlebar_height = std::max(1, (int)titlebar_height);
         s.radius = std::clamp((int)radius, 0, s.titlebar_height - 1);
         s.font   = font;
-        bool dark = (std::string)color_scheme == "dark";
-        s.bg       = to_rgba(dark ? dark_bg : light_bg);
-        s.backdrop = to_rgba(dark ? dark_backdrop : light_backdrop);
-        s.fg = to_rgba(dark ? dark_fg : light_fg);
-        s.shade = to_rgba(dark ? dark_shade : light_shade);
-        s.outline = dark;
+        s.bg       = to_rgba(dark_bg);
+        s.backdrop = to_rgba(dark_backdrop);
+        s.fg    = to_rgba(dark_fg);
+        s.shade = to_rgba(dark_shade);
 
         // GTK's decoration-layout syntax: "left buttons:right buttons".
         auto sides = split(button_layout, ':');
@@ -1157,8 +1150,7 @@ class lux_decoration_t : public wf::plugin_interface_t
         shared = &state;
         load_style();
         auto watch = [this] (auto&... opts) { (opts.set_callback(on_option), ...); };
-        watch(titlebar_height, radius, font, button_layout, color_scheme,
-            light_bg, light_backdrop, light_fg, light_shade,
+        watch(titlebar_height, radius, font, button_layout,
             dark_bg, dark_backdrop, dark_fg, dark_shade);
 
         wf::get_core().connect(&on_decoration_state);

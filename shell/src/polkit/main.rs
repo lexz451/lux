@@ -65,6 +65,7 @@ fn main() -> glib::ExitCode {
                 return app.quit();
             }
             surface::load();
+            surface::follow_glass();
             surface::add_css(window::CSS);
             let (app, failed) = (app.clone(), Rc::clone(&failed));
             // Without a window most of the time.

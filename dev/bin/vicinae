@@ -13,4 +13,8 @@ esac
 export XDG_RUNTIME_DIR="$repo/.dev-data/runtime"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
+# The server is Lux's own build where there is one, as in a real session.
+if [ "${1:-}" = server ]; then
+    LUX_VICINAE="$repo/apps/build/prefix/lib/lux-vicinae" exec "$repo/session/lux-vicinae" "$@"
+fi
 exec /usr/bin/vicinae "$@"

@@ -48,11 +48,12 @@ if [ -n "$from_image" ]; then
     cp -a "$settings" "$src/built/settings"
     open "${LUX_IMAGE:-localhost/lux:latest}"
     get /usr/lib/lux-compositor "$src/built/"
-    for program in shell dock notifications capture bridge greeter polkit; do
+    for program in shell dock notifications capture bridge greeter polkit weather events; do
         get "/usr/bin/lux-$program" "$src/shell/target/release/"
     done
     for file in bin/satty share/applications/satty.desktop share/licenses/satty/LICENSE \
-        share/icons/hicolor/scalable/apps/satty.svg bin/lux-gtklock share/licenses/lux-gtklock/LICENSE; do
+        share/icons/hicolor/scalable/apps/satty.svg bin/lux-gtklock share/licenses/lux-gtklock/LICENSE \
+        lib/lux-vicinae/vicinae lib/lux-vicinae/vicinae-server share/licenses/lux-vicinae/LICENSE; do
         mkdir -p "$src/apps/build/prefix/$(dirname "$file")"
         get "/usr/$file" "$src/apps/build/prefix/$file"
     done
@@ -74,10 +75,13 @@ else
     get /usr/lib/lux-compositor "$src/built/"
     tidy
     build shell
-    for program in shell dock notifications capture bridge greeter polkit; do
+    for program in shell dock notifications capture bridge greeter polkit weather events; do
         get "/lux/shell/target/release/lux-$program" "$src/shell/target/release/"
     done
     get /lux/apps/build/prefix "$src/apps/build/"
+    tidy
+    build vicinae
+    get /lux/apps/build/prefix/. "$src/apps/build/prefix/"
     tidy
     build settings
     get /lux/settings/build/usr "$src/built/settings"

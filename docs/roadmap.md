@@ -123,8 +123,21 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Mail, calendar and weather: Penguin Mail, Din and Kiwi Weather, built with Lux's patches
   2026-12-25 and off until a real Google account was seen to work with them. What is left to
   try is in `apps/README.md`.
-- Later, in the notification pane: events in the calendar, once Lux has a calendar
-  app, and the weather for a city the user picks.
+- Alex's second visual change list: near black with pastel accents and no light
+  style, see-through app windows behind a switch, an unlock fade, AM or PM on the
+  lock screen, Vicinae built by Lux, events in the calendar and the weather for a
+  city the user picks. Built 2026-12-26, and seen in nested and headless
+  sessions and in the image's VM (`visual-changes.md`). Still open:
+  - Trying it in `luxdev`'s session and on a real screen: the look, a real unlock,
+    a suspend by lid and from the menu, events and weather with real accounts, and
+    the cost of see-through windows on battery.
+  - The image: built stage by stage on aarch64 and started in a VM, where login,
+    panel, panes, lock, fade and the units work. `image/build.sh` wasn't run through
+    in one go (about 16 GB free needed), and x86_64 and the preview apps' stages
+    weren't built.
+  - Events show only where Evolution Data Server is installed, which the normal
+    image hasn't; and `lux-events` must be built against the host's release of it,
+    so with `lux-dev` on Fedora 44 a `luxdev` session on Fedora 45 has none.
 - A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
   Vicinae's own first window did: new users don't see that one.
 - Before the image is shared with anyone:
@@ -152,6 +165,12 @@ Built nested in the host's desktop session, in `lux-dev`.
   config paths and package names need migration code after that.
 
 ## Known bugs
+
+### Wayfire 0.11's screen lock leaves a gap
+
+Found 2026-12-26. Lux's `lux-unlock` plugin closes it on our side
+(`compositor/README.md`). Not reported upstream (Alex, 2026-12-26). Without that
+plugin in Wayfire's list, the gap is back.
 
 ### A line of a closed pane stays on a turned screen
 

@@ -1,6 +1,6 @@
 // Composes a window the way lux-decoration draws it (shadow, title bar,
 // title, buttons, a plain client area) into PNGs, focused and unfocused,
-// light and dark, at scale 1 and 2:
+// at scale 1 and 2:
 //
 //   lux-decoration-preview OUT_DIR
 #include "draw.hpp"
@@ -63,22 +63,19 @@ void window(cairo_t *cr, const lux::style_t& style, bool active, double scale,
     cairo_set_source_rgba(cr, style.shade.r, style.shade.g, style.shade.b, style.shade.a);
     cairo_rectangle(cr, x0, y0 + t, w, 1);
     cairo_fill(cr);
-    if (style.outline)
-    {
-        auto o1 = lux::draw_outline_corner(style, false, scale);
-        auto o2 = lux::draw_outline_corner(style, true, scale);
-        paint(cr, o1, x0, y0, r, r);
-        paint(cr, o2, x0 + w - r, y0, r, r);
-        cairo_surface_destroy(o1);
-        cairo_surface_destroy(o2);
-        auto c = lux::OUTLINE;
-        cairo_set_source_rgba(cr, c.r, c.g, c.b, c.a);
-        cairo_rectangle(cr, x0 + r, y0, w - 2 * r, 1);
-        cairo_rectangle(cr, x0, y0 + r, 1, h - r);
-        cairo_rectangle(cr, x0 + w - 1, y0 + r, 1, h - r);
-        cairo_rectangle(cr, x0 + 1, y0 + h - 1, w - 2, 1);
-        cairo_fill(cr);
-    }
+    auto o1 = lux::draw_outline_corner(style, false, scale);
+    auto o2 = lux::draw_outline_corner(style, true, scale);
+    paint(cr, o1, x0, y0, r, r);
+    paint(cr, o2, x0 + w - r, y0, r, r);
+    cairo_surface_destroy(o1);
+    cairo_surface_destroy(o2);
+    auto c = lux::OUTLINE;
+    cairo_set_source_rgba(cr, c.r, c.g, c.b, c.a);
+    cairo_rectangle(cr, x0 + r, y0, w - 2 * r, 1);
+    cairo_rectangle(cr, x0, y0 + r, 1, h - r);
+    cairo_rectangle(cr, x0 + w - 1, y0 + r, 1, h - r);
+    cairo_rectangle(cr, x0 + 1, y0 + h - 1, w - 2, 1);
+    cairo_fill(cr);
 
     auto bs = lux::button_size(style.titlebar_height);
     double bx = x0 + w - bs.side;
@@ -111,37 +108,24 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    for (bool dark : {false, true})
+    lux::style_t style;
+    lux::rgba desktop = {0.21, 0.52, 0.89, 1};
+    lux::rgba client  = {0.063, 0.063, 0.063, 1};
+    for (double scale : {1.0, 2.0})
     {
-        lux::style_t style;
-        lux::rgba desktop = {0.21, 0.52, 0.89, 1};
-        lux::rgba client  = {0.14, 0.14, 0.14, 1};
-        if (dark)
-        {
-            style.bg       = {0.18, 0.18, 0.196, 1};
-            style.backdrop = {0.133, 0.133, 0.149, 1};
-            style.fg = {1, 1, 1, 1};
-            style.shade = {0, 0, 0.024, 0.36};
-            style.outline = true;
-        }
-
-        for (double scale : {1.0, 2.0})
-        {
-            double W = 1100, H = 300;
-            auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, W * scale, H * scale);
-            cairo_surface_set_device_scale(surface, scale, scale);
-            auto cr = cairo_create(surface);
-            cairo_set_source_rgba(cr, desktop.r, desktop.g, desktop.b, 1);
-            cairo_paint(cr);
-            window(cr, style, true, scale, 40, 40, 480, 200, client);
-            window(cr, style, false, scale, 580, 40, 480, 200, client);
-            cairo_destroy(cr);
-            auto path = std::string(argv[1]) + "/" + (dark ? "dark" : "light") + "@" +
-                std::to_string((int)scale) + "x.png";
-            cairo_surface_write_to_png(surface, path.c_str());
-            cairo_surface_destroy(surface);
-            std::printf("%s\n", path.c_str());
-        }
+        double W = 1100, H = 300;
+        auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, W * scale, H * scale);
+        cairo_surface_set_device_scale(surface, scale, scale);
+        auto cr = cairo_create(surface);
+        cairo_set_source_rgba(cr, desktop.r, desktop.g, desktop.b, 1);
+        cairo_paint(cr);
+        window(cr, style, true, scale, 40, 40, 480, 200, client);
+        window(cr, style, false, scale, 580, 40, 480, 200, client);
+        cairo_destroy(cr);
+        auto path = std::string(argv[1]) + "/window@" + std::to_string((int)scale) + "x.png";
+        cairo_surface_write_to_png(surface, path.c_str());
+        cairo_surface_destroy(surface);
+        std::printf("%s\n", path.c_str());
     }
 
     return 0;

@@ -79,74 +79,139 @@ const CSS: &str = "
 
 .lux-calendar {
   padding: 8px;
-  border: none;
 }
-.lux-calendar > header {
-  border: none;
+.lux-calendar > .header {
   padding-bottom: 4px;
   font-weight: 600;
 }
-.lux-calendar > header button {
+.lux-calendar button {
   min-width: 28px;
   min-height: 28px;
   padding: 0;
+  background: none;
+  box-shadow: none;
   border-radius: var(--lux-button-radius);
 }
-.lux-calendar > header button:hover {
-  background-color: var(--lux-fill-hover);
-}
-.lux-calendar > header button:active {
-  background-color: var(--lux-fill-active);
-}
-.lux-calendar > grid > label.day-name {
+.lux-calendar .day-name {
   min-height: 24px;
-  margin: 0;
-  font-size: 0.818rem;
 }
-.lux-calendar > grid > label.day-number {
-  min-width: 0;
-  min-height: 28px;
-  padding: 0;
-  /* As wide as high: 12px, of a seventh of the calendar, which is 50. Less
-     with Large Text, or the calendar would widen the pane. */
-  margin: 0 calc(25px - 0.955rem);
-  border-radius: var(--lux-button-radius);
+.lux-calendar .day {
+  font-weight: normal;
 }
-.lux-calendar > grid > label.day-name,
-.lux-calendar > grid > label.day-number.other-month {
-  color: inherit;
+.lux-calendar .day.other-month label {
   opacity: max(75%, var(--dim-opacity));
 }
-.lux-calendar > grid > label.day-number:selected {
-  background-color: var(--lux-fill-hover);
-  color: inherit;
+.lux-calendar .day.chosen {
+  background: var(--lux-fill);
 }
-.lux-calendar > grid > label.day-number.today {
+.lux-calendar button:hover {
+  background: var(--lux-fill-hover);
+}
+.lux-calendar button:active {
+  background: var(--lux-fill-active);
+}
+.lux-calendar .day.today {
   /* Not a gradient: its shader takes GTK 0.15 seconds to compile. */
   background: var(--accent-bg-color);
-  color: var(--accent-fg-color);
+  color: var(--lux-on-accent);
   font-weight: bold;
-  box-shadow: none;
 }
-/* On the day the arrow keys are at, or on all of them before that. It would
-   also stay there while a button above has the focus. */
-.lux-calendar > grid {
-  padding: 0;
-  border-radius: var(--lux-button-radius);
+.lux-calendar .day.today:hover {
+  background: color-mix(in srgb, var(--accent-bg-color), #0a0a0a 10%);
 }
-.lux-calendar > grid > label:focus {
-  outline-width: 0;
+.lux-calendar .day.today:active {
+  background: color-mix(in srgb, var(--accent-bg-color), rgb(0 0 6) 20%);
 }
-.lux-calendar:focus-visible > header:not(:focus-within) ~ grid,
-.lux-calendar:focus > header:not(:focus-within) ~ grid > label:focus {
-  outline: 2px solid var(--accent-color);
+.lux-calendar .dot {
+  min-width: 4px;
+  min-height: 4px;
+  margin-bottom: 2px;
+  border-radius: 2px;
+  background: var(--accent-bg-color);
 }
-.lux-calendar:focus > header:not(:focus-within) ~ grid > label.today:focus {
+.lux-calendar .day.chosen .dot {
+  background: var(--window-fg-color);
+}
+.lux-calendar .day.today .dot {
+  background: var(--lux-on-accent);
+}
+/* Inside, it would be lost on the accent color. */
+.lux-calendar .day.today:focus:focus-visible {
   outline-offset: 2px;
+}
+
+.lux-forecast {
+  margin-top: 8px;
+  padding: 7px 4px;
+  background: var(--lux-fill);
+  border-radius: var(--lux-card-radius);
+  font-size: 0.818rem;
+  font-feature-settings: \"tnum\";
+}
+.lux-forecast label {
+  line-height: 1.334;
+}
+.lux-forecast .high {
+  font-weight: 600;
+}
+
+.lux-events {
+  margin-top: 8px;
+}
+.lux-events > .heading {
+  margin: 0 6px;
+}
+.lux-events .none {
+  margin: 0 6px 6px 6px;
+  opacity: max(75%, var(--dim-opacity));
+}
+.lux-event {
+  background: var(--lux-fill);
+  border-radius: var(--lux-card-radius);
+}
+.lux-calendar .lux-event > button {
+  min-height: 48px;
+  padding: 0 12px 0 13px;
+  border-radius: var(--lux-card-radius);
+  font-weight: normal;
+}
+.lux-calendar .lux-event > button:hover {
+  background: var(--lux-fill);
+}
+.lux-calendar .lux-event > button:active {
+  background: var(--lux-fill-hover);
+}
+.lux-event .title {
+  font-size: 0.886rem;
+  font-weight: 600;
+}
+.lux-event .arrow {
+  -gtk-icon-size: 14px;
+}
+.lux-event .details {
+  margin: 0 12px 0 13px;
+  padding: 10px 0 12px 0;
+  border-top: 1px solid var(--lux-line);
+}
+.lux-event .details .none {
+  margin: 0;
+}
+.lux-calendar .lux-event .lux-button {
+  min-height: 30px;
+  padding: 0 14px;
+  background: var(--lux-fill);
+  font-weight: 600;
+}
+.lux-calendar .lux-event .lux-button:hover {
+  background: var(--lux-fill-hover);
+}
+.lux-calendar .lux-event .lux-button:active {
+  background: var(--lux-fill-active);
 }
 ";
 
 pub fn load() {
     lux_shell::surface::load();
+    lux_shell::surface::follow_glass();
     lux_shell::surface::add_css(CSS);
 }

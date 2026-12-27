@@ -1,13 +1,14 @@
 # apps
 
-Other people's programs that Lux builds itself, because Fedora doesn't package them or
-has only an older release. One script each: a pinned version, checked against its commit,
+Other people's programs that Lux builds itself, because Fedora doesn't package them,
+has only an older release, or Lux changes something in them. One script each: a pinned version, checked against its commit,
 built in a toolbox and never installed to `/usr`.
 
 | Script | Program | On the image |
 | --- | --- | --- |
 | `build-satty.sh` | Satty, the screenshot editor | yes |
 | `build-gtklock.sh` | gtklock, the lock screen's program | yes |
+| `build-vicinae.sh` | Vicinae, the launcher, with symbols without tiles | yes |
 | `build-din.sh` | Din, a calendar | preview |
 | `build-penguin.sh` | Penguin Mail | preview |
 | `build-kiwi.sh` | Kiwi Weather | preview |
@@ -15,6 +16,40 @@ built in a toolbox and never installed to `/usr`.
 
 `patches/NAME/` has Lux's patches for a program, `penguin-skel/` what a new user's home gets
 for Penguin Mail.
+
+## Vicinae
+
+The packaged Vicinae draws its symbols in white on colored tiles, and has no setting for
+that. Lux's one patch (`patches/vicinae/`) gives the symbol the color instead. App icons
+and pictures that extensions bring don't change.
+
+- **What is built:** only `vicinae` and `vicinae-server`, into `lib/lux-vicinae`. The
+  helpers and themes are the package's, which stays installed: one helper, for text
+  snippets, needs a right that only a package can give it.
+- **What runs:** `session/lux-vicinae` starts Lux's server if it's there, has the version
+  of the package and finds all its libraries. Otherwise, and after two crashes in a
+  session, the packaged one, with tiles. It says why:
+  `journalctl --user -u lux-vicinae -b | grep lux-vicinae:`
+- **An update:** when the COPR has a new Vicinae, the tiles are back until the version
+  and commit in `build-vicinae.sh` are moved to the same one and it's built again. The
+  image's build warns of that. An update of Qt can need a new build too.
+- **To be rid of the patch:** Vicinae would need a "no tiles" setting. A request for one
+  is drafted in `patches/vicinae/upstream-request.md`, not sent.
+
+It needs more to build than the rest, all from `lux-dev`'s repositories:
+
+```sh
+toolbox run -c lux-dev sudo dnf install -y cmake ninja-build npm glaze numen-devel \
+  qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
+  qt6-qtmultimedia-devel qt6-qtshadertools-devel qt6-qtsvg-devel qt6-qttools-devel \
+  qtkeychain-qt6-devel layer-shell-qt-devel kf6-syntax-highlighting-devel \
+  libqalculate-devel openssl-devel xcb-util-keysyms-devel libxkbcommon-x11-devel
+apps/build-vicinae.sh
+```
+
+The first build took 16 minutes with 3 jobs on an M2 and 1.6 GB of disk in
+`apps/build/vicinae`, which can be deleted afterwards: then the next one starts over.
+As many files compile at once as memory allows (`LUX_JOBS` sets it).
 
 ## The preview apps
 

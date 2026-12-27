@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Weather
+Comment=Choose the city for the weather in the top bar
+Exec=lux-settings weather
+Icon=weather-few-clouds-symbolic
+Type=Application
+NoDisplay=true
+OnlyShowIn=Lux;
+Categories=Settings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+Keywords=Weather;Forecast;Temperature;City;Celsius;Fahrenheit;Location;

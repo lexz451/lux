@@ -25,48 +25,23 @@
 			<_long>Window controls, in GTK's decoration-layout syntax: left buttons, a colon, right buttons.</_long>
 			<default>:minimize,maximize,close</default>
 		</option>
-		<option name="color_scheme" type="string">
-			<_short>Color scheme</_short>
-			<_long>light or dark: which colors below to use.</_long>
-			<default>light</default>
-		</option>
-		<option name="light_bg" type="color">
-			<_short>Light background</_short>
-			<_long>Title bar background of the focused window.</_long>
-			<default>#ffffffff</default>
-		</option>
-		<option name="light_backdrop" type="color">
-			<_short>Light backdrop</_short>
-			<_long>Title bar background of unfocused windows.</_long>
-			<default>#fafafbff</default>
-		</option>
-		<option name="light_fg" type="color">
-			<_short>Light foreground</_short>
-			<_long>Title and button color.</_long>
-			<default>#000006cc</default>
-		</option>
-		<option name="light_shade" type="color">
-			<_short>Light shade</_short>
-			<_long>The line under the title bar.</_long>
-			<default>#0000061f</default>
-		</option>
 		<option name="dark_bg" type="color">
-			<_short>Dark background</_short>
+			<_short>Background</_short>
 			<_long>Title bar background of the focused window.</_long>
-			<default>#2e2e32ff</default>
+			<default>#171717ff</default>
 		</option>
 		<option name="dark_backdrop" type="color">
-			<_short>Dark backdrop</_short>
+			<_short>Backdrop</_short>
 			<_long>Title bar background of unfocused windows.</_long>
-			<default>#222226ff</default>
+			<default>#131313ff</default>
 		</option>
 		<option name="dark_fg" type="color">
-			<_short>Dark foreground</_short>
+			<_short>Foreground</_short>
 			<_long>Title and button color.</_long>
 			<default>#ffffffff</default>
 		</option>
 		<option name="dark_shade" type="color">
-			<_short>Dark shade</_short>
+			<_short>Shade</_short>
 			<_long>The line under the title bar.</_long>
 			<default>#0000065c</default>
 		</option>

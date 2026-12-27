@@ -5,8 +5,8 @@ const CSS: &str = "
 window.lux-capture,
 window.lux-thumbnail {
   background: none;
-  /* Nothing is blurred behind these. */
-  --lux-surface: var(--window-bg-color);
+  /* Nothing is blurred behind these: without that, 92% would show it sharp. */
+  --lux-surface: var(--lux-base);
 }
 
 /* What the shade draws its border with. */

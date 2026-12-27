@@ -6,11 +6,14 @@ mod accent;
 mod animations;
 mod clock;
 mod displays;
+mod gtk3_theme;
 mod input;
 mod input_method;
 mod night_light;
 mod screensaver;
 mod shortcuts;
+mod surface;
+mod windows;
 
 use gtk::{gio, glib};
 use lux_shell::{layouts, locked, own_settings, real_session};
@@ -39,8 +42,19 @@ fn main() -> glib::ExitCode {
         return glib::ExitCode::SUCCESS;
     }
 
+    // The bus ends with the session. Before any name is owned: GIO's binding
+    // can't tell who owns one that the connection is gone, and aborts.
+    // Kept, or the others would get a connection of their own.
+    let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE);
+    if let Ok(bus) = &bus {
+        bus.connect_closed(|_, _, _| windows::end());
+    }
+
     let main_loop = glib::MainLoop::new(None, false);
+    gtk3_theme::set();
     glib::spawn_future_local(clock::run());
+    glib::spawn_future_local(surface::run());
+    glib::spawn_future_local(windows::run());
     glib::spawn_future_local(animations::run());
     glib::spawn_future_local(input::run());
     glib::spawn_future_local(input_method::run());

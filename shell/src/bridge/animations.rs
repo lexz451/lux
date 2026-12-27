@@ -17,6 +17,7 @@ const DURATIONS: &[&str] = &[
     "animate/squeezimize_duration",
     "expo/duration",
     "grid/duration",
+    "lux-unlock/duration",
     "scale/duration",
     "switcher/speed",
     "vswitch/duration",
@@ -45,7 +46,14 @@ fn apply(settings: &gio::Settings) {
 fn set(on: bool) -> io::Result<()> {
     let mut values = Vec::new();
     for name in DURATIONS {
-        let (value, default) = wayfire::option(name)?;
+        // A plugin that isn't there doesn't keep the others from following.
+        let (value, default) = match wayfire::option(name) {
+            Ok(option) => option,
+            Err(err) => {
+                eprintln!("lux-bridge: animations: {name}: {err}");
+                continue;
+            }
+        };
         let from = match on {
             true => configured(name).unwrap_or(&default),
             false => "0ms",

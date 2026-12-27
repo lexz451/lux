@@ -96,6 +96,40 @@ sleep_when_locked() {
 # Text for the layout file, which is XML.
 xml() { printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
+# The time's format in $clock, and in $letters the bytes AM or PM takes up in it, 0
+# without. gtklock has one label for the time and sets only its text, but the
+# layout can give the first bytes of it a size of their own. The hour isn't always
+# as long, so AM or PM comes first there: a mark that the line runs from right to
+# left (U+200F) puts it last on the screen, and the time is kept as it is between
+# two others (U+2066 and U+2069).
+time_format() {
+    clock=%H:%M
+    letters=0
+    [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" = "'12h'" ] || return 0
+    clock=%-I:%M
+    halves=$(locale am_pm 2>/dev/null) || halves=
+    case $halves in "" | ";"*)
+        # GLib says AM and PM where the language has no words for them, but in a language
+        # gtklock is translated to it may take others, from its own translation: Czech
+        # and Serbian do. The time alone then.
+        halves="AM;PM"
+        for language in $(echo "${LANGUAGE:-}:${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" | tr : ' '); do
+            for file in /usr/share/locale/"${language%%[_.@]*}"*/LC_MESSAGES/gtklock.mo; do
+                [ ! -e "$file" ] || return 0
+            done
+        done
+        ;;
+    esac
+    am=$(printf %s "${halves%%;*}" | wc -c)
+    pm=$(printf %s "${halves#*;}" | wc -c)
+    # Where the two aren't as long (Hindi, Bengali and some 40 more), the size
+    # would be wrong after noon: the time alone.
+    if [ "$am" = "$pm" ]; then
+        letters=$((3 + am))
+        clock=$(printf '\342\200\217%%p \342\201\246%%-I:%%M\342\201\251')
+    fi
+}
+
 # The layout and the style with the user's name and pictures, in $files.
 dress() {
     # The user's name, and their picture if they have one.
@@ -107,11 +141,12 @@ dress() {
     case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
     *"'xkb'"*"'xkb'"*) layouts=1 ;;
     esac
-    layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
+    layout=$(sed -e "s/@LAYOUTS@/$layouts/" -e "s/@LETTERS@/$letters/" \
+        -e "s/@SPACE@/$((letters ? letters + 1 : 0))/" "$data/lock.ui")
     printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
     accent=$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")
     [ -r "$accents/$accent/lock.css" ] || accent=blue
-    printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/$style.css" > "$files/style.css"
+    printf '@import url("%s");\n' "$accents/$accent/lock.css" "$data/dark.css" > "$files/style.css"
     # The user's wallpaper, which lux-shell keeps a copy of while there is one.
     if [ -r "$picture_copy" ] && [ -r "$data/picture.css" ]; then
         # Without a measured value, dark enough for any picture.
@@ -127,15 +162,9 @@ dress() {
 }
 
 run() {
-    theme=adw-gtk3
-    style=light
-    if [ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" = "'prefer-dark'" ]; then
-        theme=adw-gtk3-dark
-        style=dark
-    fi
     # lock-command runs once the compositor says the screen is locked: only
     # then has the unit started, which is what --wait waits for.
-    set -- --gtk-theme "$theme" --lock-command "systemd-notify --ready"
+    set -- --gtk-theme adw-gtk3-dark --lock-command "systemd-notify --ready"
 
     # Lux's own build of gtklock, a newer one (apps/build-gtklock.sh). Fedora's
     # takes over where that is missing or can't start, as after an update of a
@@ -156,6 +185,7 @@ run() {
     # Lux's look, prepared apart: the screen must lock even if that goes wrong.
     files=$XDG_RUNTIME_DIR/lux-lock
     set +e
+    time_format
     (set -e; dress)
     dressed=$?
     set -e
@@ -163,9 +193,6 @@ run() {
         echo "lux-lock: Lux's look isn't complete; starting with the plain one" >&2
         exec "$locker" "$@" --style /dev/null
     fi
-    # Without AM or PM: gtklock would show it as large as the time.
-    clock=%H:%M
-    [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" != "'12h'" ] || clock=%-I:%M
     exec "$locker" "$@" --layout "$files/lock.ui" --style "$files/style.css" \
         --time-format "$clock" --date-format '%A, %B %-d'
 }
@@ -208,10 +235,30 @@ case "${1:-}" in
     exec systemctl --user start --no-block "$unit"
     ;;
 --wait)
-    systemctl --user start "$unit"
-    # A few frames, so that the last picture before the sleep is the lock
-    # screen: it's the first one shown after it.
+    locked=yes
+    # In ms. logind lets the computer sleep after 5 seconds, locked or not (10 on the
+    # image): with one last answer of systemd's and the sleep below, this stays under it.
+    end=$(($(date +%s%3N) + 3700))
+    # A locker that crashes as it starts fails this at once, and systemd starts it again
+    # soon after: wait for that one. Not another start, which wouldn't wait its turn.
+    systemctl --user start "$unit" || while :; do
+        case $(timeout 1 systemctl --user is-active "$unit") in
+        active) break ;;
+        # systemd won't try again: it isn't installed.
+        failed | inactive) locked= && break ;;
+        esac
+        [ "$(date +%s%3N)" -lt "$end" ] || { locked= && break; }
+        sleep 0.1
+    done
+    # The computer sleeps when this returns, and the last picture before that is the first
+    # one shown after it. Wayfire says "locked" just before it draws the first locked
+    # picture (lux-unlock's black, or the locker's): a few frames, to have it on the
+    # screen. Also when it was locked already, since a new locker may be starting.
     sleep 0.2
+    if [ -z "$locked" ]; then
+        echo "lux-lock: the lock screen didn't start in time: the computer may sleep unlocked" >&2
+        exit 1
+    fi
     ;;
 --unlock) exec systemctl --user kill --kill-whom=main --signal=TERM "$unit" ;;
 --run) run ;;

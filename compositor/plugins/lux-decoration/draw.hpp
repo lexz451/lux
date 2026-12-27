@@ -21,11 +21,10 @@ struct style_t
     int titlebar_height = 38;
     int radius = 15;
     std::string font    = "Adwaita Sans Bold 11";
-    rgba bg       = {1, 1, 1, 1};
-    rgba backdrop = {0.98, 0.98, 0.984, 1};
-    rgba fg = {0, 0, 0.024, 0.8};
-    rgba shade = {0, 0, 0.024, 0.12};
-    bool outline = false; // dark style
+    rgba bg       = {0.09, 0.09, 0.09, 1};
+    rgba backdrop = {0.075, 0.075, 0.075, 1};
+    rgba fg = {1, 1, 1, 1};
+    rgba shade = {0, 0, 0.024, 0.36};
 };
 
 // libadwaita's header bar geometry (src/stylesheet/widgets/_header-bar.scss
@@ -37,8 +36,8 @@ constexpr double BACKDROP_OPACITY     = 0.5; // title and buttons of unfocused w
 // How far the window shadow reaches out of the window: its widest layer's
 // spread + blur.
 constexpr int SHADOW_EXTENT = 19;
-// The light line just inside a window's edge, in dark style only.
-constexpr rgba OUTLINE = {1, 1, 1, 0.07};
+// The light line just inside a window's edge, as theme/generate.py's gtk.css has it.
+constexpr rgba OUTLINE = {1, 1, 1, 0.14};
 
 struct button_size_t
 {

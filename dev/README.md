@@ -5,7 +5,7 @@ in a window on the host desktop, and changes show up in it without
 restarting.
 
 ```sh
-dev/nested.sh              # open it (light style); dev/nested.sh dark for dark
+dev/nested.sh              # open it
 dev/reload.sh --watch      # in another terminal: rebuild and apply on every change
 dev/reload.sh              # or once, by hand
 ```
@@ -13,13 +13,15 @@ dev/reload.sh              # or once, by hand
 - `bin/vicinae`: the nested session's Vicinae (see below).
 - `nested.sh` builds the shell, the theme and the compositor, then opens
   the Wayfire `compositor/build.sh` built, with `lux-shell` in a loop: when
-  the panel exits, the newest build starts. It notes light or dark in
-  `.dev-config/color-scheme`, for the title bars Wayfire draws.
+  the panel exits, the newest build starts. `nested.sh --running` tells whether this
+  folder's session is open.
 - `reload.sh` builds in the `lux-dev` toolbox (shell, theme, compositor),
-  copies `gtk.css` into `.dev-config/`, writes `.dev-config/wayfire.ini` from
+  copies the styles into `.dev-data/lux/`, with `.dev-config/gtk-4.0/gtk.css` a
+  link to one of them, writes `.dev-config/wayfire.ini` from
   `session/wayfire.ini` plus the generated `[lux-decoration]` section
-  (Wayfire reloads it on change), and stops the panel so the loop restarts
-  it (picking up `gtk.css`). `--watch` polls `shell/`, `theme/`,
+  (Wayfire reloads it on change), and stops the panel and the other programs so
+  the loops restart them (picking up `gtk.css`). It stops only what this folder's
+  session started, by the PIDs noted in `.dev-data/pids/`. `--watch` polls `shell/`, `theme/`,
   `compositor/plugins/` and `session/wayfire.ini` every second. A running
   Wayfire keeps its plugins, so after a plugin change close the session and
   run `nested.sh` again.
@@ -38,16 +40,19 @@ How the nested session is kept apart from the host desktop:
   icon theme name from the host desktop's settings, and a theme installed
   there would otherwise be missing.
 - GNOME settings are the session's own (`.dev-config/dconf`, written through
-  its own D-Bus bus), so the dark style tile works without touching the host
-  desktop's setting. `nested.sh` sets light or dark there at the start, and
-  `LUX_NESTED=1`, without which the tile only prints, `lux-bridge` (mouse,
+  its own D-Bus bus), so changing them doesn't touch the host desktop's.
+  `nested.sh` sets the dark style there at the start, and
+  `LUX_NESTED=1`, without which `lux-bridge` (mouse,
   touchpad and keyboard settings, accent color) does nothing and the panel's
   process shows Lux's own wallpaper. To try others:
   `dev/in-nested.sh gsettings set org.gnome.desktop.interface accent-color teal`,
   or `org.gnome.desktop.background picture-uri file:///...`.
 - Apps started with `dev/in-nested.sh` can't ask the settings portal, as it
-  runs in the session's own user namespace: they stay light and blue. Lux's own
+  runs in the session's own user namespace: they stay light and blue, as an app
+  does that ignores the style. Lux's own
   programs, and apps opened from the dock or Vicinae, follow the settings.
+- `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
+  it would start Evolution Data Server, which keeps files in your own `~/.cache`.
 - `LUX_SESSION` stays unset, so Suspend, Restart and Power Off only print what they
   would do, the power button stays the host's, and do not disturb is only kept in
   memory. Restart and Power Off do close the apps in the session first, and Log Out
@@ -61,8 +66,8 @@ How the nested session is kept apart from the host desktop:
   start on a private bus. `end-bus.sh` ends the bus and what it started (the
   desktop portal and its helpers) with the session. It finds them by the
   bus's address, so the host's own are never touched.
-- One nested session at a time: `dev/reload.sh` and `dev/in-nested.sh`
-  find "the" session.
+- One nested session for each folder with the repo. Another Wayfire of the same user,
+  such as a test's or another folder's, is left alone.
 
 Inside, Alt stands in for Super, which the host desktop keeps: Alt+Enter
 opens a terminal (Ptyxis), Alt+E the overview, Alt+P exposé. Vicinae, on
@@ -90,10 +95,10 @@ the host:
   host, so every `vicinae` call in the session goes through `dev/bin/vicinae`.
   That wrapper gives it `.dev-data/runtime/` instead. `dev/nested.sh` stops
   its server when the session ends.
+- Its server is Lux's own build when `apps/build-vicinae.sh` made one, else the
+  packaged one, as in a real session.
 - Its power commands (power off, reboot, sleep) are off in the nested
   session (`.dev-config/vicinae/nested.json`): the system bus is the host's.
-- It follows the nested session's light or dark setting (through the desktop
-  portal), like the apps.
 
 `dev/in-nested.sh gnome-text-editor -s` gives a libadwaita app to check
 header bars with. Close the window to end it.

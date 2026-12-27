@@ -5,12 +5,22 @@ else: the libadwaita header bar apps draw for themselves, and the same header
 bar Wayfire draws (the `lux-decoration` plugin, see `compositor/README.md`)
 for apps that ask the compositor for a title bar.
 
+Lux has one style, a dark one: near black, neutral grays, pastel accents. Nothing
+light is generated.
+
 The accent color isn't in the palette: the user picks one of libadwaita's nine
 on the Appearance page in Settings. libadwaita gives it to apps, the panel, the
-dock and the notifications. `gtk.css` doesn't pick one either, it only caps the
-lightness of the one picked, so that white text on it can be read. For what isn't
-libadwaita, `generate.py` has the same nine colors (`ACCENTS`) and writes a
-folder for each.
+dock and the notifications. `gtk.css` doesn't pick one either, it makes a pastel
+of the one picked, `oklch(from @accent_bg_color 0.80 min(c, 0.09) h)`, and the
+same of the status colors. For what isn't libadwaita, `generate.py` has the same
+nine colors (`ACCENTS`), works out the same pastels and writes a folder for each.
+Text on a pastel is white in apps and `#0a0a0a` in the shell, the launcher, the
+lock screen and, in high contrast, everywhere. White on a pastel is about 1.9:1,
+a known trade-off (`docs/decisions.md`, 2026-12-26).
+
+The colors sit behind `prefers-color-scheme: dark`: a program that forces the
+light style on itself keeps libadwaita's plain one. `lux-session` and the image
+set the style to dark; without that, `gtk.css` leaves colors alone.
 
 ```sh
 python3 theme/generate.py            # writes theme/build/
@@ -23,12 +33,36 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 
 | File | What it is |
 | --- | --- |
-| `build/gtk-4.0/gtk.css` | Sets libadwaita's CSS variables (`--window-bg-color` and friends) for light and dark, the accent's cap and how faint dim text is, plus rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+. |
-| `build/vicinae/themes/lux-light.toml`, `lux-dark.toml` | Themes for Vicinae, the launcher: its bundled libadwaita themes with the shell's surface, borders and text colors and the default accent, blue (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
-| `build/vicinae/lux.json` | Vicinae settings: the two themes, the font, the window's opacity, corners and border, no tray icon (the panel's Apps button and Super+Space open it), no usage statistics sent (`telemetry.system_info`), a systemd scope for each app it starts (`launchPrefix`), and Lux's own questions for Log Out, Reboot and Power Off. The user's `settings.json` imports it and overrides it. |
-| `build/gtklock/light.css`, `dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `light.css` too. |
-| `build/accents/<name>/` | What an accent color changes: `lux-light.toml` and `lux-dark.toml`, which `lux-bridge` puts in place of Vicinae's; `gtk3-light.css` and `gtk3-dark.css`, the GTK 3 themes (below), which it puts in place too; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
-| `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors of both schemes. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
+| `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
+| `build/gtk-4.0/gtk-glass.css` | All of `gtk.css`, then see-through windows: the window at 70%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
+| `build/vicinae/themes/lux.toml` | The theme for Vicinae, the launcher: its bundled dark libadwaita theme with the shell's surface, lines and text colors and the pastels (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
+| `build/vicinae/lux.json` | Vicinae settings: that theme for both of Vicinae's slots, the font, corners and border, no tray icon (the panel's Apps button and Super+Space open it), no usage statistics sent (`telemetry.system_info`), a systemd scope for each app it starts (`launchPrefix`), and Lux's own questions for Log Out, Reboot and Power Off. It imports `lux-clock.json` and `lux-surface.json` (how see-through the window is), which `lux-bridge` writes, and so sets neither. The user's `settings.json` imports it and overrides it. |
+| `build/gtklock/dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `dark.css` too. |
+| `build/accents/<name>/` | What an accent color changes: `lux.toml`, which `lux-bridge` puts in place of Vicinae's theme; `gtk3-dark.css`, the GTK 3 theme (below), which it puts in place too; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
+| `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors, with `sidebar_backdrop` for an unfocused window. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
+
+## See-through windows
+
+`gtk-glass.css` keeps three things solid, all in the dark, not high-contrast
+query. They name parts inside libadwaita, which may change in any release:
+measure them again at each one, with see-through windows on.
+
+- **A sidebar that slides over the content** in a narrow window:
+  `overlay-split-view > widget.background`. With the window's 70% the text
+  behind it showed through (2.67:1 against its surroundings).
+- **Dialogs:** `dialog-host > dialog sheet` gets the background variables of
+  solid windows back, so libadwaita's own rules paint it solid. Without that a
+  dialog with the `background` class is at 70%.
+- **The knobs of sliders and switches:** `scale > trough > slider` and
+  `switch > slider` get the solid `--view-bg-color` back, which libadwaita mixes
+  their color from, also for hover and pressed.
+
+Measured with libadwaita 1.9.4 and GTK 4.22.5 against a magenta background,
+for `AdwDialog`, `AdwAlertDialog`, `AdwPreferencesDialog` and `AdwAboutDialog`,
+wide and narrow, at 100% and 167%. Two differences to solid windows remain, both
+left alone: dimmed text is a little brighter (`--dim-opacity`), and a disabled
+slider or switch, which libadwaita fades as a whole, lets the window behind show
+through like the rest of the window does.
 
 ## Header bar height
 
@@ -48,7 +82,8 @@ Apps that ask the compositor for a title bar (foot, many Qt and X11 apps) get
 ## GTK 3 and Qt
 
 GTK 3 programs, and Qt programs through Qt's `gtk3` plugin, get adw-gtk3 (6.5)
-with Lux's palette, the accent color and a few sizes: `gtk3_css()`. `lux-bridge`
+with Lux's palette, the accent color and a few sizes: `gtk3_css()`, on top of
+adw-gtk3's dark theme. `lux-bridge`
 writes it to `lux/gtk3/themes` in the user's data folder, under adw-gtk3's own
 name; `lux-session` and `dev/nested.sh` put that folder first in `XDG_DATA_DIRS`.
 Without `adw-gtk3-theme` installed it does nothing.
@@ -65,7 +100,9 @@ The rules for sizes (`widgets_css()` and the header bar's) name parts inside
 libadwaita. A release can rename one: then the rule does nothing, without an
 error, and that part is back to libadwaita's size. So measure them at each new
 libadwaita, which comes with a new Fedora or with an update to its next minor
-version (`rpm -q libadwaita` in the toolbox; last measured with 1.10.0).
+version (`rpm -q libadwaita` in the toolbox; last measured with 1.10.0, and the
+colors, outlines, switches and rows with 1.9.4, where a row with a subtitle is
+55 high and a number row 45).
 
 In a nested session, open an app with GTK's inspector and pick the widget with
 the button at the top left. Its size is under Miscellaneous, "Bounds":
@@ -91,9 +128,15 @@ rest.
 Then the same with Large Text on: nothing may be cut. Expected are 44 for plain
 rows, 49 to 50 with a number or an entry, 62 with a subtitle, 28 for the answers.
 
-Colors need a look too, if the release notes mention them: the accent's cap
-overrides `--accent-bg-color`, and dim text `--dim-opacity`. Fainter text in a
-settings page should be about #646468 in light style (5.6:1).
+The outlines and the row lines name parts inside libadwaita too: `window.csd`,
+`floating-sheet > sheet`, `popover > contents`, `.boxed-list > row`, and the rows
+inside an expander (`row.expander row.header`, `list.nested > row`). Look for a
+line around a window, a dialog and a menu, and none between rows; with high
+contrast on, libadwaita's own lines are back.
+
+Colors need a look too, if the release notes mention them: the pastels override
+`--accent-bg-color` and the status colors. For blue, a suggested button is
+`#97c1f7`.
 
 ## Trying it without touching your own config
 

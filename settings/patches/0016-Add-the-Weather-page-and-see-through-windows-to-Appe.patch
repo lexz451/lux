@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sat, 26 Dec 2026 11:39:56 -0500
+Subject: [PATCH] Add the Weather page, and see-through windows to Appearance
+
+Both are in Rust, in settings/pages of the Lux repository.
+---
+ panels/background/cc-background-panel.blp | 2 ++
+ panels/background/cc-background-panel.c   | 4 ++++
+ shell/cc-panel-list.c                     | 1 +
+ shell/cc-panel-loader.c                   | 2 ++
+ shell/style.css                           | 1 +
+ 5 files changed, 10 insertions(+)
+
+diff --git a/panels/background/cc-background-panel.blp b/panels/background/cc-background-panel.blp
+index ff2b3fb..9682824 100644
+--- a/panels/background/cc-background-panel.blp
++++ b/panels/background/cc-background-panel.blp
+@@ -133,6 +133,8 @@ template $CcBackgroundPanel: $CcPanel {
+             }
+           }
+ 
++          $CcLuxWindowsGroup {}
++
+           Adw.PreferencesGroup {
+             title: _("Background");
+ 
+diff --git a/panels/background/cc-background-panel.c b/panels/background/cc-background-panel.c
+index 85d723e..1df4b11 100644
+--- a/panels/background/cc-background-panel.c
++++ b/panels/background/cc-background-panel.c
+@@ -73,6 +73,9 @@ struct _CcBackgroundPanel {
+ 
+ CC_PANEL_REGISTER (CcBackgroundPanel, cc_background_panel)
+ 
++/* Lux: see-through windows, in settings/pages of the Lux repository. */
++extern GType cc_lux_windows_group_get_type (void);
++
+ static void on_settings_changed (CcBackgroundPanel *self);
+ 
+ static void
+@@ -411,6 +414,7 @@ cc_background_panel_class_init (CcBackgroundPanelClass *klass)
+     CcPanelClass *panel_class = CC_PANEL_CLASS (klass);
+     GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
+ 
++    g_type_ensure (cc_lux_windows_group_get_type ());
+     g_type_ensure (CC_TYPE_BACKGROUND_CHOOSER);
+     g_type_ensure (CC_TYPE_BACKGROUND_PREVIEW);
+ 
+diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
+index c1b9f2b..09f907d 100644
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -354,6 +354,7 @@ static const gchar *const panel_order[] = {
+     "dock",
+     "lock",
+     "capture",
++    "weather",
+ 
+     "separator",
+ 
+diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
+index 9a04e39..ac80c92 100644
+--- a/shell/cc-panel-loader.c
++++ b/shell/cc-panel-loader.c
+@@ -45,6 +45,7 @@ extern GType cc_keyboard_panel_get_type (void);
+ extern GType cc_lux_capture_panel_get_type (void);
+ extern GType cc_lux_lock_panel_get_type (void);
+ extern GType cc_lux_startup_panel_get_type (void);
++extern GType cc_lux_weather_panel_get_type (void);
+ extern GType cc_mouse_panel_get_type (void);
+ extern GType cc_multitasking_panel_get_type (void);
+ #ifdef BUILD_NETWORK
+@@ -100,6 +101,7 @@ static CcPanelLoaderVtable default_panels[] = {
+     PANEL_TYPE ("lock", cc_lux_lock_panel_get_type, NULL),
+     PANEL_TYPE ("capture", cc_lux_capture_panel_get_type, NULL),
+     PANEL_TYPE ("startup", cc_lux_startup_panel_get_type, NULL),
++    PANEL_TYPE ("weather", cc_lux_weather_panel_get_type, NULL),
+     PANEL_TYPE ("keyboard", cc_keyboard_panel_get_type, NULL),
+     PANEL_TYPE ("mouse", cc_mouse_panel_get_type, NULL),
+ #ifdef BUILD_NETWORK
+diff --git a/shell/style.css b/shell/style.css
+index 47ff165..fccd33f 100644
+--- a/shell/style.css
++++ b/shell/style.css
+@@ -954,3 +954,4 @@ row.split-row box.header {
+ .panel-icon-sound { color: #eca6c4; }
+ .panel-icon-background, .panel-icon-dock, .panel-icon-display { color: #d5ace5; }
+ .panel-icon-printers, .panel-icon-system { color: #abc1d5; }
++.panel-icon-weather { color: #97c1f7; }
