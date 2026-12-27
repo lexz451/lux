@@ -96,6 +96,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   app ID constant), since the codename may change before the first public
   release. The shell has no Meson yet, so for now that means the Cargo package
   name (`lux-shell`) and `APP_ID` in `shell/src/lib.rs`.
+  **Nothing people see is named after Lux:** it's Settings, not Lux Settings; Dock, Weather. That
+  goes for app names, window titles, texts, notifications and descriptions of services. Only where the
+  whole desktop needs a name does it have one: in the login screen's list of sessions, on
+  the startup screen and in the RPM packages' names and descriptions.
 
 ## Repo layout
 
@@ -107,7 +111,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   Vicinae with one patch.
   Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
   Google Drive in Files (`apps/google-drive.md`), trials and off by default: never start
-  them on the host or in a toolbox, where they would reach the real accounts
+  them on the host or in a toolbox, where they would reach the real accounts. Only the
+  `luxdev` user has them (`apps/build-luxdev.sh`)
 - `compositor/`: Wayfire build script, patches and Lux's Wayfire plugins (`compositor/README.md`)
 - `settings/`: the settings app, GNOME Settings with patches, a trial (`settings/README.md`)
 - `session/`: session `.desktop` file, startup script, systemd user units,
@@ -137,7 +142,7 @@ apply the same on every machine.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
   `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
-  `adw-gtk3-theme`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
+  `adw-gtk3-theme`, `libgweather`, `python3-lxml`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
   `wf-recorder`, `xdg-desktop-portal-wlr`, `wlsunset`, and `ibus` with `ibus-panel`,
   `ibus-gtk3`, `ibus-gtk4`, `ibus-libpinyin`, `ibus-anthy` and `ibus-hangul` from
   Fedora, and `vicinae` from
@@ -280,7 +285,8 @@ Build Vicinae, the launcher, with symbols without tiles (once, about 16 minutes 
 see `apps/README.md`:
 
 ```sh
-apps/build-vicinae.sh
+apps/build-vicinae.sh            # for the nested session
+apps/build-vicinae.sh --luxdev   # for luxdev: it needs the host's Qt
 ```
 
 Build the settings app, optional, in its own toolbox `lux-settings` (see
@@ -352,7 +358,7 @@ step run by Alex since sudo needs a password:
 ```sh
 sudo dnf copr enable quadratech188/vicinae
 sudo dnf install wlroots yyjson dbus-tools wayland-logout ptyxis gtk4-layer-shell \
-  adw-gtk3-theme gtklock swayidle grim wl-clipboard wf-recorder \
+  adw-gtk3-theme libgweather python3-lxml gtklock swayidle grim wl-clipboard wf-recorder \
   xdg-desktop-portal-wlr vicinae wlsunset \
   ibus ibus-panel ibus-gtk3 ibus-gtk4 ibus-libpinyin ibus-anthy ibus-hangul
 sudo useradd -m luxdev && sudo passwd luxdev
@@ -363,6 +369,7 @@ After building the shell, the theme and the compositor, install them for
 "Lux (dev)" on the login screen:
 
 ```sh
+apps/build-luxdev.sh           # optional: the apps on trial, Google Drive and calendar events
 sudo session/install-dev.sh
 ```
 
