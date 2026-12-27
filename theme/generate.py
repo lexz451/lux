@@ -467,6 +467,13 @@ def glass_css(colors):
     background-color: transparent;
   }}
 
+  /* Penguin Mail gives its windows grays of its own. */
+  window.app-surfaces.app-dark {{
+    --window-bg-color: {window};
+    --view-bg-color: rgb(0 0 0 / 30%);
+    --sidebar-bg-color: transparent;
+  }}
+
   /* A sidebar that slides over the content, in a narrow window, is solid: the
      text behind it would show through. */
   overlay-split-view > widget.background {{
