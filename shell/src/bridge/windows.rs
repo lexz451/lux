@@ -24,7 +24,7 @@ use std::time::Duration;
 use gtk::glib;
 use lux_shell::{ini, wayfire, windows_config};
 
-use crate::accent;
+use crate::{accent, terminal};
 
 const LINK: &str = "gtk-4.0/lux-windows.css";
 const SOLID: &str = "gtk-solid.css";
@@ -87,6 +87,7 @@ pub async fn run() {
 /// The session is over: leave the solid style behind.
 pub fn end() -> ! {
     turn_link(false);
+    terminal::end();
     std::process::exit(0);
 }
 
@@ -105,6 +106,7 @@ impl State {
     }
 
     fn use_style(&self, see_through: bool) {
+        terminal::follow(see_through);
         // Not at login: apps start after this.
         if turn_link(see_through) && (self.chosen.get() || !see_through) {
             glib::spawn_future_local(accent::restyle_apps());

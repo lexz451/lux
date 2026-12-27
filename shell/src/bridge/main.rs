@@ -13,6 +13,7 @@ mod night_light;
 mod screensaver;
 mod shortcuts;
 mod surface;
+mod terminal;
 mod windows;
 
 use gtk::{gio, glib};
