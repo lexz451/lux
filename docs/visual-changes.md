@@ -338,10 +338,9 @@ State: **built, off by default** (Settings > Appearance).
   value and at once the right one, 16 to 27ms later. Nothing is stored. An animation of 8s went on
   and ended normally, and Brave noticed nothing.
 - **Which apps** (image, libadwaita 1.10, GTK 4.24): Files, Text Editor with its page,
-  Ptyxis, Calculator, Decibels, Showtime, Din, Kiwi Weather and Penguin Mail's mailbox;
+  Ptyxis, Calculator, Decibels, Showtime, Din, Kiwi Weather and Penguin Mail;
   only the bars of Image Viewer and Documents, whose pictures and pages stay as they
-  are. Solid: Brave, Guitarix and qpwgraph, which aren't GTK 4, and Penguin Mail's
-  welcome page.
+  are. Solid: Brave, Guitarix and qpwgraph, which aren't GTK 4.
 - **The terminal** takes its background from its own profiles, so `lux-bridge` sets those
   that were at 100% to 70% and notes them in `~/.local/state/lux/terminal.ini`, to
   take back only what it set.

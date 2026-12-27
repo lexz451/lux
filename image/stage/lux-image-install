@@ -23,6 +23,8 @@ put "$share/lux/lock" session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/w
 # lux-session links and imports these for each user: the style of GTK 4 apps, with
 # solid or see-through windows, and Vicinae's settings.
 put "$share/lux" "$theme"/gtk-4.0/*.css
+# The login screen loads gtk.css from here, which imports this: its windows are solid.
+ln -sfn gtk-solid.css "$share/lux/lux-windows.css"
 cp "$theme/vicinae/lux.json" "$share/lux/vicinae.json"
 put "$share/vicinae/themes" "$theme"/vicinae/themes/*.toml
 
