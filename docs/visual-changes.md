@@ -352,7 +352,8 @@ State: **built, off by default** (Settings > Appearance).
   Files, Text Editor and Penguin Mail, are in `theme/README.md`. libadwaita 1.10 renamed the
   sidebar's part, which had left it see-through again.
 - **Text over a white picture**, in the VM: Files 13.4:1 (selected 9.7), Text Editor 7.3, the
-  terminal 12.6, Penguin Mail 6.8, Decibels 5.2.
+  terminal 12.6, Penguin Mail 6.8, Decibels 5.2. The terminal's own dark colors lose a
+  quarter there: red 2.1 (2.8 solid), purple 2.3 (3.1), blue 2.9 (3.9).
 - **Measured** against a magenta background (libadwaita 1.9.4, GTK 4.22.5):
   `AdwDialog`, `AdwAlertDialog`, `AdwPreferencesDialog` and `AdwAboutDialog`,
   wide and narrow, at 100% and 167%. Dialog backgrounds and enabled knobs (off,
@@ -373,7 +374,7 @@ State: **built, off by default** (Settings > Appearance).
   over a moving picture: 8.2ms a frame, 4.5 without glass, 14 with Wayfire's own
   blur (one run each, a moving GTK drawing, not a video).
 
-*Not tested:* the terminal's colored text over a white picture, how it looks
+*Not tested:* how it looks
 over real blur on a screen, battery, a slower GPU, the closing fade of a
 see-through window, two desktops logged in at once (apps started in the other one
 are then see-through without blur).
