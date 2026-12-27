@@ -10,8 +10,8 @@
 #   image/vm.sh ssh ...       a shell, or a command, in it as the user "test"
 #   image/vm.sh monitor CMD   a command for QEMU's monitor, for example
 #                             "screendump /tmp/lux.png -f png" or "sendkey ret"
-#   image/vm.sh preview-apps  put the three preview apps (apps/README.md), as built
-#                             on this computer, into it until it restarts
+#   image/vm.sh preview-apps  put the preview apps and Google Drive (apps/README.md), as
+#                             built on this computer, into it until it restarts
 #   image/vm.sh stop          shut it down
 #
 # The user "test" gets the password in .image-vm/password, made up on the first
@@ -28,6 +28,8 @@ pidfile=$dir/qemu.pid
 ssh_port=${LUX_VM_SSH_PORT:-2223} # dev/vm.sh has 2222
 memory=${LUX_VM_MEMORY:-6144}
 cpus=${LUX_VM_CPUS:-6}
+
+. image/preview-apps.sh
 
 die() { echo "image/vm.sh: $*" >&2; exit 1; }
 
@@ -140,26 +142,6 @@ wait_ssh() {
 vm_ssh() {
     ssh -i "$dir/id_ed25519" -p "$ssh_port" -o UserKnownHostsFile=/dev/null \
         -o StrictHostKeyChecking=no -o LogLevel=ERROR -o ConnectTimeout=5 test@127.0.0.1 "$@"
-}
-
-# Without a new image or disk. An installed system's /usr can't be changed, so they
-# go into a layer over it that is gone after a restart.
-preview_apps() {
-    running || die "the VM isn't running"
-    for app in din/usr/usr kiwi/prefix penguin/prefix; do
-        [ -d "apps/build/$app" ] || die "no apps/build/$app: build it first (apps/README.md)"
-        set -- "$@" -C "$PWD/apps/build/$app" .
-    done
-    wait_ssh
-    vm_ssh 'cat > /tmp/preview-apps' < image/stage/lux-image-preview-apps
-    tar -c --owner=root --group=root "$@" | vm_ssh 'cat > /tmp/preview-apps.tar'
-    # sudo reads the password from here.
-    vm_ssh 'sudo -S -p "" sh -euc "
-        [ -w /usr ] || bootc usr-overlay
-        tar -x -f /tmp/preview-apps.tar -C /usr
-        sh /tmp/preview-apps" &&
-        cp -r --update=none /etc/skel/. ~ && rm /tmp/preview-apps*' < "$dir/password"
-    echo "the preview apps are in: log out and in again"
 }
 
 monitor() {
