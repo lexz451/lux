@@ -455,6 +455,12 @@ def glass_css(colors):
     --dim-opacity: {GLASS_DIM_OPACITY:.0%};
   }}
 
+  /* Files' window has the view's color, which alone is too thin: neither its text
+     nor the blur would hold over a bright picture. */
+  window.view {{
+    background-color: var(--window-bg-color);
+  }}
+
   /* A sidebar that slides over the content, in a narrow window, is solid: the
      text behind it would show through. */
   overlay-split-view > widget.background {{
