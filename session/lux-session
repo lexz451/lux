@@ -19,6 +19,13 @@ session_env="WAYLAND_DISPLAY DISPLAY WAYFIRE_SOCKET XDG_CURRENT_DESKTOP
 if [ "${1:-}" = --ready ]; then
     # shellcheck disable=SC2086
     dbus-update-activation-environment --systemd $session_env || exit
+    # The login gave the keyring's daemon the password. It makes and opens the user's
+    # keyring only when told that the session is there, and ends after two minutes
+    # without that: the first app to store a password would ask for a new one. GNOME
+    # does this in autostart files that are for GNOME only.
+    if [ -S "$XDG_RUNTIME_DIR/keyring/control" ]; then
+        timeout 5 gnome-keyring-daemon --start --components=secrets > /dev/null
+    fi
     exec systemctl --user start lux-session.target
 fi
 

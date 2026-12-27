@@ -9,7 +9,8 @@ systemd user units and the Wayfire config.
   Wayfire ends. It finds Lux's files from where it is itself: `~/.local` for
   `luxdev`, `/usr` on the image (`image/README.md`). The units and key bindings
   find programs through `PATH`. Wayfire's autostart runs `lux-session --ready`,
-  which hands those variables to systemd and D-Bus, then starts the units.
+  which hands those variables to systemd and D-Bus, has the user's keyring opened
+  (made at the first login, with the login password), then starts the units.
 - `systemd/`: `lux-session.target` and a unit each for the panel
   (`lux-shell`), the dock (`lux-dock`), the notifications
   (`lux-notifications`) and Vicinae's server. See below.
