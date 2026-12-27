@@ -20,8 +20,8 @@ mkdir -p "$share/lux"
 cp -r "$theme/accents" "$share/lux/"
 put "$share/lux/lock" session/lock/lock.ui "$theme"/gtklock/*.css shell/assets/wallpaper.jpg
 { cat session/wayfire.ini; echo; cat "$theme/wayfire/lux-decoration.ini"; } > "$share/lux/wayfire.ini"
-# lux-session links and imports these for each user: solid apps (gtk.css) or
-# see-through ones (gtk-glass.css), and Vicinae's settings.
+# lux-session links and imports these for each user: the style of GTK 4 apps, with
+# solid or see-through windows, and Vicinae's settings.
 put "$share/lux" "$theme"/gtk-4.0/*.css
 cp "$theme/vicinae/lux.json" "$share/lux/vicinae.json"
 put "$share/vicinae/themes" "$theme"/vicinae/themes/*.toml

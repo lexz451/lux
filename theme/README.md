@@ -34,7 +34,7 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 | File | What it is |
 | --- | --- |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
-| `build/gtk-4.0/gtk-glass.css` | All of `gtk.css`, then see-through windows: the window at 70%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
+| `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 70%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
 | `build/vicinae/themes/lux.toml` | The theme for Vicinae, the launcher: its bundled dark libadwaita theme with the shell's surface, lines and text colors and the pastels (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
 | `build/vicinae/lux.json` | Vicinae settings: that theme for both of Vicinae's slots, the font, corners and border, no tray icon (the panel's Apps button and Super+Space open it), no usage statistics sent (`telemetry.system_info`), a systemd scope for each app it starts (`launchPrefix`), and Lux's own questions for Log Out, Reboot and Power Off. It imports `lux-clock.json` and `lux-surface.json` (how see-through the window is), which `lux-bridge` writes, and so sets neither. The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `dark.css` too. |
@@ -43,12 +43,14 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 
 ## See-through windows
 
-`gtk-glass.css` keeps three things solid, all in the dark, not high-contrast
-query. They name parts inside libadwaita, which may change in any release:
-measure them again at each one, with see-through windows on.
+`gtk-see-through.css` has rules for what its variables don't reach, all in the dark, not
+high-contrast query. The first three keep things solid, the others reach apps with a
+background of their own. They name parts inside libadwaita and these apps, which may
+change in any release: measure them again at each one, with see-through windows on. In
+1.10 the sidebar's name changed.
 
 - **A sidebar that slides over the content** in a narrow window:
-  `overlay-split-view > widget.background`. With the window's 70% the text
+  `overlay-split-view > widget.overlay-pane` (`.background` before libadwaita 1.10). With the window's 70% the text
   behind it showed through (2.67:1 against its surroundings).
 - **Dialogs:** `dialog-host > dialog sheet` gets the background variables of
   solid windows back, so libadwaita's own rules paint it solid. Without that a
@@ -56,6 +58,11 @@ measure them again at each one, with see-through windows on.
 - **The knobs of sliders and switches:** `scale > trough > slider` and
   `switch > slider` get the solid `--view-bg-color` back, which libadwaita mixes
   their color from, also for hover and pressed.
+- **Files:** `window.view`. Its window has the view's color instead of the window's, so
+  without this rule it was a tint of 30% with neither blur nor the brightness limit.
+- **The page of Text Editor:** `textview.sourceview`, which paints the background of its
+  color scheme. Its other colors stay.
+- **Penguin Mail:** `window.app-surfaces.app-dark`, on which it sets its own grays.
 
 Measured with libadwaita 1.9.4 and GTK 4.22.5 against a magenta background,
 for `AdwDialog`, `AdwAlertDialog`, `AdwPreferencesDialog` and `AdwAboutDialog`,

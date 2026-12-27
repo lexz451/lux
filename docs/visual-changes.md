@@ -329,16 +329,31 @@ the new files, Vicinae at its surface color, real screens.
 State: **built, off by default** (Settings > Appearance).
 
 - **The switch** (`~/.config/lux/windows.ini`) has `lux-glass` blur and limit
-  app windows, and once it says it does, turns the link `~/.config/gtk-4.0/gtk.css`
-  from `gtk.css` to `gtk-glass.css`. A `gtk.css` of the user's own stays, and the
-  windows with it.
-- **GTK reads the file when an app starts:** open apps change when they're
-  started again. Turning off therefore leaves the plugin on until logout, so that
-  no open window is see-through without blur.
+  app windows, and once it says it does, turns the link
+  `~/.config/gtk-4.0/lux-windows.css`, which `gtk.css` imports, from
+  `gtk-solid.css` to `gtk-see-through.css`. A `gtk.css` of the user's own stays, and
+  the windows with it.
+- **Open apps change at once**, both ways: GTK reads its style again when what the
+  settings portal says about reduced motion changes. So `lux-bridge` announces the other
+  value and at once the right one, 16 to 27ms later. Nothing is stored. An animation of 8s went on
+  and ended normally, and Brave noticed nothing.
+- **Which apps** (image, libadwaita 1.10, GTK 4.24): Files, Text Editor with its page,
+  Ptyxis, Calculator, Decibels, Showtime, Din, Kiwi Weather and Penguin Mail's mailbox;
+  only the bars of Image Viewer and Documents, whose pictures and pages stay as they
+  are. Solid: Brave, Guitarix and qpwgraph, which aren't GTK 4, and Penguin Mail's
+  welcome page.
+- **The terminal** takes its background from its own profiles, so `lux-bridge` sets those
+  that were at 100% to 70% and notes them in `~/.local/state/lux/terminal.ini`, to
+  take back only what it set.
 - **Rules beyond the list** (Alex allowed them): a sidebar sliding over content
   is solid (the text behind showed at 2.67:1, then 1.00). So are dialogs, whose
   text had the page behind it, and the knobs of sliders and switches, which let
-  the track through. The three rules are in `theme/README.md`.
+  the track through. These rules, and those for
+  Files, Text Editor and Penguin Mail, are in `theme/README.md`. libadwaita 1.10 renamed the
+  sidebar's part, which had left it see-through again.
+- **Text over a white picture**, in the VM: Files 13.4:1 (selected 9.7), Text Editor 7.3, the
+  terminal 12.6, Penguin Mail 6.8, Decibels 5.2. The terminal's own dark colors lose a
+  quarter there: red 2.1 (2.8 solid), purple 2.3 (3.1), blue 2.9 (3.9).
 - **Measured** against a magenta background (libadwaita 1.9.4, GTK 4.22.5):
   `AdwDialog`, `AdwAlertDialog`, `AdwPreferencesDialog` and `AdwAboutDialog`,
   wide and narrow, at 100% and 167%. Dialog backgrounds and enabled knobs (off,
@@ -359,7 +374,7 @@ State: **built, off by default** (Settings > Appearance).
   over a moving picture: 8.2ms a frame, 4.5 without glass, 14 with Wayfire's own
   blur (one run each, a moving GTK drawing, not a video).
 
-*Not tested:* Files, the contrast of text in see-through app windows, how it looks
+*Not tested:* how it looks
 over real blur on a screen, battery, a slower GPU, the closing fade of a
 see-through window, two desktops logged in at once (apps started in the other one
 are then see-through without blur).

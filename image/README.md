@@ -57,8 +57,8 @@ it is itself, which is why the same script also works in `luxdev`'s home.
 Two programs look only in the user's folder. At login `lux-session` makes these
 if they're missing:
 
-- `~/.config/gtk-4.0/gtk.css`: a link to Lux's. Beside that one is `gtk-glass.css`,
-  for see-through app windows.
+- `~/.config/gtk-4.0/gtk.css`: a link to Lux's. Beside it, `lux-windows.css`, which
+  that one imports: a link to see-through app windows or to nothing.
 - `~/.config/vicinae/settings.json`: imports Lux's.
 
 `~/.config/lux/wayfire.ini` replaces Lux's `wayfire.ini` as a whole. Who makes

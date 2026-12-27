@@ -290,8 +290,11 @@ still be there and take what you type.
   apps everywhere. Lux adds it only where there is none; delete it to be rid of it.
   (`install-dev.sh` moves the copy an earlier Lux made to `gtk.css.before-link`. A
   file Lux didn't generate stays, and apps then don't get Lux's style.)
-  With see-through windows it's a link to `gtk-glass.css`, and `lux-session` turns it
-  back at the start and end of a session if `lux-bridge` couldn't.
+  With see-through windows, `lux-windows.css` beside it is a link to that style, and
+  `lux-session` turns it back at the start and end of a session if `lux-bridge` couldn't.
+- With see-through windows, the opacity of the terminal's profiles that were solid.
+  `lux-bridge` takes it back at the end of the session; after a crash it stays until Lux
+  has run again. `~/.local/state/lux/terminal.ini` has which ones they are.
 - What Lux's settings app and command center change in GNOME's settings: accent
   color, mouse, keyboard. GNOME reads the same ones.
 - `gtk-theme` is given back when the session ends. After a crash or a power cut
