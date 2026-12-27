@@ -2638,5 +2638,6 @@ was given). `visual-changes.md` has the state of each change and the tested rule
 ## 2026-12-26 · Everything in a header bar is 30px
 
 - **Decision:** groups of buttons, text and image buttons in header bars get 30px, also in apps that
-  make them higher, so that the bar stays 38px. In Din it was 45 and is 32, and 38 above its sidebar.
-- **Why:** one high button stretches all others. No patch for Din was needed.
+  make them higher, so that the bar stays 38px. In Din it was 46px high down to its line.
+- **Why:** one high button stretches all others. A patch of one line for Din moves the line under its bar, for 4px above and
+  below the buttons.
