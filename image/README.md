@@ -186,7 +186,8 @@ then `systemctl suspend`. `image/vm.sh monitor system_powerdown` is the power
 button and wakes it, but not on aarch64 with kernel 7.3.10: there only
 `image/vm.sh monitor system_reset` helps, also without a Lux session. With
 `echo devices > /sys/power/pm_test` first, the kernel wakes up
-by itself after 5 seconds, which is how sleep on battery was tried. The VM has no
+by itself after 5 seconds, which is how sleep on battery was tried. On aarch64 the VM's
+graphics then stay off (`virtio_gpu` errors) until `chvt 3; chvt 1`, as root. The VM has no
 battery: mount a folder with `BAT0/type` (`Battery`) and `BAT0/status` (`Discharging`)
 over `/sys/class/power_supply`.
 
