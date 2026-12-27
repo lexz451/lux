@@ -11,6 +11,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::clock_format::{self, twelve_hours};
 use lux_shell::layouts;
 use lux_shell::logind::{self, ACTIONS, Can};
+use lux_shell::veil;
 
 use crate::backdrop;
 use crate::login::{Field, Login, Who};
@@ -22,7 +23,7 @@ pub const CSS: &str = "
 .lux-veil {
   background: #000000;
 }
-.lux-face:not(.lux-card),
+.lux-face,
 .lux-plain,
 .lux-corner > button,
 .lux-corner > dropdown > button {
@@ -35,13 +36,13 @@ pub const CSS: &str = "
 .lux-plain {
   background: var(--fill);
 }
-.lux-face:not(.lux-card):hover,
+.lux-face:hover,
 .lux-corner > button:hover,
 .lux-corner > dropdown > button:hover {
   background: var(--fill);
 }
 .lux-plain:hover,
-.lux-face:not(.lux-card):active,
+.lux-face:active,
 .lux-corner > button:active,
 .lux-corner > dropdown > button:active {
   background: var(--fill-active);
@@ -56,17 +57,15 @@ pub const CSS: &str = "
   outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
-.lux-face.lux-card:focus:focus-visible {
-  outline-color: var(--accent-color);
-}
-#half-label {
-  font-size: 36px;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 0 2px rgb(0 0 0 / 35%), 0 1px 5px rgb(0 0 0 / 65%);
-}
 #avatar {
   -gtk-icon-size: 32px;
+}
+/* Whoever isn't chosen, of several. Not the names' color: they stay readable. */
+.lux-face:not(.lux-chosen) #user-label {
+  font-weight: 500;
+}
+.lux-face:not(.lux-chosen):not(:hover) #avatar {
+  opacity: 0.45;
 }
 .lux-plain,
 .lux-corner > button,
@@ -115,7 +114,7 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     window.set_exclusive_zone(-1);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
 
-    let (time, (body, entry)) = (time(monitor), body(login));
+    let (time, (body, entry)) = (time(), body(login));
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&backdrop::view(login)));
     overlay.add_overlay(&time);
@@ -125,7 +124,7 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     let body_place = body.clone();
     overlay.connect_get_child_position(move |overlay, child| {
         let down = if *child == body_place {
-            overlay.height() * 11 / 18
+            veil::account(overlay.height() as usize) as i32
         } else if *child == time {
             0
         } else {
@@ -177,50 +176,27 @@ pub fn leave_picture(window: &gtk::Window) {
     }
 }
 
-/// Screens less wide have no room for AM or PM after the time.
-const ROOM_FOR_HALF: i32 = 400;
-
-/// The date and time, as on the lock screen, with AM or PM smaller after it. No
-/// user's choice yet, so it's the system's default format.
-fn time(monitor: &gdk::Monitor) -> gtk::Box {
+/// The date and time, as on the lock screen: only the numbers, also with 12 hours.
+/// No user's choice yet, so it's the system's default format.
+fn time() -> gtk::Box {
     let twelve_hours = twelve_hours(&gio::Settings::new(clock_format::SCHEMA));
-    let label = |name: &str| {
-        let label = gtk::Label::new(None);
-        label.set_widget_name(name);
-        label
-    };
-    let (date, clock, half) = (
-        label("date-label"),
-        label("clock-label"),
-        label("half-label"),
-    );
-    let line = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    line.set_halign(gtk::Align::Center);
-    for label in [&clock, &half] {
-        label.set_valign(gtk::Align::BaselineFill);
-        line.append(label);
-    }
     let info = gtk::Box::new(gtk::Orientation::Vertical, 0);
     info.set_widget_name("info-box");
-    info.append(&date);
-    info.append(&line);
-
-    let labels = [&date, &clock, &half].map(|label| label.downgrade());
-    let monitor = monitor.clone();
+    let labels = ["date-label", "clock-label"].map(|name| {
+        let label = gtk::Label::new(None);
+        label.set_widget_name(name);
+        info.append(&label);
+        label.downgrade()
+    });
     let update = move || {
         let Ok(now) = glib::DateTime::now_local() else {
             return true;
         };
-        let [date, clock, half] = formats(twelve_hours);
-        let half = half.filter(|_| monitor.geometry().width() >= ROOM_FOR_HALF);
-        for (label, format) in labels.iter().zip([date, clock, half]) {
+        for (label, format) in labels.iter().zip(formats(twelve_hours)) {
             let Some(label) = label.upgrade() else {
                 return false;
             };
-            // Without a text it takes no room, nor the space before it.
-            let text = format.and_then(|format| now.format(format).ok());
-            let text = text.unwrap_or_default();
-            label.set_visible(!text.is_empty());
+            let text = now.format(format).unwrap_or_default();
             if label.label() != text {
                 label.set_label(&text);
             }
@@ -235,13 +211,10 @@ fn time(monitor: &gdk::Monitor) -> gtk::Box {
     info
 }
 
-/// Of the date, the time, and AM or PM.
-fn formats(twelve_hours: bool) -> [Option<&'static str>; 3] {
-    let (clock, half) = match twelve_hours {
-        true => ("%-I:%M", Some("%p")),
-        false => ("%H:%M", None),
-    };
-    [Some("%A, %B %-d"), Some(clock), half]
+/// Of the date and the time.
+fn formats(twelve_hours: bool) -> [&'static str; 2] {
+    let clock = if twelve_hours { "%-I:%M" } else { "%H:%M" };
+    ["%A, %B %-d", clock]
 }
 
 /// Who, the text field and what there is to say, and the text field alone.
@@ -253,7 +226,6 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     // Someone who isn't in the list.
     let other = face(None);
     other.add_css_class("lux-account");
-    other.add_css_class("lux-card");
     other.set_halign(gtk::Align::Center);
     login.state.show_on(&other, |other, state| {
         let name = match &state.who {
@@ -330,7 +302,6 @@ fn people(login: &Rc<Login>) -> gtk::ScrolledWindow {
         let face = face(Some(person));
         if login.people.len() == 1 {
             face.add_css_class("lux-account");
-            face.add_css_class("lux-card");
             row.append(&face);
             continue;
         }
@@ -341,10 +312,10 @@ fn people(login: &Rc<Login>) -> gtk::ScrolledWindow {
         button.update_property(&[gtk::accessible::Property::Label(&person.name)]);
         login.state.show_on(&button, move |button, state| {
             if state.who == Who::Listed(index) {
-                button.add_css_class("lux-card");
+                button.add_css_class("lux-chosen");
                 show_in_row(button);
             } else {
-                button.remove_css_class("lux-card");
+                button.remove_css_class("lux-chosen");
             }
         });
         let login = Rc::clone(login);
@@ -582,15 +553,13 @@ mod tests {
     fn writes_the_time() {
         let at = |hour, twelve_hours| {
             let time = glib::DateTime::from_utc(2026, 12, 26, hour, 5, 0.0).unwrap();
-            let [_, clock, half] = formats(twelve_hours)
-                .map(|format| format.map(|format| time.format(format).unwrap().to_string()));
-            (clock.unwrap(), half)
+            let [_, clock] = formats(twelve_hours);
+            time.format(clock).unwrap().to_string()
         };
-        let half = |text: &str| Some(text.to_owned());
-        assert_eq!(at(0, true), ("12:05".into(), half("AM")));
-        assert_eq!(at(9, true), ("9:05".into(), half("AM")));
-        assert_eq!(at(12, true), ("12:05".into(), half("PM")));
-        assert_eq!(at(0, false), ("00:05".into(), None));
-        assert_eq!(at(15, false), ("15:05".into(), None));
+        assert_eq!(at(0, true), "12:05");
+        assert_eq!(at(9, true), "9:05");
+        assert_eq!(at(12, true), "12:05");
+        assert_eq!(at(0, false), "00:05");
+        assert_eq!(at(15, false), "15:05");
     }
 }

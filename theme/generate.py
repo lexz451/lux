@@ -244,9 +244,20 @@ headerbar menubutton.circular > button {
   padding: 0;
 }
 
-/* Also where an app makes them higher itself. */
-headerbar button.text-button {
+/* Also where an app makes them higher itself, as Din does: the highest one
+   stretches all others. */
+headerbar button {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+headerbar button.text-button,
+headerbar :not(windowcontrols) > button.image-button:not(.circular) {
   min-height: 24px;
+}
+
+headerbar :not(windowcontrols) > button.image-button:not(.circular) {
+  min-width: 24px;
 }
 
 /* Groups of buttons: 3px of padding around them. */
@@ -703,9 +714,8 @@ window {{
 
 def gtklock_css(colors):
     """The lock screen (gtklock, GTK3), for the layout in session/lock/lock.ui.
-    Text on the wallpaper is white; the account and the password
-    field stand on the shell's surface (shell/src/surface.rs), in the palette's
-    colors. Text sizes are in rem, for Large Text. lux-lock adds the accent color
+    Text on the wallpaper is white; the password field stands on the shell's
+    surface (shell/src/surface.rs), in the palette's colors. Text sizes are in rem, for Large Text. lux-lock adds the accent color
     (gtklock_accent_css) and the user's own picture (gtklock_picture_css).
     lux-greeter loads this too."""
     for key in ("window_bg", "window_fg"):
@@ -773,10 +783,6 @@ window.focused:not(.hidden) #clock-label {{
   border-radius: 12px;
 }}
 
-.lux-card {{
-  {surface}
-}}
-
 #avatar {{
   min-width: 56px;
   min-height: 56px;
@@ -790,13 +796,7 @@ window.focused:not(.hidden) #clock-label {{
 #user-label {{
   margin-top: 8px;
   font-size: 1.02rem;
-  font-weight: 600;
-}}
-
-.lux-card #user-label {{
-  color: {rgba(fg, 1)};
   font-weight: 700;
-  text-shadow: none;
 }}
 
 /* 240px wide and 36px high. */

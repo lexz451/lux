@@ -125,8 +125,7 @@ Built nested in the host's desktop session, in `lux-dev`.
   (behind its switch). Still open: signing in with a real Google account. What is left to try
   is in `apps/README.md` and `apps/google-drive.md`.
 - Alex's second visual change list: near black with pastel accents and no light
-  style, see-through app windows behind a switch, an unlock fade, AM or PM on the
-  lock screen, Vicinae built by Lux, events in the calendar and the weather for a
+  style, see-through app windows behind a switch, an unlock fade, Vicinae built by Lux, events in the calendar and the weather for a
   city the user picks. Built 2026-12-26, and seen in nested and headless
   sessions and in the image's VM (`visual-changes.md`). Still open:
   - Trying it in `luxdev`'s session and on a real screen: the look, a real unlock,

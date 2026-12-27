@@ -30,6 +30,13 @@ const READABLE: f32 = 0.465;
 /// Always this much, so that the text stands out.
 const LEAST: f32 = 0.2;
 
+/// How far down who and the password start, on a screen this high: after 11 of 18
+/// rows. The pixels left over go to the first rows, as GTK 3's grid does it in
+/// session/lock/lock.ui, so that both screens agree to the pixel.
+pub fn account(height: usize) -> usize {
+    height / 18 * 11 + (height % 18).min(11)
+}
+
 /// Where there's text without a surface of its own, on a screen of this size,
 /// as session/lock/lock.ui and greeter/view.rs place it. Each is measured by
 /// itself: a bright spot behind the message mustn't get lost in a dark sky.
@@ -43,7 +50,7 @@ fn text((width, height): (usize, usize)) -> [Area; 6] {
             height,
         }
     };
-    let account = height * 11 / 18;
+    let account = account(height);
     let corner = |x| Area {
         x,
         y: height - 52,
@@ -55,7 +62,7 @@ fn text((width, height): (usize, usize)) -> [Area; 6] {
         middle(66, 440, 150),
         // What PAM says on the lock screen.
         middle(account.saturating_sub(116), 900, 100),
-        // The names of accounts that aren't chosen.
+        // The names.
         middle(account + 70, 620, 30),
         // The message, and "Other User…".
         middle(account + 160, 460, 82),
@@ -103,6 +110,12 @@ mod tests {
         let line = generator.lines().find(|line| line.starts_with("VEIL = "));
         let veil: f32 = line.unwrap()[7..].parse().unwrap();
         (veil * 100.0).round() as u32
+    }
+
+    #[test]
+    fn places_the_account() {
+        assert_eq!(account(800), 492);
+        assert_eq!(account(1080), 660);
     }
 
     #[test]

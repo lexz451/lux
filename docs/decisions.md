@@ -2613,3 +2613,30 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   processors, and 185 MB of memory from the login on, as measured on 2026-12-25.
 - **Before the image is shared** also: Open-Meteo's terms (non-commercial use only) and the license
   texts of the Rust libraries inside Kiwi and Penguin Mail.
+
+## 2026-12-26 · Lock and login screens: only the numbers, and no card
+
+- **Decision** (Alex): neither screen shows AM or PM, and picture and name stand on the darkened picture
+  without a card. This takes back "AM or PM on the lock screen" of the same day. The setting
+  for 12 or 24 hours stays. The password window keeps its cards.
+- **Why:** macOS does both, and it looks calmer. The time format with bytes of another size, and its
+  exceptions for some 40 languages, are gone with it.
+- **Costs:** at 12 hours nothing tells morning from evening there.
+
+## 2026-12-26 · A gray strip behind Brave's tabs
+
+- **Decision** (Alex): `#303030` behind the tabs of Brave and other Chromium browsers (`TAB_STRIP` in
+  `theme/generate.py`), the current tab dark and joined to the toolbar. One value for focused and
+  unfocused windows.
+- **Why:** strip, tab and toolbar were all `#171717`. Chromium takes the tab and the toolbar from the
+  window's color, so only the strip can differ. The rule names a class that only Chromium asks
+  for (`headerbar.header-bar`), so other GTK 3 programs and Qt keep their look.
+- **Costs:** contrast between tab and strip is 1.36:1, less than the 3:1 some guidelines ask for; the
+  others' titles in an unfocused window are at 2.6:1. The name may change in a Chromium release.
+- **Alternatives:** a black strip (1.17:1); Brave's own theme (loses the accent color).
+
+## 2026-12-26 · Everything in a header bar is 30px
+
+- **Decision:** groups of buttons, text and image buttons in header bars get 30px, also in apps that
+  make them higher, so that the bar stays 38px. In Din it was 45 and is 32, and 38 above its sidebar.
+- **Why:** one high button stretches all others. No patch for Din was needed.

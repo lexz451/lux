@@ -96,38 +96,10 @@ sleep_when_locked() {
 # Text for the layout file, which is XML.
 xml() { printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
-# The time's format in $clock, and in $letters the bytes AM or PM takes up in it, 0
-# without. gtklock has one label for the time and sets only its text, but the
-# layout can give the first bytes of it a size of their own. The hour isn't always
-# as long, so AM or PM comes first there: a mark that the line runs from right to
-# left (U+200F) puts it last on the screen, and the time is kept as it is between
-# two others (U+2066 and U+2069).
+# The time's format in $clock: only the numbers, also with 12 hours.
 time_format() {
     clock=%H:%M
-    letters=0
-    [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" = "'12h'" ] || return 0
-    clock=%-I:%M
-    halves=$(locale am_pm 2>/dev/null) || halves=
-    case $halves in "" | ";"*)
-        # GLib says AM and PM where the language has no words for them, but in a language
-        # gtklock is translated to it may take others, from its own translation: Czech
-        # and Serbian do. The time alone then.
-        halves="AM;PM"
-        for language in $(echo "${LANGUAGE:-}:${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" | tr : ' '); do
-            for file in /usr/share/locale/"${language%%[_.@]*}"*/LC_MESSAGES/gtklock.mo; do
-                [ ! -e "$file" ] || return 0
-            done
-        done
-        ;;
-    esac
-    am=$(printf %s "${halves%%;*}" | wc -c)
-    pm=$(printf %s "${halves#*;}" | wc -c)
-    # Where the two aren't as long (Hindi, Bengali and some 40 more), the size
-    # would be wrong after noon: the time alone.
-    if [ "$am" = "$pm" ]; then
-        letters=$((3 + am))
-        clock=$(printf '\342\200\217%%p \342\201\246%%-I:%%M\342\201\251')
-    fi
+    [ "$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" != "'12h'" ] || clock=%-I:%M
 }
 
 # The layout and the style with the user's name and pictures, in $files.
@@ -141,8 +113,7 @@ dress() {
     case $(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) in
     *"'xkb'"*"'xkb'"*) layouts=1 ;;
     esac
-    layout=$(sed -e "s/@LAYOUTS@/$layouts/" -e "s/@LETTERS@/$letters/" \
-        -e "s/@SPACE@/$((letters ? letters + 1 : 0))/" "$data/lock.ui")
+    layout=$(sed "s/@LAYOUTS@/$layouts/" "$data/lock.ui")
     printf '%s%s%s\n' "${layout%%@NAME@*}" "$(xml "${name:-$user}")" "${layout#*@NAME@}" > "$files/lock.ui"
     accent=$(gsettings get org.gnome.desktop.interface accent-color 2>/dev/null | tr -d "'")
     [ -r "$accents/$accent/lock.css" ] || accent=blue
