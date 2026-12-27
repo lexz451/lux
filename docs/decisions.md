@@ -2613,3 +2613,17 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   processors, and 185 MB of memory from the login on, as measured on 2026-12-25.
 - **Before the image is shared** also: Open-Meteo's terms (non-commercial use only) and the license
   texts of the Rust libraries inside Kiwi and Penguin Mail.
+
+## 2026-12-26 · A Google account from Settings is in every app
+
+- **Decision:** a Google account in Settings > Online Accounts is used by Mail, Calendar and, with its
+  switch on, Files, with nothing more to click. The mail app stays in the tray without an account too, so that it
+  notices one.
+- **Why:** Alex signed in once and no app knew of it. Who signs in there wants it used, and mail can be
+  switched off for the account on the same page.
+- **Way back:** what was removed in the mail app stays removed. Nothing changes at Google.
+- **Google Drive** is allowed by signing in again to the same account, GNOME Online Accounts' own way, not by
+  removing it: that would take its mail and calendars along. Google can't be asked for Drive alone.
+- **Not included:** mail from Microsoft accounts, which the mail app reads with a sign-in of its own.
+- **Alternatives:** a button for the account on the mail app's first page (one more click, and nothing when an account is
+  added later).
