@@ -29,6 +29,14 @@ if [ "${1:-}" = --ready ]; then
     exec systemctl --user start lux-session.target
 fi
 
+# What Lux's gtk.css imports at its end (theme/generate.py): nothing, for solid app
+# windows. lux-bridge turns the link where the user wants see-through ones.
+solid_windows() {
+    if [ -e "$prefix/share/lux/gtk-solid.css" ] && [ -d "$config/gtk-4.0" ]; then
+        ln -sfn "$prefix/share/lux/gtk-solid.css" "$config/gtk-4.0/lux-windows.css"
+    fi
+}
+
 # Stop the units, whatever apps they started that outlived the display, and
 # forget this session, so that the user's next one (Lux or not) starts clean.
 clean_up() {
@@ -50,13 +58,8 @@ clean_up() {
     # shellcheck disable=SC2086
     systemctl --user unset-environment $session_env
     # See-through apps only while Lux runs: without its blur, nobody could read them.
-    # lux-bridge turns this link itself (shell/src/bridge/windows.rs), unless it was
-    # killed. Only a link to Lux's own file.
-    gtk_css=$config/gtk-4.0/gtk.css
-    if [ -L "$gtk_css" ] && [ "$gtk_css" -ef "$prefix/share/lux/gtk-glass.css" ]; then
-        ln -sfn "$(dirname "$(readlink "$gtk_css")")/gtk.css" "$gtk_css.new" &&
-            mv -fT "$gtk_css.new" "$gtk_css"
-    fi
+    # lux-bridge does this itself, unless it was killed.
+    solid_windows
 } 2>/dev/null
 
 # The session .desktop file's DesktopNames sets this under GDM.

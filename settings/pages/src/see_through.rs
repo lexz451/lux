@@ -33,8 +33,8 @@ mod imp {
             self.parent_constructed();
             self.row.set_title("See-Through Windows");
             self.row.set_subtitle(
-                "What is behind a window shows through, blurred. Uses more battery. \
-                 Open apps change when they are started again.",
+                "What is behind a window shows through, blurred, in apps that support it. \
+                 Uses more battery.",
             );
             let weak = self.downgrade();
             self.row.connect_active_notify(move |row| {
