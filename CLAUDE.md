@@ -26,6 +26,14 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   from the palette, Super+Space and the panel's Apps button toggle it, a
   systemd user unit runs its server. Lux builds it itself with one small patch
   (pastel symbols without tiles); the COPR's package is what to fall back on.
+- **Keyboard:** shortcuts as on a Mac are the default, in every app: the `lux-mac-keys` plugin turns
+  Cmd+C into what the app has for it, after Toshy. Where Lux used a Mac key itself, macOS wins. A switch
+  under Keyboard shortcuts turns it off. On other keyboards the key next to the space bar is Cmd.
+- **Default apps:** what opens mail, the calendar and the weather is the user's default app
+  (`session/lux-mimeapps.list`, Default Apps in Settings), never a name in the code. For the weather the
+  type is `x-scheme-handler/weather`.
+- **Location:** on by default for the weather, looked up by Kiwi Weather alone and passed to `lux-weather`.
+  A switch on the Weather page turns it off for both.
 - **Processes:** the desktop runs as several processes, so one crash can't
   take the rest down: the panel shell (`lux-shell`), the dock (`lux-dock`)
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
@@ -42,7 +50,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **Password prompts and lock screen:** `lux-polkit` (GTK4, polkit's agent), gtklock
   and swayidle (`session/lux-lock`), only in the real session. Nested, they
   must never reach the host's login session. Lux builds gtklock itself, as
-  `lux-gtklock`, because Fedora ships an older release. Fedora's stays installed beside
+  `lux-gtklock`, with patches so that it never locks the user out (`apps/patches/gtklock/`), and
+  because Fedora ships an older release. Fedora's stays installed beside
   it: it brings the PAM file and takes over when Lux's fails.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
@@ -60,7 +69,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   nine. One look only: a near black dark style, no light one. App windows can be
   see-through over blur, behind a switch that is off by default.
   CSS rules there only for what variables can't set, and only for
-  these: header bar height and the size of buttons and button groups there, switch size, list row height, the
+  these: header bar height, the size of buttons and button groups there, no background for them, smaller titles with a
+  second line, switch size, list row height, the
   text and button size of alert dialogs and menus, the outline of windows, dialogs
   and menus, the lines between list rows, and, only with see-through windows, a solid
   background for a sidebar that slides over the content, for dialogs and for the knobs
@@ -148,7 +158,8 @@ apply the same on every machine.
   Fedora, and `vicinae` from
   its COPR (`quadratech188/vicinae`); the "Lux (dev)" session `.desktop` file
   in `/usr/share/wayland-sessions`. `session/install-dev.sh` puts the session
-  file and the current build in place. Fedora's `gtklock` is there for its PAM file and
+  file and the current build in place. On a computer with a
+  fingerprint reader also `session/install-finger.sh`, for the lock screen (`--remove` takes it back). Fedora's `gtklock` is there for its PAM file and
   a library, and in case Lux's own build of it fails.
 - Nested Vicinae must never reach a Vicinae on the host: the toolbox shares
   the host's `XDG_RUNTIME_DIR`, where its socket lives. Run it through
@@ -187,7 +198,7 @@ Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
 second half builds Wayfire and its plugins. `wlrctl` drives a virtual
 pointer and keyboard, to click in the nested session from scripts.
 
-Ptyxis is the session's terminal (Super+Enter). `gnome-text-editor`
+Ptyxis is the session's terminal (Ctrl+Cmd+Enter, Super+Enter without Mac shortcuts). `gnome-text-editor`
 (libadwaita header bar) and `foot` (a terminal that draws a plain title bar
 of its own, like most non-libadwaita apps) are test apps for the theme
 check in `theme/README.md`.

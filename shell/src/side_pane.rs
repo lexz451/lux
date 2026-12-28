@@ -15,9 +15,10 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
+use crate::monitors;
+use crate::notch::{highest_panel, panel_height};
 use crate::shift::Shift;
 use crate::surface::{GAP, REVEAL, WIDTH};
-use crate::{PANEL_HEIGHT, monitors};
 
 /// The width of the window while it's beside the screen: the pane and its
 /// shadow.
@@ -86,7 +87,6 @@ impl SidePane {
         window.set_layer(Layer::Overlay);
         // Over the dock too, but not over the panel, whose buttons close it.
         window.set_exclusive_zone(-1);
-        window.set_margin(Edge::Top, PANEL_HEIGHT);
         for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
             window.set_anchor(edge, true);
         }
@@ -141,6 +141,7 @@ impl SidePane {
         let Some(monitor) = monitors::named(screen) else {
             return;
         };
+        self.window.set_margin(Edge::Top, panel_height(&monitor));
         self.move_to(monitor, screen);
         self.open.set(true);
         self.focused.set(false);
@@ -236,6 +237,7 @@ impl SidePane {
 
     fn draw_unseen(self: &Rc<Self>) {
         self.tell(Change::Opening);
+        self.window.set_margin(Edge::Top, highest_panel());
         self.set_aside(true);
         self.window.set_keyboard_mode(KeyboardMode::None);
         WidgetExt::realize(&self.window);

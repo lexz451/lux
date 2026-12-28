@@ -40,6 +40,7 @@ WORKDIR /lux
 ENV CI=1
 # Not all of apps/: a change to another app would build the shell again.
 COPY apps/build-satty.sh apps/build-gtklock.sh apps/
+COPY apps/patches/gtklock apps/patches/gtklock
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
 RUN apps/build-gtklock.sh
 COPY theme theme
@@ -116,6 +117,7 @@ WORKDIR /lux
 ENV CI=1
 COPY apps/build-kiwi.sh apps/
 COPY apps/patches/kiwi apps/patches/kiwi
+COPY apps/kiwi-skel apps/kiwi-skel
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-kiwi.sh && rm -r apps/build/kiwi/src
 
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS penguin

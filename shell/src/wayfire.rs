@@ -267,6 +267,25 @@ fn on_window(method: &str, id: i64) -> io::Result<Value> {
     }
 }
 
+/// Where windows go when they're minimized (compositor/plugins/lux-minimize): for
+/// each app ID the middle of its icon, from the left and the bottom edge of the screen.
+pub fn set_minimize_targets(
+    screen: &str,
+    size: i32,
+    targets: &[(String, i32, i32)],
+) -> io::Result<()> {
+    let targets: Vec<Value> = targets
+        .iter()
+        .map(|(app_id, x, up)| json!({"app-id": app_id, "x": x, "up": up}))
+        .collect();
+    let data = json!({"screen": screen, "size": size, "targets": targets});
+    let reply = call(&json!({"method": "lux-minimize/targets", "data": data}))?;
+    match reply["result"] == "ok" {
+        true => Ok(()),
+        false => Err(io::Error::other(reply.to_string())),
+    }
+}
+
 /// Whether any app has a window open, also minimized or on another workspace.
 pub fn has_windows() -> io::Result<bool> {
     let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;

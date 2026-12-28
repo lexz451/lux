@@ -3,16 +3,16 @@
 # lux-gtklock: Fedora has an older release, whose package stays beside it. That
 # one brings the PAM file both use and takes over when this one doesn't start
 # (session/lux-lock). Runs inside the lux-dev toolbox; never installs to /usr.
-# It's a program of its own (GPL-3.0), used as released, without patches.
+# It's a program of its own (GPL-3.0), at the commit below: 5.0.1 let a wrong password in
+# when two attempts overlapped. patches/gtklock/ has what upstream hasn't merged: without
+# it, a password check that crashes or hangs locks the user out for good.
 #
 #   apps/build-gtklock.sh            # build it, if it isn't built
 #   apps/build-gtklock.sh --clean    # start over (after changing the version)
 set -eu
 cd "$(dirname "$0")"
 
-GTKLOCK_VERSION=v5.0.1
-# What the tag pointed to when it was picked: a moved tag stops the build.
-GTKLOCK_COMMIT=4f7520abdf7f2fe04adba2d80c4ab228b009adfa
+GTKLOCK_COMMIT=ab4be7a603e2737a122c9b0d3f8695b58f1b4453
 
 if [ ! -e /run/.toolboxenv ] && [ -z "${CI:-}" ]; then
     exec toolbox run -c lux-dev "$PWD/build-gtklock.sh" "$@"
@@ -21,12 +21,17 @@ fi
 prefix=$PWD/build/prefix
 src=build/src/gtklock
 [ "${1:-}" = --clean ] && rm -rf "$src"
-if [ ! -d "$src" ]; then
-    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$GTKLOCK_VERSION" \
-        https://github.com/jovanlanik/gtklock.git "$src"
+# A fresh source whenever the commit or a patch changes.
+stamp=$(cat build-gtklock.sh patches/gtklock/*.patch | sha256sum)
+if [ "$(cat "$src/.lux-stamp" 2>/dev/null)" != "$stamp" ]; then
+    rm -rf "$src"
+    git -c init.defaultBranch=main init --quiet "$src"
+    git -C "$src" fetch --quiet --depth 1 https://github.com/jovanlanik/gtklock.git "$GTKLOCK_COMMIT"
+    git -C "$src" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+    # Git allows no fuzz: a patch that only nearly fits needs a look.
+    git -C "$src" apply "$PWD"/patches/gtklock/*.patch
+    echo "$stamp" > "$src/.lux-stamp"
 fi
-[ "$(git -C "$src" rev-parse HEAD)" = "$GTKLOCK_COMMIT" ] ||
-    { echo "build-gtklock.sh: $src isn't $GTKLOCK_VERSION; run with --clean" >&2; exit 1; }
 
 # --prefix=/usr is only where it looks for translations: the package's. Hardened as
 # Fedora's packages are, since it handles the password.

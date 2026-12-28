@@ -22,7 +22,9 @@ const PROFILE_SCHEMA: &str = "org.gnome.Ptyxis.Profile";
 const KEY: &str = "opacity";
 const SOLID: f64 = 1.0;
 /// As the other windows (theme/generate.py).
-const SEE_THROUGH: f64 = 0.7;
+const SEE_THROUGH: f64 = 0.8;
+/// What it was until 2026-12-27. A crash may have left it.
+const BEFORE: f64 = 0.7;
 
 const GROUP: &str = "profiles";
 const OURS: &str = "lux";
@@ -141,7 +143,7 @@ fn change(path: &Path, id: &str) -> Result<Option<gio::Settings>, String> {
 fn is_ours(owner: Option<&str>, opacity: f64) -> bool {
     match owner {
         // Taken back at the end of the last session, or left by a crash.
-        Some(OURS) => opacity == SOLID || opacity == SEE_THROUGH,
+        Some(OURS) => [SOLID, SEE_THROUGH, BEFORE].contains(&opacity),
         Some(_) => false,
         None => opacity == SOLID,
     }
@@ -155,7 +157,9 @@ fn take_back(path: &Path) {
     }
     for id in noted(path) {
         let profile = profile(&id);
-        if owner(path, &id).as_deref() == Some(OURS) && profile.double(KEY) == SEE_THROUGH {
+        if owner(path, &id).as_deref() == Some(OURS)
+            && [SEE_THROUGH, BEFORE].contains(&profile.double(KEY))
+        {
             profile.reset(KEY);
         }
     }

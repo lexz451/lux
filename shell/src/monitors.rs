@@ -48,7 +48,7 @@ impl<T: Clone + 'static> PerMonitor<T> {
     }
 
     fn update(self: &Rc<Self>) {
-        let monitors: Vec<gdk::Monitor> = all().map(|all| listed(&all)).unwrap_or_default();
+        let monitors = every();
         let (kept, gone) = std::mem::take(&mut *self.entries.borrow_mut())
             .into_iter()
             .partition(|(monitor, _)| monitors.contains(monitor));
@@ -86,6 +86,11 @@ pub fn named(name: &str) -> Option<gdk::Monitor> {
 /// Any screen, if there is one.
 pub fn first() -> Option<gdk::Monitor> {
     listed(&all()?).into_iter().next()
+}
+
+/// All screens there are now.
+pub fn every() -> Vec<gdk::Monitor> {
+    all().map(|all| listed(&all)).unwrap_or_default()
 }
 
 fn all() -> Option<gio::ListModel> {

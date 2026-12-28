@@ -156,6 +156,13 @@ impl Pixels {
         }
     }
 
+    pub fn pixbuf(&self) -> Pixbuf {
+        let (width, height) = (self.width as i32, self.height as i32);
+        let colors = gtk::gdk_pixbuf::Colorspace::Rgb;
+        let stride = self.stride as i32;
+        Pixbuf::from_bytes(&self.bytes, colors, self.alpha, 8, width, height, stride)
+    }
+
     pub fn texture(&self) -> gdk::Texture {
         let format = if self.alpha {
             gdk::MemoryFormat::R8g8b8a8
@@ -202,8 +209,8 @@ impl Pixels {
 }
 
 /// `decode-wallpaper FILE`, which `apart` runs: the pixels on its standard
-/// output, and `keep` with the picture before that. None for other command lines.
-pub fn decoder(keep: impl FnOnce(&Path, &Pixbuf)) -> Option<glib::ExitCode> {
+/// output. None for other command lines.
+pub fn decoder() -> Option<glib::ExitCode> {
     let mut args = std::env::args_os().skip(1);
     if args.next()? != DECODE {
         return None;
@@ -224,7 +231,6 @@ pub fn decoder(keep: impl FnOnce(&Path, &Pixbuf)) -> Option<glib::ExitCode> {
         None => decode(&path),
     };
     let result = result.and_then(|pixbuf| {
-        keep(&path, &pixbuf);
         let pixels = Pixels {
             width: pixbuf.width() as u32,
             height: pixbuf.height() as u32,

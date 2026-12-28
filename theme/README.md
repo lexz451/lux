@@ -34,7 +34,7 @@ Needs Python 3.11+ (for `tomllib`), standard library only.
 | File | What it is |
 | --- | --- |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
-| `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 70%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
+| `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 80%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
 | `build/vicinae/themes/lux.toml` | The theme for Vicinae, the launcher: its bundled dark libadwaita theme with the shell's surface, lines and text colors and the pastels (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
 | `build/vicinae/lux.json` | Vicinae settings: that theme for both of Vicinae's slots, the font, corners and border, no tray icon (the panel's Apps button and Super+Space open it), no usage statistics sent (`telemetry.system_info`), a systemd scope for each app it starts (`launchPrefix`), and Lux's own questions for Log Out, Reboot and Power Off. It imports `lux-clock.json` and `lux-surface.json` (how see-through the window is), which `lux-bridge` writes, and so sets neither. The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `dark.css` too. |
@@ -50,11 +50,11 @@ change in any release: measure them again at each one, with see-through windows 
 1.10 the sidebar's name changed.
 
 - **A sidebar that slides over the content** in a narrow window:
-  `overlay-split-view > widget.overlay-pane` (`.background` before libadwaita 1.10). With the window's 70% the text
+  `overlay-split-view > widget.overlay-pane` (`.background` before libadwaita 1.10). With the window see-through (70% when measured) the text
   behind it showed through (2.67:1 against its surroundings).
 - **Dialogs:** `dialog-host > dialog sheet` gets the background variables of
   solid windows back, so libadwaita's own rules paint it solid. Without that a
-  dialog with the `background` class is at 70%.
+  dialog with the `background` class is as see-through as the window.
 - **The knobs of sliders and switches:** `scale > trough > slider` and
   `switch > slider` get the solid `--view-bg-color` back, which libadwaita mixes
   their color from, also for hover and pressed.
@@ -81,6 +81,12 @@ shrink to the size libadwaita uses in its own compact header bars: 30px with a
 22px circle, and `gtk.css` shrinks the other header bar buttons, groups of buttons and
 entries to 30px too, also where an app makes them higher itself (Din): the highest
 one stretches the bar.
+
+Buttons that apps put there have no background until they're hovered, pressed or
+checked, also in groups; those with a color of their own keep it. The rules go by the
+place inside the header bar (`headerbar > windowhandle > box > widget > box`), so that the
+buttons of a popover aren't meant: check that path at a new libadwaita. A title with a second
+line is smaller, 13px and 11px at normal text size, as both fill the 38px otherwise.
 
 Apps that aren't libadwaita and draw their own title bars do so in their own
 style: GTK 3 apps follow the GTK 3 theme, whose header bars have the same height.

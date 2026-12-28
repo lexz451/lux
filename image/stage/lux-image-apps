@@ -12,8 +12,8 @@ dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
     gobject-introspection libical-glib python3-gobject python3-lxml python3-pyyaml \
     webkitgtk6.0
 
-# Penguin Mail reads its defaults only from the user's own folder.
-cp -r /usr/share/penguin-mail/skel/. /etc/skel/
+# Penguin Mail reads its defaults only from the user's own folder. And both start at login.
+cp -r /usr/share/penguin-mail/skel/. /usr/share/kiwi-weather/skel/. /etc/skel/
 
 # After a crash of the calendar service, the one for reminders goes on without any.
 mkdir -p /usr/lib/systemd/user/evolution-calendar-factory.service.d

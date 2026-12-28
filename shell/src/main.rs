@@ -33,7 +33,7 @@ use lux_shell::{APP_ID, dbus, own_settings, real_session, screen, shared};
 use crate::panel::{Screen, Services};
 
 fn main() -> glib::ExitCode {
-    if let Some(code) = background::decoder() {
+    if let Some(code) = lux_shell::decode::decoder() {
         return code;
     }
     // `lux-shell screen on|off` (session/lux-lock) talks to the compositor

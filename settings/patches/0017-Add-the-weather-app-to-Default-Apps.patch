@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 18:43:43 -0500
+Subject: [PATCH] Add the weather app to Default Apps
+
+The one that opens from the weather in the top bar. No program has a type for it: Lux
+uses a kind of link, weather:, and session/lux-mimeapps.list says which apps are for it.
+
+Upstream: can't be offered.
+---
+ panels/applications/cc-default-apps-page.blp |  7 +++++++
+ panels/applications/cc-default-apps-row.c    | 22 ++++++++++++++++++++
+ 2 files changed, 29 insertions(+)
+
+diff --git a/panels/applications/cc-default-apps-page.blp b/panels/applications/cc-default-apps-page.blp
+index 2cc9595..4c8abaf 100644
+--- a/panels/applications/cc-default-apps-page.blp
++++ b/panels/applications/cc-default-apps-page.blp
+@@ -35,6 +35,13 @@ template $CcDefaultAppsPage: Adw.NavigationPage {
+           notify::selected-item => $on_row_selected_item_changed();
+         }
+ 
++        $CcDefaultAppsRow weather_row {
++          title: "W_eather";
++          use-underline: true;
++          content-type: "x-scheme-handler/weather";
++          notify::selected-item => $on_row_selected_item_changed();
++        }
++
+         $CcDefaultAppsRow music_row {
+           title: _("M_usic");
+           use-underline: true;
+diff --git a/panels/applications/cc-default-apps-row.c b/panels/applications/cc-default-apps-row.c
+index 77d5d1d..2ceba92 100644
+--- a/panels/applications/cc-default-apps-row.c
++++ b/panels/applications/cc-default-apps-row.c
+@@ -20,6 +20,8 @@
+ 
+ #include <glib/gi18n.h>
+ 
++#include <gio/gdesktopappinfo.h>
++
+ #include "cc-default-apps-row.h"
+ 
+ struct _CcDefaultAppsRow {
+@@ -242,6 +244,26 @@ cc_default_apps_row_constructed (GObject *object)
+         g_list_store_append (self->model, app);
+     }
+ 
++    /* Lux: weather apps don't say that they are one. Choosing one adds the type to it. */
++    if (g_strcmp0 (self->content_type, "x-scheme-handler/weather") == 0) {
++        static const char *const known[] = { "org.gnome.Weather.desktop", "org.kde.kweather.desktop",
++                                             "io.github.amit9838.mousam.desktop" };
++
++        for (gsize i = 0; i < G_N_ELEMENTS (known); i++) {
++            g_autoptr(GDesktopAppInfo) app = g_desktop_app_info_new (known[i]);
++            guint count = g_list_model_get_n_items (G_LIST_MODEL (self->model));
++            gboolean listed = app == NULL;
++
++            for (guint j = 0; j < count && !listed; j++) {
++                g_autoptr(GAppInfo) other = g_list_model_get_item (G_LIST_MODEL (self->model), j);
++
++                listed = g_app_info_equal (other, G_APP_INFO (app));
++            }
++            if (!listed)
++                g_list_store_append (self->model, app);
++        }
++    }
++
+     if (g_list_model_get_n_items (G_LIST_MODEL (self->model)) == 0) {
+         GtkWidget *no_apps_label;
+ 

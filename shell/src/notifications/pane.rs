@@ -9,9 +9,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
+use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
-use lux_shell::PANEL_HEIGHT;
 use lux_shell::shift::Shift;
 use lux_shell::surface::{GAP, PADDING, REVEAL};
 
@@ -76,15 +76,16 @@ impl Pane {
         month.set_margin_end(GAP);
         month.set_margin_top(GAP);
         month.set_margin_bottom(PADDING);
-        let forecast = forecast::tile();
-        month.append(&forecast);
         let weak = Rc::downgrade(center);
-        let events = Events::new(&calendar, move |app| {
+        let open = move |app: &DesktopAppInfo| {
             if let Some(center) = weak.upgrade() {
                 center.open_app(app);
                 center.pane().close();
             }
-        });
+        };
+        let forecast = forecast::tile(open.clone());
+        month.append(&forecast);
+        let events = Events::new(&calendar, open);
         month.append(&events.root);
 
         let bottom = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -281,7 +282,7 @@ impl Pane {
             0
         };
         let calendar_only = tall(calendar.upcast_ref()) - list;
-        let used = PANEL_HEIGHT + calendar_only + tall(self.clear.upcast_ref());
+        let used = calendar_only + tall(self.clear.upcast_ref());
         let room = height.saturating_sub(used + LEAST);
         let fits = room >= least;
         if fits {

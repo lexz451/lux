@@ -19,7 +19,80 @@ use std::path::PathBuf;
 
 use gtk::glib;
 
-use crate::{ini, wayfire};
+use crate::{ini, keyboard_config, wayfire};
+
+/// What `wayfire.ini` says for a Cmd that works as on macOS, where the apps have most
+/// of its combinations, and the keys there are when that is turned off
+/// (`keyboard_config.rs`). The first ones are the same in `session/wayfire.ini`.
+const WITHOUT_MAC: &[(&str, &str, &str)] = &[
+    (
+        "command/terminal",
+        "<super> <ctrl> KEY_ENTER",
+        "<super> KEY_ENTER",
+    ),
+    (LOCK, "<super> <ctrl> KEY_Q", "<super> KEY_L"),
+    ("command/dock_1", "<super> <ctrl> KEY_1", "<super> KEY_1"),
+    ("command/dock_2", "<super> <ctrl> KEY_2", "<super> KEY_2"),
+    ("command/dock_3", "<super> <ctrl> KEY_3", "<super> KEY_3"),
+    ("command/dock_4", "<super> <ctrl> KEY_4", "<super> KEY_4"),
+    ("command/dock_5", "<super> <ctrl> KEY_5", "<super> KEY_5"),
+    ("command/dock_6", "<super> <ctrl> KEY_6", "<super> KEY_6"),
+    ("command/dock_7", "<super> <ctrl> KEY_7", "<super> KEY_7"),
+    ("command/dock_8", "<super> <ctrl> KEY_8", "<super> KEY_8"),
+    ("command/dock_9", "<super> <ctrl> KEY_9", "<super> KEY_9"),
+    ("switcher/next_view", "<super> KEY_TAB", "<alt> KEY_TAB"),
+    (
+        "switcher/prev_view",
+        "<super> <shift> KEY_TAB",
+        "<alt> <shift> KEY_TAB",
+    ),
+    (
+        "scale/toggle",
+        "<ctrl> KEY_UP | KEY_SCALE",
+        "<super> KEY_P | KEY_SCALE",
+    ),
+    ("expo/toggle", "<ctrl> KEY_DOWN", "<super> KEY_E"),
+    (
+        "grid/slot_l",
+        "<super> <ctrl> KEY_LEFT | <super> <ctrl> KEY_KP4",
+        "<super> KEY_LEFT | <super> KEY_KP4",
+    ),
+    (
+        "grid/slot_r",
+        "<super> <ctrl> KEY_RIGHT | <super> <ctrl> KEY_KP6",
+        "<super> KEY_RIGHT | <super> KEY_KP6",
+    ),
+    (
+        "grid/slot_c",
+        "<super> <ctrl> KEY_UP | <super> <ctrl> KEY_KP5",
+        "<super> KEY_UP | <super> KEY_KP5",
+    ),
+    (
+        "grid/restore",
+        "<super> <ctrl> KEY_DOWN | <super> <ctrl> KEY_KP0",
+        "<super> KEY_DOWN | <super> KEY_KP0",
+    ),
+    (
+        "vswitch/binding_left",
+        "<ctrl> KEY_LEFT",
+        "<super> <alt> KEY_LEFT",
+    ),
+    (
+        "vswitch/binding_right",
+        "<ctrl> KEY_RIGHT",
+        "<super> <alt> KEY_RIGHT",
+    ),
+    (
+        "vswitch/with_win_left",
+        "<ctrl> <shift> KEY_LEFT",
+        "<super> <alt> <shift> KEY_LEFT",
+    ),
+    (
+        "vswitch/with_win_right",
+        "<ctrl> <shift> KEY_RIGHT",
+        "<super> <alt> <shift> KEY_RIGHT",
+    ),
+];
 
 const FILE: &str = "shortcuts.ini";
 const GROUP: &str = "shortcuts";
@@ -225,6 +298,8 @@ const HARDWARE: &[&str] = &[
 
 /// Special keys no app types with.
 const ALONE: &[&str] = &[
+    "KEY_SCALE",
+    "KEY_ALL_APPLICATIONS",
     "KEY_SYSRQ",
     "KEY_PRINT",
     "KEY_SELECTIVE_SCREENSHOT",
@@ -313,7 +388,8 @@ pub fn taken(original: &All) -> Vec<(&'static str, Keys)> {
         .collect()
 }
 
-/// What holds without `shortcuts.ini`: `wayfire.ini`'s, or Wayfire's own.
+/// What holds without `shortcuts.ini`: `wayfire.ini`'s, or Wayfire's own, and without
+/// macOS's shortcuts the keys from before those.
 pub fn original() -> io::Result<All> {
     let file = Original::load().ok_or_else(|| io::Error::other("no wayfire.ini to read"))?;
     let mut original = All::new();
@@ -326,7 +402,21 @@ pub fn original() -> io::Result<All> {
         };
         original.insert(shortcut.option, keys);
     }
+    if !keyboard_config::mac_shortcuts() {
+        without_mac(&mut original);
+    }
     Ok(original)
+}
+
+/// Other keys, in the user's own `wayfire.ini`, stay.
+fn without_mac(original: &mut All) {
+    for (option, mac, other) in WITHOUT_MAC {
+        if let Some(keys) = original.get_mut(option)
+            && *keys == parse(mac)
+        {
+            *keys = parse(other);
+        }
+    }
 }
 
 /// The changed ones over the original ones. Lines with an unknown name, a fixed
@@ -419,7 +509,9 @@ fn replace(commands: &mut [wayfire::Command], wanted: &All) -> bool {
         let mut options = wanted.iter();
         let found = options.find(|(o, _)| o.strip_prefix("command/") == Some(name.as_str()));
         if let Some((option, keys)) = found
-            && ![LOCK, EXIT].contains(option)
+            && *option != EXIT
+            // There's always a way to lock.
+            && !(*option == LOCK && keys.is_empty())
             && parse(value) != *keys
         {
             *value = text(keys);
@@ -509,6 +601,41 @@ mod tests {
     fn changed(option: &str, value: &str) -> All {
         let lines = BTreeMap::from([(option.to_owned(), value.to_owned())]);
         apply(&original(), &lines)
+    }
+
+    #[test]
+    fn keys_without_macs() {
+        let session = Original::read(include_str!("../../session/wayfire.ini"));
+        let mut all = All::new();
+        for (option, mac, _) in WITHOUT_MAC {
+            assert_eq!(session.get(option).map(parse), Some(parse(mac)), "{option}");
+            all.insert(option, parse(mac));
+        }
+        all.insert("scale/toggle", parse("KEY_F9"));
+        without_mac(&mut all);
+        assert_eq!(all[LOCK], parse("<super> KEY_L"));
+        assert_eq!(all["scale/toggle"], parse("KEY_F9"));
+    }
+
+    #[test]
+    fn no_two_with_the_same_keys() {
+        let session = Original::read(include_str!("../../session/wayfire.ini"));
+        let mut all = All::new();
+        for shortcut in super::all() {
+            let keys = session.get(shortcut.option).map(parse);
+            all.insert(shortcut.option, keys.unwrap_or_default());
+        }
+        for mac in [true, false] {
+            if !mac {
+                without_mac(&mut all);
+            }
+            for (option, keys) in &all {
+                for keys in keys {
+                    let other = holder(&all, option, keys).map(|other| other.option);
+                    assert_eq!(other, None, "{option}");
+                }
+            }
+        }
     }
 
     #[test]

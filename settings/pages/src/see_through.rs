@@ -1,6 +1,8 @@
 //! The group Lux adds to GNOME's Appearance page: the switch for see-through
-//! app windows. It only writes `~/.config/lux/windows.ini`; `lux-bridge` turns
-//! the windows see-through, and only where Wayfire blurs what's behind them.
+//! app windows and, on a MacBook with a notch, the one for a panel as high as
+//! that. It only writes `~/.config/lux/windows.ini` and `panel.ini`; `lux-bridge` turns
+//! the windows see-through, and only where Wayfire blurs what's behind them, and
+//! the panel follows its own.
 
 use std::cell::{Cell, OnceCell};
 
@@ -8,7 +10,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gio, glib};
 
-use crate::{ini, windows_config};
+use crate::{ini, panel_config, windows_config};
 
 mod imp {
     use super::*;
@@ -16,8 +18,9 @@ mod imp {
     #[derive(Default)]
     pub struct SeeThroughGroup {
         row: adw::SwitchRow,
-        monitor: OnceCell<gio::FileMonitor>,
-        /// While the file's value is put in the switch.
+        notch: adw::SwitchRow,
+        monitors: OnceCell<Vec<gio::FileMonitor>>,
+        /// While the files' values are put in the switches.
         loading: Cell<bool>,
     }
 
@@ -47,16 +50,20 @@ mod imp {
                 }
             });
             self.obj().add(&self.row);
-            self.load();
-            let weak = self.downgrade();
-            let monitor = ini::watch(&windows_config::path(), move || {
-                if let Some(this) = weak.upgrade() {
-                    this.load();
-                }
-            });
-            if let Some(monitor) = monitor {
-                let _ = self.monitor.set(monitor);
+            if panel_config::notch().is_some() {
+                self.add_notch();
             }
+            self.load();
+            let files = [windows_config::path(), panel_config::path()];
+            let monitors = files.iter().filter_map(|file| {
+                let weak = self.downgrade();
+                ini::watch(file, move || {
+                    if let Some(this) = weak.upgrade() {
+                        this.load();
+                    }
+                })
+            });
+            let _ = self.monitors.set(monitors.collect());
         }
     }
 
@@ -64,9 +71,27 @@ mod imp {
     impl PreferencesGroupImpl for SeeThroughGroup {}
 
     impl SeeThroughGroup {
+        fn add_notch(&self) {
+            self.notch.set_title("Match the Notch");
+            self.notch
+                .set_subtitle("The top bar is as high as the notch in the screen.");
+            let weak = self.downgrade();
+            self.notch.connect_active_notify(move |row| {
+                if let Some(this) = weak.upgrade()
+                    && !this.loading.get()
+                    && let Err(err) = panel_config::set_match_notch(row.is_active())
+                {
+                    eprintln!("lux-settings: the panel's height: {err}");
+                    this.load();
+                }
+            });
+            self.obj().add(&self.notch);
+        }
+
         fn load(&self) {
             self.loading.set(true);
             self.row.set_active(windows_config::see_through());
+            self.notch.set_active(panel_config::match_notch());
             self.loading.set(false);
         }
     }

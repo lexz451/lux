@@ -96,7 +96,7 @@ process. What the programs share is in `src/lib.rs`: the open windows
 - The trash is at its end (`trash.rs`), for the trash of every drive. Click: open it
   in Files. Its menu empties it, after Files has asked, and files dropped on it go
   there. It needs GVfs: without it, as in the toolbox, the dock has no trash.
-- Super+1 to 9 run `lux-dock activate <n>`, as if the nth app was clicked.
+- Ctrl+Cmd+1 to 9 (Super+1 to 9 without Mac shortcuts) run `lux-dock activate <n>`, as if the nth app was clicked.
 - Every screen has one, with the same apps and all windows. Dragging an app from
   one to another moves it as within one, and each hides for its own windows.
 - It looks like macOS's: compact, floating off the bottom edge. Its surface is the

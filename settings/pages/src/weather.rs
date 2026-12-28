@@ -8,7 +8,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::cc_panel::CcPanel;
-use crate::weather_config::{self, City, Unit};
+use crate::weather_config::{self, City, Place, Unit};
 use crate::{ini, widgets};
 
 /// `lux-weather`'s name on the session bus, its interface and its path.
@@ -40,6 +40,7 @@ mod imp {
 
     struct Rows {
         chosen: adw::ActionRow,
+        here: gtk::Button,
         off: gtk::Button,
         search: gtk::SearchEntry,
         found: gtk::ListBox,
@@ -97,6 +98,17 @@ mod imp {
     impl WeatherPanel {
         fn build(&self) {
             let chosen = adw::ActionRow::builder().title("City").build();
+            let here = gtk::Button::builder()
+                .label("Use My Location")
+                .valign(gtk::Align::Center)
+                .build();
+            let weak = self.downgrade();
+            here.connect_clicked(move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.choose(Place::Here);
+                }
+            });
+            chosen.add_suffix(&here);
             let off = gtk::Button::builder()
                 .label("Turn Off")
                 .valign(gtk::Align::Center)
@@ -104,7 +116,7 @@ mod imp {
             let weak = self.downgrade();
             off.connect_clicked(move |_| {
                 if let Some(this) = weak.upgrade() {
-                    this.choose(None);
+                    this.choose(Place::Off);
                 }
             });
             chosen.add_suffix(&off);
@@ -127,13 +139,22 @@ mod imp {
             });
 
             let shown = adw::PreferencesGroup::builder()
-                .description(
-                    "In the top bar and under the calendar. Without a city there is no \
-                     weather, and where you are is never looked up by itself.",
-                )
+                .description("In the top bar and under the calendar.")
                 .build();
             shown.add(&chosen);
             shown.add(&unit);
+            // The same switch as GNOME's under Privacy, a page Lux doesn't have.
+            let find = adw::SwitchRow::builder()
+                .title("Find My Location")
+                .subtitle("For Kiwi Weather too, by the network this computer is on")
+                .build();
+            gio::Settings::new("org.gnome.system.location")
+                .bind("enabled", &find, "active")
+                .build();
+            find.bind_property("active", &here, "sensitive")
+                .sync_create()
+                .build();
+            shown.add(&find);
 
             let search = gtk::SearchEntry::builder()
                 .placeholder_text("Search for a city")
@@ -176,6 +197,7 @@ mod imp {
 
             let _ = self.rows.set(Rows {
                 chosen,
+                here,
                 off,
                 search,
                 found,
@@ -199,16 +221,20 @@ mod imp {
             });
             rows.chosen.set_use_markup(false);
             rows.chosen
-                .set_subtitle(name.as_deref().unwrap_or("None: the weather is off"));
-            rows.off.set_visible(config.city.is_some());
+                .set_subtitle(name.as_deref().unwrap_or(match config.follow {
+                    true => "Your location",
+                    false => "None: the weather is off",
+                }));
+            let off = config.city.is_none() && !config.follow;
+            rows.here.set_visible(config.city.is_some() || off);
+            rows.off.set_visible(!off);
             let unit = UNITS.iter().position(|(unit, _)| *unit == config.unit);
             rows.unit.set_selected(unit.unwrap_or(0) as u32);
             self.loading.set(false);
         }
 
-        /// None turns the weather off.
-        fn choose(&self, city: Option<&City>) {
-            if let Err(err) = weather_config::set_city(city) {
+        fn choose(&self, place: Place) {
+            if let Err(err) = weather_config::set_place(place) {
                 eprintln!("lux-settings: weather: {err}");
             }
             if let Some(rows) = self.rows.get() {
@@ -265,7 +291,7 @@ mod imp {
                 let weak = self.downgrade();
                 row.connect_activated(move |_| {
                     if let Some(this) = weak.upgrade() {
-                        this.choose(Some(&city));
+                        this.choose(Place::City(&city));
                     }
                 });
                 rows.found.append(&row);

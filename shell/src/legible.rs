@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
-use lux_shell::PANEL_HEIGHT;
 use lux_shell::luminance::{self, Area, Luminances, contrast};
+use lux_shell::notch::panel_height;
 
 use crate::background;
 use crate::panel::Services;
@@ -169,7 +169,7 @@ impl Legible {
         {
             return;
         }
-        let areas = now.map(|now| around(now, screen.0));
+        let areas = now.map(|now| around(now, screen.0, panel_height(&self.monitor)));
         self.measured.set(Some((screen, areas)));
         let look = match &background::pixels().get() {
             Some(pixels) => luminance::measure(&pixels.picture(), screen, &areas)
@@ -194,13 +194,13 @@ impl Legible {
 }
 
 /// What to measure for text there.
-fn around((start, end): Span, screen: usize) -> Area {
+fn around((start, end): Span, screen: usize, height: i32) -> Area {
     let x = start.saturating_sub(SPARE);
     Area {
         x,
         y: 0,
         width: (end + SPARE).min(screen) - x,
-        height: PANEL_HEIGHT as usize,
+        height: height as usize,
     }
 }
 
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn measures_again_only_after_a_real_change() {
-        let area = around((1000, 1270), 1280);
+        let area = around((1000, 1270), 1280, 30);
         assert_eq!((area.x, area.width), (976, 304));
         // The clock's text, a little wider and narrower.
         assert!(still_fits(area, (980, 1270)) && still_fits(area, (1030, 1270)));

@@ -1,15 +1,16 @@
 //! The Shortcuts page, opened from GNOME's Keyboard page: the keys for what
-//! Wayfire and Lux do, in `~/.config/lux/shortcuts.ini`. `lux-bridge` applies that at login.
+//! Wayfire and Lux do, in `~/.config/lux/shortcuts.ini`, and whether Cmd works as on
+//! macOS, in `keyboard.ini`. `lux-bridge` applies both.
 
 use adw::subclass::prelude::*;
 use gtk::gdk::prelude::DisplayExtManual;
 use gtk::{gio, glib};
 
 use crate::shortcuts::{self, All, Keys, Shortcut};
-use crate::{ini, wayfire, widgets};
+use crate::{ini, keyboard_config, wayfire, widgets};
 
 mod imp {
-    use std::cell::{OnceCell, RefCell};
+    use std::cell::{Cell, OnceCell, Ref, RefCell};
     use std::rc::Rc;
 
     use adw::prelude::*;
@@ -18,12 +19,15 @@ mod imp {
 
     #[derive(Default)]
     pub struct ShortcutsPage {
-        original: OnceCell<All>,
+        original: RefCell<All>,
+        mac: adw::SwitchRow,
+        /// While the file's value is put in the switch.
+        loading: Cell<bool>,
         shortcuts: RefCell<All>,
         rows: RefCell<Vec<(&'static Shortcut, gtk::Label)>>,
         reset: OnceCell<adw::ButtonRow>,
-        monitor: OnceCell<gio::FileMonitor>,
-        apple: OnceCell<bool>,
+        monitors: OnceCell<Vec<gio::FileMonitor>>,
+        apple: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -37,10 +41,10 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             self.obj().set_title("Keyboard Shortcuts");
-            let _ = self.apple.set(apple_keyboard());
+            self.read_mac();
             match shortcuts::original() {
                 Ok(original) => {
-                    let _ = self.original.set(original);
+                    self.original.replace(original);
                     self.build();
                     self.load();
                 }
@@ -52,15 +56,18 @@ mod imp {
                     return;
                 }
             }
-            let weak = self.downgrade();
-            let monitor = ini::watch(&shortcuts::path(), move || {
-                if let Some(this) = weak.upgrade() {
-                    this.load();
-                }
+            let files = [shortcuts::path(), keyboard_config::path()];
+            let monitors = files.iter().filter_map(|file| {
+                let weak = self.downgrade();
+                ini::watch(file, move || {
+                    if let Some(this) = weak.upgrade() {
+                        this.read_mac();
+                        this.read_original();
+                        this.load();
+                    }
+                })
             });
-            if let Some(monitor) = monitor {
-                let _ = self.monitor.set(monitor);
-            }
+            let _ = self.monitors.set(monitors.collect());
         }
     }
 
@@ -68,12 +75,52 @@ mod imp {
     impl NavigationPageImpl for ShortcutsPage {}
 
     impl ShortcutsPage {
-        fn original(&self) -> &All {
-            self.original.get().expect("checked when built")
+        fn original(&self) -> Ref<'_, All> {
+            self.original.borrow()
+        }
+
+        /// Other keys, with the switch the other way.
+        fn read_original(&self) {
+            match shortcuts::original() {
+                Ok(original) => drop(self.original.replace(original)),
+                Err(err) => eprintln!("lux-settings: shortcuts: {err}"),
+            }
+        }
+
+        fn read_mac(&self) {
+            let mac = keyboard_config::mac_shortcuts();
+            self.apple.set(mac || apple_keyboard());
+            self.loading.set(true);
+            self.mac.set_active(mac);
+            self.loading.set(false);
+        }
+
+        fn mac_group(&self) -> adw::PreferencesGroup {
+            self.mac.set_title("Mac Shortcuts");
+            self.mac.set_subtitle(
+                "Cmd copies, pastes, quits and moves the cursor in every app, as on macOS. On a \
+                 PC keyboard Cmd is the Alt key and Option the Windows key.",
+            );
+            let weak = self.downgrade();
+            self.mac.connect_active_notify(move |row| {
+                if let Some(this) = weak.upgrade()
+                    && !this.loading.get()
+                {
+                    if let Err(err) = keyboard_config::set_mac_shortcuts(row.is_active()) {
+                        eprintln!("lux-settings: Mac shortcuts: {err}");
+                    }
+                    this.read_mac();
+                    this.read_original();
+                    this.load();
+                }
+            });
+            let group = adw::PreferencesGroup::new();
+            group.add(&self.mac);
+            group
         }
 
         fn build(&self) {
-            let mut groups = Vec::new();
+            let mut groups = vec![self.mac_group()];
             for (title, all) in shortcuts::GROUPS {
                 let group = adw::PreferencesGroup::builder().title(*title).build();
                 for shortcut in *all {
@@ -133,7 +180,7 @@ mod imp {
         }
 
         fn load(&self) {
-            let all = shortcuts::apply(self.original(), &shortcuts::changed());
+            let all = shortcuts::apply(&self.original(), &shortcuts::changed());
             for (shortcut, label) in &*self.rows.borrow() {
                 let keys = all[shortcut.option].iter().map(|keys| self.name(keys));
                 let keys: Vec<String> = keys.collect();
@@ -149,7 +196,7 @@ mod imp {
 
         /// "Super+Shift+5"
         fn name(&self, keys: &Keys) -> String {
-            let mut names = keys.held(self.apple.get().copied().unwrap_or(false));
+            let mut names = keys.held(self.apple.get());
             let key = key_name(&keys.key, &self.obj().display());
             names.push(&key);
             names.join("+")
@@ -214,7 +261,7 @@ mod imp {
                     let checked = Keys::parse(&keys)
                         .ok_or("This key can't be a shortcut.")
                         .and_then(|keys| {
-                            keys.check(shortcut.option, &shortcuts::taken(this.original()))
+                            keys.check(shortcut.option, &shortcuts::taken(&this.original()))
                                 .map(|()| keys)
                         });
                     match checked {
@@ -269,7 +316,7 @@ mod imp {
         }
 
         fn save(&self, new: &[(&str, Vec<Keys>)]) {
-            self.saved(shortcuts::save(self.original(), new));
+            self.saved(shortcuts::save(&self.original(), new));
         }
 
         fn saved(&self, saved: Result<(), String>) {

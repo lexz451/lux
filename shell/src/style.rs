@@ -74,7 +74,7 @@ window.lux-panel.solid {
 }
 
 .lux-bar > .lux-apps image,
-.lux-bar > box > .lux-clock .lux-weather > image {
+.lux-bar > box > .lux-weather image {
   -gtk-icon-size: 16px;
 }
 

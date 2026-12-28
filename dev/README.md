@@ -10,6 +10,8 @@ dev/reload.sh --watch      # in another terminal: rebuild and apply on every cha
 dev/reload.sh              # or once, by hand
 ```
 
+- `check-calendars.py`: why the calendar app shows nothing, for the `luxdev` session, where it's
+  installed as `check-calendars`. Prints states and numbers, no names or events.
 - `bin/vicinae`: the nested session's Vicinae (see below).
 - `nested.sh` builds the shell, the theme and the compositor, then opens
   the Wayfire `compositor/build.sh` built, with `lux-shell` in a loop: when
@@ -38,7 +40,7 @@ toolbox's Mesa doesn't know the GPU, it uses the host's.
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only
-  prints there (Alt+L), and nothing starts the idle watch or the polkit
+  prints there (Ctrl+Alt+Q), and nothing starts the idle watch or the polkit
   agent, which would register for your real login session.
 
 - `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` point at
@@ -78,8 +80,8 @@ How the nested session is kept apart from the host desktop:
 - One nested session for each folder with the repo. Another Wayfire of the same user,
   such as a test's or another folder's, is left alone.
 
-Inside, Alt stands in for Super, which the host desktop keeps: Alt+Enter
-opens a terminal (Ptyxis), Alt+E the overview, Alt+P exposé. Vicinae, on
+Inside, Alt stands in for Super, which the host desktop keeps, also as Cmd: Ctrl+Alt+Enter
+opens a terminal (Ptyxis), Ctrl+Down the workspaces, Ctrl+Up all windows. Vicinae, on
 Super+Space in a real session, is on Alt+Shift+Space here, because GNOME also
 keeps Alt+Space. The next keyboard layout is on Ctrl+Alt+Space.
 

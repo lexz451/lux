@@ -52,8 +52,9 @@ type Watched = Option<(gio::DBusProxy, glib::SignalHandlerId)>;
 struct Watch {
     nm: gio::DBusProxy,
     icon: Rc<State>,
-    /// Object path of the primary connection we last saw.
-    primary: RefCell<String>,
+    /// Object path of the primary connection we last saw, and whether it's Wi-Fi.
+    /// NetworkManager tells the two one after the other.
+    primary: RefCell<(String, bool)>,
     /// The primary connection while it is Wi-Fi, to follow access point changes.
     active: RefCell<Watched>,
     /// Its current access point, for signal strength.
@@ -77,12 +78,13 @@ impl Watch {
 
     fn refresh(self: &Rc<Self>) {
         let primary = path_prop(&self.nm, "PrimaryConnection").unwrap_or_default();
-        if *self.primary.borrow() != primary {
-            self.primary.replace(primary.clone());
+        let is_wifi =
+            prop::<String>(&self.nm, "PrimaryConnectionType").as_deref() == Some(WIFI_TYPE);
+        let now = (primary.clone(), is_wifi);
+        if *self.primary.borrow() != now {
+            self.primary.replace(now);
             unwatch(&self.active);
             unwatch(&self.ap);
-            let is_wifi =
-                prop::<String>(&self.nm, "PrimaryConnectionType").as_deref() == Some(WIFI_TYPE);
             if is_wifi && primary != "/" {
                 glib::spawn_future_local(Rc::clone(self).follow_active(primary));
             }
@@ -111,7 +113,7 @@ impl Watch {
             Ok(active) => active,
             Err(err) => return eprintln!("lux-shell: network: {err}"),
         };
-        if *self.primary.borrow() != path {
+        if self.primary.borrow().0 != path {
             return; // the primary connection changed while we waited
         }
         let weak = Rc::downgrade(&self);

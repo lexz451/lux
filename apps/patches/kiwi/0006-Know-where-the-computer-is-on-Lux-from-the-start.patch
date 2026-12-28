@@ -1,0 +1,370 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 18:43:31 -0500
+Subject: [PATCH] Know where the computer is, on Lux from the start
+
+On the desktop Lux, "My Location", running in the background and starting at login are on
+unless turned off here. The system still asks before the first location. The place, rounded
+to about 1 km as before, goes to Lux's weather service, so that its top bar shows the
+weather here without a lookup of its own.
+The switch for locations in Settings counts. It is also the default for "weather:".
+
+Everywhere: no answer from the location service, as at login before the network is up,
+turned "My Location" off for good. Now it's tried again after 5 minutes. Being denied
+still turns it off.
+
+Turning it off with no other city in the list crashed: the row was still borrowed when the
+list, which had lost its selection, asked for it.
+
+Started again soon after, it never got a place: GeoClue keeps one it has from a program with
+a threshold for the distance.
+
+Upstream: all but the first part.
+---
+ data/com.github.KiwiWeather.desktop |  1 +
+ src/location.rs                     | 40 ++++++++++++----
+ src/lux.rs                          | 71 +++++++++++++++++++++++++++++
+ src/main.rs                         |  1 +
+ src/settings.rs                     |  8 ++--
+ src/window.rs                       | 40 +++++++++++++---
+ 6 files changed, 141 insertions(+), 20 deletions(-)
+ create mode 100644 src/lux.rs
+
+diff --git a/data/com.github.KiwiWeather.desktop b/data/com.github.KiwiWeather.desktop
+index 8a09cde..be952b6 100644
+--- a/data/com.github.KiwiWeather.desktop
++++ b/data/com.github.KiwiWeather.desktop
+@@ -52,4 +52,5 @@ Keywords[uk]=погода;прогноз;температура;дощ;віте
+ Keywords[vi]=thời tiết;dự báo;nhiệt độ;mưa;gió;
+ Keywords[zh_CN]=天气;预报;气温;雨;风;
+ StartupNotify=true
++MimeType=x-scheme-handler/weather;
+ StartupWMClass=kiwi-weather
+diff --git a/src/location.rs b/src/location.rs
+index 7f084af..4f9692d 100644
+--- a/src/location.rs
++++ b/src/location.rs
+@@ -13,6 +13,14 @@ const PATH: &str = "/org/freedesktop/portal/desktop";
+ /// Portal accuracy levels: 2 is city, enough for a forecast.
+ const CITY: u32 = 2;
+ 
++/// Why there is no location, for the user.
++pub struct Failure {
++    pub message: String,
++    /// Denied, or nothing here that knows it. Otherwise it may come later, as when the
++    /// network isn't up yet after login.
++    pub for_good: bool,
++}
++
+ /// Round to about 1 km, so small moves don't refetch and the position isn't stored precisely.
+ pub fn round(lat: f64, lon: f64) -> (f64, f64) {
+     ((lat * 100.0).round() / 100.0, (lon * 100.0).round() / 100.0)
+@@ -53,19 +61,25 @@ impl Drop for Session {
+     }
+ }
+ 
++/// No portal here, or one without locations.
++fn absent(e: &glib::Error) -> bool {
++    use gio::DBusError::*;
++    [ServiceUnknown, NameHasNoOwner, UnknownMethod, UnknownInterface, NotSupported].iter().any(|kind| e.matches(*kind))
++}
++
+ fn sender_part(conn: &gio::DBusConnection) -> String {
+     conn.unique_name().map(|n| n.trim_start_matches(':').replace('.', "_")).unwrap_or_default()
+ }
+ 
+ /// Start following the location. `update` gets rounded coordinates, or an error once (denied,
+ /// no portal, or no answer within a minute), after which the session is finished.
+-pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Session> {
+-    let update: Rc<dyn Fn(Result<(f64, f64), String>)> = Rc::new(update);
++pub fn start(update: impl Fn(Result<(f64, f64), Failure>) + 'static) -> Rc<Session> {
++    let update: Rc<dyn Fn(Result<(f64, f64), Failure>)> = Rc::new(update);
+     let conn = match gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+         Ok(c) => c,
+         Err(e) => {
+             eprintln!("location: no session bus: {e}");
+-            update(Err(gettext("Location services aren't available.")));
++            update(Err(Failure { message: gettext("Location services aren't available."), for_good: true }));
+             return Rc::new(Session { conn: None, subs: RefCell::default(), handle: RefCell::default(), done: Cell::new(true) });
+         }
+     };
+@@ -77,7 +91,7 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+     let request_path = format!("{PATH}/request/{sender}/{request_token}");
+     let fail = {
+         let (s, update) = (Rc::downgrade(&session), update.clone());
+-        move |msg: String| {
++        move |message: String, for_good: bool| {
+             if let Some(s) = s.upgrade() {
+                 if !s.done.replace(true) {
+                     // Unsubscribe on the next main-loop pass, not from inside a signal handler.
+@@ -87,7 +101,7 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+                             s.subs.borrow_mut().clear();
+                         }
+                     });
+-                    update(Err(msg));
++                    update(Err(Failure { message, for_good }));
+                 }
+             }
+         }
+@@ -133,7 +147,11 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+             move |sig| {
+                 let code = sig.parameters.child_value(0).get::<u32>().unwrap_or(2);
+                 if code != 0 {
+-                    fail(if code == 1 { gettext("Location access was denied.") } else { gettext("The location service didn't answer.") });
++                    if code == 1 {
++                        fail(gettext("Location access was denied."), true);
++                    } else {
++                        fail(gettext("The location service didn't answer."), false);
++                    }
+                 }
+             },
+         )
+@@ -142,7 +160,9 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+ 
+     let options = VariantDict::new(None);
+     options.insert_value("session_handle_token", &session_token.to_variant());
+-    options.insert_value("distance-threshold", &1000u32.to_variant());
++    // Rounded to 1 km here. With a threshold GeoClue says nothing at all to a program that
++    // asks for a place it knows already, as after a restart of this one.
++    options.insert_value("distance-threshold", &0u32.to_variant());
+     options.insert_value("accuracy", &CITY.to_variant());
+     let weak = Rc::downgrade(&session);
+     let fail2 = fail.clone();
+@@ -163,7 +183,7 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+                 Ok(v) => v.child_value(0).str().unwrap_or_default().to_string(),
+                 Err(e) => {
+                     eprintln!("location portal: {}", e.message());
+-                    return fail2(gettext("Location services aren't available."));
++                    return fail2(gettext("Location services aren't available."), absent(&e));
+                 }
+             };
+             *session.handle.borrow_mut() = Some(handle.clone());
+@@ -184,7 +204,7 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+                 move |res| {
+                     if let Err(e) = res {
+                         eprintln!("location portal: {}", e.message());
+-                        fail3(gettext("Location services aren't available."));
++                        fail3(gettext("Location services aren't available."), absent(&e));
+                     }
+                 },
+             );
+@@ -195,7 +215,7 @@ pub fn start(update: impl Fn(Result<(f64, f64), String>) + 'static) -> Rc<Sessio
+     let fail4 = fail.clone();
+     glib::timeout_add_local_once(Duration::from_secs(60), move || {
+         if !got_fix.get() {
+-            fail4(gettext("No location was found."));
++            fail4(gettext("No location was found."), false);
+         }
+     });
+     session
+diff --git a/src/lux.rs b/src/lux.rs
+new file mode 100644
+index 0000000..2c02b16
+--- /dev/null
++++ b/src/lux.rs
+@@ -0,0 +1,71 @@
++//! On the desktop Lux: where you are goes to its top bar too, so that the location is asked
++//! for once and looked up by one program. Its weather service (io.github.lexz451.Lux.Weather)
++//! takes it while no city was chosen for the top bar.
++
++use gtk::gio::{self, prelude::*};
++use gtk::glib;
++use std::cell::{Cell, RefCell};
++
++const SERVICE: &str = "io.github.lexz451.Lux.Weather";
++const PATH: &str = "/io/github/lexz451/Lux/Weather";
++
++thread_local! {
++    static PLACE: Cell<Option<(f64, f64)>> = const { Cell::new(None) };
++    static SWITCH: RefCell<Option<gio::Settings>> = const { RefCell::new(None) };
++    static WATCH: RefCell<Option<gio::WatcherId>> = const { RefCell::new(None) };
++}
++
++pub fn is_desktop() -> bool {
++    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|names| names.split(':').any(|name| name == "Lux"))
++}
++
++/// The switch for locations in Settings, under Privacy. Location services themselves leave
++/// it to each desktop. None elsewhere, where it isn't for this app to read.
++fn switch() -> Option<gio::Settings> {
++    const SCHEMA: &str = "org.gnome.system.location";
++    gio::SettingsSchemaSource::default().filter(|_| is_desktop())?.lookup(SCHEMA, true)?;
++    Some(gio::Settings::new(SCHEMA))
++}
++
++pub fn location_allowed() -> bool {
++    switch().is_none_or(|switch| switch.boolean("enabled"))
++}
++
++/// Call `changed` whenever the switch is moved.
++pub fn watch_switch(changed: impl Fn(bool) + 'static) {
++    let Some(switch) = switch() else { return };
++    let last = Cell::new(switch.boolean("enabled"));
++    switch.connect_changed(Some("enabled"), move |switch, _| {
++        let on = switch.boolean("enabled");
++        if last.replace(on) != on {
++            changed(on);
++        }
++    });
++    SWITCH.set(Some(switch));
++}
++
++/// The rounded place, or None when the location is turned off.
++pub fn tell(place: Option<(f64, f64)>) {
++    if !is_desktop() {
++        return;
++    }
++    PLACE.set(place);
++    let first = WATCH.with_borrow(Option::is_none);
++    if first {
++        // Also when the service starts later, or again.
++        let watch = gio::bus_watch_name(gio::BusType::Session, SERVICE, gio::BusNameWatcherFlags::NONE, |bus, _, _| send(&bus), |_, _| {});
++        WATCH.set(Some(watch));
++    } else if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
++        send(&bus);
++    }
++}
++
++fn send(bus: &gio::DBusConnection) {
++    let (latitude, longitude) = PLACE.get().unwrap_or_default();
++    let place = (PLACE.get().is_some(), latitude, longitude).to_variant();
++    bus.call(Some(SERVICE), PATH, SERVICE, "SetHere", Some(&place), None, gio::DBusCallFlags::NO_AUTO_START, -1, gio::Cancellable::NONE, |res| {
++        if let Err(e) = res {
++            glib::g_debug!("kiwi-weather", "top bar: {e}");
++        }
++    });
++}
+diff --git a/src/main.rs b/src/main.rs
+index 14a1b6e..abb29e7 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -16,6 +16,7 @@ mod icons;
+ mod integration;
+ mod kwin_frames;
+ mod location;
++mod lux;
+ mod places;
+ mod plasma_look;
+ mod prefs;
+diff --git a/src/settings.rs b/src/settings.rs
+index 43263c7..02e7a80 100644
+--- a/src/settings.rs
++++ b/src/settings.rs
+@@ -28,14 +28,16 @@ pub struct Settings {
+ 
+ impl Default for Settings {
+     fn default() -> Self {
++        // Lux starts it at login, and its top bar shows this weather.
++        let lux = cfg!(not(test)) && crate::lux::is_desktop();
+         Settings {
+             imperial: us_units(),
+             adwaita: true,
+             animations: true,
+-            location: false,
++            location: lux,
+             top_bar: false,
+-            background: false,
+-            autostart: false,
++            background: lux,
++            autostart: lux,
+             date_menu: false,
+             calendar_metric: "temperature".into(),
+         }
+diff --git a/src/window.rs b/src/window.rs
+index d506bd3..ceaaf78 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -313,6 +313,15 @@ impl Ui {
+         } else {
+             ui.sync_tray(false);
+         }
++        let me = Rc::downgrade(&ui);
++        crate::lux::watch_switch(move |on| {
++            let Some(ui) = me.upgrade() else { return };
++            if !on {
++                ui.stop_location();
++            } else if ui.settings.borrow().location {
++                ui.start_location();
++            }
++        });
+         // Rewritten each start, so the entry follows an AppImage that moved.
+         if ui.settings.borrow().autostart {
+             if let Err(e) = autostart::set(&glib::user_config_dir(), true) {
+@@ -336,11 +345,11 @@ impl Ui {
+ 
+     /// Follow the system location, or with WF_FAKE_LOCATION=lat,lon (dev hook) a fixed one.
+     fn start_location(self: &Rc<Self>) {
+-        if self.location.borrow().is_some() {
++        if self.location.borrow().is_some() || !crate::lux::location_allowed() {
+             return;
+         }
+         let me = Rc::downgrade(self);
+-        let on = move |res: Result<(f64, f64), String>| {
++        let on = move |res: Result<(f64, f64), location::Failure>| {
+             if let Some(ui) = me.upgrade() {
+                 ui.on_location(res);
+             }
+@@ -349,7 +358,7 @@ impl Ui {
+             let coords = fake.split_once(',').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?)));
+             glib::timeout_add_local_once(Duration::from_millis(300), move || match coords {
+                 Some((lat, lon)) => on(Ok(location::round(lat, lon))),
+-                None => on(Err("WF_FAKE_LOCATION should be lat,lon.".into())),
++                None => on(Err(location::Failure { message: "WF_FAKE_LOCATION should be lat,lon.".into(), for_good: true })),
+             });
+             return;
+         }
+@@ -359,9 +368,10 @@ impl Ui {
+         }
+     }
+ 
+-    fn on_location(self: &Rc<Self>, res: Result<(f64, f64), String>) {
++    fn on_location(self: &Rc<Self>, res: Result<(f64, f64), location::Failure>) {
+         match res {
+             Ok((lat, lon)) => {
++                crate::lux::tell(Some((lat, lon)));
+                 let place = Place { name: gettext("My Location"), latitude: lat, longitude: lon, country: None, admin1: None, here: true };
+                 if self.my_location.borrow().as_ref() == Some(&place) {
+                     return;
+@@ -378,8 +388,21 @@ impl Ui {
+                     self.list.select_row(Some(&row));
+                 }
+             }
+-            Err(msg) => {
+-                self.refuse("location", &msg, |s| s.location = false);
++            // Later: the setting stays, and so does the place from before.
++            Err(why) if !why.for_good => {
++                eprintln!("location: {}", why.message);
++                self.location.borrow_mut().take();
++                let me = Rc::downgrade(self);
++                glib::timeout_add_local_once(Duration::from_secs(5 * 60), move || {
++                    if let Some(ui) = me.upgrade() {
++                        if ui.settings.borrow().location {
++                            ui.start_location();
++                        }
++                    }
++                });
++            }
++            Err(why) => {
++                self.refuse("location", &why.message, |s| s.location = false);
+                 let me = Rc::downgrade(self);
+                 glib::idle_add_local_once(move || {
+                     if let Some(ui) = me.upgrade() {
+@@ -449,6 +472,7 @@ impl Ui {
+     }
+ 
+     fn stop_location(self: &Rc<Self>) {
++        crate::lux::tell(None);
+         self.location.borrow_mut().take();
+         let was_selected = self.location_row.borrow().as_ref().is_some_and(|r| r.is_selected());
+         self.remove_location_row();
+@@ -462,7 +486,9 @@ impl Ui {
+     }
+ 
+     fn remove_location_row(&self) {
+-        if let Some(row) = self.location_row.borrow_mut().take() {
++        // Not borrowed any more when the list selects another row below.
++        let row = self.location_row.borrow_mut().take();
++        if let Some(row) = row {
+             if let Some(p) = self.my_location.borrow().as_ref() {
+                 let key = places::key(p);
+                 self.cards.borrow_mut().remove(&key);

@@ -90,6 +90,8 @@ STATUS_COLORS = ("destructive", "success", "warning", "error")
 # Secondary text behind a see-through window (glass_css). Elsewhere it is
 # libadwaita's own.
 GLASS_DIM_OPACITY = 0.65
+# See-through windows. The terminal's is in shell/src/bridge/terminal.rs.
+GLASS_OPACITY = 0.80
 
 # Palette keys libadwaita knows. Each maps to `--<key with dashes>-color`.
 # Not the accent: see ACCENTS.
@@ -274,6 +276,33 @@ headerbar spinbutton {
   min-height: 30px;
 }
 
+/* Buttons apps put there have no background of their own until they're used, as
+   libadwaita's icon buttons: boxes of 30px came close to the edges of the bar. Not
+   those with a color, which say what to do next. By their place, because the
+   buttons of a popover opened from the bar are inside it too. */
+headerbar > windowhandle > box > widget > box > button:not(.suggested-action):not(.destructive-action):not(.opaque):not(:hover):not(:active):not(:checked),
+headerbar > windowhandle > box > widget > box > :not(windowcontrols) > button:not(.suggested-action):not(.destructive-action):not(.opaque):not(:hover):not(:active):not(:checked),
+headerbar > windowhandle > box > widget > box > * > * > button:not(.suggested-action):not(.destructive-action):not(.opaque):not(:hover):not(:active):not(:checked),
+headerbar > windowhandle > box > widget > box > * > splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.opaque):not(:hover):not(:active):not(:checked) {
+  background: none;
+  box-shadow: none;
+}
+
+headerbar > windowhandle > box > widget > box > box,
+headerbar > windowhandle > box > widget > box > toggle-group {
+  background: none;
+  box-shadow: none;
+}
+
+/* A title with a second line: smaller, for some room above and below. */
+headerbar windowtitle .title:not(:only-child) {
+  font-size: 0.886rem;
+}
+
+headerbar windowtitle .subtitle {
+  font-size: 0.75rem;
+}
+
 headerbar windowcontrols > button {
   min-width: 22px;
   min-height: 22px;
@@ -425,7 +454,7 @@ def glass_css(colors):
     light tint, or their opacities would add up differently in every place.
     Wayfire blurs and darkens what is behind them (compositor/plugins/lux-glass):
     without that, this must not be loaded."""
-    window = to_rgb_css(colors["window_bg"], 0.70)
+    window = to_rgb_css(colors["window_bg"], GLASS_OPACITY)
     backdrop = "rgb(0 0 0 / 17%)"
     # The variables changed below, as they are in solid windows.
     solid = "\n".join(

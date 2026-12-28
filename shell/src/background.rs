@@ -8,8 +8,8 @@
 //! from `style.rs`, seen where the picture has transparent parts, or takes
 //! longer than `PATIENCE`.
 //!
-//! The user's file is decoded in a process of its own (decode.rs), which also
-//! leaves the lock and login screens their copies.
+//! The user's file is decoded in a process of its own (decode.rs). The lock and
+//! login screens get their copies once the picture is on the screen.
 //!
 //! There may be a window per monitor. They share one `Wallpaper`, which has
 //! the picture and all signal handlers and lives as long as the process.
@@ -22,12 +22,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use gtk::gdk_pixbuf::Pixbuf;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::decode::{self, Failure, Pixels, Source};
-use lux_shell::luminance::Picture;
 use lux_shell::{login_picture, veil};
 
 use crate::shared::Shared;
@@ -245,6 +243,10 @@ impl Wallpaper {
                 return;
             }
         }
+        let copied = match &image {
+            Some(Decoded::Pixels(pixels)) => choice.clone().zip(Some(pixels.clone())),
+            _ => None,
+        };
         if let Some(image) = image {
             self.show(image);
         }
@@ -253,6 +255,17 @@ impl Wallpaper {
             && failure != Some(Failure::NoAnswer)
         {
             self.watch(path, started);
+        }
+        if let Some((path, pixels)) = copied {
+            let cancel = Arc::clone(&self.cancel);
+            let copy = move || copy_for_lock_screen(Some((&path, &pixels)), &cancel);
+            if let Ok(Err(err)) = gio::spawn_blocking(copy).await {
+                eprintln!("lux-shell: wallpaper: for the lock screen: {err}");
+            }
+            // Another one was chosen meanwhile: the copies may be missing.
+            if self.cancel.load(Ordering::Relaxed) {
+                return;
+            }
         }
         self.loaded.replace(Some(choice));
     }
@@ -326,7 +339,7 @@ fn choose(light: Option<String>, dark: Option<String>) -> Choice {
 
 /// Lux's own wallpaper, for the lock screen too.
 fn own(own_settings: bool) -> Option<Decoded> {
-    if own_settings && let Err(err) = copy_for_lock_screen(None) {
+    if own_settings && let Err(err) = copy_for_lock_screen(None, &AtomicBool::new(false)) {
         eprintln!("lux-shell: wallpaper: for the lock screen: {err}");
     }
     gdk::Texture::from_bytes(&glib::Bytes::from_static(WALLPAPER))
@@ -335,23 +348,17 @@ fn own(own_settings: bool) -> Option<Decoded> {
         .map(Decoded::Texture)
 }
 
-/// The process that decodes: see decode.rs. None for other command lines.
-pub fn decoder() -> Option<glib::ExitCode> {
-    decode::decoder(|path, pixbuf| {
-        if let Err(err) = copy_for_lock_screen(Some((path, pixbuf))) {
-            eprintln!("lux-shell: wallpaper: for the lock screen: {err}");
-        }
-    })
-}
-
 /// The lock screen (session/lux-lock) shows the same picture, from a copy: it
 /// has to come up at once, whatever the file's size and format, and also when
 /// the file is gone. Beside it is how much to darken it (veil.rs). None: Lux's
-/// own, which it has.
-fn copy_for_lock_screen(picture: Option<(&Path, &Pixbuf)>) -> Result<(), String> {
+/// own, which it has. `cancel` ends it between two steps.
+fn copy_for_lock_screen(
+    picture: Option<(&Path, &Pixels)>,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
     let folder = glib::user_data_dir().join("lux/lock");
     let (copy, veil) = (folder.join("picture.jpg"), folder.join("veil"));
-    let Some((path, pixbuf)) = picture else {
+    let Some((path, pixels)) = picture else {
         login_picture::leave(None);
         return remove(&copy).and_then(|()| remove(&veil));
     };
@@ -363,23 +370,22 @@ fn copy_for_lock_screen(picture: Option<(&Path, &Pixbuf)>) -> Result<(), String>
     std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
     // Replaced in one step: the screen may lock meanwhile.
     let new = folder.join("picture.jpg.new");
-    pixbuf
+    pixels
+        .pixbuf()
         .savev(&new, "jpeg", &[("quality", "92")])
         .map_err(|err| err.to_string())?;
+    if cancel.load(Ordering::Relaxed) {
+        return remove(&new);
+    }
     // Without the value, the lock screen darkens it enough for any picture. So
     // an old one must be gone before the picture changes, whatever happens then.
     remove(&veil)?;
     std::fs::rename(new, &copy).map_err(|err| err.to_string())?;
     login_picture::leave(Some(&copy));
-    let bytes = pixbuf.read_pixel_bytes();
-    let picture = Picture {
-        width: pixbuf.width() as usize,
-        height: pixbuf.height() as usize,
-        stride: pixbuf.rowstride() as usize,
-        alpha: pixbuf.has_alpha(),
-        bytes: &bytes,
-    };
-    match veil::percent(&picture) {
+    if cancel.load(Ordering::Relaxed) {
+        return Ok(());
+    }
+    match veil::percent(&pixels.picture()) {
         Some(percent) => std::fs::write(veil, percent.to_string()).map_err(|err| err.to_string()),
         None => Ok(()),
     }
@@ -400,7 +406,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lux_shell::luminance::{Area, contrast, measure};
+    use lux_shell::luminance::{Area, Picture, contrast, measure};
 
     #[test]
     fn knows_the_same_file() {

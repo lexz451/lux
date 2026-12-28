@@ -13,16 +13,27 @@
 // A surface whose program says where its glass is (background-effect.hpp) gets it only
 // there: the dock's window is as wide as the screen, a pane's covers all of it.
 //
+// The blurred picture is kept and used again until something else changes behind the
+// surface (scene_watcher_t), so that a window that only changes itself costs about as
+// much as a solid one.
+//
 // Other programs learn whether the limit is there over Wayfire's IPC:
 // `lux-glass/state` and `lux-glass/watch` (README.md).
 //
 // Based on Wayfire's blur plugin (plugins/blur, MIT).
+#include <chrono>
 #include <cmath>
+#include <deque>
+#include <functional>
+#include <limits>
 #include <list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
+#include <typeinfo>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -30,12 +41,14 @@
 #include <wayfire/matcher.hpp>
 #include <wayfire/nonstd/wlroots-full.hpp>
 #include <wayfire/opengl.hpp>
+#include <wayfire/output-layout.hpp>
 #include <wayfire/output.hpp>
 #include <wayfire/plugin.hpp>
 #include <wayfire/plugins/blur/blur.hpp>
 #include <wayfire/plugins/common/shared-core-data.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
 #include <wayfire/region.hpp>
+#include <wayfire/render-manager.hpp>
 #include <wayfire/scene-operations.hpp>
 #include <wayfire/scene-render.hpp>
 #include <wayfire/scene.hpp>
@@ -193,6 +206,17 @@ struct blur_result_t : public wf_blur_base
     }
 };
 
+using moment_t = std::chrono::steady_clock::time_point;
+
+// How long nothing else may have changed before a blurred picture is made to be kept: it
+// takes the whole surface, which would be a waste behind a video.
+constexpr auto QUIET = std::chrono::milliseconds(100);
+// Pictures of windows that aren't drawn are given back after this.
+constexpr auto UNUSED = std::chrono::seconds(10);
+
+class glass_node_t;
+class scene_watcher_t;
+
 // Drawing, shared by all surfaces. They keep it alive, as some may be drawn once more
 // after the plugin is gone.
 struct painter_t
@@ -202,6 +226,10 @@ struct painter_t
     bool works = false;
     // While the plugin is loaded.
     std::unique_ptr<lux::background_effects_t> effects;
+
+    // All surfaces there are, and what tells them of changes. Without it no picture is kept.
+    std::set<glass_node_t*> surfaces;
+    std::shared_ptr<scene_watcher_t> watcher;
 
     wf::option_wrapper_t<std::string> method{"blur/method"};
     wf::option_wrapper_t<double> saturation{"blur/saturation"};
@@ -285,7 +313,69 @@ class glass_node_t : public wf::scene::transformer_base_node_t
     glass_node_t(wayfire_view view, std::shared_ptr<painter_t> painter) :
         transformer_base_node_t(false), painter(painter), view(view->weak_from_this()),
         is_window(wf::toplevel_cast(view) != nullptr)
-    {}
+    {
+        painter->surfaces.insert(this);
+    }
+
+    ~glass_node_t()
+    {
+        painter->surfaces.erase(this);
+    }
+
+    // The blurred picture of what's behind all of the surface, and where it was made.
+    struct kept_t
+    {
+        wf::auxilliary_buffer_t picture;
+        wf::geometry_t place;
+        bool valid = false;
+        moment_t used;
+
+        // When anything else last changed in `area`, which is in global coordinates.
+        moment_t changed = std::chrono::steady_clock::now();
+        wf::regionf_t area;
+
+        wf::output_t *output = nullptr;
+        wf::geometry_t bbox = {0, 0, 0, 0}, glass = {0, 0, 0, 0}, screen = {0, 0, 0, 0};
+        wf::dimensions_t size = {0, 0};
+        wl_output_transform transform = WL_OUTPUT_TRANSFORM_NORMAL;
+    } kept;
+
+    void forget()
+    {
+        kept.valid   = false;
+        kept.changed = std::chrono::steady_clock::now();
+    }
+
+    // The part of the scene this is in: the view itself with its subsurfaces.
+    const wf::scene::node_t *get_part() const
+    {
+        auto v = view.lock();
+        return v ? v->get_transformed_node().get() : nullptr;
+    }
+
+    // Before `kept` is looked at: it's for one place on one screen.
+    void look_at_place(wf::output_t *output, const wf::render_target_t& target, wf::geometry_t bbox,
+        wf::geometry_t glass)
+    {
+        const auto size = target.get_size();
+        if ((kept.output == output) && (kept.bbox == bbox) && (kept.glass == glass) &&
+            (kept.screen == target.geometry) && (kept.size == size) && (kept.transform == target.wl_transform))
+        {
+            return;
+        }
+
+        forget();
+        kept.output = output;
+        kept.bbox   = bbox;
+        kept.glass  = glass;
+        kept.screen = target.geometry;
+        kept.size   = size;
+        kept.transform = target.wl_transform;
+        kept.area = wf::regionf_t{glass};
+        // Twice, for what gets here through the blur of another surface behind this one.
+        kept.area.expand_edges(2 * painter->reach(target) + 1);
+        kept.area += wf::origin(output->get_layout_geometry());
+    }
 
     std::string stringify() const override
     {
@@ -359,6 +449,19 @@ class glass_node_t : public wf::scene::transformer_base_node_t
             a = node->to_global(a);
             b = node->to_global(b);
             c = node->to_global(c);
+
+            // The drag helper's transformer also moves the window to the pointer, but its
+            // to_global() leaves that out: without it the blur stays where the drag began.
+            auto drag = dynamic_cast<wf::scene::transformer_base_node_t*>(node);
+            if (drag && (node->stringify() == "move-drag"))
+            {
+                const auto from = node->to_global(wf::origin(drag->get_children_bounding_box()));
+                const auto to   = wf::origin(node->get_bounding_box());
+                const wf::pointf_t moved{to.x - from.x, to.y - from.y};
+                a = a + moved;
+                b = b + moved;
+                c = c + moved;
+            }
         }
 
         window_shape_t shape = {};
@@ -517,9 +620,219 @@ class glass_node_t : public wf::scene::transformer_base_node_t
     }
 };
 
+// Tells the surfaces when something changes behind them. It listens to what every part of the scene has to draw again, as an output does,
+// but knows which part it was. What it can't tell counts as a change.
+class scene_watcher_t
+{
+    std::set<glass_node_t*>& surfaces;
+    std::vector<wf::scene::render_instance_uptr> parts;
+    std::list<wf::signal::connection_t<wf::scene::node_damage_signal>> inner_nodes;
+    bool outdated = true;
+
+    // Each part's place in the scene, from front to back. Only for comparing.
+    std::map<const wf::scene::node_t*, size_t> places;
+
+    // What was told, for each output's last frames. An output draws again also what
+    // changed since the buffer it draws to was last shown.
+    static constexpr size_t FRAMES = 6;
+    std::map<wf::output_t*, std::deque<wf::regionf_t>> told;
+
+    wf::signal::connection_t<wf::scene::root_node_update_signal> on_scene_changed =
+        [=] (wf::scene::root_node_update_signal *ev)
+    {
+        constexpr uint32_t parts_changed =
+            wf::scene::update_flag::CHILDREN_LIST | wf::scene::update_flag::ENABLED;
+        if ((ev->flags & parts_changed) && !(ev->flags & wf::scene::update_flag::MASKED))
+        {
+            // Not here: a part may be what's calling.
+            outdated = true;
+            forget_all();
+        }
+    };
+
+    wf::signal::connection_t<wf::output_removed_signal> on_output_removed = [=] (wf::output_removed_signal *ev)
+    {
+        // The parts know their output.
+        parts.clear();
+        inner_nodes.clear();
+        outdated = true;
+        told.erase(ev->output);
+        forget_all();
+    };
+
+    // At `place` or anywhere behind it.
+    void changed(wf::regionf_t region, wf::output_t *output, size_t place)
+    {
+        if (output)
+        {
+            region += wf::origin(output->get_layout_geometry());
+        }
+
+        for (auto& [_, frames] : told)
+        {
+            frames.back() |= region;
+        }
+
+        for (auto surface : surfaces)
+        {
+            // What's above isn't in the picture: it's drawn later.
+            auto own = places.find(surface->get_part());
+            if ((own != places.end()) && (place <= own->second))
+            {
+                continue;
+            }
+
+            if (!(surface->kept.area & region).empty())
+            {
+                surface->forget();
+            }
+        }
+    }
+
+    // Nodes that only hold others. Any other kind is one part, with all that's in it.
+    static bool only_holds(wf::scene::node_t *node)
+    {
+        if (typeid(*node) == typeid(wf::scene::floating_inner_node_t))
+        {
+            return true;
+        }
+
+        if (auto tag = dynamic_cast<wf::view_node_tag_t*>(node))
+        {
+            auto view = tag->get_view();
+            return view && (view->get_root_node().get() == node);
+        }
+
+        return (node == wf::get_core().scene().get()) || (node->stringify().rfind("workspace-set id=", 0) == 0);
+    }
+
+    void listen_to(wf::scene::node_t *node, wf::output_t *output)
+    {
+        if (!node->is_enabled())
+        {
+            return;
+        }
+
+        auto screen = dynamic_cast<wf::scene::output_node_t*>(node);
+        if (screen)
+        {
+            output = screen->get_output();
+            if (!output)
+            {
+                return;
+            }
+        } else if (!only_holds(node))
+        {
+            const size_t place = places.size();
+            places[node] = place;
+            node->gen_render_instances(parts, [=] (const wf::regionf_t& region)
+            {
+                changed(region, output, place);
+            }, nullptr);
+            return;
+        }
+
+        inner_nodes.emplace_back([=] (wf::scene::node_damage_signal *ev)
+        {
+            changed(ev->region, output, std::numeric_limits<size_t>::max());
+        });
+        node->connect(&inner_nodes.back());
+        for (auto& child : node->get_children())
+        {
+            listen_to(child.get(), output);
+        }
+    }
+
+  public:
+    scene_watcher_t(std::set<glass_node_t*>& surfaces) : surfaces(surfaces)
+    {
+        wf::get_core().scene()->connect(&on_scene_changed);
+        wf::get_core().output_layout->connect(&on_output_removed);
+    }
+
+    void forget_all()
+    {
+        for (auto surface : surfaces)
+        {
+            surface->forget();
+        }
+    }
+
+    // The output this is the picture of, if it's no other: a workspace in the overview, say.
+    static wf::output_t *get_output(const wf::render_target_t& target, wf::pointf_t offset_of(wf::output_t*))
+    {
+        for (auto output : wf::get_core().output_layout->get_outputs())
+        {
+            const auto screen = output->render->get_target_framebuffer();
+            if (target.get_buffer() && (target.get_buffer() == screen.get_buffer()) && !target.subbuffer &&
+                (target.geometry == output->get_relative_geometry() + offset_of(output)))
+            {
+                return output;
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Before anything is drawn. `damage` is what will be, in global coordinates.
+    void start_frame(const wf::render_target_t& target, const wf::regionf_t& damage, int reach)
+    {
+        auto output = get_output(target, [] (wf::output_t *o) { return wf::origin(o->get_layout_geometry()); });
+        if (!output)
+        {
+            return;
+        }
+
+        if (outdated)
+        {
+            outdated = false;
+            parts.clear();
+            inner_nodes.clear();
+            places.clear();
+            listen_to(wf::get_core().scene().get(), nullptr);
+        }
+
+        // Plugins can have an output draw again without any part of the scene saying so.
+        auto& frames = told[output];
+        wf::regionf_t untold = damage;
+        for (auto region : frames)
+        {
+            region.expand_edges(2 * reach + 4);
+            untold ^= region;
+        }
+
+        frames.push_back({});
+        while (frames.size() > FRAMES)
+        {
+            frames.pop_front();
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        for (auto surface : surfaces)
+        {
+            auto& kept = surface->kept;
+            if (!(kept.area & untold).empty())
+            {
+                surface->forget();
+            }
+
+            if (kept.picture.get_buffer() && (now - kept.used > UNUSED))
+            {
+                kept.valid = false;
+                kept.picture.free();
+            }
+        }
+    }
+};
+
 class glass_render_instance_t : public wf::scene::transformer_render_instance_t<glass_node_t>
 {
     glass_node_t::saved_pixels_t *saved_pixels = nullptr;
+
+    // Blur what's drawn again, or all of it to keep the picture, or use the one kept.
+    enum class way_t { BLUR, KEEP, KEPT };
+    way_t way = way_t::BLUR;
+    moment_t scheduled;
 
   public:
     using transformer_render_instance_t::transformer_render_instance_t;
@@ -562,18 +875,34 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
             return;
         }
 
+        const auto shape = self->get_shape();
+        const auto glass = shape ? shape->bounding_box() : named ? around(*named, target, bbox) : bbox;
+        way = choose_way(target, bbox, glass);
+        if (way == way_t::KEPT)
+        {
+            instructions.push_back(wf::scene::render_instruction_t{
+                        .instance = this,
+                        .target   = target,
+                        .damage   = repaint,
+                    });
+            return;
+        }
+
         // The blur of a pixel needs those around it, which therefore are drawn again
         // too. But their own blur is wrong then, for the same reason. So they're kept as
         // they are now, and put back afterwards.
-        const auto shape = self->get_shape();
-        const auto glass = shape ? shape->bounding_box() : bbox;
         wf::regionf_t padded = repaint & glass;
-        if (named)
+        if (way == way_t::KEEP)
+        {
+            padded = wf::regionf_t{glass};
+            padded &= bbox;
+            padded &= target.geometry;
+        } else if (named)
         {
             padded &= *named;
         }
 
-        if (!padded.empty())
+        if ((way != way_t::KEEP) && !padded.empty())
         {
             padded.expand_edges(self->painter->reach(target));
             padded &= glass;
@@ -653,6 +982,41 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
     }
 
   private:
+    // One box around all of the glass, with what its blur needs next to it: without that
+    // the blur has another color at the edges.
+    wf::geometry_t around(wf::regionf_t glass, const wf::render_target_t& target, wf::geometry_t surface)
+    {
+        glass.expand_edges(self->painter->reach(target));
+        glass &= surface;
+        const auto box = glass.get_extents();
+        return {box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1};
+    }
+
+    way_t choose_way(const wf::render_target_t& target, wf::geometry_t bbox, wf::geometry_t glass)
+    {
+        if (!self->painter->watcher || (glass.width <= 0) || (glass.height <= 0))
+        {
+            return way_t::BLUR;
+        }
+
+        auto output = scene_watcher_t::get_output(target, [] (wf::output_t*) { return wf::pointf_t{0, 0}; });
+        if (!output)
+        {
+            return way_t::BLUR;
+        }
+
+        auto& kept = self->kept;
+        scheduled = std::chrono::steady_clock::now();
+        self->look_at_place(output, target, bbox, glass);
+        if (kept.valid)
+        {
+            kept.used = scheduled;
+            return way_t::KEPT;
+        }
+
+        return scheduled - kept.changed > QUIET ? way_t::KEEP : way_t::BLUR;
+    }
+
     void copy_saved_pixels(const wf::render_buffer_t& from, const wf::render_buffer_t& to)
     {
         GLuint from_fb = wf::gles::ensure_render_buffer_fb_id(from);
@@ -680,9 +1044,13 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
             behind &= shape->bounding_box();
         }
 
-        auto opaque = self->get_opaque_region();
-        opaque.expand_edges(-painter.reach(target));
-        behind ^= opaque;
+        // One that's kept is needed there too: later it may not be opaque.
+        if (way != way_t::KEEP)
+        {
+            auto opaque = self->get_opaque_region();
+            opaque.expand_edges(-painter.reach(target));
+            behind ^= opaque;
+        }
 
         // In the screen's pixels, so that the two parts don't overlap where they meet.
         auto with_glass = target.framebuffer_region_from_geometry_region(data.damage);
@@ -696,21 +1064,43 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
                 behind.clear();
             } else
             {
-                auto around = *named;
-                around.expand_edges(painter.reach(target));
-                behind &= around;
+                // All between the parts too when it's kept: they may move in there.
+                auto needed = *named;
+                needed.expand_edges(painter.reach(target));
+                behind &= way == way_t::KEEP ?
+                    wf::regionf_t{around(*named, target, self->get_bounding_box())} : needed;
             }
         }
 
         glm::mat4 background_matrix{1.0};
+        wf::geometry_t place;
         const auto quad = target.aligned_geometry_from_geometry_box(box);
         const auto on_screen = target.framebuffer_box_from_geometry_box(quad);
         if (!behind.empty())
         {
-            blur_result_t::prepare(*painter.blur, target, behind);
-            background_matrix = get_background_matrix(target, on_screen,
-                blur_result_t::place(*painter.blur));
+            auto& kept = self->kept;
+            if (way != way_t::KEPT)
+            {
+                blur_result_t::prepare(*painter.blur, target, behind);
+                place = blur_result_t::place(*painter.blur);
+            } else
+            {
+                place = kept.place;
+            }
+
+            if (way == way_t::KEEP)
+            {
+                std::swap(kept.picture, blur_result_t::picture(*painter.blur));
+                kept.place = place;
+                kept.used  = scheduled;
+                // Unless something changed since.
+                kept.valid = kept.changed < scheduled;
+            }
+
+            background_matrix = get_background_matrix(target, on_screen, place);
         }
+
+        auto& picture = way == way_t::BLUR ? blur_result_t::picture(*painter.blur) : self->kept.picture;
 
         const float vertices[] = {
             (float)quad.x, (float)(quad.y + quad.height),
@@ -756,7 +1146,7 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
         program.set_active_texture(texture);
         GL_CALL(glActiveTexture(GL_TEXTURE1));
         GL_CALL(glBindTexture(GL_TEXTURE_2D, behind.empty() ? 0 :
-            wf::gles_texture_t::from_aux(blur_result_t::picture(*painter.blur)).tex_id));
+            wf::gles_texture_t::from_aux(picture).tex_id));
 
         wf::gles::bind_render_buffer(target);
         GL_CALL(glEnable(GL_BLEND));
@@ -837,10 +1227,22 @@ class lux_glass_t : public wf::plugin_interface_t
     std::shared_ptr<painter_t> painter;
     wf::view_matcher_t surfaces{"blur/blur_by_default"};
     wf::option_wrapper_t<bool> windows{"lux-glass/windows"};
+    wf::option_wrapper_t<bool> keep{"lux-glass/keep"};
     wf::option_wrapper_t<std::string> plugins{"core/plugins"};
 
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
     std::set<wf::ipc::client_interface_t*> watchers;
+
+    // From the start: what was kept before may be out of date.
+    void watch()
+    {
+        painter->watcher.reset();
+        if (keep)
+        {
+            painter->watcher = std::make_shared<scene_watcher_t>(painter->surfaces);
+            painter->watcher->forget_all();
+        }
+    }
 
     bool works() const
     {
@@ -864,10 +1266,15 @@ class lux_glass_t : public wf::plugin_interface_t
     wf::signal::connection_t<wf::render_pass_begin_signal> on_render_pass_begin =
         [=] (wf::render_pass_begin_signal *ev)
     {
+        const auto target = ev->pass.get_target();
+        if (works() && painter->watcher)
+        {
+            painter->watcher->start_frame(target, ev->damage, painter->reach(target));
+        }
+
         // What changes next to a surface changes the blur in it, too.
         if (works() && !has_wayfires_blur)
         {
-            const auto target = ev->pass.get_target();
             ev->damage.expand_edges(painter->reach(target));
             ev->damage &= target.geometry;
         }
@@ -986,11 +1393,18 @@ class lux_glass_t : public wf::plugin_interface_t
             });
         }
 
+        watch();
+        keep.set_callback([=]
+        {
+            watch();
+            wf::scene::damage_node(wf::get_core().scene(), wf::get_core().scene()->get_bounding_box());
+        });
         look_for_wayfires_blur();
         plugins.set_callback([=] { look_for_wayfires_blur(); });
         painter->method.set_callback([=]
         {
             painter->choose_blur();
+            watch();
             update_all();
             wf::scene::damage_node(wf::get_core().scene(), wf::get_core().scene()->get_bounding_box());
             tell_watchers();
@@ -1017,6 +1431,7 @@ class lux_glass_t : public wf::plugin_interface_t
         // No surface may be in use from here on; those still drawn keep the painter.
         painter->works = false;
         painter->effects.reset();
+        painter->watcher.reset();
         painter->method.set_callback(nullptr);
         for (auto& view : wf::get_core().get_all_views())
         {
