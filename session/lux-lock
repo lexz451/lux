@@ -155,8 +155,21 @@ try_new() {
 
 finger_rules() { [ -e /etc/pam.d/lux-finger-wait ] || [ -e /usr/lib/pam.d/lux-finger-wait ]; }
 
+# GTK asks for the screen readers' bus before it locks, and waits as long as it takes.
+# Whether something hangs there: no such bus, or an error, is an answer too.
+readers_hang() {
+    hang=0
+    timeout 1 busctl --user call org.a11y.Bus /org/a11y/bus org.a11y.Bus GetAddress >/dev/null 2>&1 || hang=$?
+    [ "$hang" = 124 ]
+}
+
 run() {
     crashes=$(systemctl --user show -P NRestarts "$unit") || crashes=1
+    # Then without screen readers, for either locker, and after a crash in any case.
+    if [ "$crashes" != 0 ] || readers_hang; then
+        echo "lux-lock: starting without screen readers" >&2
+        export GTK_A11Y=none NO_AT_BRIDGE=1
+    fi
     try_new
     # lock-command runs once the compositor says the screen is locked: only
     # then has the unit started, which is what --wait waits for.
