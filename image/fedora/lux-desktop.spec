@@ -168,6 +168,7 @@ fi
 %license %{_datadir}/licenses/lux-gtklock/LICENSE
 %{_bindir}/lux-ibus
 %{_bindir}/lux-lock
+%{_bindir}/lux-locker
 %{_bindir}/lux-vicinae
 /usr/lib/lux-vicinae
 %license %{_datadir}/licenses/lux-vicinae/LICENSE

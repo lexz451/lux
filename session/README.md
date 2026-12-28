@@ -264,8 +264,31 @@ Wayfire, or `org.freedesktop.ScreenSaver` on D-Bus, which is `lux-bridge`. They 
 from going dark and the computer from sleeping, as does
 `systemd-inhibit --what=sleep` for the sleep alone.
 
+### The new lock screen
+
+`lux-locker` (`shell/src/locker/`) is a lock screen of our own in GTK4, on trial. It looks like the
+login screen and does what gtklock does here. To try it, add this under `[lock]` in
+`~/.config/lux/lock.ini`; it holds from the next lock on:
+
+```ini
+new-lock-screen=1
+```
+
+`0`, or no such line, is gtklock. The Lock Screen page in Settings leaves the line alone.
+
+- **If it crashes,** gtklock takes over, as below, until you unlock. The next lock tries it again.
+- **If it hangs,** systemd ends it after 30 seconds without a sign of life, which is a crash like any other.
+- **The password** is checked by a process of its own, with gtklock's PAM rules (`/etc/pam.d/gtklock`). A
+  check that crashes is a failed try, and one that takes longer than 45 seconds is given up.
+- **It refuses to start** outside `lux-lock.service`, but for a nested session named with `--nested`.
+- `journalctl --user -u lux-lock` has what it says, and which locker ran.
+
+`dev/check-lock.sh` tries all this without a real screen (`dev/README.md`).
+
+### When something is wrong
+
 **If the locker crashes** the screen stays locked and a new one comes up
-within a second, with a plain look. After a second crash it's Fedora's gtklock. If only Wayfire's crash picture stays,
+within a second: gtklock with a plain look. After a second crash it's Fedora's gtklock. If only Wayfire's crash picture stays,
 press Ctrl+Cmd+Q. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
 as the same user and run `systemctl --user start lux-lock`; the last resort
 is `loginctl terminate-session <id>`, which ends the session and its apps.

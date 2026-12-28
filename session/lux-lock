@@ -1,5 +1,5 @@
 #!/bin/sh
-# The lock screen (gtklock) and when it comes up (swayidle). Installed beside
+# The lock screen (gtklock, or lux-locker on trial) and when it comes up (swayidle). Installed beside
 # lux-session; see session/README.md.
 #
 #   lux-lock               lock the screen now (its shortcut, the power menu)
@@ -46,6 +46,8 @@ on_mains() { setting on-mains 600; }
 screen_off() { setting screen-off 30; }
 # Off until a laptop was seen to wake from it (docs/roadmap.md, Phase 3).
 sleep_on_battery() { setting sleep-on-battery 0; }
+# 1 is lux-locker, on trial.
+new_lock_screen() { setting new-lock-screen 0; }
 
 # Running on the computer's own battery, not a mouse's or a headset's.
 discharging() {
@@ -132,7 +134,30 @@ dress() {
     fi
 }
 
+# lux-locker, if it was chosen and can start. It needs no look prepared, and it's the
+# one that says when the screen is locked. gtklock takes over once it has crashed, or
+# where it's missing.
+try_new() {
+    [ "$(new_lock_screen)" = 1 ] || return 0
+    if ! lux-locker --version >/dev/null 2>&1; then
+        echo "lux-lock: lux-locker is missing or can't start; starting gtklock" >&2
+        return 0
+    fi
+    # With gtklock missing too, a crashed one is better than none.
+    if [ "$crashes" != 0 ]; then
+        if command -v lux-gtklock >/dev/null || command -v gtklock >/dev/null; then return 0; fi
+    fi
+    set --
+    # The reader listens from the start, where there are PAM rules for that.
+    if [ "$crashes" = 0 ] && finger_rules; then set -- --finger-service lux-finger-wait; fi
+    exec lux-locker "$@"
+}
+
+finger_rules() { [ -e /etc/pam.d/lux-finger-wait ] || [ -e /usr/lib/pam.d/lux-finger-wait ]; }
+
 run() {
+    crashes=$(systemctl --user show -P NRestarts "$unit") || crashes=1
+    try_new
     # lock-command runs once the compositor says the screen is locked: only
     # then has the unit started, which is what --wait waits for.
     set -- --gtk-theme adw-gtk3-dark --lock-command "systemd-notify --ready"
@@ -140,7 +165,6 @@ run() {
     # Lux's own build of gtklock, a newer one (apps/build-gtklock.sh). Fedora's
     # takes over where that is missing or can't start, as after an update of a
     # library it needs, and when it has crashed twice.
-    crashes=$(systemctl --user show -P NRestarts "$unit") || crashes=1
     locker=lux-gtklock
     if [ "$crashes" -gt 1 ] || ! lux-gtklock --version >/dev/null 2>&1; then
         ! command -v gtklock >/dev/null || locker=gtklock
@@ -166,12 +190,8 @@ run() {
     fi
     # The reader listens from the start, where there are PAM rules for that. Only Lux's
     # build can, and not after a crash (above), in case the reader is the reason.
-    if [ "$locker" = lux-gtklock ]; then
-        for rules in /etc/pam.d /usr/lib/pam.d; do
-            [ -e "$rules/lux-finger-wait" ] || continue
-            set -- "$@" --finger-service lux-finger-wait
-            break
-        done
+    if [ "$locker" = lux-gtklock ] && finger_rules; then
+        set -- "$@" --finger-service lux-finger-wait
     fi
     exec "$locker" "$@" --layout "$files/lock.ui" --style "$files/style.css" \
         --time-format "$clock" --date-format '%A, %B %-d'
@@ -240,7 +260,13 @@ case "${1:-}" in
         exit 1
     fi
     ;;
---unlock) exec systemctl --user kill --kill-whom=main --signal=TERM "$unit" ;;
+--unlock)
+    # gtklock unlocks on SIGTERM. lux-locker doesn't, since anything may send that.
+    signal=TERM
+    pid=$(systemctl --user show -P MainPID "$unit")
+    [ "$(cat "/proc/$pid/comm" 2>/dev/null)" != lux-locker ] || signal=USR1
+    exec systemctl --user kill --kill-whom=main --signal="$signal" "$unit"
+    ;;
 --run) run ;;
 --idle) idle ;;
 --if-idle)
