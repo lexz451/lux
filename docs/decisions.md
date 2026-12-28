@@ -2915,3 +2915,15 @@ The power readings varied too much from run to run to say what it saves.
 - **Not the main account:** Lux changes settings that GNOME uses too. That account stays as the way back.
 - **Costs:** a crash of Wayfire ends the work with it, but for what runs in `tmux`. The toolboxes are there twice.
 - **Not tried yet:** a nested session inside a real one.
+
+## 2026-12-28 · Brave's tab strip is black, the current tab lighter
+
+- **Decision** (Alex): the other way round from 2026-12-26. The strip behind the tabs is `#000000`, and
+  the current tab and the toolbar are `#303030` (`TAB_STRIP` and `CURRENT_TAB` in `theme/generate.py`).
+- **Why:** the current tab stands out, not the strip. Contrast between them goes from 1.36:1 to 1.59:1.
+- **How:** Chromium takes the current tab and the toolbar from the window's background and adds a class of
+  its own to all it asks for (`window.background.chromium`), so other GTK 3 programs and Qt keep
+  their look. The address box stays dark. Tried with Brave Origin 1.101.
+- **Costs:** the toolbar is lighter than other apps' header bars: it can't differ from the tab. The names
+  may change in a Chromium release.
+- **Alternatives:** `#262626` for the tab (1.39:1); Brave's own theme (loses the accent color).
