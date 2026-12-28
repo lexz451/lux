@@ -73,7 +73,7 @@ export WAYFIRE_PLUGIN_PATH="$prefix/lib64/wayfire" WAYFIRE_PLUGIN_XML_PATH="$pre
 unset WAYLAND_DISPLAY DISPLAY EGL_PLATFORM LUX_SESSION WAYFIRE_SOCKET DBUS_SESSION_BUS_ADDRESS
 
 # Xwayland isn't needed, and neither is what starts by itself.
-sed -e "s|^plugins = .*|& $work/libframe-times.so|" -e 's/^xwayland = .*/xwayland = false/' \
+sed -e "s|^plugins = .*|& $work/libframe-times.so stipc|" -e 's/^xwayland = .*/xwayland = false/' \
     -e '/^\[autostart\]/,/^\[/{/^\[/!d}' session/wayfire.ini > "$work/wayfire.ini"
 [ ! -f theme/build/wayfire/lux-decoration.ini ] || cat theme/build/wayfire/lux-decoration.ini >> "$work/wayfire.ini"
 printf '\n[output:HEADLESS-1]\nmode = 2880x1800@120000\nscale = 2\n' >> "$work/wayfire.ini"

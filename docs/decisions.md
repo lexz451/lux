@@ -2866,3 +2866,24 @@ The power readings varied too much from run to run to say what it saves.
 - **Way back:** `lux-shell volume up` and the like still work, so the lines can return to `wayfire.ini`.
 - **Alternatives:** a Wayfire plugin (Wayfire has what's needed); PulseAudio's library (simpler to set a
   volume, but another server in between); WirePlumber's library (its Rust bindings are at 0.0.1).
+
+## 2026-12-27 · What listens to the scene lets go of it at once
+
+- **Decision:** `lux-glass` drops the drawing instances it listens through as soon as the scene changes, and
+  makes new ones at the next frame. It used to drop them at the next frame too.
+- **Why:** letting go of a dragged window ended the whole session, five times on the first evening with the
+  kept blur. Wayfire takes the drag's node out of the scene, frees it and then changes the window
+  once more; an instance kept until the next frame asked the freed node for its size. Wayfire's own
+  renderer drops its instances at that same moment.
+- **Test:** `dev/bench/drag.py` drags with a real pointer. The old build is gone after the first drag, the
+  new one is there after 120, also with windows closed and minimized in between. The tests before moved
+  windows with a command, which doesn't use Wayfire's drag at all. As fast as before.
+- **Way back:** `[lux-glass] keep = false` listens to nothing.
+
+## 2026-12-27 · The top bar is solid over any window under it
+
+- **Decision:** not only over maximized and fullscreen windows. The panel asks Wayfire where windows are, as
+  the dock does.
+- **Why:** its color is chosen for the wallpaper, so white text on a white window couldn't be read. Rare:
+  dragged windows stop at the bar, but one made taller at its top doesn't, nor one its app puts there.
+- **Alternatives:** measuring the window's picture (more work, for something rare).

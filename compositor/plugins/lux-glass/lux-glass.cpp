@@ -644,21 +644,29 @@ class scene_watcher_t
             wf::scene::update_flag::CHILDREN_LIST | wf::scene::update_flag::ENABLED;
         if ((ev->flags & parts_changed) && !(ev->flags & wf::scene::update_flag::MASKED))
         {
-            // Not here: a part may be what's calling.
-            outdated = true;
-            forget_all();
+            // Let go of the parts now, as Wayfire's own renderer does, not at the next
+            // frame: their node may be gone by then, and they'd still listen to what's in
+            // it. The end of dragging a window crashed on that.
+            let_go();
         }
     };
 
     wf::signal::connection_t<wf::output_removed_signal> on_output_removed = [=] (wf::output_removed_signal *ev)
     {
         // The parts know their output.
+        let_go();
+        told.erase(ev->output);
+    };
+
+    // Until the next frame, which listens again.
+    void let_go()
+    {
         parts.clear();
         inner_nodes.clear();
+        places.clear();
         outdated = true;
-        told.erase(ev->output);
         forget_all();
-    };
+    }
 
     // At `place` or anywhere behind it.
     void changed(wf::regionf_t region, wf::output_t *output, size_t place)
@@ -785,10 +793,9 @@ class scene_watcher_t
 
         if (outdated)
         {
+            // Also what was kept since: nothing told of changes.
+            let_go();
             outdated = false;
-            parts.clear();
-            inner_nodes.clear();
-            places.clear();
             listen_to(wf::get_core().scene().get(), nullptr);
         }
 
