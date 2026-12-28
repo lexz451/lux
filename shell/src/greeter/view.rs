@@ -6,23 +6,17 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib, pango};
+use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-use lux_shell::clock_format::{self, twelve_hours};
+use lux_shell::account_view;
 use lux_shell::layouts;
 use lux_shell::logind::{self, ACTIONS, Can};
-use lux_shell::veil;
 
-use crate::backdrop;
 use crate::login::{Field, Login, Who};
-use crate::people::Person;
 
-/// What the lock screen's CSS doesn't have. What stands on the picture itself has
-/// white text and dark fills, as the picture is darkened.
+/// What only the login screen has. What stands on the picture itself has white text
+/// and dark fills, as the picture is darkened.
 pub const CSS: &str = "
-.lux-veil {
-  background: #000000;
-}
 .lux-face,
 .lux-plain,
 .lux-corner > button,
@@ -56,9 +50,6 @@ pub const CSS: &str = "
 .lux-corner > dropdown > button:focus:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: -2px;
-}
-#avatar {
-  -gtk-icon-size: 32px;
 }
 /* Whoever isn't chosen, of several. Not the names' color: they stay readable. */
 .lux-face:not(.lux-chosen) #user-label {
@@ -95,10 +86,6 @@ pub const CSS: &str = "
 .lux-corner > dropdown > button {
   padding: 0 12px;
 }
-#input-field > text > placeholder {
-  color: inherit;
-  opacity: 0.75;
-}
 ";
 
 pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -> gtk::Window {
@@ -114,28 +101,10 @@ pub fn open(app: &adw::Application, monitor: &gdk::Monitor, login: &Rc<Login>) -
     window.set_exclusive_zone(-1);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
 
-    let (time, (body, entry)) = (time(), body(login));
-    let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&backdrop::view(login)));
-    overlay.add_overlay(&time);
-    overlay.add_overlay(&body);
-    // The time at the top, and who and the password 11/18 down, as in
-    // session/lock/lock.ui, or higher where they wouldn't fit.
-    let body_place = body.clone();
-    overlay.connect_get_child_position(move |overlay, child| {
-        let down = if *child == body_place {
-            veil::account(overlay.height() as usize) as i32
-        } else if *child == time {
-            0
-        } else {
-            return None;
-        };
-        let wide = child.preferred_size().1.width().min(overlay.width());
-        let high = child.measure(gtk::Orientation::Vertical, wide).1;
-        let x = (overlay.width() - wide) / 2;
-        let y = down.min(overlay.height() - high - 16).max(0);
-        Some(gdk::Rectangle::new(x, y, wide, high))
-    });
+    // No user's choice yet, so it's the system's default format.
+    let time = account_view::time();
+    let (body, entry) = body(login);
+    let overlay = account_view::screen(&login.backdrop, &time, &body);
     overlay.add_overlay(&choices(login));
     overlay.add_overlay(&power(login));
     window.set_child(Some(&overlay));
@@ -176,47 +145,6 @@ pub fn leave_picture(window: &gtk::Window) {
     }
 }
 
-/// The date and time, as on the lock screen: only the numbers, also with 12 hours.
-/// No user's choice yet, so it's the system's default format.
-fn time() -> gtk::Box {
-    let twelve_hours = twelve_hours(&gio::Settings::new(clock_format::SCHEMA));
-    let info = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    info.set_widget_name("info-box");
-    let labels = ["date-label", "clock-label"].map(|name| {
-        let label = gtk::Label::new(None);
-        label.set_widget_name(name);
-        info.append(&label);
-        label.downgrade()
-    });
-    let update = move || {
-        let Ok(now) = glib::DateTime::now_local() else {
-            return true;
-        };
-        for (label, format) in labels.iter().zip(formats(twelve_hours)) {
-            let Some(label) = label.upgrade() else {
-                return false;
-            };
-            let text = now.format(format).unwrap_or_default();
-            if label.label() != text {
-                label.set_label(&text);
-            }
-        }
-        true
-    };
-    update();
-    glib::timeout_add_seconds_local(1, move || match update() {
-        true => glib::ControlFlow::Continue,
-        false => glib::ControlFlow::Break,
-    });
-    info
-}
-
-/// Of the date and the time.
-fn formats(twelve_hours: bool) -> [&'static str; 2] {
-    let clock = if twelve_hours { "%-I:%M" } else { "%H:%M" };
-    ["%A, %B %-d", clock]
-}
-
 /// Who, the text field and what there is to say, and the text field alone.
 fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -224,7 +152,7 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     body.append(&people(login));
 
     // Someone who isn't in the list.
-    let other = face(None);
+    let other = account_view::face("", None);
     other.add_css_class("lux-account");
     other.set_halign(gtk::Align::Center);
     login.state.show_on(&other, |other, state| {
@@ -243,22 +171,9 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     let (field, entry) = field(login);
     body.append(&field);
 
-    let notice = gtk::Label::new(None);
-    notice.set_widget_name("error-label");
-    notice.set_wrap(true);
-    notice.set_wrap_mode(pango::WrapMode::WordChar);
-    notice.set_justify(gtk::Justification::Center);
-    notice.set_max_width_chars(48);
-    notice.set_lines(6);
-    notice.set_ellipsize(pango::EllipsizeMode::End);
+    let notice = account_view::notice();
     login.state.show_on(&notice, |notice, state| {
-        notice.set_visible(!state.notice.is_empty());
-        if notice.label() != state.notice {
-            notice.set_label(&state.notice);
-            if !state.notice.is_empty() {
-                notice.announce(&state.notice, gtk::AccessibleAnnouncementPriority::Medium);
-            }
-        }
+        account_view::tell(notice, &state.notice)
     });
     // How a finger does it, for who has one enrolled.
     let hint = gtk::Label::new(Some("Or press Enter to use your fingerprint"));
@@ -272,7 +187,7 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     said.set_widget_name("said");
     said.append(&notice);
     said.append(&hint);
-    said.append(&caps_lock(&entry));
+    said.append(&account_view::caps_lock());
     body.append(&said);
 
     if !login.people.is_empty() {
@@ -299,7 +214,7 @@ fn people(login: &Rc<Login>) -> gtk::ScrolledWindow {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     row.set_halign(gtk::Align::Center);
     for (index, person) in login.people.iter().enumerate() {
-        let face = face(Some(person));
+        let face = account_view::face(&person.name, person.picture.as_ref());
         if login.people.len() == 1 {
             face.add_css_class("lux-account");
             row.append(&face);
@@ -350,52 +265,8 @@ fn show_in_row(button: &gtk::Button) {
     });
 }
 
-/// A picture over a name.
-fn face(person: Option<&Person>) -> gtk::Box {
-    let face = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let avatar = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    avatar.set_widget_name("avatar");
-    avatar.set_halign(gtk::Align::Center);
-    avatar.set_overflow(gtk::Overflow::Hidden);
-    if let Some(picture) = person.and_then(|person| person.picture.as_ref()) {
-        let picture = gtk::Picture::for_paintable(picture);
-        picture.set_content_fit(gtk::ContentFit::Cover);
-        // No larger than the avatar, whatever the picture's own size.
-        picture.set_size_request(56, 56);
-        let clip = gtk::ScrolledWindow::new();
-        clip.set_policy(gtk::PolicyType::External, gtk::PolicyType::External);
-        clip.set_size_request(56, 56);
-        clip.set_can_target(false);
-        clip.set_focusable(false);
-        picture.set_can_shrink(true);
-        clip.set_child(Some(&picture));
-        avatar.append(&clip);
-    } else {
-        let icon = gtk::Image::from_icon_name("avatar-default-symbolic");
-        icon.set_vexpand(true);
-        avatar.append(&icon);
-    }
-    face.append(&avatar);
-    let label = gtk::Label::new(person.map(|person| person.name.as_str()));
-    label.set_widget_name("user-label");
-    label.set_ellipsize(pango::EllipsizeMode::End);
-    // As wide as the account, whatever the name.
-    label.set_max_width_chars(1);
-    face.append(&label);
-    face
-}
-
 fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
-    let pill = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    pill.set_widget_name("password");
-    pill.set_halign(gtk::Align::Center);
-
-    let entry = gtk::Entry::with_buffer(&login.typed);
-    entry.set_widget_name("input-field");
-    entry.set_hexpand(true);
-    entry.set_width_chars(1);
-    // greetd takes about 10 KB at once.
-    entry.set_max_length(1000);
+    let (pill, entry, button) = account_view::field(&login.typed);
     entry.connect_activate(glib::clone!(
         #[strong]
         login,
@@ -418,9 +289,6 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     ));
     entry.add_controller(keys);
 
-    let button = gtk::Button::from_icon_name("go-next-symbolic");
-    button.set_widget_name("unlock-button");
-    button.set_valign(gtk::Align::Center);
     button.connect_clicked(glib::clone!(
         #[strong]
         login,
@@ -436,12 +304,7 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
         };
         entry.set_placeholder_text(Some(label));
         entry.update_property(&[gtk::accessible::Property::Label(label)]);
-        entry.set_visibility(shown);
-        entry.set_input_purpose(if shown {
-            gtk::InputPurpose::FreeForm
-        } else {
-            gtk::InputPurpose::Password
-        });
+        account_view::show_typed(entry, shown);
         // Not insensitive, which would lose the focus.
         entry.set_editable(state.field != Field::Busy);
         entry.grab_focus_without_selecting();
@@ -454,41 +317,7 @@ fn field(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
         };
         button.set_tooltip_text(Some(label));
     });
-    pill.append(&entry);
-    pill.append(&button);
     (pill, entry)
-}
-
-/// A warning while Caps Lock is on.
-fn caps_lock(entry: &gtk::Entry) -> gtk::Label {
-    let label = gtk::Label::new(Some("Caps Lock is on"));
-    label.set_widget_name("warning-label");
-    let update = glib::clone!(
-        #[weak]
-        label,
-        move || {
-            let seat = gdk::Display::default().and_then(|display| display.default_seat());
-            let keyboard = seat.and_then(|seat| seat.keyboard());
-            let on = keyboard.is_some_and(|keyboard| keyboard.is_caps_locked());
-            label.set_visible(on);
-        }
-    );
-    update();
-    // The compositor tells the new state after the key itself, and when a
-    // window gets the focus.
-    let later = move || {
-        update();
-        glib::timeout_add_local_once(std::time::Duration::from_millis(50), update.clone());
-    };
-    let keys = gtk::EventControllerKey::new();
-    keys.connect_key_released(glib::clone!(
-        #[strong]
-        later,
-        move |_, _, _, _| later()
-    ));
-    entry.add_controller(keys);
-    entry.connect_has_focus_notify(move |_| later());
-    label
 }
 
 /// The desktop and the keyboard layout, each only where there are several.
@@ -543,23 +372,4 @@ fn power(login: &Rc<Login>) -> gtk::Box {
         });
     }
     corner
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn writes_the_time() {
-        let at = |hour, twelve_hours| {
-            let time = glib::DateTime::from_utc(2026, 12, 26, hour, 5, 0.0).unwrap();
-            let [_, clock] = formats(twelve_hours);
-            time.format(clock).unwrap().to_string()
-        };
-        assert_eq!(at(0, true), "12:05");
-        assert_eq!(at(9, true), "9:05");
-        assert_eq!(at(12, true), "12:05");
-        assert_eq!(at(0, false), "00:05");
-        assert_eq!(at(15, false), "15:05");
-    }
 }

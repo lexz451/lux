@@ -9,7 +9,8 @@ ConditionEnvironment=LUX_SESSION=1
 StartLimitIntervalSec=0
 
 [Service]
-# Started once the screen is locked: gtklock then runs systemd-notify.
+# Started once the screen is locked: gtklock then runs systemd-notify, and lux-locker
+# says it itself.
 Type=notify
 NotifyAccess=all
 TimeoutStartSec=10
@@ -18,6 +19,9 @@ ExecStart=/usr/bin/env lux-lock --run
 # over. A clean exit is an unlock.
 Restart=on-failure
 RestartSec=500ms
+# To systemd these are clean ends, but nothing unlocks with them. gtklock ends without a
+# signal when it unlocks on SIGTERM.
+RestartForceExitStatus=SIGHUP SIGINT SIGTERM SIGPIPE
 # gtklock isn't installed.
 RestartPreventExitStatus=127
 # gtklock unlocks on SIGTERM. Stopping the unit must not.

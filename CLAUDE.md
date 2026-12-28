@@ -53,7 +53,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   must never reach the host's login session. Lux builds gtklock itself, as
   `lux-gtklock`, with patches so that it never locks the user out (`apps/patches/gtklock/`), and
   because Fedora ships an older release. Fedora's stays installed beside
-  it: it brings the PAM file and takes over when Lux's fails.
+  it: it brings the PAM file and takes over when Lux's fails. `lux-locker`, our own in GTK4, is on trial behind
+  `new-lock-screen=1` in `lock.ini`; gtklock stays the default and what it falls back to.
 - **Language:** Rust for the shell (gtk4-rs, libadwaita-rs, `gtk4-layer-shell`
   crate; `wayland-client` and `wayland-protocols-wlr` for compositor protocols
   GTK doesn't expose). C++17 for Wayfire plugins, whose API is C++. Python
@@ -135,7 +136,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## How the code fits together
 
-- **One crate, ten programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
+- **One crate, eleven programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
   lists the shared modules. The panel's own are declared in `main.rs`, the other
   programs' are in their folders (`dock/`, `bridge/`, ...).
 - **Settings pages compile the shell's files.** `settings/pages/src/lib.rs` includes
@@ -210,7 +211,7 @@ Since 2026-12-27 Alex also works on Lux from inside it: logged in as `luxdev`, i
   Alex's apps, and the terminal this runs in. A crash does the same, so long work belongs in `tmux`, with
   `loginctl enable-linger luxdev`.
 - **A build that wasn't tried nested first isn't installed.** For the compositor's plugins that
-  includes `dev/bench/drag.py`, for the lock screen a wrong and a right password.
+  includes `dev/bench/drag.py`, for the lock screen `dev/check-lock.sh`.
 - `sudo session/install-dev.sh` always installs for `luxdev`, whichever clone it's run from. Ask first;
   it takes effect at the next login. Before that, build gtklock (`apps/build-gtklock.sh`): Fedora's
   older one can lock the user out.
@@ -407,6 +408,12 @@ CI's checks of the settings pages, and of what the image copies (after adding or
 ```sh
 toolbox run -c lux-dev sh -c 'export CARGO_TARGET_DIR=$PWD/shell/target; cd settings/pages && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy --locked --all-targets -- -D warnings && cargo test --locked'
 toolbox run -c lux-dev image/check-copies.sh
+```
+
+What may go wrong to the lock screen, in a container without a screen, about a minute and a half (`dev/README.md`):
+
+```sh
+dev/check-lock.sh
 ```
 
 How fast Wayfire draws with the shell's glass, before and after a change to either

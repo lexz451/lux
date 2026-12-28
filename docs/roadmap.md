@@ -59,10 +59,12 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Password prompts (`lux-polkit`, our own since 2026-12-23) and the lock screen
   (gtklock, swayidle): written 2026-12-22, with a Lock Screen page in Settings. gtklock
   5.0.1, built by Lux: done 2026-12-25.
-- **Next: a lock screen of Lux's own in GTK4.** gtklock's author says that 5.x is probably
-  its last release. `lux-greeter` already has the look, gtk4-layer-shell can lock a session,
-  and there is a crate for it (`gtk4-session-lock`). gtklock stays as what it falls back to. Before it's the
-  default: wrong passwords, crashes, sleep, and monitors unplugged while locked.
+- **A lock screen of Lux's own in GTK4** (`lux-locker`): written 2026-12-28, behind a line in
+  `lock.ini` that is off (`session/README.md`, "The new lock screen"). gtklock's author says that 5.x is probably
+  its last release; it stays as what the new one falls back to. Wrong passwords, crashes and
+  screens that come and go are tested without a real screen (`dev/check-lock.sh`). **Before it's the
+  default:** a real sleep, fingerprint reader and monitor, and some days of use. Then a decision on whether
+  the login screen's styles still have to come from gtklock's.
 - Apps that open at login (XDG autostart) and the low battery warning: done
   2026-12-22, with a Startup Apps page in Settings to switch them.
 - The power button and Ctrl+Alt+Backspace ask first, and the apps are asked to close

@@ -81,7 +81,7 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
             ;;
         *lux-image-install*)
             mkdir -p shell/target/release apps/build/prefix/bin
-            for program in shell dock notifications capture bridge greeter polkit weather events welcome; do
+            for program in shell dock notifications capture bridge greeter polkit locker weather events welcome; do
                 touch "shell/target/release/lux-$program"
             done
             "$work/context/image/stage/lux-image-install" "$work/out"

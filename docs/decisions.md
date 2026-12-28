@@ -2955,3 +2955,36 @@ The power readings varied too much from run to run to say what it saves.
   connected, the page shows Apple's keys.
 - **Alternatives:** Vicinae's own first window (asks for what Lux has set); GNOME's initial setup and tour
   (GNOME's accounts and gestures); the colors only in Settings (Alex wants them here).
+
+## 2026-12-28 · A lock screen of our own in GTK4, on trial
+
+- **Decision:** `lux-locker` in the shell's crate, with the login screen's look and code. gtklock stays the default
+  and is what `lux-lock` starts after a crash. `new-lock-screen=1` in `lock.ini` chooses the new one.
+- **Why:** gtklock's author says 5.x is probably the last release, and it's GTK 3. Three patches for it are
+  ours already. One look and one piece of code for logging in and unlocking.
+- **It fails closed:** Wayfire holds the lock until it's told otherwise. Only the word "right" from our own process
+  over a private pipe unlocks, never an exit status, which a PAM module could cause. To systemd a program that
+  SIGTERM ended has ended well and isn't started again, which would lock the user out: the unit counts signals
+  as crashes. So `loginctl unlock-session` sends SIGUSR1 to this one.
+- **It never locks out:** PAM runs in a process of its own, with 45 seconds for each step. The finger has another,
+  so a reader never holds up the password. systemd ends a locker that hangs for 30 seconds.
+- **A screen reader that hangs doesn't stop the lock,** gtklock's included: GTK asks for the screen readers' bus before it locks and
+  waits without end, with the desktop in view. `lux-lock` asks first, for a second at most, and starts the locker
+  without screen readers when nothing answers, and after any crash. Turning them off for good would have been
+  simpler, but takes the lock screen from who needs one.
+- **Five fingers** in all, also those refused after Enter. No paste into a field that shows its text: it would tell
+  what was copied last.
+- **`gtk4-session-lock`** (crate, 0.5): by the author of `gtk4-layer-shell`'s crate, over a library Lux uses
+  already. No runtime or toolkit of its own.
+- **PAM by hand:** four functions of libpam. `pam` and `pam-client` had no release for years; `pam-client2` and `nonstick`
+  are maintained, but each makes copies of the password that we'd have to find and wipe.
+- **Costs:** GTK 4 takes more memory than GTK 3. The lock screen can have no menus or tooltips. The login screen's code moved, to be
+  shared. The styles of both now rank above the user's `gtk.css`, which could make them unreadable.
+- **Left as they are in gtklock:** after Enter on the empty field, refused fingers don't count, so there can be more
+  than five (14 in a test, and the right one still unlocked). Its plain look, after a crash, has a button that shows
+  what is typed, and so probably also what is pasted.
+- **Checked** in a container without a screen, in twenty situations (`dev/check-lock.sh`), and by a second reviewer. Not on real
+  hardware: sleep, a fingerprint reader, monitors.
+- **Which side:** cutting-edge, with gtklock as the way back.
+- **Alternatives:** staying with gtklock (no more releases); hyprlock or swaylock (another look, and another toolkit
+  to style); making it the default at once (a lockout is the one thing that may not happen).
