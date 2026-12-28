@@ -36,9 +36,9 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
 The bar is transparent over the background, with black or white text by how
 bright the picture is behind it (`src/legible.rs`, which measures with
 `src/luminance.rs`). It turns into a surface like the panes
-(solid `#171717` without the brightness limit below) where neither can be read, with high contrast, and while a window is maximized or fullscreen on its
-screen: `src/toplevels.rs` follows window states through
-wlr-foreign-toplevel-management. It is 30px tall. Its styles and the
+(solid `#171717` without the brightness limit below) where neither can be read, with high contrast, and while a window on its
+screen is under it, maximized or fullscreen: `src/toplevels.rs` follows window states through
+wlr-foreign-toplevel-management, and `src/wayfire.rs` where windows are. It is 30px tall. Its styles and the
 command center's are in `src/style.rs`, the shell's
 own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
