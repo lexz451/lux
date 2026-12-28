@@ -132,6 +132,26 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - `docs/`: decisions and notes
 - `dev/`: scripts for the nested dev session (`dev/README.md`)
 
+## How the code fits together
+
+- **One crate, nine programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
+  lists the shared modules. The panel's own are declared in `main.rs`, the other
+  programs' are in their folders (`dock/`, `bridge/`, ...).
+- **Settings pages compile the shell's files.** `settings/pages/src/lib.rs` includes
+  `ini.rs`, `wayfire.rs`, `shortcuts.rs` and the `*_config.rs` files, among others, by `#[path]`.
+  After changing one, check `settings/pages` too. A new `crate::` import in one must also exist there.
+- **Settings are files.** Most of Lux's own are in `~/.config/lux/*.ini`: the settings
+  pages write them, and programs follow them with `ini::watch`.
+- **Between programs:** GApplication actions and D-Bus (names in `lib.rs`).
+  **With Wayfire:** `src/wayfire.rs` calls the plugins' IPC methods (`lux-capture/view`,
+  `lux-displays/...`), so a renamed method changes on both sides.
+- **Real or nested:** check `real_session()` before anything that must not reach the host's
+  system services, and `own_settings()` before changing GNOME settings.
+- **A new plugin** needs its `subdir` in `compositor/plugins/meson.build` and, to be loaded,
+  its name in `plugins` in `session/wayfire.ini`.
+- **Look:** shared colors, sizes and shapes of the shell are in `src/surface.rs`; those of
+  apps come from `theme/palette.toml`.
+
 ## Dev environment rules
 
 The host is whichever of Alex's daily-driver Fedora machines this runs on
@@ -179,6 +199,8 @@ Since 2026-12-27 Alex also works on Lux from inside it: logged in as `luxdev`, i
   work. What the rules above say of the main user's settings holds for `luxdev`'s too: change
   them only through `session/install-dev.sh` or when asked. The other account, with GNOME, is the way back
   when Lux doesn't start: never touch it.
+- **Toolboxes belong to one user.** `luxdev` needs its own `lux-dev` (and `lux-settings`): the other
+  account's aren't visible here.
 - **The desktop around you is the one being worked on.** Nested sessions stay apart from it:
   the toolbox doesn't pass on `LUX_SESSION` and `WAYFIRE_SOCKET`, and `dev/nested.sh` has a bus of its own.
   So start Lux's programs only through `dev/nested.sh`, `dev/in-nested.sh` or `dev/bench.sh`, never straight
@@ -342,7 +364,7 @@ if the host user has rustup, `cargo fmt` would pick up its proxies in
 `~/.cargo/bin` (the home folder is shared with the toolbox) and fail:
 
 ```sh
-toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy -- -D warnings'
+toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy --locked --all-targets -- -D warnings'
 ```
 
 Everyday loop: a nested session that stays open, updated on every change
@@ -369,6 +391,21 @@ plugin's drawing (renders previews; see `compositor/README.md`):
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && cargo test'
 toolbox run -c lux-dev meson test -C compositor/build/plugins
+```
+
+Only some of them:
+
+```sh
+toolbox run -c lux-dev sh -c 'cd shell && cargo test --lib app_ids_share_a_name'   # one test, shared code
+toolbox run -c lux-dev sh -c 'cd shell && cargo test --bin lux-dock'               # one program's tests
+toolbox run -c lux-dev meson test -C compositor/build/plugins lux-mac-keys         # or lux-displays, preview
+```
+
+CI's checks of the settings pages, and of what the image copies (after adding or moving files):
+
+```sh
+toolbox run -c lux-dev sh -c 'export CARGO_TARGET_DIR=$PWD/shell/target; cd settings/pages && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy --locked --all-targets -- -D warnings && cargo test --locked'
+toolbox run -c lux-dev image/check-copies.sh
 ```
 
 How fast Wayfire draws with the shell's glass, before and after a change to either
