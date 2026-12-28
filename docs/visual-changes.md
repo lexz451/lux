@@ -121,11 +121,11 @@ Vicinae didn't read that file before 2026-12-26.
 
 ### L-06 Top bar height, and text that follows the wallpaper
 
-State: **built** (2026-12-23); the bar over maximized windows changed 2026-12-26.
+State: **built** (2026-12-23); since 2026-12-28 a maximized window doesn't change the bar.
 
 - The bar is 30px. It takes black or white text by the picture behind the text
   (`shell/src/luminance.rs`, `legible.rs`), measured per screen.
-- Over maximized or fullscreen windows, with high contrast and on pictures
+- Over a window that reaches under it, with high contrast and on pictures
   neither color reads on, it is the panes' surface: 70% with the limit, solid
   `#171717` without it.
 

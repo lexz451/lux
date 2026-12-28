@@ -9,7 +9,7 @@ use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::notch::panel_height;
 use lux_shell::weather::{self, Weather};
-use lux_shell::{ini, panel_config, toplevels, wayfire};
+use lux_shell::{ini, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
 use crate::notifications::Notifications;
@@ -26,8 +26,6 @@ pub struct Services {
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
     weather: Rc<Shared<Weather>>,
-    /// The names of the screens with a maximized or fullscreen window.
-    pub covered: Rc<Shared<BTreeSet<String>>>,
     /// The names of the screens with a window under the panel.
     pub under: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
@@ -36,9 +34,6 @@ pub struct Services {
 impl Services {
     pub fn new(app: &adw::Application) -> Services {
         let notifications = Notifications::new();
-        let covered = Shared::new(BTreeSet::new());
-        let shown = Rc::clone(&covered);
-        toplevels::watch_maximized(move |screens| shown.set(screens));
         let under = Shared::new(BTreeSet::new());
         let shown = Rc::clone(&under);
         glib::spawn_future_local(async move {
@@ -60,7 +55,6 @@ impl Services {
             recording,
             tray: Tray::new(),
             weather: weather::follow(),
-            covered,
             under,
             high_contrast,
         }
