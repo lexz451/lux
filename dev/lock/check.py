@@ -1,7 +1,7 @@
 """The cases of dev/check-lock.sh, inside its container. Each has an account, a systemd, a
 Wayfire without a monitor and a lock screen of its own, so they run side by side.
 
-The desktop is all magenta: where a picture of a locked screen has any, it shows.
+The desktop is all magenta: where a picture of a locked screen has some of it, it shows.
 """
 
 import glob
@@ -59,7 +59,7 @@ def install():
     run("rpm", "--install", "--nodeps", "--replacepkgs", *glob.glob(f"{OUT}/rpms/*.rpm"))
     shutil.copy(f"{OUT}/pam_test.so", "/usr/lib64/security/")
     with open("/etc/pam.d/gtklock", "w") as rules:
-        rules.write("auth required pam_test.so\nauth include login\n")
+        rules.write("auth [success=done ignore=ignore default=die] pam_test.so\nauth include login\n")
     with open("/etc/pam.d/lux-finger-wait", "w") as rules:
         rules.write("auth required pam_test.so finger\n")
     # A sleep that isn't one. logind wants to write what puts a computer to sleep, which
@@ -90,6 +90,7 @@ class Session:
         self.home = f"/home/{self.user}"
         self.runtime = f"/run/user/{self.uid}"
         os.makedirs(f"/run/lock-test/{self.user}")
+        os.chown(f"/run/lock-test/{self.user}", self.uid, -1)
         self.pam("")
         self.finger("absent")
         self.settings("new-lock-screen=1")
@@ -134,6 +135,10 @@ class Session:
                 if skip and not line.startswith("["):
                     continue
                 if line.startswith("plugins = "):
+                    # It has black behind every lock screen. Without it, one that is see-through shows
+                    # the desktop, which this case is about.
+                    if self.name == "look":
+                        line = line.replace(" lux-unlock", "")
                     line = line.rstrip() + " stipc\nbackground_color = \\#FF00FFFF\n"
                 if line.startswith("xwayland = "):
                     line = "xwayland = false\n"
@@ -141,7 +146,7 @@ class Session:
         lines.append("\n[output:HEADLESS-3]\nscale = 2\n")
         self.write(f"{self.home}/wayfire.ini", "".join(lines))
         self.systemctl("set-environment", "LUX_SESSION=1", "WAYLAND_DISPLAY=wayland-1", "XDG_CURRENT_DESKTOP=Lux",
-                       "GTK_A11Y=none", "NO_AT_BRIDGE=1", "GSETTINGS_BACKEND=dconf")
+                       "GSETTINGS_BACKEND=dconf")
         prefix = f"{REPO}/compositor/build/prefix"
         self.do("systemd-run", "--user", "--quiet", "--unit=wayfire", "--setenv=WLR_BACKENDS=headless",
                 "--setenv=WLR_LIBINPUT_NO_DEVICES=1", "--setenv=WLR_HEADLESS_OUTPUTS=0", "--setenv=WLR_RENDERER_ALLOW_SOFTWARE=1",
@@ -213,12 +218,17 @@ class Session:
         raise Failed("no picture: " + shot.stderr.decode())
 
     def desktop_shows(self, output=None):
-        """How much of it, in percent. Without a name, on the screen that shows the most."""
+        """How much of it, in percent. Without a name, on the screen that shows the most.
+
+        Also through something: over any gray, magenta adds as much red and blue as it shines
+        through, and no green. The wallpaper has up to 36 more of both than of green, so it's
+        noticed from about a fifth on.
+        """
         if not output:
             return max((self.desktop_shows(name) for name in self.outputs()), default=0)
         width, height, pixels = self.picture(output)
         some = range(0, len(pixels) - 2, 3 * 37)
-        shows = sum(pixels[at] > 200 and pixels[at + 1] < 60 and pixels[at + 2] > 200 for at in some)
+        shows = sum(min(pixels[at], pixels[at + 2]) - pixels[at + 1] > 40 for at in some)
         return 100 * shows / len(some)
 
     def main_pid(self):
@@ -393,14 +403,17 @@ def takes_over(it, signal, by):
     """End the locker, and see that nothing shows until the next one is there."""
     old = it.main_pid()
     os.kill(old, signal)
-    most, end = 0, time.monotonic() + 15
+    most, pictures, end = 0, 1, time.monotonic() + 15
     while it.main_pid() in (0, old) or it.active() != "active":
         if time.monotonic() > end:
             raise Failed("no other locker came")
         most = max(most, it.desktop_shows())
+        pictures += 1
     for _ in range(8):
         most = max(most, it.desktop_shows())
-    it.check(f"the desktop never showed after signal {signal}", most == 0)
+        pictures += 1
+    # One after another: what shows only between two of them isn't seen.
+    it.check(f"the desktop is in none of {pictures} pictures after signal {signal}", most == 0)
     it.check(f"{by} takes over", it.locker() == by)
 
 
@@ -641,10 +654,13 @@ def look(it):
     time.sleep(0.5)
     it.finger("nobody")
     second = it.plug(2880, 1800)
-    it.lock()
+    # Not lock(), which looks at once: without lux-unlock the desktop is there until the
+    # locker has drawn.
+    it.do("lux-lock", "--wait")
     time.sleep(1.5)
     it.type("abcdef")
     time.sleep(0.3)
+    it.still_locked("nothing shines through, with the user's own transparent style")
     it.picture(it.first, keep="scale-1")
     it.picture(second, keep="scale-2")
     it.type("", "ESC", "CAPSLOCK")
@@ -652,6 +668,138 @@ def look(it):
     it.picture(second, keep="caps-lock")
     it.type("", "CAPSLOCK")
     it.unlocks()
+
+
+HUNG = """
+from gi.repository import Gio, GLib
+xml = "<node><interface name='org.a11y.Bus'><method name='GetAddress'><arg type='s' direction='out'/></method></interface></node>"
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+bus.register_object("/org/a11y/bus", Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0], lambda *_: print("asked", flush=True), None, None)
+Gio.bus_own_name_on_connection(bus, "org.a11y.Bus", Gio.BusNameOwnerFlags.REPLACE, None, None)
+GLib.MainLoop().run()
+"""
+
+
+@case
+def readers(it):
+    """The screen readers' bus works, is missing, or never answers, which GTK would wait for."""
+    without = lambda: it.journal().count("starting without screen readers")
+    both = ("lux-locker", "new-lock-screen=1"), ("lux-gtklock", "new-lock-screen=0")
+    for by, chosen in both:
+        it.settings(chosen)
+        it.say(f"it works: locked in {it.lock(by=by):.2f} s")
+        it.unlocks()
+    it.check("with screen readers", without() == 0)
+
+    it.systemctl("mask", "--runtime", "--now", "at-spi-dbus-bus.service")
+    for by, chosen in both:
+        it.settings(chosen)
+        it.say(f"it's missing: locked in {it.lock(by=by):.2f} s")
+        it.unlocks()
+    it.check("an error is an answer", without() == 0)
+
+    it.write(f"{it.home}/hung.py", HUNG)
+    it.do("systemd-run", "--user", "--quiet", "--unit=hung", "python3", f"{it.home}/hung.py")
+    time.sleep(1.5)
+    for by, chosen in both:
+        it.settings(chosen)
+        it.say(f"it hangs: locked in {it.lock(by=by):.2f} s")
+        it.check("at the first try", it.systemctl("show", "-P", "NRestarts", "lux-lock").stdout.strip() == "0")
+        takes_over(it, 9, "lux-gtklock")
+        it.unlocks()
+    it.check("without screen readers", without() == 4)
+    it.check("it was asked", "asked" in it.journal())
+
+
+@case
+def fingers(it):
+    """Five are refused, wherever they were asked for: also after Enter on the empty field."""
+    it.pam("enter")
+    refused = f"/run/lock-test/{it.user}/refused"
+    count = lambda: sum(1 for _ in open(refused)) if os.path.exists(refused) else 0
+    for how, keys in ("Enter", ("ENTER",)), ("Enter, ended by a key after each", ("ENTER", "X", "ESC")):
+        it.finger("refuse")
+        if os.path.exists(refused):
+            os.remove(refused)
+        it.lock()
+        last, since = 0, time.monotonic()
+        # Until no more are asked for.
+        while time.monotonic() < since + 4 and last < 12:
+            before = count()
+            if before != last:
+                last, since = before, time.monotonic()
+            it.type("", keys[0])
+            if keys[1:]:
+                until = time.monotonic() + 1
+                while count() == before and time.monotonic() < until:
+                    pass
+                it.type("", *keys[1:])
+            time.sleep(0.05)
+        it.say(f"{how}: {count()} refused")
+        it.check("not more than five", 1 < count() <= 5)
+        it.finger("accept")
+        for _ in range(20):
+            it.type("", "ENTER")
+            time.sleep(0.1)
+        it.still_locked("the right finger, too late")
+        it.type("", "ESC")
+        it.unlocks()
+
+
+@case
+def typing(it):
+    """What is typed stays, and nobody can read what was copied before."""
+    it.lock()
+    for key, held in ("TAB", ("LEFTSHIFT",)), ("TAB", ()):
+        it.type(PASSWORD[:4])
+        it.type("", key, held=held)
+        it.unlocks(PASSWORD[4:])
+        it.say(f"{'+'.join((*held, key))} in the middle")
+        it.lock()
+    it.unlocks()
+
+    def copy(text):
+        it.systemctl("stop", "clipboard")
+        it.do("systemd-run", "--user", "--quiet", "--collect", "--unit=clipboard", "wl-copy", "--foreground", text)
+        time.sleep(0.5)
+
+    # It works where nobody sees it.
+    copy(PASSWORD)
+    for key, held in ("V", "LEFTCTRL"), ("INSERT", "LEFTSHIFT"):
+        it.lock()
+        it.type("", key, held=(held,))
+        time.sleep(0.3)
+        it.type("", "ENTER")
+        it.unlocks(None)
+        it.say(f"{held}+{key} pastes the password")
+    # The code is wrong with anything before it: so nothing was pasted.
+    copy("0")
+    it.pam("code")
+    for key, held in ("V", "LEFTCTRL"), ("INSERT", "LEFTSHIFT"):
+        it.lock()
+        it.type(PASSWORD, "ENTER")
+        time.sleep(0.7)
+        it.type("", key, held=(held,))
+        time.sleep(0.3)
+        it.picture(keep="paste")
+        it.unlocks("1234")
+        it.say(f"{held}+{key} does nothing where the text shows")
+
+
+@case
+def nested(it):
+    """--nested with another display's name than the one it's started in."""
+    for own, named in ("wayland-0", "wayland-1"), ("", "wayland-1"):
+        refused = it.do("env", "-u", "LUX_SESSION", "LUX_NESTED=1", f"WAYLAND_DISPLAY={own}", "timeout", "5",
+                        "lux-locker", "--nested", named, check=False)
+        it.check(f"started in '{own}', it doesn't lock {named}", refused.returncode == 2 and it.desktop_shows() > 99)
+    # Its own, which here is the session's.
+    it.do("systemd-run", "--user", "--quiet", "--unit=own", "env", "-u", "LUX_SESSION", "LUX_NESTED=1",
+          "lux-locker", "--nested", "wayland-1")
+    it.wait("the lock", lambda: it.desktop_shows() == 0, 5)
+    it.type(PASSWORD, "ENTER")
+    it.wait("the desktop", lambda: it.desktop_shows() > 99, 5)
+    it.check("it locks its own, and the password unlocks", True)
 
 
 def one(name):
@@ -685,7 +833,7 @@ def main():
     install()
     failed = 0
     # The longest ones first.
-    chosen = sorted(CHOSEN or CASES, key=lambda name: name not in ("hung_pam", "frozen", "finger"))
+    chosen = sorted(CHOSEN or CASES, key=lambda name: name not in ("hung_pam", "frozen", "fingers", "finger", "readers"))
     with ThreadPoolExecutor(AT_ONCE) as pool:
         for done in as_completed([pool.submit(one, name) for name in chosen]):
             name, result, log, took = done.result()

@@ -2,7 +2,7 @@
 # Does what may go wrong to the lock screen, and checks that nobody gets in without the
 # password and nobody is locked out: dev/lock/check.py has the cases.
 #
-#   dev/check-lock.sh                 all of them, a good minute
+#   dev/check-lock.sh                 all of them, about a minute and a half
 #   dev/check-lock.sh screens kill    only these
 #   dev/check-lock.sh --keep ...      keep the container afterwards, to look into it
 #
