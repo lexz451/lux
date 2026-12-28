@@ -192,15 +192,15 @@ over `/sys/class/power_supply`.
 
 ## Fingerprints
 
-With a finger enrolled in Settings > Users, Enter on the empty password field of the
-login screen or the lock screen asks for it, for 10 seconds and three tries. The
-login screen says so below the field. A typed password works as always and never
+With a finger enrolled in Settings > Users, the lock screen's reader listens from the
+start, as a fingerprint under the password field says, for five tries. On the login screen Enter on the
+empty field asks for the finger, for 10 seconds and three tries; it says so below the field. A typed password works as always and never
 waits for the reader. sudo and the password window ask for the password only, and so
 does the first program that needs the keyring after such a login: a finger can't
 open it.
 
-`files/etc/pam.d/lux-finger` explains the steps; `greetd` and `gtklock` beside it
-include it. They replace Fedora's files: compare them with
+`files/etc/pam.d/lux-finger-wait` is what the lock screen listens with. `lux-finger` beside it
+explains the steps after Enter; `greetd` and `gtklock` include it. They replace Fedora's files: compare them with
 `/usr/lib/pam.d/greetd` and gtklock's own when those change.
 
 To try it without a reader, in the VM as root: libfprint has a virtual one, with

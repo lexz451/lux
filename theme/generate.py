@@ -817,6 +817,7 @@ window {{
 #user-label,
 #error-label,
 #warning-label,
+#finger,
 #layout-label {{
   color: #ffffff;
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 1px 5px rgba(0, 0, 0, 0.65);
@@ -921,6 +922,10 @@ window.focused:not(.hidden) #clock-label {{
   outline-offset: -2px;
 }}
 
+#finger {{
+  margin-top: 14px;
+}}
+
 /* A line under the field is always there, so that nothing moves. */
 #said {{
   min-height: 20px;
@@ -929,6 +934,7 @@ window.focused:not(.hidden) #clock-label {{
 
 #error-label,
 #warning-label,
+#finger-label,
 #layout-label {{
   font-size: 0.955rem;
   font-weight: 500;

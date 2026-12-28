@@ -164,6 +164,15 @@ run() {
         echo "lux-lock: Lux's look isn't complete; starting with the plain one" >&2
         exec "$locker" "$@" --style /dev/null
     fi
+    # The reader listens from the start, where there are PAM rules for that. Only Lux's
+    # build can, and not after a crash (above), in case the reader is the reason.
+    if [ "$locker" = lux-gtklock ]; then
+        for rules in /etc/pam.d /usr/lib/pam.d; do
+            [ -e "$rules/lux-finger-wait" ] || continue
+            set -- "$@" --finger-service lux-finger-wait
+            break
+        done
+    fi
     exec "$locker" "$@" --layout "$files/lock.ui" --style "$files/style.css" \
         --time-format "$clock" --date-format '%A, %B %-d'
 }

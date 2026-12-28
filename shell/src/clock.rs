@@ -55,8 +55,9 @@ pub fn weather_button(weather: &Shared<Weather>) -> gtk::Button {
     let shown = gtk::Button::builder()
         .child(&content)
         .has_frame(false)
-        .css_classes(["lux-weather"])
         .build();
+    // Not css_classes(), which takes away the class that has_frame(false) sets.
+    shown.add_css_class("lux-weather");
     shown.connect_clicked(|_| open_weather_app());
     weather.show_on(&shown, move |shown, weather| {
         let now = weather.now.first();

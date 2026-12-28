@@ -2887,3 +2887,21 @@ The power readings varied too much from run to run to say what it saves.
 - **Why:** its color is chosen for the wallpaper, so white text on a white window couldn't be read. Rare:
   dragged windows stop at the bar, but one made taller at its top doesn't, nor one its app puts there.
 - **Alternatives:** measuring the window's picture (more work, for something rare).
+
+## 2026-12-27 · The lock screen listens for a finger from the start
+
+- **Decision:** the reader waits as soon as the screen is locked, beside the password field, and a fingerprint
+  with a line of text is under the field while it does. Changes "Enter on the empty field asks for the
+  finger" for the lock screen; the login screen keeps that.
+- **How:** a third patch for gtklock, `--finger-service`. The wait has PAM rules of its own
+  (`lux-finger-wait`) with nothing in them but the reader, so no empty password is ever checked. PAM does one
+  thing at a time, so Enter on a password ends the wait first, and it goes on after a wrong one.
+- **The icon tells the truth:** it's there only once PAM has asked for the finger. Nothing has to look for a
+  reader or an enrolled finger before the screen locks, which would make locking slower.
+- **Five refused fingers,** as on a Mac, then only the password until the next lock.
+- **Never in the way:** after a crash, and with Fedora's gtklock, it isn't used. A reader that never answers is
+  given up after 45 seconds and asked again; also when the computer slept.
+- **Checked** with a stand-in for the reader and for PAM on a Wayfire without a screen, in twelve situations,
+  among them a reader that is missing, crashes or refuses everything. Not with sleep.
+- **Alternatives:** the PAM line that was there, run from the start (it runs a helper each time and fills the log);
+  waiting for our own lock screen (planned, but this is needed now).

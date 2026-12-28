@@ -223,10 +223,10 @@ The text is always white, on a picture darkened for it. How much, in percent,
 (`shell/src/veil.rs`). Locking never waits for that: without the file, or with
 nonsense in it, it's 54%, enough for a white picture.
 
-On the image, Enter on the empty field asks for a fingerprint, for who has one
-enrolled (`image/README.md`). In the dev session only after
-`sudo session/install-finger.sh`, since its PAM file is Fedora's; `--remove` puts that back.
-Typing ends the wait for the finger. With several accounts each needs a finger of its own: Apple's reader
+The fingerprint reader listens while the screen is locked, for who has a finger
+enrolled, and a fingerprint under the field says so. The password works at the same time. After five
+refused fingers only the password unlocks. In the dev session this needs
+`sudo session/install-finger.sh`, since its PAM files aren't the image's; `--remove` puts that back. With several accounts each needs a finger of its own: Apple's reader
 takes one that two accounts have for the first one's, and the other is refused.
 
 Whatever is wrong with these files, there's a field to type the password in. A
