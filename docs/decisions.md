@@ -2905,3 +2905,13 @@ The power readings varied too much from run to run to say what it saves.
   among them a reader that is missing, crashes or refuses everything. Not with sleep.
 - **Alternatives:** the PAM line that was there, run from the start (it runs a helper each time and fills the log);
   waiting for our own lock screen (planned, but this is needed now).
+
+## 2026-12-27 · Working on Lux from Lux
+
+- **Decision:** Alex works on Lux from inside it, as `luxdev`, which gets admin rights and a clone of its own. The
+  rules for that are in `CLAUDE.md`, "Working from Lux itself".
+- **Why:** the first two evenings on real hardware found a lockout and a crash that tests had missed. A whole
+  day in it finds more.
+- **Not the main account:** Lux changes settings that GNOME uses too. That account stays as the way back.
+- **Costs:** a crash of Wayfire ends the work with it, but for what runs in `tmux`. The toolboxes are there twice.
+- **Not tried yet:** a nested session inside a real one.

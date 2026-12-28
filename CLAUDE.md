@@ -148,7 +148,7 @@ apply the same on every machine.
   desktop settings (gsettings, KDE config files). For theme tests, set
   `XDG_CONFIG_HOME` to a folder in the repo (e.g. `.dev-config/`), or use the
   `luxdev` user.
-- Real-session tests run as the separate Linux user `luxdev`.
+- Real-session tests run as the separate Linux user `luxdev`, never as the main user.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
   `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
@@ -167,7 +167,30 @@ apply the same on every machine.
 - Distro-level work (greeter, Plymouth, bootc image, installer) happens only
   in a VM: `image/build.sh`, then `image/vm.sh`. Never push the image to a
   registry: it contains Brave, whose terms on that are open.
-- Ask before running anything with `sudo` on the host.
+- Ask before running anything with `sudo` on the host, also where the account has admin
+  rights and no password would be asked.
+
+### Working from Lux itself
+
+Since 2026-12-27 Alex also works on Lux from inside it: logged in as `luxdev`, in the
+"Lux (dev)" session, with a clone of its own. `whoami` and `echo $LUX_SESSION` (`1`) tell. Then:
+
+- **`luxdev` is no longer only for tests.** It has admin rights, Alex's logins and their
+  work. What the rules above say of the main user's settings holds for `luxdev`'s too: change
+  them only through `session/install-dev.sh` or when asked. The other account, with GNOME, is the way back
+  when Lux doesn't start: never touch it.
+- **The desktop around you is the one being worked on.** Nested sessions stay apart from it:
+  the toolbox doesn't pass on `LUX_SESSION` and `WAYFIRE_SOCKET`, and `dev/nested.sh` has a bus of its own.
+  So start Lux's programs only through `dev/nested.sh`, `dev/in-nested.sh` or `dev/bench.sh`, never straight
+  from a build folder on the host: there they'd lock, change or replace the real session.
+- **Never restart or end the session, its Wayfire or its units** without asking: that closes
+  Alex's apps, and the terminal this runs in. A crash does the same, so long work belongs in `tmux`, with
+  `loginctl enable-linger luxdev`.
+- **A build that wasn't tried nested first isn't installed.** For the compositor's plugins that
+  includes `dev/bench/drag.py`, for the lock screen a wrong and a right password.
+- `sudo session/install-dev.sh` always installs for `luxdev`, whichever clone it's run from. Ask first;
+  it takes effect at the next login. Before that, build gtklock (`apps/build-gtklock.sh`): Fedora's
+  older one can lock the user out.
 
 ## Commands
 
@@ -235,7 +258,7 @@ step with Alex:
    ask Alex: either install it on the host or inside the toolbox (`sudo dnf
    install gh` there, then `gh auth login` in the toolbox).
 4. Build: the theme, `compositor/build.sh` (a few minutes the first time),
-   then the shell. Run the lint and test commands below.
+   `apps/build-gtklock.sh`, then the shell. Run the lint and test commands below.
 5. Start the everyday loop (`dev/nested.sh` and `dev/reload.sh --watch`,
    below) and ask Alex to confirm the panel, background and title bars show
    up.
