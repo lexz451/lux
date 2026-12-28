@@ -2968,13 +2968,22 @@ The power readings varied too much from run to run to say what it saves.
   as crashes. So `loginctl unlock-session` sends SIGUSR1 to this one.
 - **It never locks out:** PAM runs in a process of its own, with 45 seconds for each step. The finger has another,
   so a reader never holds up the password. systemd ends a locker that hangs for 30 seconds.
+- **A screen reader that hangs doesn't stop the lock,** gtklock's included: GTK asks for the screen readers' bus before it locks and
+  waits without end, with the desktop in view. `lux-lock` asks first, for a second at most, and starts the locker
+  without screen readers when nothing answers, and after any crash. Turning them off for good would have been
+  simpler, but takes the lock screen from who needs one.
+- **Five fingers** in all, also those refused after Enter. No paste into a field that shows its text: it would tell
+  what was copied last.
 - **`gtk4-session-lock`** (crate, 0.5): by the author of `gtk4-layer-shell`'s crate, over a library Lux uses
   already. No runtime or toolkit of its own.
 - **PAM by hand:** four functions of libpam. `pam` and `pam-client` had no release for years; `pam-client2` and `nonstick`
   are maintained, but each makes copies of the password that we'd have to find and wipe.
 - **Costs:** GTK 4 takes more memory than GTK 3. The lock screen can have no menus or tooltips. The login screen's code moved, to be
   shared. The styles of both now rank above the user's `gtk.css`, which could make them unreadable.
-- **Checked** in a container without a screen, in sixteen situations (`dev/check-lock.sh`). Not on real
+- **Left as they are in gtklock:** after Enter on the empty field, refused fingers don't count, so there can be more
+  than five (14 in a test, and the right one still unlocked). Its plain look, after a crash, has a button that shows
+  what is typed, and so probably also what is pasted.
+- **Checked** in a container without a screen, in twenty situations (`dev/check-lock.sh`), and by a second reviewer. Not on real
   hardware: sleep, a fingerprint reader, monitors.
 - **Which side:** cutting-edge, with gtklock as the way back.
 - **Alternatives:** staying with gtklock (no more releases); hyprlock or swaylock (another look, and another toolkit

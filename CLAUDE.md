@@ -410,7 +410,7 @@ toolbox run -c lux-dev sh -c 'export CARGO_TARGET_DIR=$PWD/shell/target; cd sett
 toolbox run -c lux-dev image/check-copies.sh
 ```
 
-What may go wrong to the lock screen, in a container without a screen, about a minute (`dev/README.md`):
+What may go wrong to the lock screen, in a container without a screen, about a minute and a half (`dev/README.md`):
 
 ```sh
 dev/check-lock.sh
