@@ -56,9 +56,8 @@ fn main() -> glib::ExitCode {
 
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
     // the CSS variables from the generated gtk.css. It handles its command
-    // line so that `lux-shell volume up` and the like (the media keys in
-    // session/wayfire.ini) reach the running shell: GApplication forwards the
-    // arguments to it over D-Bus.
+    // line so that `lux-shell volume up` and the like, for scripts, reach the
+    // running shell: GApplication forwards the arguments to it over D-Bus.
     let app = adw::Application::builder()
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)

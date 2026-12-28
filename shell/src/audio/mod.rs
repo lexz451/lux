@@ -1,46 +1,34 @@
-//! The default audio output, through WirePlumber's `wpctl`: read and set its
-//! volume and mute. Used by the command center's slider and the OSD.
+//! The default audio output: its volume and mute (`mixer`), for the command
+//! center's slider and the OSD, and the outputs to choose from (`outputs`).
 
+pub mod mixer;
 pub mod outputs;
 
 use gtk::{gio, glib};
 
-const SINK: &str = "@DEFAULT_AUDIO_SINK@";
+pub use mixer::get;
 
 /// How much a volume key changes the volume.
 pub const STEP: f64 = 0.05;
 
-/// Volume (0 to 1) and whether it's muted, or None when `wpctl` can't be run.
-pub async fn get() -> Option<(f64, bool)> {
-    parse(&run(&["wpctl", "get-volume", SINK]).await.ok()?)
-}
-
 /// Set the volume, from 0 to 1; never past 100%.
-pub async fn set(volume: f64) -> Result<(), glib::Error> {
-    let volume = format!("{:.2}", volume.clamp(0.0, 1.0));
-    // -l 1.0: no boost past 100%.
-    run(&["wpctl", "set-volume", "-l", "1.0", SINK, &volume])
-        .await
-        .map(|_| ())
+pub fn set(volume: f64) {
+    mixer::set(Some(volume.clamp(0.0, 1.0)), None);
 }
 
 /// Raise or lower the volume by `delta`, unmuting, as volume keys do.
-pub async fn step(delta: f64) -> Result<(), glib::Error> {
-    let (volume, _) = get()
-        .await
-        .ok_or_else(|| glib::Error::new(gio::IOErrorEnum::Failed, "wpctl get-volume failed"))?;
+pub fn step(delta: f64) {
+    let Some((volume, _)) = get() else { return };
     // Above 100% (boosted by another app), up leaves it be rather than
     // dropping it to 100%.
-    if !(volume > 1.0 && delta > 0.0) {
-        set(stepped(volume, delta)).await?;
-    }
-    run(&["wpctl", "set-mute", SINK, "0"]).await.map(|_| ())
+    let keep = volume > 1.0 && delta > 0.0;
+    mixer::set((!keep).then(|| stepped(volume, delta)), Some(false));
 }
 
-pub async fn toggle_mute() -> Result<(), glib::Error> {
-    run(&["wpctl", "set-mute", SINK, "toggle"])
-        .await
-        .map(|_| ())
+pub fn toggle_mute() {
+    if let Some((_, muted)) = get() {
+        mixer::set(None, Some(!muted));
+    }
 }
 
 /// The volume after a step, rounded to whole steps so that repeated presses
@@ -48,13 +36,6 @@ pub async fn toggle_mute() -> Result<(), glib::Error> {
 fn stepped(volume: f64, delta: f64) -> f64 {
     let steps = ((volume + delta) / STEP).round();
     (steps * STEP).clamp(0.0, 1.0)
-}
-
-/// `wpctl get-volume` prints e.g. "Volume: 0.40" or "Volume: 0.40 [MUTED]".
-fn parse(output: &str) -> Option<(f64, bool)> {
-    let rest = output.trim().strip_prefix("Volume:")?.trim();
-    let volume = rest.split_whitespace().next()?.parse().ok()?;
-    Some((volume, rest.contains("[MUTED]")))
 }
 
 pub fn icon(volume: f64, muted: bool) -> &'static str {
@@ -85,14 +66,7 @@ async fn run(argv: &[&str]) -> Result<String, glib::Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::{icon, parse, stepped};
-
-    #[test]
-    fn parses_wpctl_output() {
-        assert_eq!(parse("Volume: 0.40\n"), Some((0.40, false)));
-        assert_eq!(parse("Volume: 0.00 [MUTED]\n"), Some((0.0, true)));
-        assert_eq!(parse("error"), None);
-    }
+    use super::{icon, stepped};
 
     #[test]
     fn steps_land_on_whole_steps_within_range() {

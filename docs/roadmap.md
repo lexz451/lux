@@ -35,8 +35,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   2026-12-23.
 - Several screens: done 2026-12-22. A background, a panel and a dock on each,
   also when screens come and go. Still open: trying it on real monitors.
-- OSD (volume, brightness): done 2026-12-22. The media keys run
-  `lux-shell volume up` and the like, handled by the running shell.
+- OSD (volume, brightness): done 2026-12-22. Since 2026-12-27
+  the running shell gets the keys from Wayfire, and no program starts for one.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Kept across restarts
   and logins, sounds, and replying from a banner: done 2026-12-23.

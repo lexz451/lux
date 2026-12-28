@@ -84,7 +84,7 @@ Super+Space in a real session, is on Alt+Shift+Space here, because GNOME also
 keeps Alt+Space. The next keyboard layout is on Ctrl+Alt+Space.
 
 The media keys reach the host desktop before the nested session, so try the
-OSD with the command they run (it changes the host's real volume or
+OSD with the command that does the same (it changes the host's real volume or
 brightness):
 `dev/in-nested.sh shell/target/debug/lux-shell volume up`.
 

@@ -2694,3 +2694,24 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   protocol is blurred on its whole surface.
 - **Alternatives:** the places over Wayfire's IPC (a frame late in every animation); the input region
   (the dock's label and previews aren't in it).
+
+## 2026-12-27 · Volume keys without starting a program, and the pipewire crate
+
+- **Decision:** `lux-shell` asks Wayfire for the volume and brightness keys over its IPC
+  (`command/register-binding`) instead of `wayfire.ini` starting `lux-shell volume up` for each press.
+  The volume is read and set over a connection to PipeWire (`shell/src/audio/mixer.rs`, crate
+  `pipewire` 0.10), not with `wpctl`. Changes "OSD through lux-shell's command line" and, for the
+  volume, "no PipeWire crate". The list of outputs still uses `pw-dump` and `wpctl`.
+- **Why:** measured with a private PipeWire, medians of 8 presses: the volume changes after 6 ms instead
+  of 63, and the pop-up is there after 10 ms instead of 103. The old way lost one of six quick presses and
+  went on after a held key was let go. Up and down now also work with the overview open, which
+  `wayfire.ini` can't do for keys that repeat.
+- **The crate:** PipeWire's own Rust bindings. No async runtime: its loop is one file descriptor in GTK's.
+  It needs `pipewire-devel` and `clang-devel` to build, and only `lux-shell` links the library, which
+  every system with PipeWire has.
+- **Costs:** no keys while the shell isn't running, as before. Like WirePlumber's mixer, it has to know that
+  a sound card keeps its volume on the port and other outputs on the node. PipeWire says that a
+  card's volume changed, but not to what: it's asked each time.
+- **Way back:** `lux-shell volume up` and the like still work, so the lines can return to `wayfire.ini`.
+- **Alternatives:** a Wayfire plugin (Wayfire has what's needed); PulseAudio's library (simpler to set a
+  volume, but another server in between); WirePlumber's library (its Rust bindings are at 0.0.1).

@@ -23,7 +23,7 @@ Each claim says how it was checked: **measured**, **read** (in the source), or
 
 **Start with steps 1, 2, 4 and 5.** They are small or medium, and change no pixel.
 
-**Done since:** steps 1, 4 and 22, on the same day ("Blur only where the glass is" in
+**Done since:** steps 1, 4, 5 and 22, on the same day ("Blur only where the glass is" in
 `decisions.md`). Step 3 matters less now: the buffer is only used while glass is drawn again.
 
 ## Measurements
@@ -107,6 +107,8 @@ PipeWire directly instead of `wpctl` (`shell/src/audio/mod.rs`), and keep logind
 D-Bus proxy in `backlight.rs` instead of making it on each step.
 *Estimate:* from about 80–110 ms to under 10 ms per press.
 The `pipewire` crate needs an entry in `docs/decisions.md`.
+*Done, without a plugin:* Wayfire's `command` plugin can send the keys over its IPC. The volume
+changes 6 ms after a press instead of 63, and the pop-up is there after 10 ms instead of 103.
 
 **6. Stop polling windows when the dock never hides.** S, stable. *Measured.*
 `dock/model.rs:125` runs `wayfire::watch_views`, which asks for every window's details
