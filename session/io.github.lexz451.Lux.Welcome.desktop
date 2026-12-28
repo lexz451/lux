@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Welcome
+Comment=How shortcuts and the launcher work, and where the settings are
+Exec=lux-welcome
+Icon=input-keyboard
+Type=Application
+OnlyShowIn=Lux;
+Categories=Utility;
+Keywords=Help;Introduction;Start;Tour;Shortcuts;Keyboard;Launcher;

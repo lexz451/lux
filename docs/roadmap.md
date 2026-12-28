@@ -135,8 +135,10 @@ Built nested in the host's desktop session, in `lux-dev`.
     2026-12-26.
   - For `luxdev`, `lux-events` must be built against the host's release of Evolution
     Data Server: `apps/build-luxdev.sh` does that, with the calendar, mail and weather apps.
-- A first-start setup of Lux's own. It should teach Cmd/Super+Space, which
-  Vicinae's own first window did: new users don't see that one.
+- A first-start setup of Lux's own (`lux-welcome`): done 2026-12-28. Three pages at a new
+  user's first login: shortcuts as on a Mac and their switch, the launcher's keys, and the
+  accent color with the way to Settings. Still open: seeing it at a real first login, on the
+  image.
 - Before the image is shared with anyone:
   - Brave's terms on preinstalling it.
   - Where updates come from (`bootc switch`), and trying one from there.

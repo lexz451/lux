@@ -152,6 +152,24 @@ process. It owns `org.freedesktop.Notifications` (`server.rs`).
   kept in memory in a nested one.
 - Its look is the shared one of `src/surface.rs`.
 
+## lux-welcome
+
+The window a new user sees once (`src/welcome/`), a libadwaita app in a process of its own
+that ends with it. When it opens is in `session/README.md`.
+
+- **Keyboard:** what copies, pastes and quits, and the switch for shortcuts as on a Mac. It
+  writes `keyboard.ini` through `keyboard_config.rs`, as the Shortcuts page in Settings does.
+- **Launcher:** its keys, to try. The page hears from Wayfire that the launcher's window
+  opened (`wayfire::watch_opened`), whatever opened it.
+- **End:** the accent colors, which set GNOME's `accent-color` as the Appearance page does,
+  and rows that open Settings (`src/settings_app.rs`), one for Wi-Fi only where there is the
+  hardware and no connection.
+- The keys are the ones on the user's keyboard (`welcome/keys.rs`): Cmd on Apple's, and on
+  others Alt, or Super with the Mac shortcuts off. With both kinds connected, Apple's
+  count, as in Settings. Shortcuts the user changed show as they are now.
+
+To see it nested: `dev/in-nested.sh shell/target/debug/lux-welcome`.
+
 ## lux-weather
 
 The weather for the panel, beside the date, and for the five days under the calendar, in

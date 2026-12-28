@@ -2936,3 +2936,22 @@ The power readings varied too much from run to run to say what it saves.
 - **Costs:** the toolbar is lighter than other apps' header bars: it can't differ from the tab. The names
   may change in a Chromium release.
 - **Alternatives:** `#262626` for the tab (1.39:1); Brave's own theme (loses the accent color).
+
+## 2026-12-28 · A welcome window for new users
+
+- **Decision** (Alex, from a mock-up): `lux-welcome` opens once, at a new user's first login. Three pages:
+  shortcuts as on a Mac with their switch, the launcher's keys to try, and the accent colors with the way to
+  Settings. "Welcome" in the launcher opens it again.
+- **Why these:** a new user would miss the launcher, and copy with the wrong key. The keyboard comes first: on a
+  PC's the switch also changes the launcher's keys, Alt+Space or Super+Space.
+- **The keys on the user's keyboard,** not Lux's names for them: Alt where Settings says Cmd.
+- **Who is new:** who has no `~/.config/lux`, which every session makes. So no update shows it to anyone. A note
+  in `~/.local/state/lux` goes once the window is up: a failure costs nothing but a try at the next login.
+- **A program of its own:** it ends and leaves nothing in memory, and a crash reaches neither the panel nor the
+  login.
+- **Left out:** a page that only greets, the wallpaper and a list of networks (Settings has both, a click away),
+  the dock and workspaces (found by using them), the user, language and keyboard layout (the installer's).
+- **Costs:** the launcher opened with the mouse counts as tried too. With an Apple keyboard and another one
+  connected, the page shows Apple's keys.
+- **Alternatives:** Vicinae's own first window (asks for what Lux has set); GNOME's initial setup and tour
+  (GNOME's accounts and gestures); the colors only in Settings (Alex wants them here).

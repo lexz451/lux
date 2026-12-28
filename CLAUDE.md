@@ -40,9 +40,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   window, which applies the input settings, passes on the accent color, turns see-through
   windows on and off (also the terminal's), answers the Displays page, runs night light and IBus's input methods, and keeps
   the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
-  calendars for the panel and the notifications; both parts are hidden without them. Each one restarts on its own:
+  calendars for the panel and the notifications; both parts are hidden without them.
+  Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
-  `dev/nested.sh`'s loops.
+  `dev/nested.sh`'s loops. `lux-welcome` isn't kept running: it shows a new user around, once.
 - **Ending the session:** the power button, Ctrl+Alt+Backspace, the power menu and the
   launcher ask, then the apps are asked to close (`shell/src/power.rs`). The panel holds
   logind's lock on the power button, only in the real session. There must always be a way
@@ -134,11 +135,11 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## How the code fits together
 
-- **One crate, nine programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
+- **One crate, ten programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
   lists the shared modules. The panel's own are declared in `main.rs`, the other
   programs' are in their folders (`dock/`, `bridge/`, ...).
 - **Settings pages compile the shell's files.** `settings/pages/src/lib.rs` includes
-  `ini.rs`, `wayfire.rs`, `shortcuts.rs` and the `*_config.rs` files, among others, by `#[path]`.
+  `ini.rs`, `wayfire.rs`, `shortcuts.rs`, `key_names.rs` and the `*_config.rs` files, among others, by `#[path]`.
   After changing one, check `settings/pages` too. A new `crate::` import in one must also exist there.
 - **Settings are files.** Most of Lux's own are in `~/.config/lux/*.ini`: the settings
   pages write them, and programs follow them with `ini::watch`.
