@@ -682,7 +682,7 @@ GLib.MainLoop().run()
 
 @case
 def readers(it):
-    """The screen readers' bus works, is missing, or never answers, which GTK would wait for."""
+    """The screen readers' bus works, is missing, or one of its two parts never answers, which GTK would wait for."""
     without = lambda: it.journal().count("starting without screen readers")
     both = ("lux-locker", "new-lock-screen=1"), ("lux-gtklock", "new-lock-screen=0")
     for by, chosen in both:
@@ -691,12 +691,27 @@ def readers(it):
         it.unlocks()
     it.check("with screen readers", without() == 0)
 
-    it.systemctl("mask", "--runtime", "--now", "at-spi-dbus-bus.service")
+    # The bus behind the address, a child of the program that gives it, and which still answers.
+    unit = "at-spi-dbus-bus.service"
+    main = it.systemctl("show", "-P", "MainPID", unit).stdout.strip()
+    group = it.systemctl("show", "-P", "ControlGroup", unit).stdout.strip()
+    behind = [pid for pid in open(f"/sys/fs/cgroup{group}/cgroup.procs").read().split() if pid != main]
+    it.check("there is a bus behind the address", main != "0" and behind)
+    for pid in behind:
+        os.kill(int(pid), 19)
+    for by, chosen in both:
+        it.settings(chosen)
+        it.say(f"the bus behind it hangs: locked in {it.lock(by=by):.2f} s")
+        it.check("at the first try", it.systemctl("show", "-P", "NRestarts", "lux-lock").stdout.strip() == "0")
+        it.unlocks()
+    it.check("without screen readers", without() == 2)
+
+    it.systemctl("mask", "--runtime", "--now", unit)
     for by, chosen in both:
         it.settings(chosen)
         it.say(f"it's missing: locked in {it.lock(by=by):.2f} s")
         it.unlocks()
-    it.check("an error is an answer", without() == 0)
+    it.check("an error is an answer", without() == 2)
 
     it.write(f"{it.home}/hung.py", HUNG)
     it.do("systemd-run", "--user", "--quiet", "--unit=hung", "python3", f"{it.home}/hung.py")
@@ -707,7 +722,7 @@ def readers(it):
         it.check("at the first try", it.systemctl("show", "-P", "NRestarts", "lux-lock").stdout.strip() == "0")
         takes_over(it, 9, "lux-gtklock")
         it.unlocks()
-    it.check("without screen readers", without() == 4)
+    it.check("without screen readers", without() == 6)
     it.check("it was asked", "asked" in it.journal())
 
 

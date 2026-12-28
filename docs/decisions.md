@@ -2968,8 +2968,8 @@ The power readings varied too much from run to run to say what it saves.
   as crashes. So `loginctl unlock-session` sends SIGUSR1 to this one.
 - **It never locks out:** PAM runs in a process of its own, with 45 seconds for each step. The finger has another,
   so a reader never holds up the password. systemd ends a locker that hangs for 30 seconds.
-- **A screen reader that hangs doesn't stop the lock,** gtklock's included: GTK asks for the screen readers' bus before it locks and
-  waits without end, with the desktop in view. `lux-lock` asks first, for a second at most, and starts the locker
+- **A screen reader that hangs doesn't stop the lock,** gtklock's included: GTK asks for the screen readers' bus before it locks, connects to it and
+  waits without end, with the desktop in view. `lux-lock` tries both first, for a second each at most, and starts the locker
   without screen readers when nothing answers, and after any crash. Turning them off for good would have been
   simpler, but takes the lock screen from who needs one.
 - **Five fingers** in all, also those refused after Enter. No paste into a field that shows its text: it would tell
