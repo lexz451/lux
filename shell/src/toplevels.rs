@@ -1,12 +1,9 @@
 //! The open windows, through wlr-foreign-toplevel-management (Wayfire's
 //! foreign-toplevel plugin): their titles, apps and states, and requests to
-//! focus, minimize or close them. The panel turns solid while a window is
-//! maximized; the dock shows and controls all of them.
+//! focus, minimize or close them. The dock shows and controls them.
 //!
 //! GTK doesn't expose this protocol, so this opens a second Wayland connection
 //! of its own and reads it from the GLib main loop.
-
-use std::collections::BTreeSet;
 
 use gtk::glib;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
@@ -23,18 +20,6 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 use crate::wayland_source;
 
 type Error = Box<dyn std::error::Error>;
-
-/// Call `on_change` with the names of the screens that have a maximized or
-/// fullscreen window (not minimized), once now and again after every change.
-pub fn watch_maximized<F: Fn(BTreeSet<String>) + 'static>(on_change: F) {
-    let result = Toplevels::watch(move |windows| {
-        let covering = windows.iter().filter(|window| window.covers_panel());
-        on_change(covering.flat_map(|w| w.screens.iter().cloned()).collect());
-    });
-    if let Err(err) = result {
-        eprintln!("lux-shell: window states: {err}");
-    }
-}
 
 /// An open window.
 #[derive(Clone, Debug)]

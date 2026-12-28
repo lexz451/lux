@@ -2916,6 +2916,15 @@ The power readings varied too much from run to run to say what it saves.
 - **Costs:** a crash of Wayfire ends the work with it, but for what runs in `tmux`. The toolboxes are there twice.
 - **Not tried yet:** a nested session inside a real one.
 
+## 2026-12-28 · A maximized window doesn't change the top bar
+
+- **Decision:** the bar keeps the look it has for the wallpaper when a window is maximized. Takes back the
+  solid bar from "transparent panel, solid while a window is maximized" (2b2751b).
+- **Why:** Alex doesn't want the bar to change color with the windows. It isn't needed for reading either: a
+  maximized window ends below the bar, so the wallpaper is still what's behind the text.
+- **Stays:** the solid bar over a window that does reach under it ("The top bar is solid over any window under
+  it"), with high contrast, and on pictures where neither black nor white can be read.
+
 ## 2026-12-28 · Brave's tab strip is black, the current tab lighter
 
 - **Decision** (Alex): the other way round from 2026-12-26. The strip behind the tabs is `#000000`, and
