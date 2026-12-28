@@ -778,27 +778,28 @@ def typing(it):
         it.do("systemd-run", "--user", "--quiet", "--collect", "--unit=clipboard", "wl-copy", "--foreground", text)
         time.sleep(0.5)
 
+    pasting = ("V", ("LEFTCTRL",)), ("INSERT", ("LEFTSHIFT",)), ("PASTE", ())
     # It works where nobody sees it.
     copy(PASSWORD)
-    for key, held in ("V", "LEFTCTRL"), ("INSERT", "LEFTSHIFT"):
+    for key, held in pasting:
         it.lock()
-        it.type("", key, held=(held,))
+        it.type("", key, held=held)
         time.sleep(0.3)
         it.type("", "ENTER")
         it.unlocks(None)
-        it.say(f"{held}+{key} pastes the password")
+        it.say(f"{'+'.join((*held, key))} pastes the password")
     # The code is wrong with anything before it: so nothing was pasted.
     copy("0")
     it.pam("code")
-    for key, held in ("V", "LEFTCTRL"), ("INSERT", "LEFTSHIFT"):
+    for key, held in pasting:
         it.lock()
         it.type(PASSWORD, "ENTER")
         time.sleep(0.7)
-        it.type("", key, held=(held,))
+        it.type("", key, held=held)
         time.sleep(0.3)
         it.picture(keep="paste")
         it.unlocks("1234")
-        it.say(f"{held}+{key} does nothing where the text shows")
+        it.say(f"{'+'.join((*held, key))} does nothing where the text shows")
 
 
 @case
