@@ -11,8 +11,9 @@ use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
 use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
 use lux_shell::pictures;
+use lux_shell::secret::Secret;
 
-use crate::helper::{Helper, LONGEST, Said, Secret};
+use crate::helper::{Helper, LONGEST, Said};
 use crate::request::{Account, Request};
 
 pub const CSS: &str = "

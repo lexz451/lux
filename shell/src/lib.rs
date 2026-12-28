@@ -3,8 +3,11 @@
 //! `lux-bridge` (bridge/), `lux-greeter` (greeter/), `lux-polkit` (polkit/),
 //! `lux-weather` (weather/) and `lux-events` (events/).
 
+pub mod account_view;
 pub mod apps;
+pub mod backdrop;
 pub mod clock_format;
+pub mod conversation;
 pub mod dbus;
 pub mod decode;
 pub mod events;
@@ -21,6 +24,7 @@ pub mod panel_config;
 pub mod pictures;
 pub mod scope;
 pub mod screen;
+pub mod secret;
 pub mod shared;
 pub mod shift;
 pub mod shortcuts;

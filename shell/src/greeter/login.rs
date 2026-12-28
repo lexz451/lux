@@ -9,16 +9,18 @@ use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::backdrop::Backdrop;
+use lux_shell::conversation::{Conversation, Next, Reply, Request};
 use lux_shell::layouts::{self, Source};
 use lux_shell::logind::{self, Action};
+use lux_shell::secret::Secret;
 use lux_shell::shared::Shared;
 use lux_shell::wayfire;
 
-use crate::backdrop::{self, Backdrop};
-use crate::conversation::{Conversation, Next};
 use crate::finger;
-use crate::greetd::{Greetd, Request};
+use crate::greetd::Greetd;
 use crate::people::{Memory, Person};
+use crate::picture::{self, Picture};
 use crate::sessions::Session;
 use crate::view;
 
@@ -88,6 +90,8 @@ pub struct Login {
     pub state: Rc<Shared<State>>,
     /// The wallpaper of the one who's chosen, or None for Lux's own.
     pub backdrop: Rc<Shared<Option<Backdrop>>>,
+    /// The same, with its file.
+    picture: RefCell<Option<Picture>>,
     /// Ends the decoding, when someone else is chosen. None when it's done.
     decoding: RefCell<Option<Arc<AtomicBool>>>,
     /// While PAM waits for an answer.
@@ -122,6 +126,7 @@ impl Login {
                 finger: false,
             }),
             backdrop: Shared::new(None),
+            picture: RefCell::default(),
             decoding: RefCell::default(),
             conversation: RefCell::default(),
             done: Cell::new(false),
@@ -207,19 +212,25 @@ impl Login {
             _ => None,
         };
         let Some(person) = person else {
-            return self.backdrop.set(None);
+            return self.show_picture(None);
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.decoding.replace(Some(Arc::clone(&cancel)));
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let backdrop = backdrop::load(person, Arc::clone(&cancel)).await;
+            let picture = picture::load(person, Arc::clone(&cancel)).await;
             // Not once a session starts either: it begins with what is shown.
             if !cancel.load(Ordering::Relaxed) {
                 this.decoding.replace(None);
-                this.backdrop.set(backdrop);
+                this.show_picture(picture);
             }
         });
+    }
+
+    fn show_picture(&self, picture: Option<Picture>) {
+        self.backdrop
+            .set(picture.as_ref().map(|it| it.backdrop.clone()));
+        self.picture.replace(picture);
     }
 
     /// Until the first picture is there, or takes too long.
@@ -261,11 +272,11 @@ impl Login {
     /// Enter in the text field.
     pub fn submit(self: &Rc<Self>) {
         let state = self.state.get();
-        let typed = self.typed.text().to_string();
         match state.field {
             Field::Busy => {}
             Field::Name => {
-                let user = typed.trim();
+                let user = self.typed.text();
+                let user = user.trim();
                 if !user.is_empty() {
                     let listed = self.people.iter().position(|person| person.user == user);
                     self.choose(listed.map_or(Who::Typed(user.into()), Who::Listed));
@@ -273,14 +284,15 @@ impl Login {
             }
             Field::Password => {
                 if let Some(user) = self.user(&state.who) {
-                    let password = (!typed.is_empty() || state.finger).then_some(&*typed);
+                    let typed = Secret::typed(&self.typed);
+                    let password = (!typed.is_empty() || state.finger).then_some(typed);
                     let (conversation, request) = Conversation::begin(&user, password);
                     self.go_on(conversation, request);
                 }
             }
             Field::Question { .. } => {
                 if let Some(mut conversation) = self.conversation.take() {
-                    let request = conversation.answer(&typed);
+                    let request = conversation.answer(Secret::typed(&self.typed));
                     self.go_on(conversation, request);
                 }
             }
@@ -346,17 +358,17 @@ impl Login {
             cancel.store(true, Ordering::Relaxed);
         }
         let mut env = session.env.clone();
-        if let Some(backdrop) = self.backdrop.get()
+        if let Some(picture) = &*self.picture.borrow()
             && session.id == lux_shell::APP_ID
         {
-            env.extend(backdrop.env());
+            env.extend(picture.env());
         }
         let request = Request::Start {
             command: session.command.clone(),
             env,
         };
         match self.call(&request).await {
-            crate::greetd::Reply::Success => {
+            Reply::Success => {
                 self.memory.save(&user, &session.id);
                 self.done.set(true);
                 self.leave().await;
@@ -387,7 +399,7 @@ impl Login {
 
     /// Without greetd nobody can log in here: lux-login starts this again, or
     /// another login screen.
-    async fn call(&self, request: &Request) -> crate::greetd::Reply {
+    async fn call(&self, request: &Request) -> Reply {
         match self.greetd.call(request).await {
             Ok(reply) => reply,
             Err(err) => {

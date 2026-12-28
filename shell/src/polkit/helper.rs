@@ -3,15 +3,14 @@
 //! polkitagentsession.c): through its socket where that is on, else by starting
 //! it. The password goes only through that connection.
 
-use std::ffi::CStr;
 use std::io::{self, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
 
-use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::secret::Secret;
 
 const SOCKET: &str = "/run/polkit/agent-helper.socket";
 const PROGRAM: &str = "/usr/lib/polkit-1/polkit-agent-helper-1";
@@ -92,9 +91,8 @@ impl Helper {
     }
 
     /// Answer a question. Both go in one piece, so the helper never sees half.
-    pub fn answer(&mut self, mut answer: Secret) -> io::Result<()> {
-        answer.0.push(b'\n');
-        self.input.write_all(&answer.0)
+    pub fn answer(&mut self, answer: Secret) -> io::Result<()> {
+        self.input.write_all(answer.with_end(b'\n').as_bytes())
     }
 }
 
@@ -112,40 +110,6 @@ impl Drop for Helper {
 fn reader(output: OwnedFd) -> gio::DataInputStream {
     let stream = gio_unix::InputStream::take_fd(output);
     gio::DataInputStream::new(&stream)
-}
-
-/// An answer on its way to the helper, overwritten afterwards.
-pub struct Secret(Vec<u8>);
-
-impl Secret {
-    /// What is typed in the field, straight from GTK's protected memory: a
-    /// `GString` would be a copy that nobody can overwrite.
-    pub fn typed(buffer: &gtk::PasswordEntryBuffer) -> Secret {
-        let buffer = buffer.upcast_ref::<gtk::EntryBuffer>();
-        // SAFETY: GTK's text ends with a zero, and stays until it's changed.
-        let text = unsafe {
-            let text = gtk::ffi::gtk_entry_buffer_get_text(buffer.to_glib_none().0);
-            CStr::from_ptr(text).to_bytes()
-        };
-        // Room for the end of the line: growing would leave a copy behind.
-        let mut bytes = Vec::with_capacity(text.len() + 1);
-        bytes.extend_from_slice(text);
-        Secret(bytes)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl Drop for Secret {
-    fn drop(&mut self) {
-        for byte in &mut self.0 {
-            // SAFETY: it's our own. Volatile, or the compiler could leave it out,
-            // since nobody reads it.
-            unsafe { std::ptr::write_volatile(byte, 0) };
-        }
-    }
 }
 
 fn said(line: &[u8]) -> Said {

@@ -45,6 +45,11 @@ fn only_layouts(mut sources: Vec<Source>) -> Vec<Source> {
     sources
 }
 
+/// Whether there's another keyboard layout to change to, while the screen is locked.
+pub fn several(settings: &gio::Settings) -> bool {
+    only_layouts(all(settings)).len() > 1
+}
+
 /// The keyboard's layout: the active one, or the last one before the input
 /// method that is. That gets its keys from it.
 pub fn layout(settings: &gio::Settings) -> Option<Source> {
