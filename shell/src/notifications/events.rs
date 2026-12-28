@@ -360,10 +360,7 @@ fn line(text: &str) -> gtk::Label {
 
 /// What opens calendar files, unless it's nothing a user would call an app.
 fn calendar_app() -> Option<DesktopAppInfo> {
-    let app = gio::AppInfo::default_for_type("text/calendar", false)?;
-    app.downcast()
-        .ok()
-        .filter(|app: &DesktopAppInfo| app.should_show())
+    lux_shell::apps::default_for("text/calendar")
 }
 
 /// The first moment of the day, in Unix time: here, or for whole days in UTC.

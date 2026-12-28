@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 18:43:31 -0500
+Subject: [PATCH] Read the calendar of an account from Online Accounts too
+
+A build without a Google client of its own reads mail and contacts with Online Accounts'
+token, but asked for a Google sign-in it doesn't have as soon as the calendar opened. Now
+the calendar comes over CalDAV with that same token, as Evolution reads it. By the
+calendar's ctag, not sync-collection: Google's CardDAV can answer that one with no changes
+where there are some.
+
+Upstream: yes.
+---
+ sync/src/connect/gmail_route.rs | 53 +++++++++++++++++++++++++++++----
+ sync/src/services/caldav.rs     | 15 +++++++++-
+ sync/src/tests/goa_connect.rs   | 22 +++++++++++++-
+ 3 files changed, 82 insertions(+), 8 deletions(-)
+
+diff --git a/sync/src/connect/gmail_route.rs b/sync/src/connect/gmail_route.rs
+index 04a00de..95f688e 100644
+--- a/sync/src/connect/gmail_route.rs
++++ b/sync/src/connect/gmail_route.rs
+@@ -170,7 +170,8 @@ pub(crate) fn goa_imap_sign_in(
+ /// The services of a Gmail account linked through Online Accounts. The
+ /// mail goes over Gmail's IMAP and SMTP, signed in with Online Accounts'
+ /// token (XOAUTH2); the calendar and contacts
+-/// use the built-in client's own token, as for any account. An account
++/// use the built-in client's own token, as for any account, and without
++/// one Online Accounts' token over CalDAV and CardDAV. An account
+ /// Online Accounts no longer holds, or has switched off or wants signed in
+ /// again, keeps its stored mail and its calendar and reads no new mail.
+ /// So does one whose Online Accounts does not answer; the app's watch
+@@ -217,15 +218,55 @@ pub(crate) async fn goa_services(
+     let mut services = imap_services(connector, account, sign_in).await?;
+     // Online Accounts' token belongs to GNOME's Google project, where the
+     // People API is off. Google's CardDAV answers that token, so an account
+-    // with no People client of its own keeps its contacts there.
+-    if let Ok(services) = services.as_mut()
+-        && services.contacts.is_none()
+-    {
+-        services.contacts = google_carddav(connector, account, found);
++    // with no People client of its own keeps its contacts there. The same goes
++    // for the calendar, which Evolution reads with that token over CalDAV.
++    if let Ok(services) = services.as_mut() {
++        if services.contacts.is_none() {
++            services.contacts = google_carddav(connector, account, found);
++        }
++        if services.calendar.is_none() {
++            services.calendar = google_caldav(connector, account, found, services.mail.clone());
++        }
+     }
+     Ok(services)
+ }
+ 
++/// Where Google serves an account's calendars to a CalDAV client, one folder
++/// per address.
++const GOOGLE_CALDAV: &str = "https://apidata.googleusercontent.com/caldav/v2";
++
++/// The calendars of a Google account at `GOOGLE_CALDAV`, signed in with
++/// Online Accounts' token, or `None` when the client cannot be built.
++fn google_caldav(
++    connector: &Connector,
++    account: &Account,
++    goa_account: &GoaAccount,
++    mail: AnyMail,
++) -> Option<AnyCalendar> {
++    let url = format!("{GOOGLE_CALDAV}/{}/user", account.email);
++    let tokens = GoaTokens::new(Arc::clone(&connector.goa), goa_account.id.clone());
++    let client = mailrs_dav::DavClient::new(
++        &url,
++        mailrs_dav::Kind::Calendar,
++        mailrs_dav::Login::new(account.email.clone(), String::new()),
++    )
++    .map(|client| client.with_bearer(Arc::new(GoaDavTokens(tokens))));
++    match client {
++        Ok(client) => Some(AnyCalendar::Dav(
++            crate::services::CalDav::new(
++                Arc::new(crate::services::AnyDav::from(client)),
++                mail,
++                vec![account.email.clone()],
++            )
++            .by_ctag(),
++        )),
++        Err(err) => {
++            tracing::warn!(account = account.id, %err, "could not set up Google's CalDAV");
++            None
++        }
++    }
++}
++
+ /// Where Google serves an account's contacts to a CardDAV client.
+ const GOOGLE_CARDDAV: &str = "https://www.googleapis.com/carddav/v1/principals";
+ 
+diff --git a/sync/src/services/caldav.rs b/sync/src/services/caldav.rs
+index 994066e..378810a 100644
+--- a/sync/src/services/caldav.rs
++++ b/sync/src/services/caldav.rs
+@@ -65,6 +65,8 @@ pub struct CalDav<D> {
+     no_sync: Arc<Mutex<HashSet<String>>>,
+     /// The calendar list last read, for the answer to an invitation.
+     listed: Arc<Mutex<Vec<String>>>,
++    /// Never `sync-collection`, only the ctag.
++    by_ctag: bool,
+ }
+ 
+ impl<D> Clone for CalDav<D> {
+@@ -79,6 +81,7 @@ impl<D> Clone for CalDav<D> {
+             refused: Arc::clone(&self.refused),
+             no_sync: Arc::clone(&self.no_sync),
+             listed: Arc::clone(&self.listed),
++            by_ctag: self.by_ctag,
+         }
+     }
+ }
+@@ -126,9 +129,19 @@ impl<D: DavApi> CalDav<D> {
+             refused: Arc::default(),
+             no_sync: Arc::default(),
+             listed: Arc::default(),
++            by_ctag: false,
+         }
+     }
+ 
++    /// Reads each calendar whole when its ctag moves. Google's CardDAV answers
++    /// a `sync-collection` that isn't quite as it wants it with a new token and
++    /// no changes; its CalDAV may too, and a change missed in silence is worse
++    /// than a longer read. Evolution goes by the ctag there as well.
++    pub fn by_ctag(mut self) -> CalDav<D> {
++        self.by_ctag = true;
++        self
++    }
++
+     /// Why the server last refused the account's login, until it takes it.
+     pub fn login_refused(&self) -> Option<String> {
+         locked(&self.refused).clone()
+@@ -257,7 +270,7 @@ impl<D: DavApi> CalDav<D> {
+                     .members(calendar, Kind::Calendar, Some((from, i64::MAX)))
+                     .await
+                     .map_err(|e| self.err(e))?;
+-                let reads_sync = !locked(&self.no_sync).contains(calendar);
++                let reads_sync = !self.by_ctag && !locked(&self.no_sync).contains(calendar);
+                 let token = match (state.sync_token, reads_sync) {
+                     (Some(sync), true) => format!("{TOKEN_SYNC}{sync}"),
+                     _ => format!("{TOKEN_CTAG}{}", state.ctag.unwrap_or_default()),
+diff --git a/sync/src/tests/goa_connect.rs b/sync/src/tests/goa_connect.rs
+index ac3d155..8262c32 100644
+--- a/sync/src/tests/goa_connect.rs
++++ b/sync/src/tests/goa_connect.rs
+@@ -14,7 +14,7 @@ use crate::connect::gmail_route::{GmailImapSignIn, goa_imap_sign_in};
+ use crate::goa::fake::FakeAccounts;
+ use crate::goa::{GoaAccount, GoaError};
+ use crate::passwords::Secrets;
+-use crate::services::AnyMail;
++use crate::services::{AnyCalendar, AnyContacts, AnyMail};
+ use crate::sign_in::calendar_consent;
+ use crate::sign_in::goa_link::{LinkError, link};
+ use crate::{Clients, Connected, Connector};
+@@ -176,6 +176,26 @@ async fn a_goa_account_left_on_the_api_still_reads_its_mail_over_imap() {
+     };
+ 
+     assert!(matches!(services.mail, AnyMail::GmailImap(_)));
++    // No Google client in this build: Online Accounts' token reads both.
++    assert!(matches!(services.calendar, Some(AnyCalendar::Dav(_))));
++    assert!(matches!(services.contacts, Some(AnyContacts::Dav(_))));
++    assert!(services.offers().calendar);
++}
++
++#[tokio::test]
++async fn a_build_with_a_google_client_keeps_its_calendar_there() {
++    let (db, _dir) = store().await;
++    let goa = FakeAccounts::new();
++    goa.add(dana());
++    let account = linked_account(&db).await;
++    let connector = reach(&db, &goa, built_in());
++    keep_calendar_token(&connector);
++
++    let Connected::Ready(services) = connector.connect(&account).await.unwrap() else {
++        panic!("the account should be ready");
++    };
++
++    assert!(matches!(services.calendar, Some(AnyCalendar::Google(_))));
+ }
+ 
+ #[tokio::test]

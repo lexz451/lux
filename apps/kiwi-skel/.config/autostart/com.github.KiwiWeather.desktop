@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Kiwi Weather
+Exec=kiwi-weather --background
+Icon=com.github.KiwiWeather

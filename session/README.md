@@ -27,8 +27,8 @@ systemd user units and the Wayfire config.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
   `lux-decoration` for title bars), four workspaces, `lux-session --ready` as
   autostart, Super+Space for Vicinae (the launcher) and
-  Super+Enter for Ptyxis, the terminal. Wayfire's defaults
-  cover the rest: Super+E overview, Super+P exposé, Super+arrows to tile,
+  Ctrl+Cmd+Enter for Ptyxis, the terminal. Wayfire's defaults
+  cover the rest: Ctrl+Down the workspaces, Ctrl+Up all windows, Ctrl+Cmd+arrows to tile,
   Alt+Tab to switch windows. The login screen's picture stays until the
   desktop is drawn: `lux-curtain`, which `lux-session` sets up
   (`compositor/README.md`).
@@ -74,7 +74,7 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 | Shift+Print or Super+Shift+3 | screenshot of the screen |
 | Super+Ctrl+Escape | stop recording |
 
-In the session: Super+Enter opens a terminal (Ptyxis), and Log
+In the session: Ctrl+Cmd+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu. The power button asks before it turns the
 computer off; pressed again, it does nothing. Ctrl+Alt+Backspace asks before it logs out;
 pressed again a second later or more, it does so at once.
@@ -206,7 +206,7 @@ let the computer just sleep, unless told to (`/etc/UPower/UPower.conf` explains 
 
 ## Lock screen
 
-Super+L, the command center's lock button and `loginctl lock-session` lock the screen.
+Ctrl+Cmd+Q, the command center's lock button and `loginctl lock-session` lock the screen.
 It also locks when idle and always before the computer sleeps, which it does on the lock
 screen at a press of the power button and, if you turn that on, by itself on battery.
 While the screen is dark, a press only turns it on.
@@ -224,7 +224,10 @@ The text is always white, on a picture darkened for it. How much, in percent,
 nonsense in it, it's 54%, enough for a white picture.
 
 On the image, Enter on the empty field asks for a fingerprint, for who has one
-enrolled (`image/README.md`). Not in the dev session, whose PAM file is Fedora's.
+enrolled (`image/README.md`). In the dev session only after
+`sudo session/install-finger.sh`, since its PAM file is Fedora's; `--remove` puts that back.
+Typing ends the wait for the finger. With several accounts each needs a finger of its own: Apple's reader
+takes one that two accounts have for the first one's, and the other is refused.
 
 Whatever is wrong with these files, there's a field to type the password in. A
 broken style leaves GTK's look; when the layout can't be prepared, `lux-lock`
@@ -263,13 +266,13 @@ from going dark and the computer from sleeping, as does
 
 **If the locker crashes** the screen stays locked and a new one comes up
 within a second, with a plain look. After a second crash it's Fedora's gtklock. If only Wayfire's crash picture stays,
-press Super+L. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
+press Ctrl+Cmd+Q. If that doesn't help, log in on a text console (Ctrl+Alt+F3)
 as the same user and run `systemctl --user start lux-lock`; the last resort
 is `loginctl terminate-session <id>`, which ends the session and its apps.
 Never use `systemctl --user stop lux-lock` to unlock: it stays locked.
 `loginctl unlock-session <id>` does unlock.
 
-If the screen should ever stay dark, Super+L turns it on. After a sleep it comes
+If the screen should ever stay dark, Ctrl+Cmd+Q turns it on. After a sleep it comes
 on by itself.
 
 Before a sleep, logind waits for the lock: 5 seconds at most, 10 on the image
@@ -369,6 +372,17 @@ lock screen too, and so does a click on the panel's button, which shows the
 active one and is only there with more than one. The key is
 `always_binding_layout` in `wayfire.ini`. The first login takes the system's
 layouts (`localectl`).
+
+## The panel on a MacBook with a notch
+
+With the strips next to the notch in use, the panel can be as high as they are, at any
+resolution of that shape: "Match the Notch" under Appearance in Settings, which writes
+`~/.config/lux/panel.ini`. The panel follows at once. Other screens keep the usual height.
+
+```ini
+[panel]
+match-notch=true
+```
 
 ## Displays
 

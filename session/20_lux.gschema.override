@@ -5,3 +5,8 @@
 clock-format='12h'
 # Lux has only a dark style.
 color-scheme='prefer-dark'
+[org.gnome.desktop.wm.preferences]
+button-layout='appmenu:minimize,close'
+# For the weather in the top bar. The switch under Privacy turns it off.
+[org.gnome.system.location]
+enabled=true

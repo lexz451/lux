@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 14:46:01 -0500
+Subject: [PATCH] Let the first page have the desktop's colors
+
+In dark mode the first page and Add Account had grays of their own, #2b2b30
+and #38383e, lighter than every other window of a near black desktop, and
+the page stayed solid when windows are see-through. Now the page shows its
+window, and Add Account and the cards have the colors of libadwaita's dialogs
+and cards. Lines, pills and code are neutral grays to go with them. Light
+mode is as before.
+
+Upstream: no, a matter of taste.
+---
+ app/data/style.css | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/app/data/style.css b/app/data/style.css
+index 3476ed0..72febdf 100644
+--- a/app/data/style.css
++++ b/app/data/style.css
+@@ -1710,22 +1710,25 @@ headerbar.post-band-header windowcontrols > button:hover > image { background-co
+   --post-code: #f0f0f3;
+   --post-err: #b3121f;
+   --post-err-bg: #fbe9ea;
++}
++/* Dark has the desktop's own dialog and card colours. */
++window:not(.app-dark) .post-dialog, window:not(.app-dark) .post-first {
+   --dialog-bg-color: #fafafb;
+   --card-bg-color: #ffffff;
+ }
+ .app-dark .post-dialog, .app-dark .post-first {
+   --post-dim: #b9b9c2;
+   --post-faint: #8e8e98;
+-  --post-line: #3d3d44;
+-  --post-pill: #46464d;
++  --post-line: #333333;
++  --post-pill: #3d3d3d;
+   --post-acc: #ffa35c;
+-  --post-code: #242428;
++  --post-code: #101010;
+   --post-err: #ff8a8a;
+   --post-err-bg: #4a2a2e;
+-  --dialog-bg-color: #2b2b30;
+-  --card-bg-color: #38383e;
+ }
+ .post-first { background-color: var(--dialog-bg-color); }
++/* A page of the window, not a dialog: the window's own colour shows. */
++.app-dark .post-first { background-color: transparent; }
+ .post-body { padding: 16px 24px 18px;
+ }
+ .post-body.post-found { padding-top: 14px; }
+-- 
+2.98.0
+

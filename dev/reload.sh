@@ -46,6 +46,7 @@ vicinae = $PWD/dev/nested.sh --vicinae|" \
             session/wayfire.ini
         echo
         cat theme/build/wayfire/lux-decoration.ini
+        printf '\n[lux-mac-keys]\ncmd = alt\n'
     } > .dev-config/wayfire.ini.new
     # Replaced in one step: Wayfire reloads as soon as the file changes.
     mv .dev-config/wayfire.ini.new .dev-config/wayfire.ini
@@ -118,6 +119,8 @@ install_schemas() {
         mkdir -p "$1/glib-2.0/schemas"
         cp /usr/share/glib-2.0/schemas/org.gnome.desktop.enums.xml \
             /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
+            /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml \
+            /usr/share/glib-2.0/schemas/org.gnome.system.location.gschema.xml \
             session/20_lux.gschema.override "$1/glib-2.0/schemas/"
         glib-compile-schemas "$1/glib-2.0/schemas"
     ' sh "$1"

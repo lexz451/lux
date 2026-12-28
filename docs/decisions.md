@@ -2672,3 +2672,154 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   something GTK does inside, which a release may change: then apps change when they're started
   again, as before.
 - **Alternatives:** patching libadwaita or `LD_PRELOAD` (ruled out); telling people to start apps again.
+
+## 2026-12-27 · After the first evening in the real session
+
+What Alex noted after an evening as `luxdev` on a MacBook Air M2.
+
+- **See-through windows at 80%** instead of 70%, the terminal too. The panes, the dock and the launcher
+  stay at 70%. The blur also follows a window that is dragged: `lux-glass` left out how far Wayfire's
+  drag helper had moved it.
+- **Header bars:** apps' buttons have no background until they're used, and a title with a second line is
+  smaller. Boxes of 30px and two lines of text were tight in 38px. Colored buttons keep their color.
+  **Alternatives:** no second line (it says things like "Connected"); a higher bar.
+- **A minimize button by default**, through GNOME's `button-layout`, which apps follow. No maximize
+  button there: a double click or the top edge does that. A layout the user chose stays. Title bars that
+  `lux-decoration` draws have their own setting and still show all three buttons.
+- **Minimizing goes into the dock:** a plugin of our own, `lux-minimize`, because the protocol for the target
+  needs the dock's window and its list of windows on one connection, and GTK keeps its own to itself. Without a
+  target Wayfire's default animation ended in the middle of the screen. Wayfire's `zoom` replaces it.
+  Without the plugin windows shrink into their own middle. **Alternatives:** only a fade (says nothing
+  about where the window went); a patch for Wayfire (none merged).
+- **The panel as high as the notch** is an option (with a switch since the entry below), off by default:
+  it's for one kind of laptop, and only with a kernel that uses the strips.
+- **The password store:** the session also starts `oo7`, which some systems have instead of
+  gnome-keyring. Nothing did, so signing in to Google failed with "Failed to store credentials in the
+  keyring". gnome-keyring stays first where it's there, as on the image.
+
+## 2026-12-27 · A finger on the dev session's lock screen
+
+- **Decision:** `session/install-finger.sh` gives the host's lock screen for `luxdev` the image's PAM lines, where there's
+  a reader. The MacBook Air has a working one: Aurora's kernel and libfprint drive Touch ID.
+- **Why:** real hardware is what the fingerprint work still had to be tried on. Not part of
+  `install-dev.sh`: it changes a system file, so it's a step of its own.
+- **The login stays with the password:** a finger holds no secret to open the password store with.
+- **Way back:** `--remove` puts the original file back. A typed password never waits for the reader.
+- **Alternatives:** authselect's `fingerprint-auth` for gtklock (no password there at all); a key for the
+  password store in the security chip (to build, and losing it loses the passwords).
+
+## 2026-12-27 · Shortcuts as on a Mac
+
+- **Decision:** Cmd+C, V, Z, W, Q, T and the rest work in every app as in macOS, by default. In terminals Cmd+C
+  copies and Ctrl+C interrupts. Where Lux had the same keys macOS wins: locking is Ctrl+Cmd+Q, tiling
+  Ctrl+Cmd+arrows, the dock's apps Ctrl+Cmd+1 to 9, the terminal Ctrl+Cmd+Enter.
+- **Why:** Alex wants it on every computer, and uses Toshy on another one. A plugin of our own sees which
+  window has the focus and needs no rights; Toshy needs root for its devices, Python packages, and
+  a way to ask Wayfire for the window.
+- **Way back:** a switch above the shortcuts in Settings brings the earlier ones back at once.
+- **Costs:** a table of apps to keep. Two things of Toshy are left out (`compositor/README.md`).
+- **Alternatives:** Toshy itself; keyd or a keymap (can't tell a terminal from another app).
+
+## 2026-12-27 · The weather of where the computer is
+
+Changes 2026-12-24's and 2026-12-26's "off until the user picks a city, never automatic location".
+
+- **Decision:** Kiwi Weather starts at login, in the background, and finds the location. It tells
+  `lux-weather`, to about 1 km, which shows it in the top bar while no city is chosen. A click on
+  the weather opens the default weather app.
+- **Why:** Alex asked for it. One program that asks, not two.
+- **Costs:** the network's address goes to GeoClue's location service, and the rounded place to two weather
+  services. No question is asked first: the portal only asks for sandboxed apps. The top bar and Kiwi use
+  different forecasts and may differ by a few degrees.
+- **Way back:** "Find My Location" on the Weather page turns it off for both, "Turn Off" the top bar's weather.
+- **Found on the way**, fixed in Kiwi's patch 0006: it crashed when its only place was turned off; GeoClue never
+  answers a program with a distance threshold when it knows the place already.
+- **Alternatives:** GNOME Weather's or `lux-weather`'s own lookup; Kiwi's forecast for the top bar (it has no
+  interface for it).
+
+## 2026-12-27 · Calendars of the account from Settings in Penguin Mail
+
+- **Decision:** patch 0009 reads the calendar over CalDAV with Online Accounts' token, as contacts
+  already were. Before, the page asked for a Google sign-in the build doesn't have.
+- **Not seen with a real account yet.** Reading goes by the calendar's ctag, whole calendars at a time.
+- **Way back:** hide the page and leave calendars to Din.
+
+## 2026-12-27 · What see-through windows cost
+
+Measured on the MacBook Air M2 at 2560x1664, Wayfire without a screen, `lux-glass` with its usual settings.
+
+| | Solid | See-through |
+| --- | --- | --- |
+| Nothing moves | 0% CPU | 0% CPU |
+| One line changes | 4% CPU, 0.7 W | 21% CPU, 1.1 W |
+| A large window scrolls | 4% CPU, 1.0 W | 25% CPU, 1.5 W |
+| Scrolling, one large window | not measured | 47 frames per second |
+| Scrolling, four on top of each other | 59 | 25 to 31 |
+
+CPU is of one core at its lowest clock, the compositor alone; watts are the whole computer with the screen off.
+
+- **Why:** every change blurs again what's behind the window, for each window on top of another, even when
+  nothing behind them changed.
+- **Changed the same day:** see the next entry.
+
+## 2026-12-27 · The blur behind a window is kept until something behind it changes
+
+`lux-glass` keeps each surface's blurred picture and uses it again while nothing behind it changes. What
+changes in the window itself or above it doesn't count. Windows of 1200x780, scrolling, measured as above:
+
+| | Solid | Blurred each time | Kept |
+| --- | --- | --- | --- |
+| One window | 60 fps, 4% CPU | 45 fps, 24% | 58 fps, 7% |
+| Four on top of each other | 59 fps, 6% | 26 fps, 42% | 55 fps, 10% |
+| Two, the one behind scrolls | 60 fps, 5% | 34 fps, 36% | 44 fps, 25% |
+
+The power readings varied too much from run to run to say what it saves.
+
+- **How it knows:** it listens to what every part of the scene has to draw again, as an output does, and knows
+  each part's place from front to back. What it can't tell counts as a change, and then it blurs as before:
+  also when windows open, close or change order, and in the overview.
+- **Checked** by comparing the screen with one drawn anew, in 34 cases (moving, closing, minimizing,
+  workspaces, overview, scale 1.5, a turned screen, a panel): the same but for rounding. With the listening
+  broken on purpose, the comparison fails.
+- **Costs:** a small picture in the GPU's memory for each surface, given back after 10 seconds unused.
+- **Way back:** `[lux-glass] keep = false` blurs at every change again, also while running.
+- **Something moving behind a window** (a video) still costs a blur for each frame. The switch in Settings
+  still says that it uses more battery.
+- **Instead:** fewer blur passes (half the CPU, but a coarser blur everywhere).
+
+## 2026-12-27 · A switch for the notch
+
+- **Decision:** "Match the Notch" under Appearance, only on a computer that has one, off by default. The panel
+  follows at once.
+
+## 2026-12-27 · The lock screen can't get stuck, and gtklock has patches
+
+- **What happened:** after a refused finger and a wrong password on the MacBook, the field stayed grey. Only
+  holding the power button helped.
+- **Why:** gtklock 5.0.1 waits forever when the process that asks PAM crashes or hangs. Reproduced with both; the
+  log doesn't say which one it was that evening.
+- **Also in 5.0.1:** two attempts that overlap could let a wrong password in (upstream #160).
+- **Decision:** `lux-gtklock` is built from upstream's current commit, which fixes the second and stops it from
+  using a whole CPU core while it waits. `apps/patches/gtklock/` has the rest: upstream's open pull request 167, and a patch
+  of ours. A check ends after 45 seconds at the latest and counts as failed, and only one runs at a time.
+- **Typing ends the wait for a finger** and goes on as the password; Escape ends it too.
+- **Checked** with a stand-in for the reader and for PAM, on a Wayfire without a screen: a crashed and a hung check, keys
+  typed early, Enter pressed several times, the screen off meanwhile. The right password unlocked each time.
+- **Not covered:** Fedora's 4.0.0, which takes over only when Lux's can't start or crashed twice, has both faults.
+- **Instead:** a locker of our own now (planned, but not in a hurry on the one screen that must work); no finger
+  on the lock screen (the fault isn't the reader's).
+
+## 2026-12-27 · One finger, one account
+
+- **What happened:** the finger was refused for `luxdev`. It's also enrolled for the main user, and Apple's reader
+  answers with the first one it finds.
+- **Decision:** Settings asks for a finger that no other account uses, when there are several accounts.
+- **Never:** accepting another account's finger. The reader can't report it while adding, so Settings can't either.
+
+## 2026-12-27 · A new wallpaper shows before the lock screen's copy is made
+
+- **Why:** the picture was ready after half a second, but waited for its copy and the measuring of it: 3 to 6 seconds
+  in all. Now it's on the screen after 0.5 to 1.1 seconds, and the copy is ready 0.3 later.
+- **`opt-level = 1` for the shell's development builds,** which `luxdev` runs: measuring took 4 seconds
+  without. Building again after a change still takes 4 seconds.
+- **Instead:** a sign that it's loading (not needed for a second).

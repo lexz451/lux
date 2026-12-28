@@ -1,6 +1,7 @@
 //! The days ahead, under the calendar: a tile with a column for each. Not there
-//! while lux-weather has nothing to show.
+//! while lux-weather has nothing to show. A click opens the weather app.
 
+use gio_unix::DesktopAppInfo;
 use gtk::glib;
 use gtk::prelude::*;
 use lux_shell::surface::{GAP, PADDING, WIDTH};
@@ -11,13 +12,20 @@ use crate::card::set_label;
 /// The room under the calendar, inside the surface's edges (style.rs).
 const ROOM: i32 = WIDTH - 2 * GAP - 2 * PADDING;
 
-pub fn tile() -> gtk::Box {
+pub fn tile(open: impl Fn(&DesktopAppInfo) + 'static) -> gtk::Box {
     let tile = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     tile.set_homogeneous(true);
     tile.set_accessible_role(gtk::AccessibleRole::List);
     tile.add_css_class("lux-forecast");
     set_label(&tile, "Forecast");
     weather::follow().show_on(&tile, show);
+    let click = gtk::GestureClick::new();
+    click.connect_released(move |_, _, _, _| {
+        if let Some(app) = lux_shell::apps::default_for(weather::WEATHER_TYPE) {
+            open(&app);
+        }
+    });
+    tile.add_controller(click);
     // The size of text may have changed.
     tile.connect_map(fit);
     tile

@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 20:35:00 -0500
+Subject: [PATCH] Ask for a finger that no other account uses
+
+A reader that keeps the fingers itself, as Apple's does, finds the first account's
+when two have the same one, and refuses the other. It can't tell when it's added.
+---
+--- a/panels/system/users/cc-fingerprint-dialog.c
++++ b/panels/system/users/cc-fingerprint-dialog.c
+@@ -437,6 +437,12 @@
+ populate_finger_groups (CcFingerprintDialog *self)
+ {
+     int i;
++    g_autoptr(GSList) users = act_user_manager_list_users (act_user_manager_get_default ());
++
++    /* Lux: some readers know a finger only once, as the first account's. */
++    if (users && users->next)
++        adw_preferences_page_set_description (ADW_PREFERENCES_PAGE (self->finger_selection_page),
++                                              "Choose a finger that no other account on this computer uses.");
+ 
+     g_list_store_remove_all (self->right_hand_finger_options);
+     g_list_store_remove_all (self->left_hand_finger_options);

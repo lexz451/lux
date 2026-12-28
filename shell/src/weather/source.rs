@@ -48,6 +48,13 @@ fn place(city: &City) -> Location {
     }
 }
 
+/// The city this is in or near.
+pub fn nearest(latitude: f64, longitude: f64) -> String {
+    let city = Location::world().map(|world| world.find_nearest_city(latitude, longitude));
+    let name = city.and_then(|city| city.city_name().or_else(|| city.name()));
+    name.map_or_else(|| "Here".into(), String::from)
+}
+
 /// To four decimals, about 10 m: MET Norway wants no more.
 fn rounded(degrees: f64) -> f64 {
     (degrees * 10_000.0).round() / 10_000.0

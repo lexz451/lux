@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 18:43:32 -0500
+Subject: [PATCH] Open Lux's Settings for the online accounts
+
+The link asked GNOME Settings, which answers where it's installed too, but quits outside
+of GNOME: nothing opened. On Lux it now starts Lux's own.
+
+Upstream: can't be offered.
+---
+ src/din/widgets/accounts.py  |  4 ++--
+ src/din/widgets/calendars.py | 12 +++++++++++-
+ 2 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/src/din/widgets/accounts.py b/src/din/widgets/accounts.py
+index 8ade75a..63d8a35 100644
+--- a/src/din/widgets/accounts.py
++++ b/src/din/widgets/accounts.py
+@@ -503,9 +503,9 @@ class AccountsPage(Adw.PreferencesPage):
+         self._syncing.add(add_row(_("_Sync Now"), "view-refresh-symbolic", window.refresh_calendars))
+         self.add(self._syncing)
+ 
+-        gnome = Adw.PreferencesGroup(title=_("GNOME’s Online Accounts"))
++        gnome = Adw.PreferencesGroup(title=_("Online Accounts"))
+         gnome.set_description(
+-            _("Google, Microsoft 365 and Exchange accounts are added in GNOME Settings, and show in Din too.")
++            _("Google, Microsoft 365 and Exchange accounts are added in Settings, and show in Din too.")
+         )
+         gnome.add(add_row(_("_Online Accounts"), "adw-external-link-symbolic", open_online_accounts))
+         self.add(gnome)
+diff --git a/src/din/widgets/calendars.py b/src/din/widgets/calendars.py
+index 454b701..fa3b1e7 100644
+--- a/src/din/widgets/calendars.py
++++ b/src/din/widgets/calendars.py
+@@ -5,6 +5,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ from collections.abc import Callable
+ 
+ from gi.repository import Adw, Gio, GLib, Gtk, Pango
+@@ -25,8 +26,17 @@ def open_online_accounts() -> None:
+     """GNOME Settings → Online Accounts (Google, Microsoft 365, Nextcloud, CalDAV…).
+ 
+     Asks GNOME Settings over D-Bus, which also works from a Flatpak; the command
+-    line is the fallback for older GNOME versions.
++    line is the fallback for older GNOME versions. Lux has a Settings app of its own; where
++    GNOME Settings is installed too, that one would answer, and it runs only in GNOME.
+     """
++    if "Lux" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
++        try:
++            Gio.AppInfo.create_from_commandline(
++                "lux-settings online-accounts", None, Gio.AppInfoCreateFlags.NONE
++            ).launch([], None)
++            return
++        except GLib.Error:
++            pass
+ 
+     def done(bus, result):
+         try:

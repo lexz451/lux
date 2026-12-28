@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-minimize">
+		<_short>Minimize</_short>
+		<_long>Windows shrink into their app's icon in the dock when they're minimized.</_long>
+		<category>Effects</category>
+	</plugin>
+</wayfire>

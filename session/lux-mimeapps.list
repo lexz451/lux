@@ -25,3 +25,5 @@ video/x-matroska=org.gnome.Showtime.desktop
 x-scheme-handler/mailto=io.github.c9dev.PenguinMail.desktop
 message/rfc822=io.github.c9dev.PenguinMail.desktop
 text/calendar=io.github.taara_apps.Din.desktop
+# What a click on the weather in the top bar opens (shell/src/weather.rs).
+x-scheme-handler/weather=com.github.KiwiWeather.desktop

@@ -37,7 +37,7 @@ type Running = (Rc<Login>, Rc<PerMonitor<gtk::Window>>, ApplicationHoldGuard);
 
 fn main() -> glib::ExitCode {
     // The process that decodes a user's picture.
-    if let Some(code) = decode::decoder(|_, _| {}) {
+    if let Some(code) = decode::decoder() {
         return code;
     }
     let greetd = match Greetd::connect() {

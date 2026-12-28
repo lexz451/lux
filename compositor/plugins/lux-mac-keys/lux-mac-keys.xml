@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-mac-keys">
+		<_short>Mac keys</_short>
+		<_long>Cmd does in every app what it does on macOS.</_long>
+		<category>Accessibility</category>
+		<option name="enabled" type="bool">
+			<_short>Enabled</_short>
+			<default>true</default>
+		</option>
+		<option name="cmd" type="string">
+			<_short>The key that is Cmd</_short>
+			<_long>super, or alt for a session in a window, where the desktop around it keeps Super.</_long>
+			<default>super</default>
+		</option>
+	</plugin>
+</wayfire>

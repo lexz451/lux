@@ -25,6 +25,10 @@ if [ "${1:-}" = --ready ]; then
     # does this in autostart files that are for GNOME only.
     if [ -S "$XDG_RUNTIME_DIR/keyring/control" ]; then
         timeout 5 gnome-keyring-daemon --start --components=secrets > /dev/null
+    elif [ -S "$XDG_RUNTIME_DIR/oo7-daemon-login.sock" ]; then
+        # The same with oo7, which some systems have in its place. Nothing else starts it:
+        # without it no app can store a password, and signing in to an account fails.
+        timeout 10 systemctl --user start oo7-daemon.service
     fi
     exec systemctl --user start lux-session.target
 fi
@@ -163,9 +167,16 @@ fi
 # drawn. It fades away, or with animations off goes at once.
 if [ -e "$compositor/lib64/wayfire/liblux-curtain.so" ]; then
     WAYFIRE_DEFAULT_CONFIG_BACKEND=$compositor/lib64/wayfire/liblux-curtain.so
-    # lux-greeter names the user's own picture, and how much it's darkened
-    # (LUX_CURTAIN_VEIL), when it showed that one.
-    export LUX_CURTAIN="${LUX_CURTAIN:-$prefix/share/lux/lock/wallpaper.jpg}"
+    # lux-greeter names the picture it showed, and how much it's darkened
+    # (LUX_CURTAIN_VEIL). Another login screen doesn't: then the wallpaper as it
+    # is on the desktop, the user's own from the lock screen's copy, or Lux's would
+    # show for a moment before it.
+    if [ -z "${LUX_CURTAIN:-}" ]; then
+        LUX_CURTAIN=${XDG_DATA_HOME:-$HOME/.local/share}/lux/lock/picture.jpg
+        [ -s "$LUX_CURTAIN" ] || LUX_CURTAIN=$prefix/share/lux/lock/wallpaper.jpg
+        LUX_CURTAIN_VEIL=0
+    fi
+    export LUX_CURTAIN LUX_CURTAIN_VEIL
     [ "$(gsettings get org.gnome.desktop.interface enable-animations)" != false ] ||
         export LUX_CURTAIN_AT_ONCE=1
 fi

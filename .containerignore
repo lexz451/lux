@@ -4,6 +4,7 @@
 !apps/google-drive
 !apps/patches
 !apps/penguin-skel
+!apps/kiwi-skel
 !compositor/build.sh
 !compositor/patches
 !compositor/plugins

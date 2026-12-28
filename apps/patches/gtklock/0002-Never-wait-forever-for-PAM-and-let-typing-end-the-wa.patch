@@ -1,0 +1,365 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Sun, 27 Dec 2026 20:27:06 -0500
+Subject: [PATCH] Never wait forever for PAM, and let typing end the wait for a
+ finger
+
+- The process that asks PAM ends with _exit(): GTK's libraries may wait at the
+  end for threads that aren't in it, and the field would stay grey.
+- A check of over 45 seconds is ended and counts as failed.
+- Only one check runs at a time.
+- PAM's messages are passed in one step and handled by the main thread. A new
+  attempt takes the old ones away, and the same one isn't shown twice in a row.
+- While PAM waits for a finger, typing goes on with the password, and Escape
+  ends the wait.
+- A window that goes with its monitor during a check isn't touched after it.
+---
+ include/auth.h |   2 +
+ src/auth.c     |  50 ++++++++++++++-----
+ src/window.c   | 129 ++++++++++++++++++++++++++++++++++++++++++-------
+ 3 files changed, 151 insertions(+), 30 deletions(-)
+
+diff --git a/include/auth.h b/include/auth.h
+index 2aa8d2b..96a08aa 100644
+--- a/include/auth.h
++++ b/include/auth.h
+@@ -26,4 +26,6 @@ typedef int pipe_t[PIPE_LAST];
+ char *auth_get_error(void);
+ char *auth_get_message(void);
+ enum pwcheck auth_pw_check(const char *s);
++// Whether to end the check that runs. It then counts as failed.
++void auth_set_cancelled(gboolean cancel);
+ 
+diff --git a/src/auth.c b/src/auth.c
+index b8bc1b7..35eae84 100644
+--- a/src/auth.c
++++ b/src/auth.c
+@@ -7,6 +7,8 @@
+ 
+ #include <stdio.h>
+ #include <unistd.h>
++#include <signal.h>
++#include <string.h>
+ #include <pwd.h>
+ #include <fcntl.h>
+ #include <sys/wait.h>
+@@ -20,6 +22,12 @@ struct conv_data {
+ 	int *out;
+ };
+ 
++// Longer than anything PAM may wait for: a fingerprint reader takes three times ten
++// seconds. A check that never ends would keep the user locked out.
++#define CHECK_LIMIT (45 * G_USEC_PER_SEC)
++
++static gint cancelled = FALSE;
++
+ static char *error_string = NULL;
+ static char *message_string = NULL;
+ 
+@@ -35,9 +43,12 @@ char *auth_get_message(void) {
+ }
+ 
+ static void send_msg(const char *msg, int fd) {
+-	size_t len = strlen(msg);
+-	write(fd, &len, sizeof(size_t));
+-	write(fd, msg, len);
++	// In one step: the other side doesn't wait for the rest.
++	char packet[sizeof(size_t) + PAM_MAX_MSG_SIZE];
++	size_t len = MIN(strlen(msg), PAM_MAX_MSG_SIZE - 1);
++	memcpy(packet, &len, sizeof(size_t));
++	memcpy(packet + sizeof(size_t), msg, len);
++	write(fd, packet, sizeof(size_t) + len);
+ }
+ 
+ static int conversation(
+@@ -82,7 +93,7 @@ static void auth_child(const char *s, int *err, int *out) {
+ 	pwd = getpwuid(getuid());
+ 	if(pwd == NULL) {
+ 		perror("getpwnam");
+-		exit(EXIT_FAILURE);
++		_exit(EXIT_FAILURE);
+ 	}
+ 
+ 	char *username = pwd->pw_name;
+@@ -93,7 +104,7 @@ static void auth_child(const char *s, int *err, int *out) {
+ 	pam_status = pam_start("gtklock", username, &conv, &handle);
+ 	if(pam_status != PAM_SUCCESS) {
+ 		fprintf(stderr, "pam_start() failed");
+-		exit(EXIT_FAILURE);
++		_exit(EXIT_FAILURE);
+ 	}
+ 
+ 	int ret = pam_authenticate((pam_handle_t *)handle, 0);
+@@ -101,14 +112,17 @@ static void auth_child(const char *s, int *err, int *out) {
+ 	pam_status = pam_setcred((pam_handle_t *)handle, PAM_REFRESH_CRED);
+ 	if(pam_end(handle, pam_status) != PAM_SUCCESS)
+ 		fprintf(stderr, "pam_end() failed");
+-	if(ret == PAM_SUCCESS) exit(EXIT_SUCCESS);
+-	exit(EXIT_FAILURE);
++	// Not exit(): what GTK's libraries do at the end may wait for threads that
++	// aren't in this process.
++	if(ret == PAM_SUCCESS) _exit(EXIT_SUCCESS);
++	_exit(EXIT_FAILURE);
+ }
+ 
+ static enum pwcheck auth_pw_check_internal(const char *s) {
+ 	static pipe_t err_pipe;
+ 	static pipe_t out_pipe;
+ 	static pid_t pid = -2;
++	static gint64 started = 0;
+ 
+ 	if(pid < 0) {
+ 		if(pipe(err_pipe) != 0) {
+@@ -121,6 +135,7 @@ static enum pwcheck auth_pw_check_internal(const char *s) {
+ 			g_warning("out pipe failure");
+ 			return PW_WAIT;
+ 		}
++		started = g_get_monotonic_time();
+ 		pid = fork();
+ 		if(pid == -1) {
+ 			close(err_pipe[PIPE_PARENT]);
+@@ -142,36 +157,45 @@ static enum pwcheck auth_pw_check_internal(const char *s) {
+ 		fcntl(out_pipe[PIPE_PARENT], F_SETFL, O_NONBLOCK);
+ 	}
+ 
+-	if(error_string) free(error_string);
+-	if(message_string) free(message_string);
++	g_clear_pointer(&error_string, free);
++	g_clear_pointer(&message_string, free);
+ 
+ 	size_t len;
+ 	ssize_t nread;
+ 	nread = read(err_pipe[PIPE_PARENT], &len, sizeof(size_t));
+-	if(nread > 0 && len <= PAM_MAX_MSG_SIZE) {
++	if(nread == sizeof(size_t) && len < PAM_MAX_MSG_SIZE) {
+ 		error_string = malloc(PAM_MAX_MSG_SIZE);
+ 		nread = read(err_pipe[PIPE_PARENT], error_string, len);
+-		error_string[nread] = '\0';
++		error_string[MAX(nread, 0)] = '\0';
+ 		return PW_ERROR;
+ 	}
+ 	nread = read(out_pipe[PIPE_PARENT], &len, sizeof(size_t));
+-	if(nread > 0 && len <= PAM_MAX_MSG_SIZE) {
++	if(nread == sizeof(size_t) && len < PAM_MAX_MSG_SIZE) {
+ 		message_string = malloc(PAM_MAX_MSG_SIZE);
+ 		nread = read(out_pipe[PIPE_PARENT], message_string, len);
+-		message_string[nread] = '\0';
++		message_string[MAX(nread, 0)] = '\0';
+ 		return PW_MESSAGE;
+ 	}
+ 
+ 	int status;
+ 	if(waitpid(pid, &status, WNOHANG) == pid) {
+ 		pid = -2;
++		close(err_pipe[PIPE_PARENT]);
++		close(out_pipe[PIPE_PARENT]);
+ 		// A PAM module can crash the child, that has to count as a failed attempt
+ 		if(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS) return PW_SUCCESS;
+ 		return PW_FAILURE;
+ 	}
++	// It's gone at the next look, which then counts as a failed attempt.
++	if(g_atomic_int_get(&cancelled) || g_get_monotonic_time() - started > CHECK_LIMIT)
++		kill(pid, SIGKILL);
+ 	return PW_WAIT;
+ }
+ 
++void auth_set_cancelled(gboolean cancel) {
++	g_atomic_int_set(&cancelled, cancel);
++}
++
+ // Overlapping unlock attempts call this from separate worker threads, but it
+ // drives a single child through static state. Serialize so they can't race.
+ enum pwcheck auth_pw_check(const char *s) {
+diff --git a/src/window.c b/src/window.c
+index 14ab6ba..1bca6f5 100644
+--- a/src/window.c
++++ b/src/window.c
+@@ -3,6 +3,9 @@
+ 
+ // Window functions
+ 
++#define _DEFAULT_SOURCE
++
++#include <string.h>
+ #include <time.h>
+ 
+ #include <glib/gi18n-lib.h>
+@@ -48,6 +51,7 @@ void window_update_date(struct Window *ctx) {
+ }
+ 
+ static void window_setup_messages(struct Window *ctx);
++void window_pw_check(GtkWidget *widget, gpointer data);
+ 
+ static void window_close_message(GtkInfoBar *bar, gint response, gpointer data) {
+ 	struct Window *ctx = window_by_widget(gtk_widget_get_toplevel(GTK_WIDGET(bar)));
+@@ -128,48 +132,127 @@ static void window_set_busy(struct Window *ctx, gboolean busy) {
+ 	gtk_widget_set_sensitive(ctx->input_field, !busy);
+ }
+ 
++// One check at a time. All of this is the main thread's.
++static struct {
++	gboolean running;
++	// Without a password: PAM waits for a finger, if for anything.
++	gboolean empty;
++	// Typed meanwhile, which ends the wait. Submitted when Enter was among it.
++	gboolean interrupted;
++	gboolean submit;
++	GString *typed;
++} check;
++
++struct check_message {
++	struct Window *ctx;
++	GArray *list;
++	char *text;
++};
++
++// The window a check began in may be gone with its monitor.
++static struct Window *window_or_focused(struct Window *ctx) {
++	for(guint idx = 0; idx < gtklock->windows->len; idx++)
++		if(g_array_index(gtklock->windows, struct Window *, idx) == ctx) return ctx;
++	return gtklock->focused_window;
++}
++
+ static gboolean window_pw_failure(gpointer data) {
+-	struct Window *ctx = data;
+-	window_set_busy(ctx, FALSE);
+-	gtk_entry_set_text(GTK_ENTRY(ctx->input_field), "");
+-	gtk_entry_grab_focus_without_selecting(GTK_ENTRY(ctx->input_field));
+-	gtk_label_set_text(GTK_LABEL(ctx->error_label), _("Login failed"));
++	struct Window *ctx = window_or_focused(data);
++	check.running = FALSE;
++	if(ctx == data) window_set_busy(ctx, FALSE);
++	else g_application_unmark_busy(G_APPLICATION(gtklock->app));
++	if(ctx != NULL) {
++		gtk_entry_set_text(GTK_ENTRY(ctx->input_field), check.interrupted ? check.typed->str : "");
++		gtk_entry_grab_focus_without_selecting(GTK_ENTRY(ctx->input_field));
++		gtk_editable_set_position(GTK_EDITABLE(ctx->input_field), -1);
++		if(!check.interrupted) gtk_label_set_text(GTK_LABEL(ctx->error_label), _("Login failed"));
++	}
++	explicit_bzero(check.typed->str, check.typed->allocated_len);
++	g_string_truncate(check.typed, 0);
++	if(check.submit && ctx != NULL) window_pw_check(NULL, ctx);
+ 	return G_SOURCE_REMOVE;
+ }
+ 
+ static gboolean window_pw_message(gpointer data) {
+-	window_setup_messages((struct Window *)data);
++	struct check_message *message = data;
++	struct Window *ctx = window_or_focused(message->ctx);
++	// PAM says the same again for each try.
++	guint len = message->list->len;
++	if(len > 0 && g_strcmp0(g_array_index(message->list, char *, len - 1), message->text) == 0)
++		g_free(message->text);
++	else g_array_append_val(message->list, message->text);
++	g_free(message);
++	if(ctx != NULL) window_setup_messages(ctx);
+ 	return G_SOURCE_REMOVE;
+ }
+ 
++static void window_pw_say(struct Window *ctx, GArray *list, char *text) {
++	struct check_message *message = g_new(struct check_message, 1);
++	message->ctx = ctx;
++	message->list = list;
++	message->text = g_utf8_make_valid(text, -1);
++	free(text);
++	g_main_context_invoke(NULL, window_pw_message, message);
++}
++
++static void window_clear_messages(GArray *list) {
++	for(guint idx = 0; idx < list->len; idx++) g_free(g_array_index(list, char *, idx));
++	g_array_set_size(list, 0);
++}
++
++// Who types while PAM waits for a finger wants to use the password.
++static gboolean window_pw_key(GtkWidget *widget, GdkEventKey *event, gpointer data) {
++	if(!check.running || !check.empty) return FALSE;
++
++	gunichar letter = gdk_keyval_to_unicode(event->keyval);
++	gboolean enter = event->keyval == GDK_KEY_Return || event->keyval == GDK_KEY_KP_Enter;
++	if(enter) {
++		// Enter alone would only begin the same wait again.
++		check.submit = check.typed->len > 0;
++		return TRUE;
++	}
++	if(event->keyval == GDK_KEY_BackSpace) {
++		if(check.typed->len > 0)
++			g_string_truncate(check.typed, g_utf8_prev_char(check.typed->str + check.typed->len) - check.typed->str);
++	}
++	else if(event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SUPER_MASK)) return FALSE;
++	else if(letter != 0 && g_unichar_isprint(letter)) g_string_append_unichar(check.typed, letter);
++	else if(event->keyval != GDK_KEY_Escape) return FALSE;
++
++	check.interrupted = TRUE;
++	auth_set_cancelled(TRUE);
++	return TRUE;
++}
++
++// The main thread sets it before the thread starts, which wipes it.
++static char *password = NULL;
++
++static void window_pw_forget(void) {
++	explicit_bzero(password, strlen(password));
++	g_clear_pointer(&password, g_free);
++}
++
+ static gpointer window_pw_wait(gpointer data) {
+ 	if (gtklock->test_mode) {
+ 		g_application_quit(G_APPLICATION(gtklock->app));
+ 	}
+ 	struct Window *ctx = data;
+-	const char *password = gtk_entry_get_text((GtkEntry*)ctx->input_field);
+ 	while(TRUE) {
+ 		enum pwcheck ret = auth_pw_check(password);
+ 		switch(ret) {
+ 			case PW_FAILURE:
++				window_pw_forget();
+ 				g_main_context_invoke(NULL, window_pw_failure, ctx);
+ 				return NULL;
+ 			case PW_SUCCESS:
++				window_pw_forget();
+ 				g_application_quit(G_APPLICATION(gtklock->app));
+ 				return NULL;
+ 			case PW_ERROR:
+-				{
+-					char *err = auth_get_error();
+-					g_array_append_val(gtklock->errors, err);
+-					g_main_context_invoke(NULL, window_pw_message, ctx);
+-				}
++				window_pw_say(ctx, gtklock->errors, auth_get_error());
+ 				break;
+ 			case PW_MESSAGE:
+-				{
+-					char *msg = auth_get_message();
+-					g_array_append_val(gtklock->messages, msg);
+-					g_main_context_invoke(NULL, window_pw_message, ctx);
+-				}
++				window_pw_say(ctx, gtklock->messages, auth_get_message());
+ 				break;
+ 			case PW_WAIT:
+ 				// auth_pw_check() doesn't block, don't spin while PAM is busy
+@@ -182,6 +265,17 @@ static gpointer window_pw_wait(gpointer data) {
+ 
+ void window_pw_check(GtkWidget *widget, gpointer data) {
+ 	struct Window *ctx = data;
++	if(check.running) return;
++	check.running = TRUE;
++	check.interrupted = check.submit = FALSE;
++	if(check.typed == NULL) check.typed = g_string_new(NULL);
++	password = g_strdup(gtk_entry_get_text(GTK_ENTRY(ctx->input_field)));
++	check.empty = *password == '\0';
++	auth_set_cancelled(FALSE);
++
++	window_clear_messages(gtklock->errors);
++	window_clear_messages(gtklock->messages);
++	window_setup_messages(ctx);
+ 	window_set_busy(ctx, TRUE);
+ 	gtk_label_set_text(GTK_LABEL(ctx->error_label), NULL);
+ 	g_thread_new(NULL, window_pw_wait, ctx);
+@@ -300,6 +394,7 @@ struct Window *create_window(GdkMonitor *monitor) {
+ 	w->window = gtk_application_window_new(gtklock->app);
+ 
+ 	g_signal_connect(w->window, "destroy", G_CALLBACK(window_destroy_notify), NULL);
++	g_signal_connect(w->window, "key-press-event", G_CALLBACK(window_pw_key), NULL);
+ 	if(gtklock->follow_focus)
+ 		g_signal_connect(w->window, "enter-notify-event", G_CALLBACK(window_enter_notify), NULL);
+ 	if(gtklock->use_idle_hide || gtklock->hidden || gtklock->idle_command) {
