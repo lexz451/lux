@@ -9,5 +9,10 @@
 			<_long>Also behind app windows that are see-through.</_long>
 			<default>false</default>
 		</option>
+		<option name="keep" type="bool">
+			<_short>Keep the blurred picture</_short>
+			<_long>Blur again only when something behind a surface changes. Off, it is blurred at every change.</_long>
+			<default>true</default>
+		</option>
 	</plugin>
 </wayfire>
