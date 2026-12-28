@@ -36,18 +36,15 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::settings_app;
 use lux_shell::side_pane::{Change, SidePane};
 use lux_shell::surface::{GAP, PADDING};
 
 use crate::notifications::Notifications;
 use crate::shared::Shared;
 use crate::{battery, network, power};
-
-/// Lux's settings (settings/), a program of its own that may be missing.
-const SETTINGS: &str = "io.github.lexz451.Lux.Settings.desktop";
 
 /// Reads a part's state again; run each time the command center opens.
 pub type Refresh = Rc<dyn Fn()>;
@@ -239,7 +236,7 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
         move |button| {
             pane.close();
             let context = button.display().app_launch_context();
-            if let Some(app) = settings_app()
+            if let Some(app) = settings_app::find()
                 && let Err(err) = app.launch(&[], Some(&context))
             {
                 eprintln!("lux-shell: settings: {err}");
@@ -275,15 +272,11 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
         capture.set_visible(
             capture_program().is_some() && glib::find_program_in_path("grim").is_some(),
         );
-        settings.set_visible(settings_app().is_some());
+        settings.set_visible(settings_app::find().is_some());
         lock.set_visible(power::can_lock());
         refresh_power();
     });
     (row, refresh)
-}
-
-fn settings_app() -> Option<DesktopAppInfo> {
-    DesktopAppInfo::new(SETTINGS)
 }
 
 /// Closes the command center and opens a page of Lux's settings.
@@ -293,18 +286,7 @@ fn open_settings(pane: &Rc<SidePane>) -> Rc<dyn Fn(&str)> {
         let Some(pane) = pane.upgrade() else { return };
         let context = WidgetExt::display(&pane.window).app_launch_context();
         pane.close();
-        // Its desktop file has no way to name a page.
-        let opened = settings_app()
-            .and_then(|app| app.executable())
-            .and_then(|program| {
-                let command = format!("{} {page}", glib::shell_quote(program).to_string_lossy());
-                let flags = gio::AppInfoCreateFlags::SUPPORTS_STARTUP_NOTIFICATION;
-                gio::AppInfo::create_from_commandline(command, Some("Settings"), flags).ok()
-            })
-            .map(|app| app.launch(&[], Some(&context)));
-        if let Some(Err(err)) = opened {
-            eprintln!("lux-shell: settings: {err}");
-        }
+        settings_app::open(page, context.upcast_ref());
     })
 }
 

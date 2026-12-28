@@ -176,6 +176,7 @@ fi
 %{_bindir}/lux-session
 %{_bindir}/lux-shell
 %{_bindir}/lux-weather
+%{_bindir}/lux-welcome
 %{compositor}
 %{_userunitdir}/lux-*
 %dir %{_userunitdir}/app-@autostart.service.d
@@ -198,6 +199,7 @@ fi
 %{_datadir}/xdg-desktop-portal/portals/lux.portal
 %{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.lux.service
 %{_datadir}/applications/lux-mimeapps.list
+%{_datadir}/applications/%{app_id}.Welcome.desktop
 %{_datadir}/wayland-sessions/%{app_id}.desktop
 %dir %{_sysconfdir}/xdg/xdg-desktop-portal-wlr
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal-wlr/Lux

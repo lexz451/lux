@@ -12,7 +12,7 @@ use gtk::{gio, glib};
 
 use super::tile::Tile;
 use super::wifi_join::{self, Cancelled, Failure, Security};
-use super::{Details, INSET, Refresh, Row, clear, details_list, details_note, settings_app};
+use super::{Details, INSET, Refresh, Row, clear, details_list, details_note};
 use crate::dbus::{self, path_prop, prop};
 
 pub const NM: &str = "org.freedesktop.NetworkManager";
@@ -187,7 +187,7 @@ impl Listed {
     fn show(&self, active: &str) {
         let is_active = self.network.ap == active;
         let new = self.network.saved.is_none() && !is_active;
-        let settings = settings_app().is_some();
+        let settings = lux_shell::settings_app::find().is_some();
         let security = self.network.security;
         self.row.set_subtitle(match security {
             _ if is_active => "Connected",

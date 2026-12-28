@@ -394,6 +394,25 @@ pub async fn watch_views(on_views: impl Fn(&[View])) -> io::Result<()> {
     }
 }
 
+/// Call `on_open` with the app ID of each window that appears, also of those that are
+/// part of the desktop, such as the launcher. Returns only when the connection ends.
+pub async fn watch_opened(on_open: impl Fn(&str)) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let watch = json!({"method": "window-rules/events/watch",
+        "data": {"events": ["view-mapped"]}});
+    frames::send(&connection.output_stream(), &watch).await?;
+    loop {
+        let message = frames::receive(&connection.input_stream()).await?;
+        if let Some(err) = message.get("error") {
+            return Err(io::Error::other(err.to_string()));
+        }
+        if let Some(app_id) = message["view"]["app-id"].as_str() {
+            on_open(app_id);
+        }
+    }
+}
+
 /// Call `changed` whenever a screen comes, goes or gets other settings.
 /// Returns only when the connection ends.
 pub async fn watch_screens(changed: impl Fn()) -> io::Result<()> {

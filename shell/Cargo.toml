@@ -42,6 +42,10 @@ path = "src/weather/main.rs"
 name = "lux-events"
 path = "src/events/main.rs"
 
+[[bin]]
+name = "lux-welcome"
+path = "src/welcome/main.rs"
+
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }

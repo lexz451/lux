@@ -75,10 +75,7 @@ pub fn end() {
 }
 
 fn state() -> PathBuf {
-    let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from);
-    let state = state.filter(|state| state.is_absolute());
-    let state = state.unwrap_or_else(|| glib::home_dir().join(".local/state"));
-    state.join("lux/terminal.ini")
+    lux_shell::state_file("terminal.ini")
 }
 
 fn installed() -> bool {
