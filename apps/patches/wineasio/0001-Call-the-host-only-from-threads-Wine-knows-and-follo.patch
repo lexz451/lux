@@ -1,0 +1,172 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lux <lux@localhost>
+Date: Mon, 28 Dec 2026 18:07:40 -0500
+Subject: [PATCH] Call the host only from threads Wine knows, and follow JACK's
+ changes
+
+With PipeWire, the callbacks for a new buffer size, rate or latency come from a
+thread that is made when the client opens. The thread creator was set after that,
+so it was a plain thread, and the host crashed on its first Windows call there.
+
+- Set the thread creator before the client opens.
+- Tell the host about a buffer or rate that changed before Start().
+- Report and take JACK's current buffer size, not the one from Init(), and be
+  silent while the host's buffers have another: larger ones were written past
+  their end.
+- Keep the rate also when it changes before Start().
+- Lock memory only when at least 1 GB may be locked. With less (8 MB by default),
+  no further thread gets its stack, and opening the client hangs.
+- Make room for WINEASIO_CLIENT_NAME, which overflowed a buffer of 6 bytes.
+---
+ asio.c | 43 ++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 32 insertions(+), 11 deletions(-)
+
+diff --git a/asio.c b/asio.c
+index 310b840..97fb0d2 100644
+--- a/asio.c
++++ b/asio.c
+@@ -30,6 +30,7 @@
+ #include <limits.h>
+ #include <unistd.h>
+ #include <sys/mman.h>
++#include <sys/resource.h>
+ #include <pthread.h>
+ 
+ #ifdef DEBUG
+@@ -53,11 +54,12 @@
+ WINE_DEFAULT_DEBUG_CHANNEL(asio);
+ #endif
+ 
+-#define MAX_ENVIRONMENT_SIZE            6
++#define MAX_ENVIRONMENT_SIZE            WINEASIO_MAX_NAME_LENGTH
+ #define WINEASIO_MAX_NAME_LENGTH        32
+ #define WINEASIO_MINIMUM_BUFFERSIZE     16
+ #define WINEASIO_MAXIMUM_BUFFERSIZE     8192
+ #define WINEASIO_PREFERRED_BUFFERSIZE   1024
++#define WINEASIO_MINIMUM_MEMLOCK        (1024UL * 1024 * 1024)
+ 
+ /* ASIO drivers (breaking the COM specification) use the Microsoft variety of
+  * thiscall calling convention which gcc is unable to produce.  These macros
+@@ -210,6 +212,8 @@ typedef struct IWineASIOImpl
+     int                         wineasio_number_inputs;
+     int                         wineasio_number_outputs;
+     BOOL                        wineasio_autostart_server;
++    /* JACK's latest: while not active, it only knows the size asked for */
++    LONG                        jack_current_buffersize;
+     BOOL                        wineasio_connect_to_hardware;
+     BOOL                        wineasio_fixed_buffersize;
+     LONG                        wineasio_preferred_buffersize;
+@@ -450,13 +454,20 @@ HIDDEN LONG STDMETHODCALLTYPE Init(LPWINEASIO iface, void *sysRef)
+ {
+     IWineASIOImpl   *This = (IWineASIOImpl *)iface;
+     jack_status_t   jack_status;
++    struct rlimit   memlock;
+     jack_options_t  jack_options = This->wineasio_autostart_server ? JackNullOption : JackNoStartServer;
+     int             i;
+ 
+     This->sys_ref = sysRef;
+-    mlockall(MCL_FUTURE);
++    /* With a low limit every later allocation fails, thread stacks included */
++    if (!getrlimit(RLIMIT_MEMLOCK, &memlock) && memlock.rlim_cur >= WINEASIO_MINIMUM_MEMLOCK)
++        mlockall(MCL_FUTURE);
+     configure_driver(This);
+ 
++    /* Before the client opens: JACK's notification thread is made there, and the
++     * host's callbacks need a thread that Wine knows */
++    jackbridge_set_thread_creator(jack_thread_creator);
++
+     if (!(This->jack_client = jackbridge_client_open(This->jack_client_name, jack_options, &jack_status)))
+     {
+         WARN("Unable to open a JACK client as: %s\n", This->jack_client_name);
+@@ -466,6 +477,7 @@ HIDDEN LONG STDMETHODCALLTYPE Init(LPWINEASIO iface, void *sysRef)
+ 
+     This->host_sample_rate = jackbridge_get_sample_rate(This->jack_client);
+     This->host_current_buffersize = jackbridge_get_buffer_size(This->jack_client);
++    This->jack_current_buffersize = This->host_current_buffersize;
+ 
+     /* Allocate IOChannel structures */
+     This->input_channel = HeapAlloc(GetProcessHeap(), 0, (This->wineasio_number_inputs + This->wineasio_number_outputs) * sizeof(IOChannel));
+@@ -507,8 +519,6 @@ HIDDEN LONG STDMETHODCALLTYPE Init(LPWINEASIO iface, void *sysRef)
+     }
+     TRACE("%i IOChannel structures initialized\n", This->wineasio_number_inputs + This->wineasio_number_outputs);
+ 
+-    jackbridge_set_thread_creator(jack_thread_creator);
+-
+     if (!jackbridge_set_buffer_size_callback(This->jack_client, jack_buffer_size_callback, This))
+     {
+         jackbridge_client_close(This->jack_client);
+@@ -643,6 +653,10 @@ HIDDEN LONG STDMETHODCALLTYPE Start(LPWINEASIO iface)
+     This->host_buffer_index = This->host_buffer_index ? 0 : 1;
+ 
+     This->host_driver_state = Running;
++    /* what changed between CreateBuffers() and here */
++    if (jackbridge_get_sample_rate(This->jack_client) != This->host_sample_rate)
++        jack_sample_rate_callback(jackbridge_get_sample_rate(This->jack_client), This);
++    jack_buffer_size_callback(This->jack_current_buffersize, This);
+     TRACE("WineASIO successfully loaded\n");
+     return 0;
+ }
+@@ -736,9 +750,10 @@ HIDDEN LONG STDMETHODCALLTYPE GetBufferSize(LPWINEASIO iface, LONG *minSize, LON
+ 
+     if (This->wineasio_fixed_buffersize)
+     {
+-        *minSize = *maxSize = *preferredSize = This->host_current_buffersize;
++        /* JACK's size may have changed since the buffers were made */
++        *minSize = *maxSize = *preferredSize = This->jack_current_buffersize;
+         *granularity = 0;
+-        TRACE("Buffersize fixed at %d\n", (int)This->host_current_buffersize);
++        TRACE("Buffersize fixed at %d\n", (int)*preferredSize);
+         return 0;
+     }
+ 
+@@ -963,8 +978,9 @@ HIDDEN LONG STDMETHODCALLTYPE CreateBuffers(LPWINEASIO iface, BufferInformation
+     /* set buf_size */
+     if (This->wineasio_fixed_buffersize)
+     {
+-        if (This->host_current_buffersize != bufferSize)
++        if (This->jack_current_buffersize != bufferSize)
+             return -997;
++        This->host_current_buffersize = bufferSize;
+         TRACE("Buffersize fixed at %d\n", (int)This->host_current_buffersize);
+     }
+     else
+@@ -1246,7 +1262,8 @@ static inline int jack_buffer_size_callback(jack_nframes_t nframes, void *arg)
+ {
+     IWineASIOImpl   *This = (IWineASIOImpl*)arg;
+ 
+-    if(This->host_driver_state != Running)
++    This->jack_current_buffersize = nframes;
++    if(This->host_driver_state != Running || nframes == This->host_current_buffersize)
+         return 0;
+ 
+     if (This->host_callbacks->sendNotification(1, 3, 0, 0))
+@@ -1276,8 +1293,9 @@ static inline int jack_process_callback(jack_nframes_t nframes, void *arg)
+     jack_position_t             jack_position;
+     DWORD                       time;
+ 
+-    /* output silence if the host callback isn't running yet */
+-    if (This->host_driver_state != Running)
++    /* output silence if the host callback isn't running yet, or its buffers have another
++     * size until it makes new ones */
++    if (This->host_driver_state != Running || nframes != This->host_current_buffersize)
+     {
+         for (i = 0; i < This->host_active_outputs; i++)
+             memset(jackbridge_port_get_buffer(This->output_channel[i].port, nframes),
+@@ -1339,10 +1357,13 @@ static inline int jack_sample_rate_callback(jack_nframes_t nframes, void *arg)
+ {
+     IWineASIOImpl   *This = (IWineASIOImpl*)arg;
+ 
+-    if(This->host_driver_state != Running)
++    if (nframes == This->host_sample_rate)
+         return 0;
+ 
+     This->host_sample_rate = nframes;
++    if(This->host_driver_state != Running)
++        return 0;
++
+     This->host_callbacks->sampleRateChanged(nframes);
+     return 0;
+ }
+-- 
+2.56.1
+

@@ -129,6 +129,21 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo build --example tray-test'
 dev/in-nested.sh shell/target/debug/examples/tray-test
 ```
 
+## Windows music programs
+
+`dev/asio-test.c` opens WineASIO as AmpliTube does, runs with a chosen load and says which
+buffer and rate it got, whether cycles came late, and whether it lived through a change of the
+buffer. It needs the real session, for the real interface, and plays silence:
+
+```sh
+toolbox run -c lux-dev sudo dnf install --setopt=install_weak_deps=False wine-devel mingw64-gcc
+apps/build-wineasio.sh
+toolbox run -c lux-dev x86_64-w64-mingw32-gcc -O2 -o .dev-config/asio-test.exe dev/asio-test.c \
+    -lole32 -ladvapi32 -luuid
+session/lux-amplitube --exec "$PWD/.dev-config/asio-test.exe" 40 50    # 40 seconds, half of each cycle
+journalctl --user -t lux-amplitube -e
+```
+
 ## The lock screen
 
 ```sh

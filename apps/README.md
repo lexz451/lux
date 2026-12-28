@@ -8,6 +8,7 @@ built in a toolbox and never installed to `/usr`.
 | --- | --- | --- |
 | `build-satty.sh` | Satty, the screenshot editor | yes |
 | `build-gtklock.sh` | gtklock, the lock screen's program, with patches (`patches/gtklock/`) | yes |
+| `build-wineasio.sh` | WineASIO, low-latency sound for Windows music programs, with a patch (`patches/wineasio/`) | not yet |
 | `build-vicinae.sh` | Vicinae, the launcher, with symbols without tiles | yes |
 | `build-din.sh` | Din, a calendar | yes |
 | `build-penguin.sh` | Penguin Mail | yes |

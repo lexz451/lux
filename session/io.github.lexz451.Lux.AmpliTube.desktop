@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=AmpliTube
+Comment=Guitar and bass amplifiers and effects
+Exec=lux-amplitube
+Icon=audio-card
+Type=Application
+Categories=AudioVideo;Audio;Music;
+Keywords=Guitar;Bass;Amp;Amplifier;Effects;IK Multimedia;
+StartupWMClass=amplitube 5.exe
+Actions=manager;
+
+[Desktop Action manager]
+Name=Updates and More Sounds
+Exec=lux-amplitube --manager

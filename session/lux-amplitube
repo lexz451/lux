@@ -1,0 +1,188 @@
+#!/bin/sh
+# AmpliTube, a guitar amplifier for Windows, under Wine: one command and one menu
+# entry that do whatever comes next. Nothing to set up before.
+#
+#   lux-amplitube             AmpliTube. Until it's installed: IK Product Manager,
+#                             which installs it. Until that is: its installer, from
+#                             the downloads folder
+#   lux-amplitube --manager   IK Product Manager, for updates and more sounds
+#   lux-amplitube --exec PROGRAM [ARGUMENTS]
+#                             any other program in AmpliTube's Wine prefix
+#
+# Buffer size and rate are PipeWire's (Settings > Sound), read at each start. Why
+# each step is there: docs/amplitube-reference.md.
+set -eu
+
+export WINEPREFIX="${XDG_DATA_HOME:-$HOME/.local/share}/wineprefixes/amplitube"
+export WINEDEBUG="${WINEDEBUG:--all}"
+# Lux's WineASIO: installed beside this script, or in the build folder.
+here=$(dirname "$(realpath "$0")")
+WINEDLLPATH=$here/../lib/lux-wine
+[ -d "$WINEDLLPATH" ] || WINEDLLPATH=$(realpath "$here/../apps/build/wine")
+export WINEDLLPATH
+programs="$WINEPREFIX/drive_c/Program Files/IK Multimedia"
+manager_page=https://www.ikmultimedia.com/products/productmanager/
+
+# In a unit of its own, which ends with the session: whatever Wine leaves running
+# goes too. A copy left without a window would swallow every later start. It lasts
+# until the last program in it ends (ExitType), since they share Wine's server.
+if [ "${1:-}" != --inside ]; then
+    exec systemd-run --user --quiet --collect --unit="app-lux-amplitube-$$" \
+        --description=AmpliTube --slice=app.slice \
+        -p PartOf=graphical-session.target -p After=graphical-session.target \
+        -p ExitType=cgroup -p TimeoutStopSec=10 \
+        "$(realpath "$0")" --inside "$@"
+fi
+shift
+
+tell() { notify-send --app-name=AmpliTube --icon=audio-x-generic "$@"; }
+
+# The newest file in the downloads folder with one of these names.
+newest() {
+    # shellcheck disable=SC2012
+    (cd "$(xdg-user-dir DOWNLOAD)" && ls -td -- "$@" 2>/dev/null | head -n 1 | sed "s|^|$PWD/|")
+}
+
+first() {
+    for file in "$@"; do
+        if [ -e "$file" ]; then
+            printf '%s\n' "$file"
+            return
+        fi
+    done
+}
+
+# "update: id:0 key:'clock.rate' value:'48000' type:''"
+pipewire_setting() {
+    pw-metadata -n settings 0 "$1" | sed -n "s/.*key:'$1' value:'\([0-9]*\)'.*/\1/p"
+}
+
+# A new prefix. The mark comes last, so that a start that was interrupted is redone.
+set_up() {
+    [ ! -e "$WINEPREFIX/lux-ready" ] || return 0
+    tell "Preparing AmpliTube" "The first start takes a little longer."
+    trap 'tell "AmpliTube could not be prepared" "Opening it again tries once more."' EXIT
+    mkdir -p "$(dirname "$WINEPREFIX")"
+    # No menu entries and file types from Wine: ours is the one that works.
+    WINEDLLOVERRIDES=winemenubuilder.exe= wineboot -i
+    wine reg add 'HKCU\Software\Wine\DllOverrides' /v winemenubuilder.exe /d '' /f
+    # Sounds other than ASIO's: the PulseAudio driver asks every device at the start,
+    # and waits a minute for one that doesn't answer (an AirPlay speaker).
+    wine reg add 'HKCU\Software\Wine\Drivers' /v Audio /d alsa /f
+    # Not wineasio-register: it looks for a wine64, which Wine 11 no longer has, does
+    # nothing and says it went well.
+    wine regsvr32 /s wineasio-lux.dll
+    # A program that crashed ends, instead of waiting behind a dialog.
+    wine reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f
+    # Installers put Windows shortcuts on the desktop, which nothing here opens.
+    for desktop in "$WINEPREFIX"/drive_c/users/*/Desktop; do
+        if [ -L "$desktop" ]; then
+            rm "$desktop"
+            mkdir "$desktop"
+        fi
+    done
+    wineserver -w
+    touch "$WINEPREFIX/lux-ready"
+    trap - EXIT
+}
+
+# How WineASIO, a JACK program, is to run.
+sound() {
+    buffer=$(pipewire_setting clock.force-quantum)
+    rate=$(pipewire_setting clock.force-rate)
+    [ "${buffer:-0}" -ne 0 ] || buffer=256
+    [ "${rate:-0}" -ne 0 ] || rate=$(pipewire_setting clock.rate)
+    # WineASIO believes the rate asked for here, not the one it gets.
+    export PIPEWIRE_LATENCY="$buffer/${rate:-48000}"
+    # Held while it runs, or another program could change it, with a gap in the sound.
+    # Settings still can.
+    export PIPEWIRE_QUANTUM="$PIPEWIRE_LATENCY"
+    # Its first two channels each way are the default devices' (Settings > Sound). More
+    # would go on to the next device, such as the screen's speakers.
+    export WINEASIO_NUMBER_INPUTS=2 WINEASIO_NUMBER_OUTPUTS=2
+}
+
+# WineASIO connects itself when it starts. This makes the same connections again when
+# the interface was unplugged and is back. What the user changes meanwhile, in
+# qpwgraph, stays until then.
+#
+# pw-link -m says "+PORT" for each port that's there or new, and pw-link -l lists a
+# port's connections below it: "  |-> PORT" or "  |<- PORT".
+connections() {
+    pw-link -l | client=$client awk '
+        index($0, ENVIRON["client"] ":") == 1 { port = $0; next }
+        /^[^ ]/ { port = "" }
+        port && /^  \|->/ { print port "\t" substr($0, 7) }
+        port && /^  \|<-/ { print substr($0, 7) "\t" port }'
+}
+
+keep_connected() {
+    # WineASIO's name in PipeWire: the program's, up to 31 bytes.
+    client=$(basename "$1" .exe | cut -b -31)
+    wanted=
+    tab=$(printf '\t')
+    pw-link -o -i -m | while read -r event; do
+        port=${event#+}
+        case $event in
+        "+$client:"*)
+            # Started, or started over: the connections follow at once.
+            sleep 1
+            wanted=$(connections)
+            ;;
+        +*)
+            printf '%s\n' "$wanted" | while IFS=$tab read -r from to; do
+                if [ -n "$from" ] && { [ "$port" = "$from" ] || [ "$port" = "$to" ]; }; then
+                    pw-link "$from" "$to" 2>/dev/null || :
+                fi
+            done
+            ;;
+        esac
+    done
+}
+
+run() {
+    sound
+    keep_connected "$1" &
+    watcher=$!
+    status=0
+    wine "$@" || status=$?
+    # The rest of the unit lasts as long as Wine's programs do.
+    wineserver -w
+    pkill -P "$watcher" || :
+    kill "$watcher" 2>/dev/null || :
+    exit "$status"
+}
+
+set_up
+
+amplitube=$(first "$programs"/AmpliTube*/AmpliTube*.exe)
+manager=$(first "$programs"/*Product\ Manager*/*Product\ Manager*.exe)
+
+case ${1:-} in
+--exec)
+    shift
+    run "$@"
+    ;;
+--manager) ;;
+*)
+    [ -z "$amplitube" ] || run "$amplitube"
+    ;;
+esac
+[ -z "$manager" ] || run "$manager"
+
+# IK's download is a zip with the installer in it.
+installer=$(newest ik_product_manager*.zip ik_product_manager*.exe)
+if [ -z "$installer" ]; then
+    tell "Download IK Product Manager for Windows" \
+        "It installs AmpliTube. When the download is done, open AmpliTube again."
+    exec xdg-open "$manager_page"
+fi
+case $installer in
+*.zip)
+    unpacked=$(mktemp -d)
+    trap 'rm -rf "$unpacked"' EXIT
+    unzip -q "$installer" -d "$unpacked"
+    installer=$(find "$unpacked" -iname '*.exe' | head -n 1)
+    ;;
+esac
+run "$installer"

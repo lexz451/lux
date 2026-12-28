@@ -191,6 +191,16 @@ as_user -m 644 session/portals/xdg-desktop-portal-wlr.ini "$home/.config/xdg-des
 as_user -m 644 session/lux-mimeapps.list session/io.github.lexz451.Lux.Welcome.desktop \
     "$home/.local/share/applications/"
 
+# AmpliTube's start command and menu entry, where apps/build-wineasio.sh made what it needs.
+if [ -d apps/build/wine ]; then
+    as_user -m 755 session/lux-amplitube "$home/.local/bin/lux-amplitube"
+    as_user -m 644 session/io.github.lexz451.Lux.AmpliTube.desktop "$home/.local/share/applications/"
+    rm -rf "$home/.local/lib/lux-wine"
+    as_user -d "$home/.local/lib"
+    cp -r apps/build/wine "$home/.local/lib/lux-wine"
+    chown -R "$user:$user" "$home/.local/lib/lux-wine"
+fi
+
 # Wayfire and its plugins, built by compositor/build.sh: the whole prefix,
 # replacing the previous copy. Its binaries find their libraries relative to
 # themselves, and lux-session points Wayfire at the plugins.
