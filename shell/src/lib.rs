@@ -1,7 +1,7 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
 //! `lux-bridge` (bridge/), `lux-greeter` (greeter/), `lux-polkit` (polkit/),
-//! `lux-weather` (weather/) and `lux-events` (events/).
+//! `lux-weather` (weather/), `lux-events` (events/) and `lux-welcome` (welcome/).
 
 pub mod apps;
 pub mod clock_format;
@@ -10,6 +10,7 @@ pub mod decode;
 pub mod events;
 pub mod frames;
 pub mod ini;
+pub mod key_names;
 pub mod keyboard_config;
 pub mod layouts;
 pub mod login_picture;
@@ -21,6 +22,7 @@ pub mod panel_config;
 pub mod pictures;
 pub mod scope;
 pub mod screen;
+pub mod settings_app;
 pub mod shared;
 pub mod shift;
 pub mod shortcuts;
@@ -50,6 +52,9 @@ pub const DND_ACTION: &str = "do-not-disturb";
 pub const CAPTURE_ID: &str = "io.github.lexz451.Lux.Capture";
 pub const RECORDING_ACTION: &str = "recording";
 
+/// lux-welcome's app ID, and the name of its desktop file.
+pub const WELCOME_ID: &str = "io.github.lexz451.Lux.Welcome";
+
 /// Panel height in pixels, on most screens: `notch::panel_height` tells it for one.
 pub const PANEL_HEIGHT: i32 = 30;
 
@@ -68,6 +73,14 @@ pub fn own_settings() -> bool {
     real_session() || std::env::var("LUX_NESTED").as_deref() == Ok("1")
 }
 
+/// A file that Lux keeps for the user, in `~/.local/state/lux`.
+pub fn state_file(name: &str) -> std::path::PathBuf {
+    let state = std::env::var_os("XDG_STATE_HOME").map(std::path::PathBuf::from);
+    let state = state.filter(|folder| folder.is_absolute());
+    let state = state.unwrap_or_else(|| gtk::glib::home_dir().join(".local/state"));
+    state.join("lux").join(name)
+}
+
 /// Whether the screen is locked (session/lux-lock).
 pub fn locked() -> bool {
     let mut systemctl = std::process::Command::new("systemctl");
@@ -84,5 +97,7 @@ mod tests {
         assert_eq!(name, Some(".Notifications"));
         let name = super::CAPTURE_ID.strip_prefix(super::APP_ID);
         assert_eq!(name, Some(".Capture"));
+        let name = super::WELCOME_ID.strip_prefix(super::APP_ID);
+        assert_eq!(name, Some(".Welcome"));
     }
 }
