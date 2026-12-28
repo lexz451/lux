@@ -1,6 +1,6 @@
 # Lux's Wayfire plugins, built against the Wayfire in compositor/build/prefix
 # by compositor/build.sh.
-project('lux-compositor-plugins', 'cpp',
+project('lux-compositor-plugins', ['c', 'cpp'],
     version: '0.1.0',
     license: 'MIT',
     meson_version: '>=0.59.0',

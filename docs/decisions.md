@@ -2672,3 +2672,25 @@ was given). `visual-changes.md` has the state of each change and the tested rule
   something GTK does inside, which a release may change: then apps change when they're started
   again, as before.
 - **Alternatives:** patching libadwaita or `LD_PRELOAD` (ruled out); telling people to start apps again.
+
+## 2026-12-27 · Blur only where the glass is, with ext-background-effect
+
+- **Decision:** `lux-glass` offers the Wayland protocol `ext-background-effect-v1`, and blurs a surface of the
+  shell or the launcher only where its program says. The shell says it with `backdrop-filter` in
+  CSS. `dev/bench.sh` measures it. Cutting-edge: the protocol is in its testing phase, and GTK has it
+  since 4.23.3.
+- **Why:** everything that moved near a window of the shell was blurred again, also under its
+  invisible parts. GPU time a frame, on an M2 at 2880x1800, before and after: a window near the dock
+  8.7 → 0.9 ms (59 → 115 frames a second), beside the open command center 9.0 → 1.1 (57 → 116),
+  behind the panel and dock 6.1 → 4.3 (64 → 86), behind banners 7.0 → 4.7 (65 → 84).
+- **Looks:** compared with pictures of the build before. The glass of dock, its label and previews,
+  banners, command center, launcher and the solid panel is the same, to 1 of 255, and one pixel to 4. Two things
+  changed: the panel's text has no dark fringe anymore when a bright window is under it, and
+  Vicinae draws a faint shadow, which it does only where it can say where its blur goes.
+- **Costs:** GTK blurs its own, empty background there too, each time it draws; that isn't measured. GTK's
+  threshold of 10px is inside GTK and may change: then the dock has no blur, which the benchmark
+  notices.
+- **Way back:** without `backdrop-filter` and the protocol it's as before. A program without the
+  protocol is blurred on its whole surface.
+- **Alternatives:** the places over Wayfire's IPC (a frame late in every animation); the input region
+  (the dock's label and previews aren't in it).

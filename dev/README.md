@@ -26,6 +26,15 @@ dev/reload.sh              # or once, by hand
   Wayfire keeps its plugins, so after a plugin change close the session and
   run `nested.sh` again.
 
+`bench.sh` measures how long Wayfire's frames take while a window moves near and behind the
+panel, the dock, banners and the command center: on the real GPU, in a headless session
+of its own, with nothing on the host's screen. It needs a release build of the shell. All scenes
+take about two minutes; name one to run only that (`dev/bench.sh near-dock`). `--shots DIR` also saves
+a picture of each, to compare looks before and after a change, `--prefix` and `--shell` take
+another build, and `--run COMMAND` runs something else in there. It refuses to measure when Wayfire
+draws in software or the dock has no blur: both give times that are wrong or too good. When the
+toolbox's Mesa doesn't know the GPU, it uses the host's.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only

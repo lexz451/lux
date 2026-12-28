@@ -140,6 +140,16 @@ over pure white, at scales 1 and 1.67.
   `lux-glass`: this one takes the surfaces over from it, and without this one they keep
   Wayfire's blur, without the limit. Taken off the list while Wayfire runs, open surfaces
   have no blur until they open again.
+- **Only where the glass is.** The dock's window is as wide as the screen and a pane's covers
+  all of it, but the blur costs only as much as what people see of them. Programs say where
+  with `ext-background-effect-v1` (`background-effect.cpp`), in the same commit as the picture,
+  so it follows every animation. GTK 4.24 does it for whatever has `backdrop-filter` in CSS
+  with `blur(10px)` or more (`--lux-glass` in `shell/src/surface.rs`), and Vicinae for its
+  window. **A new see-through surface needs `backdrop-filter: var(--lux-glass)`, or it gets no
+  blur.** 20 px around it are drawn too, for shadows and what GTK doesn't count
+  (`GLASS_EDGE`). A program that doesn't know the protocol gets it on its whole surface.
+- **Loaded once, it stays in memory** (`nodelete`): programs keep objects of the protocol
+  after the plugin is unloaded.
 - **App windows** only with `[lux-glass] windows = true` (off by default). Only inside the
   window's edges, not under the shadow a program draws around itself: corners of 15, none
   when maximized, tiled or fullscreen, none at the bottom under Lux's own title bars.
@@ -155,7 +165,8 @@ over pure white, at scales 1 and 1.67.
 - **Cost**, headless on an M2 at 2880x1800, with a moving picture over the whole screen
   behind three windows of 1000x600 at scale 2: 8.2 ms for a frame, 4.5 without glass, 14 with
   Wayfire's blur on the same windows. Wayfire's process took 46% of a core, at 122 frames a
-  second. Nothing is drawn again while nothing moves. Battery isn't measured.
+  second. Nothing is drawn again while nothing moves. Battery isn't measured. For the panel, the
+  dock, banners and a pane: `dev/bench.sh`.
 - **A bug in Wayfire's blur, avoided here:** a surface that reaches the right or bottom edge of
   the screen could get a purple tint along its other edge, depending on its size
   (`prepare()` in `lux-glass.cpp` says why). Without this plugin the tint is still there.

@@ -336,6 +336,13 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo test'
 toolbox run -c lux-dev meson test -C compositor/build/plugins
 ```
 
+How fast Wayfire draws with the shell's glass, before and after a change to either
+(`dev/README.md`; needs `cargo build --release`):
+
+```sh
+dev/bench.sh
+```
+
 Build the image and start it in a VM, without root and with nothing installed
 on the host (`image/README.md`):
 

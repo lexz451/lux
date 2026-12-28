@@ -10,6 +10,9 @@
 // App windows, when `windows` is on, get it only inside their edges, not under the
 // shadow they draw around themselves, and not at all when they say they're opaque.
 //
+// A surface whose program says where its glass is (background-effect.hpp) gets it only
+// there: the dock's window is as wide as the screen, a pane's covers all of it.
+//
 // Other programs learn whether the limit is there over Wayfire's IPC:
 // `lux-glass/state` and `lux-glass/watch` (README.md).
 //
@@ -45,10 +48,20 @@
 #include <wayfire/view-transform.hpp>
 #include <wayfire/view.hpp>
 
+#include "background-effect.hpp"
+
 namespace
 {
 // A libadwaita window's corners.
 constexpr double WINDOW_RADIUS = 15;
+
+// How far around the glass a program names it's still drawn. A little of the blur shows
+// through a shadow (17 px), and GTK doesn't count what a surface draws outside its box: the
+// cards behind a stack of notifications (12 px) and the arrow of the dock's previews.
+constexpr double GLASS_EDGE = 20;
+
+// How much larger than the glass a single box around it may be to stand in for it.
+constexpr double MOSTLY_FULL = 1.3;
 
 // The transformer Wayfire's blur plugin puts on a view goes by the name of its class,
 // which no header has.
@@ -187,6 +200,8 @@ struct painter_t
     std::unique_ptr<wf_blur_base> blur;
     OpenGL::program_t program;
     bool works = false;
+    // While the plugin is loaded.
+    std::unique_ptr<lux::background_effects_t> effects;
 
     wf::option_wrapper_t<std::string> method{"blur/method"};
     wf::option_wrapper_t<double> saturation{"blur/saturation"};
@@ -367,6 +382,76 @@ class glass_node_t : public wf::scene::transformer_base_node_t
         return shape;
     }
 
+    // Where the program says its glass is, in the coordinates the surface is drawn in.
+    // Nothing when it doesn't say, and for app windows: those have it all over.
+    std::optional<wf::regionf_t> get_glass()
+    {
+        auto v = view.lock();
+        if (is_window || !painter->effects || !v || !v->get_wlr_surface())
+        {
+            return {};
+        }
+
+        auto region = painter->effects->region_of(v->get_wlr_surface());
+        if (!region)
+        {
+            return {};
+        }
+
+        return place(simplify(*region));
+    }
+
+    // GTK names a rounded corner row by row, and each row would be drawn by itself in
+    // every step of the blur. One box instead, when it's hardly larger: the surface isn't
+    // drawn in the corners, so nothing shows there.
+    static wf::region_t simplify(const wf::region_t& region)
+    {
+        const auto all = region.get_extents();
+        double inside = 0;
+        for (const auto& box : region)
+        {
+            inside += 1.0 * (box.x2 - box.x1) * (box.y2 - box.y1);
+        }
+
+        const double box = 1.0 * (all.x2 - all.x1) * (all.y2 - all.y1);
+        return inside * MOSTLY_FULL >= box ? wf::region_t{wlr_box_from_pixman_box(all)} : region;
+    }
+
+    // From the surface's own coordinates to those it's drawn in.
+    wf::regionf_t place(const wf::region_t& region)
+    {
+        wf::regionf_t placed;
+        auto v = view.lock();
+        if (!v)
+        {
+            return placed;
+        }
+
+        for (const auto& box : region)
+        {
+            double x1 = INFINITY, y1 = INFINITY, x2 = -INFINITY, y2 = -INFINITY;
+            for (wf::pointf_t corner : {wf::pointf_t{1.0 * box.x1, 1.0 * box.y1},
+                {1.0 * box.x2, 1.0 * box.y1}, {1.0 * box.x1, 1.0 * box.y2}, {1.0 * box.x2, 1.0 * box.y2}})
+            {
+                for (wf::scene::node_t *node = v->get_surface_root_node().get(); node && (node != this);
+                     node = node->parent())
+                {
+                    corner = node->to_global(corner);
+                }
+
+                x1 = std::min(x1, corner.x);
+                y1 = std::min(y1, corner.y);
+                x2 = std::max(x2, corner.x);
+                y2 = std::max(y2, corner.y);
+            }
+
+            placed |= wf::geometry_t{x1 - GLASS_EDGE, y1 - GLASS_EDGE,
+                x2 - x1 + 2 * GLASS_EDGE, y2 - y1 + 2 * GLASS_EDGE};
+        }
+
+        return placed;
+    }
+
     // What's opaque, in the coordinates the surface is drawn in. Empty when a
     // transformer is in between.
     wf::regionf_t get_opaque_region()
@@ -457,7 +542,9 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
     void schedule_instructions(std::vector<wf::scene::render_instruction_t>& instructions,
         const wf::render_target_t& target, wf::regionf_t& damage) override
     {
-        if (self->is_solid_now())
+        // Without any glass, as the panel over the wallpaper, it's a surface like others.
+        const auto named = self->get_glass();
+        if (self->is_solid_now() || (named && named->empty()))
         {
             for (auto& child : children)
             {
@@ -481,6 +568,11 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
         const auto shape = self->get_shape();
         const auto glass = shape ? shape->bounding_box() : bbox;
         wf::regionf_t padded = repaint & glass;
+        if (named)
+        {
+            padded &= *named;
+        }
+
         if (!padded.empty())
         {
             padded.expand_edges(self->painter->reach(target));
@@ -592,6 +684,24 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
         opaque.expand_edges(-painter.reach(target));
         behind ^= opaque;
 
+        // In the screen's pixels, so that the two parts don't overlap where they meet.
+        auto with_glass = target.framebuffer_region_from_geometry_region(data.damage);
+        wf::region_t without_glass;
+        if (const auto named = self->get_glass())
+        {
+            without_glass = with_glass ^ target.framebuffer_region_from_geometry_region(*named);
+            with_glass   ^= without_glass;
+            if (with_glass.empty())
+            {
+                behind.clear();
+            } else
+            {
+                auto around = *named;
+                around.expand_edges(painter.reach(target));
+                behind &= around;
+            }
+        }
+
         glm::mat4 background_matrix{1.0};
         const auto quad = target.aligned_geometry_from_geometry_box(box);
         const auto on_screen = target.framebuffer_box_from_geometry_box(quad);
@@ -628,7 +738,7 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
         {
             // All of it opaque or outside: a window of no size around nothing.
             window_size   = {1e-3, 1e-3};
-            window_matrix = glm::translate(glm::mat4(1.0), glm::vec3{-1e4, -1e4, 0});
+            window_matrix = nowhere();
         } else if (shape)
         {
             window_size   = shape->size;
@@ -651,15 +761,33 @@ class glass_render_instance_t : public wf::scene::transformer_render_instance_t<
         wf::gles::bind_render_buffer(target);
         GL_CALL(glEnable(GL_BLEND));
         GL_CALL(glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA));
-        wf::gles::for_each_scissor_rect(target, data.damage, [&]
+        draw_quad(target, with_glass);
+        if (!without_glass.empty())
         {
-            GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
-        });
+            program.uniformMatrix4f("window_matrix", nowhere());
+            program.uniform2f("window_size", 1e-3, 1e-3);
+            draw_quad(target, without_glass);
+        }
 
         GL_CALL(glBindTexture(GL_TEXTURE_2D, 0));
         GL_CALL(glActiveTexture(GL_TEXTURE0));
         GL_CALL(glBindTexture(texture.target, 0));
         program.deactivate();
+    }
+
+    static void draw_quad(const wf::render_target_t& target, const wf::region_t& region)
+    {
+        for (const auto& box : region)
+        {
+            wf::gles::scissor_render_buffer(target, wlr_box_from_pixman_box(box));
+            GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
+        }
+    }
+
+    // Puts every pixel outside the window.
+    static glm::mat4 nowhere()
+    {
+        return glm::translate(glm::mat4(1.0), glm::vec3{-1e4, -1e4, 0});
     }
 
     // From the surface's texture coordinates, minus 0.5, to those of the blurred picture,
@@ -756,6 +884,21 @@ class lux_glass_t : public wf::plugin_interface_t
         watchers.erase(ev->client);
     };
 
+    // The glass moved or changed its size. The picture's own damage may leave some out.
+    void on_glass_changed(wlr_surface *surface, const wf::region_t& before, const wf::region_t& now)
+    {
+        auto view = wf::wl_surface_to_wayfire_view(surface->resource);
+        if (!view || (view->get_wlr_surface() != surface))
+        {
+            return;
+        }
+
+        if (auto node = view->get_transformed_node()->get_transformer<glass_node_t>())
+        {
+            wf::scene::damage_node(node, node->place(before) | node->place(now));
+        }
+    }
+
     void update(wayfire_view view)
     {
         const bool wanted = works() && (surfaces.matches(view) || (windows && wf::toplevel_cast(view)));
@@ -834,6 +977,15 @@ class lux_glass_t : public wf::plugin_interface_t
             LOGE("lux-glass: the shaders don't compile; nothing gets a limit");
         }
 
+        if (painter->works)
+        {
+            painter->effects = std::make_unique<lux::background_effects_t>(wf::get_core().display,
+                [=] (wlr_surface *surface, const wf::region_t& before, const wf::region_t& now)
+            {
+                on_glass_changed(surface, before, now);
+            });
+        }
+
         look_for_wayfires_blur();
         plugins.set_callback([=] { look_for_wayfires_blur(); });
         painter->method.set_callback([=]
@@ -864,6 +1016,7 @@ class lux_glass_t : public wf::plugin_interface_t
 
         // No surface may be in use from here on; those still drawn keep the painter.
         painter->works = false;
+        painter->effects.reset();
         painter->method.set_callback(nullptr);
         for (auto& view : wf::get_core().get_all_views())
         {
