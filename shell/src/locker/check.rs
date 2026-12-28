@@ -25,6 +25,9 @@ const CHECK: &str = "check-password";
 /// How long PAM may work without a word. A wait for a finger ends by itself after 40
 /// seconds (image/files/etc/pam.d/lux-finger-wait).
 const LIMIT: Duration = Duration::from_secs(45);
+/// For following a check: before any key, which could end it with a refused finger unread
+/// and so not counted.
+pub const FIRST: glib::Priority = glib::Priority::HIGH;
 
 #[derive(Debug, PartialEq)]
 pub enum Said {
@@ -67,7 +70,7 @@ impl Check {
     }
 
     pub async fn next(&self) -> Said {
-        let line = self.output.read_line_future(glib::Priority::DEFAULT);
+        let line = self.output.read_line_future(FIRST);
         match glib::future_with_timeout(LIMIT, line).await {
             Ok(Ok(Some(line))) => said(&line),
             // The end without a word.

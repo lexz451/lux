@@ -15,8 +15,8 @@ use lux_shell::decode::{self, Source};
 use lux_shell::secret::Secret;
 use lux_shell::shared::Shared;
 
-use crate::check::{Check, Said};
-use crate::finger::{self, Tries};
+use crate::check::{Check, FIRST, Said};
+use crate::finger::{self, AfterEnter, Tries};
 use crate::pam::Outcome;
 
 const TOO_MANY: &str = "Too many tries. Use your password.";
@@ -70,6 +70,7 @@ pub struct Lock {
     asking: RefCell<Option<(Conversation, Check)>>,
     attempt: RefCell<Option<glib::JoinHandle<()>>>,
     tries: RefCell<Tries>,
+    after_enter: RefCell<AfterEnter>,
     finger: RefCell<Option<glib::JoinHandle<()>>>,
     unlock: Box<dyn Fn()>,
 }
@@ -102,6 +103,7 @@ impl Lock {
             asking: RefCell::default(),
             attempt: RefCell::default(),
             tries: RefCell::default(),
+            after_enter: RefCell::default(),
             finger: RefCell::default(),
             unlock: Box::new(unlock),
         });
@@ -188,7 +190,15 @@ impl Lock {
         if question {
             self.typed.set_text("");
         }
-        self.failed(String::new());
+        self.failed(match self.enter_ended(false) {
+            true => TOO_MANY.into(),
+            false => String::new(),
+        });
+    }
+
+    /// Whether the last finger was refused with it.
+    fn enter_ended(&self, by_pam: bool) -> bool {
+        self.after_enter.take().ended(by_pam) && self.tries.borrow_mut().refused()
     }
 
     fn failed(self: &Rc<Self>, notice: String) {
@@ -202,17 +212,29 @@ impl Lock {
     /// Until PAM asks something, or it's decided.
     fn go_on(self: &Rc<Self>, mut conversation: Conversation, mut check: Check, empty: bool) {
         self.typed.set_text("");
+        self.after_enter.take();
         self.change(|state| {
             state.field = if empty { Field::Empty } else { Field::Busy };
             state.notice.clear();
         });
         let this = Rc::clone(self);
-        let attempt = glib::spawn_future_local(async move {
+        let attempt = glib::MainContext::default().spawn_local_with_priority(FIRST, async move {
             loop {
                 let reply = match check.next().await {
                     Said::Question { secret, text } => Reply::Question { secret, text },
-                    Said::Message(text) => Reply::Message(text),
+                    Said::Message(text) => {
+                        if empty
+                            && this.after_enter.borrow_mut().said(&text)
+                            && this.tries.borrow_mut().refused()
+                        {
+                            return this.failed(TOO_MANY.into());
+                        }
+                        Reply::Message(text)
+                    }
                     Said::End(Outcome::Right) => return this.unlock(),
+                    Said::End(Outcome::Wrong) if this.enter_ended(true) => {
+                        return this.failed(TOO_MANY.into());
+                    }
                     // Without a word about a finger, it was the password.
                     Said::End(_) if conversation.messages().is_empty() => {
                         return this.failed(WRONG.into());
@@ -283,7 +305,7 @@ impl Lock {
         }
         self.tries.borrow_mut().renew();
         let this = Rc::clone(self);
-        let wait = glib::spawn_future_local(async move {
+        let wait = glib::MainContext::default().spawn_local_with_priority(FIRST, async move {
             this.wait_for_finger(&service).await;
             this.finger.replace(None);
         });

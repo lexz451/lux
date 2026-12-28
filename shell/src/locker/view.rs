@@ -71,7 +71,7 @@ pub fn window(lock: &Rc<Lock>) -> gtk::Window {
         screen.add_overlay(&hint);
     }
     window.set_child(Some(&screen));
-    window.add_controller(only_typing());
+    window.add_controller(only_typing(lock));
     entry.grab_focus_without_selecting();
     entry.set_position(-1);
     window
@@ -148,19 +148,39 @@ fn finger(lock: &Rc<Lock>) -> gtk::Box {
 }
 
 /// Keep from GTK what isn't typing: its menus, its inspector and the list of emoji.
-fn only_typing() -> gtk::EventControllerKey {
+fn only_typing(lock: &Rc<Lock>) -> gtk::EventControllerKey {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-    keys.connect_key_pressed(|_, key, _, held| match typing(key, held) {
-        true => glib::Propagation::Proceed,
-        false => glib::Propagation::Stop,
-    });
+    keys.connect_key_pressed(glib::clone!(
+        #[strong]
+        lock,
+        move |_, key, _, held| {
+            let shown = matches!(
+                lock.state.get().field,
+                Field::Question { secret: false, .. }
+            );
+            match typing(key, held, shown) {
+                true => glib::Propagation::Proceed,
+                false => glib::Propagation::Stop,
+            }
+        }
+    ));
     keys
 }
 
-fn typing(key: gdk::Key, held: gdk::ModifierType) -> bool {
-    use gdk::ModifierType;
-    if matches!(key, gdk::Key::Menu | gdk::Key::F10 | gdk::Key::Tab) {
+/// `shown` while the field shows its text: a paste would tell anyone what was copied last.
+fn typing(key: gdk::Key, held: gdk::ModifierType, shown: bool) -> bool {
+    use gdk::{Key, ModifierType};
+    // Moving the focus would select what was typed, and the next key replace it.
+    if matches!(
+        key,
+        Key::Menu | Key::F10 | Key::Tab | Key::ISO_Left_Tab | Key::KP_Tab
+    ) {
+        return false;
+    }
+    let paste = matches!(key.to_lower(), Key::v if held.contains(ModifierType::CONTROL_MASK))
+        || matches!(key, Key::Insert | Key::KP_Insert);
+    if paste && shown {
         return false;
     }
     let command = ModifierType::CONTROL_MASK | ModifierType::ALT_MASK | ModifierType::SUPER_MASK;
@@ -185,16 +205,41 @@ mod tests {
             gdk::Key::Return,
             gdk::Key::ntilde,
         ] {
-            assert!(typing(key, Held::empty()));
-            assert!(typing(key, Held::SHIFT_MASK | Held::LOCK_MASK));
+            assert!(typing(key, Held::empty(), false));
+            assert!(typing(key, Held::SHIFT_MASK | Held::LOCK_MASK, false));
         }
-        assert!(typing(gdk::Key::v, Held::CONTROL_MASK));
+        assert!(typing(gdk::Key::v, Held::CONTROL_MASK, false));
         // The inspector, the menu and the list of emoji.
         let both = Held::CONTROL_MASK | Held::SHIFT_MASK;
-        assert!(!typing(gdk::Key::D, both));
-        assert!(!typing(gdk::Key::I, both));
-        assert!(!typing(gdk::Key::F10, Held::SHIFT_MASK));
-        assert!(!typing(gdk::Key::Menu, Held::empty()));
-        assert!(!typing(gdk::Key::period, Held::CONTROL_MASK));
+        assert!(!typing(gdk::Key::D, both, false));
+        assert!(!typing(gdk::Key::I, both, false));
+        assert!(!typing(gdk::Key::F10, Held::SHIFT_MASK, false));
+        assert!(!typing(gdk::Key::Menu, Held::empty(), false));
+        assert!(!typing(gdk::Key::period, Held::CONTROL_MASK, false));
+    }
+
+    #[test]
+    fn nothing_is_pasted_where_it_can_be_read() {
+        use gdk::ModifierType as Held;
+        for (key, held) in [
+            (gdk::Key::v, Held::CONTROL_MASK),
+            (gdk::Key::V, Held::CONTROL_MASK | Held::SHIFT_MASK),
+            (gdk::Key::Insert, Held::SHIFT_MASK),
+            (gdk::Key::KP_Insert, Held::SHIFT_MASK),
+        ] {
+            assert!(typing(key, held, false), "{key:?}");
+            assert!(!typing(key, held, true), "{key:?}");
+        }
+        assert!(typing(gdk::Key::v, Held::empty(), true));
+    }
+
+    #[test]
+    fn the_focus_stays() {
+        for key in [gdk::Key::Tab, gdk::Key::ISO_Left_Tab, gdk::Key::KP_Tab] {
+            assert!(
+                !typing(key, gdk::ModifierType::SHIFT_MASK, false),
+                "{key:?}"
+            );
+        }
     }
 }

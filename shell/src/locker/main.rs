@@ -36,7 +36,7 @@ usage: lux-locker [--finger-service NAME]
        lux-locker --nested DISPLAY [--service NAME] [--finger-service NAME]
 
 It locks the screen. In a real session lux-lock starts it. To try it, --nested names
-the Wayland display of a nested or headless session, which has LUX_NESTED=1.";
+the display of the nested session it's started in: $WAYLAND_DISPLAY, with LUX_NESTED=1.";
 
 fn main() -> glib::ExitCode {
     // The process that decodes the user's picture.
@@ -81,6 +81,8 @@ struct Place {
     /// Started by systemd, which starts another one after a crash.
     unit: bool,
     nested: bool,
+    /// $WAYLAND_DISPLAY.
+    display: String,
 }
 
 impl Place {
@@ -89,6 +91,7 @@ impl Place {
             real: lux_shell::real_session(),
             unit: std::env::var_os("NOTIFY_SOCKET").is_some(),
             nested: std::env::var("LUX_NESTED").as_deref() == Ok("1"),
+            display: std::env::var("WAYLAND_DISPLAY").unwrap_or_default(),
         }
     }
 }
@@ -111,9 +114,13 @@ impl Options {
 
     /// A lock on the wrong display locks someone out of their work.
     fn allowed(&self, place: &Place) -> Result<(), &'static str> {
-        match self.nested {
+        match &self.nested {
             Some(_) if place.real || !place.nested => {
                 Err("--nested is only for a nested session (LUX_NESTED=1)")
+            }
+            // A toolbox sees the real session's display too.
+            Some(display) if *display != place.display => {
+                Err("--nested isn't the display it's started in ($WAYLAND_DISPLAY)")
             }
             Some(_) => Ok(()),
             None if !place.real => Err("this isn't a real session (LUX_SESSION isn't 1)"),
@@ -127,9 +134,6 @@ impl Options {
 fn run(options: Options) -> glib::ExitCode {
     // SAFETY: there are no other threads yet.
     unsafe {
-        if let Some(display) = &options.nested {
-            std::env::set_var("WAYLAND_DISPLAY", display);
-        }
         std::env::set_var("GDK_BACKEND", "wayland");
         // Whatever another program does, this one must start. GTK would wait for the
         // portal's answer about settings, and libadwaita too; GSettings has them. And
@@ -265,7 +269,12 @@ mod tests {
 
     #[test]
     fn locks_only_where_it_should() {
-        let place = |real, unit, nested| Place { real, unit, nested };
+        let place = |real, unit, nested| Place {
+            real,
+            unit,
+            nested,
+            display: "wayland-9".into(),
+        };
         let plain = parse("--finger-service touch").unwrap();
         assert!(plain.allowed(&place(true, true, false)).is_ok());
         // By hand, in a terminal of the real session or elsewhere.
@@ -278,6 +287,9 @@ mod tests {
         assert!(nested.allowed(&place(false, false, true)).is_ok());
         assert!(nested.allowed(&place(false, false, false)).is_err());
         assert!(nested.allowed(&place(true, true, true)).is_err());
+        // The real one's name, mistyped.
+        let other = parse("--nested wayland-0").unwrap();
+        assert!(other.allowed(&place(false, false, true)).is_err());
         // Other rules than the lock screen's would let anyone in.
         let other = parse("--service test").unwrap();
         assert!(other.allowed(&place(true, true, false)).is_err());

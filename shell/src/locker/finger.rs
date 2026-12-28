@@ -33,8 +33,7 @@ impl Tries {
     pub fn ended(&mut self, refused: bool, lasted: Duration) -> Next {
         if refused {
             self.useless = 0;
-            self.refused += 1;
-            return match self.over() {
+            return match self.refused() {
                 true => Next::TooMany,
                 // The same touch mustn't count twice.
                 false => Next::Refused(Duration::from_secs(1)),
@@ -53,6 +52,12 @@ impl Tries {
         }
     }
 
+    /// One more was refused. Whether that was the last one.
+    pub fn refused(&mut self) -> bool {
+        self.refused += 1;
+        self.over()
+    }
+
     pub fn over(&self) -> bool {
         self.refused >= MOST_REFUSED
     }
@@ -60,6 +65,32 @@ impl Tries {
     /// It's worth trying again: a password was typed, or the computer slept.
     pub fn renew(&mut self) {
         self.useless = 0;
+    }
+}
+
+/// The fingers refused after Enter on the empty field, where PAM's rules for the password
+/// ask for one, three times before they end. They're told apart by what PAM says: it asks
+/// again after each one that was refused.
+#[derive(Debug, Default)]
+pub struct AfterEnter {
+    asked: Option<String>,
+    /// Something was said since: that it was refused, or to touch it for longer.
+    answered: bool,
+}
+
+impl AfterEnter {
+    /// Whether this means that one was refused.
+    pub fn said(&mut self, text: &str) -> bool {
+        let again = self.asked.as_deref() == Some(text);
+        self.answered = self.asked.is_some() && !again;
+        self.asked.get_or_insert_with(|| text.to_owned());
+        again
+    }
+
+    /// The same when it has ended, by PAM or before that by the user. In doubt it was:
+    /// a key pressed at the right moment mustn't give another try.
+    pub fn ended(self, by_pam: bool) -> bool {
+        self.asked.is_some() && (by_pam || self.answered)
     }
 }
 
@@ -85,6 +116,23 @@ mod tests {
         }
         assert_eq!(tries.ended(true, AT_ONCE), Next::TooMany);
         assert!(tries.over());
+    }
+
+    #[test]
+    fn each_finger_after_enter_counts() {
+        let (ask, no) = ("Place your finger on the reader", "Failed to match");
+        let refused = |said: &[&str], by_pam| {
+            let mut enter = AfterEnter::default();
+            let again = said.iter().filter(|text| enter.said(text)).count();
+            again + usize::from(enter.ended(by_pam))
+        };
+        assert_eq!(refused(&[ask, no, ask, no, ask, no], true), 3);
+        // Ended by a key: while it waits, and just after a refused one.
+        assert_eq!(refused(&[ask], false), 0);
+        assert_eq!(refused(&[ask, no], false), 1);
+        assert_eq!(refused(&[ask, no, ask], false), 1);
+        // No reader.
+        assert_eq!(refused(&[], true), 0);
     }
 
     #[test]
