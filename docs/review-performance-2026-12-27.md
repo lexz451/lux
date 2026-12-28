@@ -23,7 +23,7 @@ Each claim says how it was checked: **measured**, **read** (in the source), or
 
 **Start with steps 1, 2, 4 and 5.** They are small or medium, and change no pixel.
 
-**Done since:** steps 1 and 22, on the same day ("Blur only where the glass is" in
+**Done since:** steps 1, 4 and 22, on the same day ("Blur only where the glass is" in
 `decisions.md`). Step 3 matters less now: the buffer is only used while glass is drawn again.
 
 ## Measurements
@@ -94,6 +94,10 @@ Allocate the padded region instead.
 `lux-decoration.cpp:257` calls `damage_all()`. Damage the title strip, and nothing if
 the drawn text is the same. Also check the two calls at lines 374 and 376, which run on
 each focus and size change.
+*Done:* a changing title draws 0.36 Mpx again instead of 1.81 (`dev/bench.sh title`), most of it the
+room Wayfire's `blur` plugin adds around all damage. GPU time went from 1.2 to 0.8 ms a frame: the 5.9 ms
+above was mostly blur under the dock, gone with step 1. The other two calls stay: they
+run once per change, and then the shadow does look different.
 
 **5. Handle volume and brightness keys without starting programs.** M, cutting-edge.
 *Measured in part.*

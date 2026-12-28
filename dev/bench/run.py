@@ -26,7 +26,11 @@ SCENES = {
     "behind-all": (1440, 900, 0, 0, ()),
     "banners": (1000, 600, 200, 60, ("banners",)),
     "pane": (600, 500, 100, 150, ("pane",)),
+    # Nothing moves but the title, ten times a second, as with a spinner in a terminal.
+    "title": (1000, 600, 200, 60, ()),
 }
+TITLES = r'i=0; while :; do i=$((i+1)); printf "\033]2;Task %d\007" $i; sleep 0.1; done'
+STILL_TITLE = r'printf "\033]2;Task\007"; sleep 60'
 
 
 class Ipc:
@@ -102,7 +106,11 @@ EXTRAS = {"banners": banners, "pane": pane}
 
 def window(scene, how):
     width, height, x, y, _ = SCENES[scene]
-    process = start(os.path.join(WORK, "window"), str(width), str(height), how)
+    if scene == "title":
+        script = TITLES if how == "moving" else STILL_TITLE
+        process = start("foot", "--app-id", "bench-window", "-o", "csd.preferred=server", "sh", "-c", script)
+    else:
+        process = start(os.path.join(WORK, "window"), str(width), str(height), how)
     found = lambda: [view for view in views() if view["app-id"] == "bench-window"]
     wait_for("the window", found)
     ipc.call("window-rules/configure-view", id=found()[0]["id"],

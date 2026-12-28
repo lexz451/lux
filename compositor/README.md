@@ -47,6 +47,9 @@ the corners and shadow, as in libadwaita. Apps that draw their own title bars
   toolbox run -c lux-dev compositor/build/plugins/lux-decoration/lux-decoration-preview OUT_DIR
   ```
 
+A new title redraws only the middle of the bar, where titles go, and nothing when it's the text
+already there: terminals change theirs many times a second.
+
 Everything is placed on whole pixels of the screen, at fractional scales too:
 Wayfire rounds each rectangle by itself, which left one-pixel steps and seams
 between the parts.

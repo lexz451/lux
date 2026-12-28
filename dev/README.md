@@ -27,7 +27,7 @@ dev/reload.sh              # or once, by hand
   run `nested.sh` again.
 
 `bench.sh` measures how long Wayfire's frames take while a window moves near and behind the
-panel, the dock, banners and the command center: on the real GPU, in a headless session
+panel, the dock, banners and the command center, or only a window's title changes: on the real GPU, in a headless session
 of its own, with nothing on the host's screen. It needs a release build of the shell. All scenes
 take about two minutes; name one to run only that (`dev/bench.sh near-dock`). `--shots DIR` also saves
 a picture of each, to compare looks before and after a change, `--prefix` and `--shell` take
