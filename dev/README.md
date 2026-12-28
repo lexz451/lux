@@ -129,6 +129,22 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo build --example tray-test'
 dev/in-nested.sh shell/target/debug/examples/tray-test
 ```
 
+## The lock screen
+
+```sh
+dev/check-lock.sh               # all of it, a good minute
+dev/check-lock.sh screens kill  # only these
+```
+
+It does to the lock screen what may go wrong: wrong passwords, a PAM module that crashes or hangs, killing
+or freezing the locker, screens that come and go, a fingerprint reader that fails, a sleep. After each it checks that
+the desktop, all magenta there, doesn't show and that the right password still unlocks. `dev/lock/check.py` has the cases.
+
+Never lock a nested session by hand instead: this runs in a container on top of the toolbox's files, with its own
+systemd, logind, accounts and PAM and no network, so nothing in it can reach the real session. The sleep is a
+stand-in. Pictures and logs are in `.dev-data/lock/`. Build the shell, the theme, the compositor and
+gtklock first. Not in CI, which can't start such a container.
+
 ## Several screens
 
 Wayfire's IPC adds a screen without a monitor to the running session, and takes
