@@ -38,6 +38,10 @@ const CSS: &str = "
   --lux-surface: color-mix(in srgb, var(--lux-base) 92%, transparent);
   /* The panel, where it isn't see-through. */
   --lux-bar-surface: var(--lux-base);
+  /* Tells the compositor to blur what's behind: GTK passes on where, not how
+     much (ext-background-effect), and only from 10px (BACKGROUND_BLUR_THRESHOLD
+     in its gsk/gskblurutils.c). Whatever has --lux-surface needs it. */
+  --lux-glass: blur(12px);
   /* 14%, and more with high contrast. */
   --lux-line: color-mix(in srgb, var(--window-fg-color) calc(var(--border-opacity) * 14 / 15), transparent);
   --lux-fill: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
@@ -71,6 +75,7 @@ window.lux-pane {
   color: var(--window-fg-color);
   border-radius: var(--lux-radius);
   box-shadow: var(--lux-edge), var(--lux-shadow);
+  backdrop-filter: var(--lux-glass);
 }
 .lux-surface button:focus:focus-visible {
   outline: 2px solid var(--accent-color);

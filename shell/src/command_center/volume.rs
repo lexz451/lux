@@ -1,5 +1,5 @@
 //! Volume slider for the default output (`audio.rs`). The icon button mutes
-//! and unmutes. Hidden when `wpctl` can't be run. When sound has more than one
+//! and unmutes. Hidden without an output. When sound has more than one
 //! place to go, an arrow opens the list of outputs under it. While the command
 //! center is open both follow changes made elsewhere.
 
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::{Details, Latest, Refresh, Row, clear, details_list, icon_button, slider_row};
+use super::{Details, Refresh, Row, clear, details_list, icon_button, slider_row};
 use crate::audio;
 use crate::audio::outputs::{self, Output, Watch};
 
@@ -27,11 +27,6 @@ pub fn row(details: &Rc<Details>) -> (gtk::Box, Refresh, impl Fn(bool) + use<>) 
     let updating = Rc::new(Cell::new(false));
 
     let moved: Rc<Cell<Option<Instant>>> = Rc::default();
-    let set_volume = Latest::new(|volume: f64| async move {
-        if let Err(err) = audio::set(volume).await {
-            eprintln!("lux-shell: volume: {err}");
-        }
-    });
 
     let refresh: Refresh = Rc::new(glib::clone!(
         #[weak]
@@ -43,22 +38,14 @@ pub fn row(details: &Rc<Details>) -> (gtk::Box, Refresh, impl Fn(bool) + use<>) 
         #[strong]
         updating,
         move || {
-            let (row, mute, scale, updating) = (
-                row.clone(),
-                mute.clone(),
-                scale.clone(),
-                Rc::clone(&updating),
-            );
-            glib::spawn_future_local(async move {
-                let state = audio::get().await;
-                row.set_visible(state.is_some());
-                if let Some((volume, muted)) = state {
-                    updating.set(true);
-                    scale.set_value(volume);
-                    updating.set(false);
-                    mute.set_icon_name(audio::icon(volume, muted));
-                }
-            });
+            let state = audio::get();
+            row.set_visible(state.is_some());
+            if let Some((volume, muted)) = state {
+                updating.set(true);
+                scale.set_value(volume);
+                updating.set(false);
+                mute.set_icon_name(audio::icon(volume, muted));
+            }
         }
     ));
 
@@ -73,20 +60,15 @@ pub fn row(details: &Rc<Details>) -> (gtk::Box, Refresh, impl Fn(bool) + use<>) 
             if !updating.get() {
                 moved.set(Some(Instant::now()));
                 mute.set_icon_name(audio::icon(scale.value(), false));
-                set_volume.set(scale.value());
+                audio::set(scale.value());
             }
         }
     ));
 
     let after_mute = Rc::clone(&refresh);
     mute.connect_clicked(move |_| {
-        let after_mute = Rc::clone(&after_mute);
-        glib::spawn_future_local(async move {
-            if let Err(err) = audio::toggle_mute().await {
-                eprintln!("lux-shell: volume: {err}");
-            }
-            after_mute();
-        });
+        audio::toggle_mute();
+        after_mute();
     });
 
     let show_outputs = outputs_list(&row, details);

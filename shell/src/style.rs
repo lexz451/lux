@@ -51,6 +51,7 @@ window.lux-panel.black.opposite {
    bar's color. */
 window.lux-panel.solid {
   background-color: var(--lux-bar-surface);
+  backdrop-filter: var(--lux-glass);
   color: var(--window-fg-color);
 }
 

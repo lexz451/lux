@@ -190,7 +190,8 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
   adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
   wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel \
-  libgweather-devel evolution-data-server-devel libical-glib-devel
+  libgweather-devel evolution-data-server-devel libical-glib-devel \
+  pipewire-devel clang-devel
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -208,8 +209,8 @@ reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
 `pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
 GTK 3 theme stands on. `wlsunset` is night light, and `gnome-settings-daemon` is
 only there for its settings. `gtk3-devel`, `gtk-session-lock-devel` and `pam-devel`
-build gtklock. The last three are for weather and calendar events; the whole shell needs
-them to build.
+build gtklock. The next three are for weather and calendar events, and the last two for
+the volume (the `pipewire` crate); the whole shell needs them to build.
 
 ### Setting up another machine
 
@@ -345,6 +346,13 @@ plugin's drawing (renders previews; see `compositor/README.md`):
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && cargo test'
 toolbox run -c lux-dev meson test -C compositor/build/plugins
+```
+
+How fast Wayfire draws with the shell's glass, before and after a change to either
+(`dev/README.md`; needs `cargo build --release`):
+
+```sh
+dev/bench.sh
 ```
 
 Build the image and start it in a VM, without root and with nothing installed

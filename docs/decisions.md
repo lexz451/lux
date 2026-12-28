@@ -2823,3 +2823,46 @@ The power readings varied too much from run to run to say what it saves.
 - **`opt-level = 1` for the shell's development builds,** which `luxdev` runs: measuring took 4 seconds
   without. Building again after a change still takes 4 seconds.
 - **Instead:** a sign that it's loading (not needed for a second).
+
+## 2026-12-27 · Blur only where the glass is, with ext-background-effect
+
+- **Decision:** `lux-glass` offers the Wayland protocol `ext-background-effect-v1`, and blurs a surface of the
+  shell or the launcher only where its program says. The shell says it with `backdrop-filter` in
+  CSS. `dev/bench.sh` measures it. Cutting-edge: the protocol is in its testing phase, and GTK has it
+  since 4.23.3.
+- **Why:** everything that moved near a window of the shell was blurred again, also under its
+  invisible parts. GPU time a frame, on an M2 at 2880x1800, before and after: a window near the dock
+  8.7 → 0.9 ms (59 → 115 frames a second), beside the open command center 9.0 → 1.1 (57 → 116),
+  behind the panel and dock 6.1 → 4.3 (64 → 86), behind banners 7.0 → 4.7 (65 → 84).
+- **Looks:** compared with pictures of the build before. The glass of dock, its label and previews,
+  banners, command center, launcher and the solid panel is the same, to 1 of 255, and one pixel to 4. Two things
+  changed: the panel's text has no dark fringe anymore when a bright window is under it, and
+  Vicinae draws a faint shadow, which it does only where it can say where its blur goes.
+- **Costs:** GTK blurs its own, empty background there too, each time it draws; that isn't measured. GTK's
+  threshold of 10px is inside GTK and may change: then the dock has no blur, which the benchmark
+  notices.
+- **Way back:** without `backdrop-filter` and the protocol it's as before. A program without the
+  protocol is blurred on its whole surface.
+- **Alternatives:** the places over Wayfire's IPC (a frame late in every animation); the input region
+  (the dock's label and previews aren't in it).
+
+## 2026-12-27 · Volume keys without starting a program, and the pipewire crate
+
+- **Decision:** `lux-shell` asks Wayfire for the volume and brightness keys over its IPC
+  (`command/register-binding`) instead of `wayfire.ini` starting `lux-shell volume up` for each press.
+  The volume is read and set over a connection to PipeWire (`shell/src/audio/mixer.rs`, crate
+  `pipewire` 0.10), not with `wpctl`. Changes "OSD through lux-shell's command line" and, for the
+  volume, "no PipeWire crate". The list of outputs still uses `pw-dump` and `wpctl`.
+- **Why:** measured with a private PipeWire, medians of 8 presses: the volume changes after 6 ms instead
+  of 63, and the pop-up is there after 10 ms instead of 103. The old way lost one of six quick presses and
+  went on after a held key was let go. Up and down now also work with the overview open, which
+  `wayfire.ini` can't do for keys that repeat.
+- **The crate:** PipeWire's own Rust bindings. No async runtime: its loop is one file descriptor in GTK's.
+  It needs `pipewire-devel` and `clang-devel` to build, and only `lux-shell` links the library, which
+  every system with PipeWire has.
+- **Costs:** no keys while the shell isn't running, as before. Like WirePlumber's mixer, it has to know that
+  a sound card keeps its volume on the port and other outputs on the node. PipeWire says that a
+  card's volume changed, but not to what: it's asked each time.
+- **Way back:** `lux-shell volume up` and the like still work, so the lines can return to `wayfire.ini`.
+- **Alternatives:** a Wayfire plugin (Wayfire has what's needed); PulseAudio's library (simpler to set a
+  volume, but another server in between); WirePlumber's library (its Rust bindings are at 0.0.1).

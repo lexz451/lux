@@ -34,7 +34,8 @@ RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
     git cargo rust rpm-build python3 gtk4-devel libadwaita-devel gtk4-layer-shell-devel \
     meson gcc gtk3-devel gtk-session-lock-devel pam-devel \
-    libgweather-devel evolution-data-server-devel libical-glib-devel
+    libgweather-devel evolution-data-server-devel libical-glib-devel \
+    pipewire-devel clang-devel
 WORKDIR /lux
 ENV CI=1
 # Not all of apps/: a change to another app would build the shell again.

@@ -3,6 +3,7 @@
 //! session's user change it without root. Used by the command center's
 //! slider and the OSD.
 
+use std::cell::RefCell;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
@@ -69,12 +70,25 @@ impl Backlight {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let session = dbus::system_proxy(LOGIND, &session_path().await?, SESSION_IFACE).await?;
         let args = ("backlight", name.as_str(), value).to_variant();
-        dbus::call(&session, "SetBrightness", Some(args))
-            .await
-            .map(|_| ())
+        // Finding the session takes several calls, so it's kept.
+        if let Some(session) = SESSION.with_borrow(Clone::clone)
+            && dbus::call(&session, "SetBrightness", Some(args.clone()))
+                .await
+                .is_ok()
+        {
+            return Ok(());
+        }
+        // The first time, or that session has ended.
+        let session = dbus::system_proxy(LOGIND, &session_path().await?, SESSION_IFACE).await?;
+        dbus::call(&session, "SetBrightness", Some(args)).await?;
+        SESSION.set(Some(session));
+        Ok(())
     }
+}
+
+thread_local! {
+    static SESSION: RefCell<Option<gio::DBusProxy>> = const { RefCell::new(None) };
 }
 
 fn read(device: &Path) -> Option<(u32, u32)> {

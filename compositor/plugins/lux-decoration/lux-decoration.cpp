@@ -257,7 +257,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
     wf::signal::connection_t<wf::view_title_changed_signal> on_title_changed =
         [=] (wf::view_title_changed_signal*)
     {
-        damage_all();
+        damage_title();
     };
 
     int titlebar() const
@@ -273,6 +273,20 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
     void damage_all()
     {
         wf::scene::damage_node(shared_from_this(), get_bounding_box());
+    }
+
+    // Only where the title is drawn, which a terminal may change many times a second.
+    void damage_title()
+    {
+        auto view = view_ref.lock();
+        const int width = title_space();
+        if (!view || (width <= 0) || (title.texture.get_texture() && (view->get_title() == title.text)))
+        {
+            return;
+        }
+
+        // One pixel more on each side: it's placed on whole pixels of the screen.
+        damage_frame_rect({(size.width - width) / 2.0 - 1, 0, width + 2.0, (double)titlebar()});
     }
 
     void damage_frame_rect(wf::geometry_t g)
@@ -355,6 +369,12 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         }
 
         return std::max({left, right, (double)lux::button_size(titlebar()).side});
+    }
+
+    // The most a title may take, centered on the bar.
+    int title_space() const
+    {
+        return fullscreen ? 0 : std::max(0, (int)(size.width - 2 * side_width() - 2 * TITLE_PADDING));
     }
 
   public:
@@ -467,8 +487,7 @@ class lux_decoration_node_t : public wf::scene::node_t, public wf::pointer_inter
         rect(bg, 0, r, w, t - r);
 
         // Title, centered on the bar.
-        double side = side_width();
-        int max_width = std::max(0, (int)(w - 2 * side - 2 * TITLE_PADDING));
+        int max_width = title_space();
         update_title(max_width, active, scale);
         if (max_width > 0)
         {

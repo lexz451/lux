@@ -27,6 +27,7 @@ window.lux-dock-window {
 /* The shared surface, with a corner that follows the icons'. */
 .lux-dock-bar {
   background-color: var(--lux-surface);
+  backdrop-filter: var(--lux-glass);
   border-radius: 18px;
   box-shadow: var(--lux-edge), var(--lux-shadow);
 }
@@ -96,12 +97,14 @@ window.lux-dock-window {
 
 .lux-dock-label {
   background-color: var(--lux-surface);
+  backdrop-filter: var(--lux-glass);
   color: var(--window-fg-color);
   border-radius: 7px;
   padding: 3px 11px;
 }
 .lux-dock-previews {
   background-color: var(--lux-surface);
+  backdrop-filter: var(--lux-glass);
   color: var(--window-fg-color);
   border-radius: var(--lux-radius);
   padding: 8px;

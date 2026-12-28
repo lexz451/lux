@@ -494,6 +494,59 @@ pub async fn watch_glass(on_change: impl Fn(Glass)) -> io::Result<()> {
     }
 }
 
+/// A key Wayfire hands over instead of giving it to the focused window, also
+/// while the screen is locked or the overview is open.
+#[derive(Clone, Copy, Debug)]
+pub struct Binding {
+    key: &'static str,
+    repeats: bool,
+}
+
+impl Binding {
+    pub const fn once(key: &'static str) -> Binding {
+        let repeats = false;
+        Binding { key, repeats }
+    }
+
+    /// While it's held, at the keyboard's repeat rate.
+    pub const fn repeating(key: &'static str) -> Binding {
+        let repeats = true;
+        Binding { key, repeats }
+    }
+
+    fn message(&self) -> Value {
+        let mut data = json!({"binding": self.key, "exec-always": true});
+        if self.repeats {
+            data["mode"] = json!("repeat");
+        }
+        json!({"method": "command/register-binding", "data": data})
+    }
+}
+
+/// Take these keys, and call `on_press` with the index of each one pressed.
+/// Returns only when the connection ends, and Wayfire then gives them back.
+pub async fn watch_keys(bindings: &[Binding], on_press: impl Fn(usize)) -> io::Result<()> {
+    let socket = gio::Socket::from_fd(connect()?.into()).map_err(io::Error::other)?;
+    let connection = socket.connection_factory_create_connection();
+    let (input, output) = (connection.input_stream(), connection.output_stream());
+    for binding in bindings {
+        frames::send(&output, &binding.message()).await?;
+    }
+    // The replies come in the same order.
+    let mut ids = Vec::new();
+    loop {
+        let message = frames::receive(&input).await?;
+        let id = message["binding-id"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other(message.to_string()))?;
+        if message["event"] != "command-binding" {
+            ids.push(id);
+        } else if let Some(index) = ids.iter().position(|known| *known == id) {
+            on_press(index);
+        }
+    }
+}
+
 /// End what a program captures.
 pub fn end_capture(id: i64) -> io::Result<()> {
     let reply = call(&json!({"method": "lux-capture/end", "data": {"id": id}}))?;

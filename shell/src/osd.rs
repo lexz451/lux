@@ -2,10 +2,11 @@
 //! and a level bar near the bottom of the screen, gone after a moment, as in
 //! GNOME. Clicks pass through it.
 //!
-//! Wayfire binds the keys (session/wayfire.ini) to `lux-shell volume up` and
-//! the like. GApplication hands those arguments to the running lux-shell
-//! (`main.rs`), which activates the app's `media-key` action: it changes the
-//! level, then shows the new one here.
+//! Wayfire sends the key presses over its IPC (`wayfire::watch_keys`), to the
+//! shell that asked for them, and no program starts for one. `lux-shell volume
+//! up` and the like do the same as a key, for scripts: GApplication hands those
+//! arguments to the running lux-shell (`main.rs`), which activates the app's
+//! `media-key` action. Both change the level, then show the new one here.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -18,6 +19,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::audio;
 use crate::backlight::{self, Backlight};
+use lux_shell::wayfire::{self, Binding};
 
 /// How long the OSD stays after the last key press, then how long it fades.
 const SHOW_FOR: Duration = Duration::from_millis(1500);
@@ -32,6 +34,18 @@ pub enum Key {
     BrightnessUp,
     BrightnessDown,
 }
+
+/// Up and down repeat while held. All work while the screen is locked, too.
+const BINDINGS: [(Binding, Key); 5] = [
+    (Binding::repeating("KEY_VOLUMEUP"), Key::VolumeUp),
+    (Binding::repeating("KEY_VOLUMEDOWN"), Key::VolumeDown),
+    (Binding::once("KEY_MUTE"), Key::Mute),
+    (Binding::repeating("KEY_BRIGHTNESSUP"), Key::BrightnessUp),
+    (
+        Binding::repeating("KEY_BRIGHTNESSDOWN"),
+        Key::BrightnessDown,
+    ),
+];
 
 pub const USAGE: &str = "usage: lux-shell [volume up|down|mute | brightness up|down | \
      screen on|off | leave | log-out | restart | power-off]";
@@ -52,10 +66,22 @@ impl Key {
     }
 }
 
-/// Add the `media-key` action to the app; its parameter is the words
-/// `Key::parse` reads.
+/// Answer the keys, and add the `media-key` action to the app; its parameter
+/// is the words `Key::parse` reads.
 pub fn install(app: &adw::Application) {
+    audio::mixer::start();
     let osd = Osd::new(app.upcast_ref());
+    let pressed = Rc::clone(&osd);
+    glib::spawn_future_local(async move {
+        loop {
+            let bindings = BINDINGS.map(|(binding, _)| binding);
+            let press = |index: usize| pressed.press(BINDINGS[index].1);
+            if let Err(err) = wayfire::watch_keys(&bindings, press).await {
+                eprintln!("lux-shell: volume and brightness keys: {err}");
+            }
+            glib::timeout_future(Duration::from_secs(5)).await;
+        }
+    });
     let action = gio::SimpleAction::new("media-key", Some(glib::VariantTy::STRING));
     action.connect_activate(move |_, parameter| {
         let key = parameter.and_then(|p| p.str()).and_then(Key::parse);
@@ -171,15 +197,12 @@ impl Osd {
 async fn apply(key: Key) -> Option<(&'static str, f64)> {
     match key {
         Key::VolumeUp | Key::VolumeDown | Key::Mute => {
-            let result = match key {
-                Key::VolumeUp => audio::step(audio::STEP).await,
-                Key::VolumeDown => audio::step(-audio::STEP).await,
-                _ => audio::toggle_mute().await,
-            };
-            if let Err(err) = result {
-                eprintln!("lux-shell: volume: {err}");
+            match key {
+                Key::VolumeUp => audio::step(audio::STEP),
+                Key::VolumeDown => audio::step(-audio::STEP),
+                _ => audio::toggle_mute(),
             }
-            let (volume, muted) = audio::get().await?;
+            let (volume, muted) = audio::get()?;
             Some((audio::icon(volume, muted), if muted { 0.0 } else { volume }))
         }
         Key::BrightnessUp | Key::BrightnessDown => {
