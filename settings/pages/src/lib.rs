@@ -21,6 +21,8 @@ mod dock_config;
 mod frames;
 #[path = "../../../shell/src/ini.rs"]
 mod ini;
+#[path = "../../../shell/src/key_names.rs"]
+mod key_names;
 #[path = "../../../shell/src/keyboard_config.rs"]
 mod keyboard_config;
 mod lock;

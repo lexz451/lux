@@ -98,6 +98,12 @@ esac
 # What a user has of their own wins. Without it, as for a new user on the
 # image, Lux's own holds and is updated with it.
 config=${XDG_CONFIG_HOME:-$HOME/.config}
+# Who has no folder of Lux's never had a session of it: a note for lux-welcome, which
+# shows a new user around once and then takes it away (lux-welcome.service).
+if [ ! -e "$config/lux" ]; then
+    mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/lux"
+    touch "${XDG_STATE_HOME:-$HOME/.local/state}/lux/first-start"
+fi
 # Lux's programs watch the files in it, also those that aren't there yet.
 mkdir -p "$config/lux"
 wayfire_ini=$config/lux/wayfire.ini

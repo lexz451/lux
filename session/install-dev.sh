@@ -19,6 +19,7 @@ polkit_bin=shell/target/debug/lux-polkit
 locker_bin=shell/target/debug/lux-locker
 weather_bin=shell/target/debug/lux-weather
 events_bin=shell/target/debug/lux-events
+welcome_bin=shell/target/debug/lux-welcome
 apps=apps/build/prefix
 theme=theme/build
 compositor=compositor/build/prefix
@@ -31,7 +32,7 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$welcome_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
     "$theme/vicinae/lux.json" "$theme/gtklock/dark.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
@@ -63,6 +64,7 @@ as_user -m 755 "$polkit_bin" "$home/.local/bin/lux-polkit"
 as_user -m 755 "$locker_bin" "$home/.local/bin/lux-locker"
 as_user -m 755 "$weather_bin" "$home/.local/bin/lux-weather"
 as_user -m 755 "$events_bin" "$home/.local/bin/lux-events"
+as_user -m 755 "$welcome_bin" "$home/.local/bin/lux-welcome"
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.
 if [ -e "$apps/bin/satty" ]; then
@@ -186,7 +188,8 @@ as_user -m 644 session/portals/org.freedesktop.impl.portal.desktop.lux.service \
     "$home/.local/share/dbus-1/services/"
 as_user -m 644 session/portals/lux.portal "$home/.local/share/xdg-desktop-portal/portals/"
 as_user -m 644 session/portals/xdg-desktop-portal-wlr.ini "$home/.config/xdg-desktop-portal-wlr/Lux"
-as_user -m 644 session/lux-mimeapps.list "$home/.local/share/applications/"
+as_user -m 644 session/lux-mimeapps.list session/io.github.lexz451.Lux.Welcome.desktop \
+    "$home/.local/share/applications/"
 
 # Wayfire and its plugins, built by compositor/build.sh: the whole prefix,
 # replacing the previous copy. Its binaries find their libraries relative to

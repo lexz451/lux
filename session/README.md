@@ -22,6 +22,7 @@ systemd user units and the Wayfire config.
   Evolution Data Server for the notification pane; where that or the version it was
   built with is missing, its unit is skipped.
   `lux-tray` holds back the apps that open at login until the tray is up.
+  `lux-welcome` shows a new user around, once. See below.
   `lux-ibus` runs IBus, only for who types with an input method. See below.
 - `lux-lock`, `lock/`: the lock screen. See below.
 - `wayfire.ini`: Wayfire's settings for a Lux session: plugins (including
@@ -98,13 +99,26 @@ symbols have no tiles, or the packaged one when that is missing or doesn't work
 Vicinae has a short setup of its own at a user's first login. New Lux users
 don't see it: `lux-session` marks it as done
 (`~/.local/state/vicinae/onboarding.json`) when that file isn't there yet, and
-never changes one that is. The setup asks for what Lux has set already, and
-teaches the shortcut, which Lux's own first-start setup will have to do
-(`docs/roadmap.md`).
+never changes one that is. The setup asks for what Lux has set already. The shortcut it
+teaches is in Lux's own, `lux-welcome`.
 
 There is one Lux theme, `lux`. An earlier Lux had `lux-light` and `lux-dark`:
 `lux-session` removes those two files, and puts the new name in their place where
 `~/.config/vicinae/settings.json` names them. Another theme someone chose stays.
+
+## A new user's first login
+
+`lux-welcome` (`shell/README.md`) opens once, for who never had a Lux session:
+
+1. `lux-session` leaves a note, `~/.local/state/lux/first-start`, when there is no
+   `~/.config/lux`. It makes that folder right after, so everyone who ever logged in has
+   one, and an update never brings the window up. Neither does it come up for `luxdev`,
+   where `install-dev.sh` puts files in that folder.
+2. `lux-welcome.service` runs only where the note is.
+3. The program takes the note away once its window is on the screen. When it fails before
+   that, nothing else in the session notices, and the next login tries again.
+
+"Welcome" in the launcher opens it at any time (`io.github.lexz451.Lux.Welcome.desktop`).
 
 ## Typing Chinese, Japanese and Korean
 

@@ -48,7 +48,7 @@ if [ -n "$from_image" ]; then
     cp -a "$settings" "$src/built/settings"
     open "${LUX_IMAGE:-localhost/lux:latest}"
     get /usr/lib/lux-compositor "$src/built/"
-    for program in shell dock notifications capture bridge greeter polkit locker weather events; do
+    for program in shell dock notifications capture bridge greeter polkit locker weather events welcome; do
         get "/usr/bin/lux-$program" "$src/shell/target/release/"
     done
     for file in bin/satty share/applications/satty.desktop share/licenses/satty/LICENSE \
@@ -75,7 +75,7 @@ else
     get /usr/lib/lux-compositor "$src/built/"
     tidy
     build shell
-    for program in shell dock notifications capture bridge greeter polkit locker weather events; do
+    for program in shell dock notifications capture bridge greeter polkit locker weather events welcome; do
         get "/lux/shell/target/release/lux-$program" "$src/shell/target/release/"
     done
     get /lux/apps/build/prefix "$src/apps/build/"

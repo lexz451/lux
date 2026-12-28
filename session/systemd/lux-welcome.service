@@ -1,0 +1,18 @@
+[Unit]
+Description=Welcome for new users
+PartOf=lux-session.target
+# The panel, the launcher and what applies the keyboard's settings come first: it is
+# about them.
+After=graphical-session-pre.target lux-shell.service lux-vicinae.service lux-bridge.service
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# lux-session leaves this note for who never had a session. lux-welcome takes it away
+# once its window is on the screen.
+ConditionPathExists=%S/lux/first-start
+
+[Service]
+# Not started again when it fails: the next login tries, as long as the note is there.
+ExecStart=/usr/bin/env lux-welcome
+TimeoutStopSec=5
+# Settings, opened from it, stays when it ends.
+KillMode=process

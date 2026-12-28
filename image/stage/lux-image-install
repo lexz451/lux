@@ -11,7 +11,7 @@ theme=theme/build
 
 put() { install -D -m 644 -t "$@"; }
 
-for program in shell dock notifications capture bridge greeter polkit locker weather events; do
+for program in shell dock notifications capture bridge greeter polkit locker weather events welcome; do
     install -D -m 755 "shell/target/release/lux-$program" "$out/usr/bin/lux-$program"
 done
 install -m 755 session/lux-session session/lux-lock session/lux-ibus session/lux-vicinae "$out/usr/bin/"
@@ -44,7 +44,7 @@ put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
 put "$share/xdg-desktop-portal/portals" session/portals/lux.portal
 put "$share/dbus-1/services" session/portals/org.freedesktop.impl.portal.desktop.lux.service
 install -D -m 644 session/portals/xdg-desktop-portal-wlr.ini "$out/etc/xdg/xdg-desktop-portal-wlr/Lux"
-put "$share/applications" session/lux-mimeapps.list
+put "$share/applications" session/lux-mimeapps.list session/io.github.lexz451.Lux.Welcome.desktop
 
 # What a new Brave profile starts from.
 install -D -m 644 session/brave-preferences.json "$out/opt/brave.com/brave-origin/initial_preferences"

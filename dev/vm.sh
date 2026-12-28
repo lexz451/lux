@@ -176,7 +176,7 @@ wait_ready() {
 deploy() {
     set -- shell/target/debug/lux-shell shell/target/debug/lux-dock shell/target/debug/lux-notifications \
         shell/target/debug/lux-capture shell/target/debug/lux-bridge shell/target/debug/lux-polkit shell/target/debug/lux-locker \
-        shell/target/debug/lux-weather shell/target/debug/lux-events
+        shell/target/debug/lux-weather shell/target/debug/lux-events shell/target/debug/lux-welcome
     for f in "$@" theme/build/gtk-4.0/gtk-see-through.css compositor/build/prefix/bin/wayfire; do
         [ -e "$f" ] || die "missing $f: build the shell, the theme and the compositor first (see CLAUDE.md)"
     done

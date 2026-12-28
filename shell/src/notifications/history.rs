@@ -8,8 +8,8 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use gtk::gio;
 use gtk::prelude::*;
-use gtk::{gio, glib};
 use serde_json::{Value, json};
 
 use crate::image::Picture;
@@ -25,10 +25,7 @@ const TRIES: u64 = 2;
 const MAX_FILE: u64 = 8 << 20;
 
 fn file() -> PathBuf {
-    let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from);
-    let state = state.filter(|folder| folder.is_absolute());
-    let state = state.unwrap_or_else(|| glib::home_dir().join(".local/state"));
-    state.join("lux/notifications.json")
+    lux_shell::state_file("notifications.json")
 }
 
 /// The stored ones, oldest first. If one of them makes this program crash, it
