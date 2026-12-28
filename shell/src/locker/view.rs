@@ -179,7 +179,7 @@ fn typing(key: gdk::Key, held: gdk::ModifierType, shown: bool) -> bool {
         return false;
     }
     let paste = matches!(key.to_lower(), Key::v if held.contains(ModifierType::CONTROL_MASK))
-        || matches!(key, Key::Insert | Key::KP_Insert);
+        || matches!(key, Key::Insert | Key::KP_Insert | Key::Paste);
     if paste && shown {
         return false;
     }
@@ -226,6 +226,7 @@ mod tests {
             (gdk::Key::V, Held::CONTROL_MASK | Held::SHIFT_MASK),
             (gdk::Key::Insert, Held::SHIFT_MASK),
             (gdk::Key::KP_Insert, Held::SHIFT_MASK),
+            (gdk::Key::Paste, Held::empty()),
         ] {
             assert!(typing(key, held, false), "{key:?}");
             assert!(!typing(key, held, true), "{key:?}");

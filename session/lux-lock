@@ -155,11 +155,18 @@ try_new() {
 
 finger_rules() { [ -e /etc/pam.d/lux-finger-wait ] || [ -e /usr/lib/pam.d/lux-finger-wait ]; }
 
-# GTK asks for the screen readers' bus before it locks, and waits as long as it takes.
-# Whether something hangs there: no such bus, or an error, is an answer too.
+# GTK asks for the address of the screen readers' bus before it locks, then connects to that
+# bus, another program, and waits as long as it takes. Whether one of them hangs: no such
+# bus, or an error, is an answer too. Two seconds at most, which --wait has.
 readers_hang() {
     hang=0
-    timeout 1 busctl --user call org.a11y.Bus /org/a11y/bus org.a11y.Bus GetAddress >/dev/null 2>&1 || hang=$?
+    address=$(timeout 1 busctl --user call org.a11y.Bus /org/a11y/bus org.a11y.Bus GetAddress 2>/dev/null) || hang=$?
+    # It comes as: s "unix:path=..."
+    address=$(printf '%s\n' "$address" | sed -n 's/^s "\(.*\)"$/\1/p')
+    if [ "$hang" = 0 ] && [ -n "$address" ]; then
+        timeout 1 busctl --address="$address" call org.freedesktop.DBus / org.freedesktop.DBus GetId \
+            >/dev/null 2>&1 || hang=$?
+    fi
     [ "$hang" = 124 ]
 }
 
