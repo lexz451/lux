@@ -113,7 +113,7 @@ rm -r "$root/etc/locale.conf" "$root/usr/lib/bootc" "$root/usr/lib/bootupd"
 # password-auth instead of system-auth, as in GDM's: with a finger enrolled,
 # Fedora's system-auth asks for it first and a typed password would wait.
 mkdir -p "$root/usr/lib/pam.d"
-mv "$root/etc/pam.d/lux-finger" "$root/usr/lib/pam.d/"
+mv "$root/etc/pam.d/lux-finger" "$root/etc/pam.d/lux-finger-wait" "$root/usr/lib/pam.d/"
 sed 's/system-auth/password-auth/' "$root/etc/pam.d/greetd" > "$root/usr/lib/pam.d/lux-login"
 rm -r "$root/etc/pam.d"
 
@@ -223,6 +223,7 @@ fi
 %config(noreplace) %{_sysconfdir}/greetd/lux.toml
 /usr/lib/pam.d/lux-login
 /usr/lib/pam.d/lux-finger
+/usr/lib/pam.d/lux-finger-wait
 %dir %{_unitdir}/greetd.service.d
 %{_unitdir}/greetd.service.d/lux.conf
 %{_unitdir}/greetd.service.d/lux-config.conf

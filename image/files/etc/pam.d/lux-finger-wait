@@ -1,0 +1,6 @@
+#%PAM-1.0
+# The lock screen's wait for a finger, beside its password field (gtklock's
+# --finger-service). Nothing but a finger opens it: it never sees a password, and
+# without a reader or an enrolled finger it ends at once. gtklock starts it again
+# after each touch and each 40 seconds, less than its limit for a check.
+auth  required  pam_fprintd.so max-tries=1 timeout=40
