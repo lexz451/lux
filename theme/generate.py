@@ -977,8 +977,10 @@ def gtklock_accent_css(accent):
 
 # The theme Lux's stands on, as Fedora installs it (adw-gtk3-theme).
 ADW_GTK3 = "/usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css"
-# The strip behind the tabs of Brave and other Chromium browsers.
-TAB_STRIP = "#303030"
+# Brave and other Chromium browsers: the strip behind the tabs, and the current tab
+# with the toolbar.
+TAB_STRIP = "#000000"
+CURRENT_TAB = "#303030"
 # The file window's width in px. GTK 3 takes 60 times its font size, in px and
 # rounded, and three quarters of that as the height. Files' is 890x550.
 FILE_WINDOW_WIDTH = 900
@@ -1040,12 +1042,16 @@ headerbar:not(.default-decoration) button.titlebutton {{
   min-height: {circle}px;
 }}
 
-/* The strip behind Brave's tabs. The current tab has the window's color, always, so
-   the strip has another. Only Chromium asks for a header bar with this class: GTK's
-   own never have it. */
+/* Brave's tabs: a black strip, and on it the current tab, lighter. Chromium gives the
+   current tab and the toolbar one color, the window's, so the toolbar has it too. Only
+   Chromium asks for parts with these classes: GTK's own never have them. */
 headerbar.header-bar,
 headerbar.header-bar:backdrop {{
   background: {TAB_STRIP};
+}}
+
+window.background.chromium {{
+  background-color: {CURRENT_TAB};
 }}
 
 /* Dialogs have round corners at the bottom too. */
