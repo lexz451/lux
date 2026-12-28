@@ -37,10 +37,11 @@ shift
 
 tell() { notify-send --app-name=AmpliTube --icon=audio-x-generic "$@"; }
 
-# The newest file in the downloads folder with one of these names.
-newest() {
-    # shellcheck disable=SC2012
-    (cd "$(xdg-user-dir DOWNLOAD)" && ls -td -- "$@" 2>/dev/null | head -n 1 | sed "s|^|$PWD/|")
+# The newest installer in the downloads folder.
+newest_installer() {
+    find "$(xdg-user-dir DOWNLOAD)" -maxdepth 1 -type f \
+        \( -iname 'ik_product_manager*.zip' -o -iname '*ik*product*manager*.exe' \) \
+        -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d ' ' -f 2-
 }
 
 first() {
@@ -171,7 +172,7 @@ esac
 [ -z "$manager" ] || run "$manager"
 
 # IK's download is a zip with the installer in it.
-installer=$(newest ik_product_manager*.zip ik_product_manager*.exe)
+installer=$(newest_installer)
 if [ -z "$installer" ]; then
     tell "Download IK Product Manager for Windows" \
         "It installs AmpliTube. When the download is done, open AmpliTube again."
