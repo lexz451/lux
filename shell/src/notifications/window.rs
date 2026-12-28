@@ -15,10 +15,11 @@ use std::time::Duration;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use lux_shell::monitors;
+use lux_shell::notch::{highest_panel, panel_height};
 use lux_shell::shift::Shift;
 use lux_shell::side_pane::give_back_memory;
 use lux_shell::surface::{GAP, REVEAL};
-use lux_shell::{PANEL_HEIGHT, monitors};
 
 use crate::card;
 use crate::edges::whole_step;
@@ -136,10 +137,12 @@ impl Window {
         name.filter(|_| self.is_open())
     }
 
-    /// The height of the screen the pane is on, if one was chosen.
+    /// The height below the panel of the screen the pane is on, if one was chosen.
     pub fn height(&self) -> Option<i32> {
         let screen = self.screen.borrow();
-        screen.as_ref().map(|(it, _, _)| it.geometry().height())
+        screen
+            .as_ref()
+            .map(|(it, _, _)| it.geometry().height() - panel_height(it))
     }
 
     // ---------------------------------------------------------- banners
@@ -159,6 +162,8 @@ impl Window {
         if self.state.replace(State::Banners) == State::Hidden {
             self.shift.set_hidden(0.0);
             self.set_input(true);
+            // The compositor chooses the screen.
+            self.window.set_margin(Edge::Top, highest_panel());
         }
         self.window.present();
     }
@@ -230,6 +235,7 @@ impl Window {
         self.window.set_keyboard_mode(KeyboardMode::Exclusive);
         self.window.present();
         self.window.set_focus_visible(false);
+        self.outside.set_margin(Edge::Top, panel_height(&monitor));
         self.outside.set_monitor(Some(&monitor));
         self.outside.set_visible(true);
         let weak = Rc::downgrade(self);
@@ -373,10 +379,13 @@ impl Window {
     /// it's not resizable: a resizable one never shrinks.
     fn set_tall(&self, screen: Option<&gdk::Monitor>) {
         let (height, part) = screen.map_or((-1, 0), |screen| {
-            let height = (screen.geometry().height() - PANEL_HEIGHT).max(1);
+            let height = (screen.geometry().height() - panel_height(screen)).max(1);
             let part = height % whole_step(screen.scale());
             (height - part, part)
         });
+        if let Some(screen) = screen {
+            self.window.set_margin(Edge::Top, panel_height(screen));
+        }
         self.window.set_anchor(Edge::Bottom, screen.is_some());
         self.window.set_margin(Edge::Bottom, part);
         self.window.set_resizable(screen.is_some());
@@ -478,7 +487,6 @@ fn layer_window(app: &adw::Application, name: &str) -> gtk::Window {
     window.add_css_class("lux-pane");
     window.set_layer(Layer::Overlay);
     window.set_exclusive_zone(-1);
-    window.set_margin(Edge::Top, PANEL_HEIGHT);
     window.set_keyboard_mode(KeyboardMode::None);
     window
 }

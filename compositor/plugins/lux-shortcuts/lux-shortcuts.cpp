@@ -118,7 +118,7 @@ class lux_shortcuts_t : public wf::plugin_interface_t
         on_focus.disconnect();
     }
 
-    // Super+L and Ctrl+Alt+Backspace, or what wayfire.ini has for them.
+    // The lock's and Ctrl+Alt+Backspace, or what wayfire.ini has for them.
     bool leaves_or_locks(const wf::keybinding_t& pressed)
     {
         if (exit_binding.value() == pressed)

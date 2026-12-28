@@ -2,7 +2,7 @@
 # The lock screen (gtklock) and when it comes up (swayidle). Installed beside
 # lux-session; see session/README.md.
 #
-#   lux-lock               lock the screen now (Super+L, the power menu)
+#   lux-lock               lock the screen now (its shortcut, the power menu)
 #   lux-lock --wait        the same, returning once it is locked
 #   lux-lock --unlock      unlock it (loginctl unlock-session)
 #   lux-lock --run         lux-lock.service: the locker itself

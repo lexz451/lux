@@ -21,8 +21,12 @@ mod dock_config;
 mod frames;
 #[path = "../../../shell/src/ini.rs"]
 mod ini;
+#[path = "../../../shell/src/keyboard_config.rs"]
+mod keyboard_config;
 mod lock;
 mod lock_config;
+#[path = "../../../shell/src/panel_config.rs"]
+mod panel_config;
 mod pro_audio;
 mod see_through;
 #[path = "../../../shell/src/shortcuts.rs"]

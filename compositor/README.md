@@ -81,6 +81,23 @@ move plugin itself is stock. It also keeps the dragged window behind the panel
 and the dock, where the helper would draw it in front of everything. No
 options.
 
+## lux-mac-keys
+
+Shortcuts as on a Mac, for the app that has the focus. Super (Cmd) is sent as what the app knows:
+Ctrl in most, Ctrl+Shift in terminals, so that Ctrl+C still interrupts there. `rules.cpp` has the
+tables, by kind of app, after Toshy; `test.cpp` tests them. Not taken over from Toshy: Enter to rename in
+Files, and Option for special characters. On keyboards that aren't Apple's it swaps Alt and Super,
+so that Cmd is next to the space bar. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
+from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
+
+## lux-minimize
+
+Windows shrink into their app's icon in the dock when they're minimized, and grow
+out of it. The dock tells where its icons rest, over Wayfire's IPC (`lux-minimize/targets`),
+and the plugin sets that as each window's minimize hint, which Wayfire's `zoom`
+animation goes to. Windows it knows nothing about go to the middle of the bottom edge. No
+options.
+
 ## lux-displays
 
 Gives every screen the user's settings from `~/.config/lux/displays.ini`
@@ -151,6 +168,9 @@ over pure white, at scales 1 and 1.67.
   shaders compiled; `windows` when app windows have it too. `lux-glass/watch` replies the
   same, and sends it again at each change; `false` for both when the plugin is unloaded.
   Surfaces may be 70% only with `limit`, else 92%.
+- **The blurred picture is kept** until something behind the surface changes (`scene_watcher_t`), so a
+  window that scrolls costs about as much as a solid one. If a blur ever looks out of date, try
+  `[lux-glass] keep = false`: with that it's blurred at every change.
 - **A window captured by itself** has nothing behind it: its picture is see-through.
 - **Cost**, headless on an M2 at 2880x1800, with a moving picture over the whole screen
   behind three windows of 1000x600 at scale 2: 8.2 ms for a frame, 4.5 without glass, 14 with
@@ -165,7 +185,8 @@ over pure white, at scales 1 and 1.67.
   `blur-base.cpp`, has its own copy of `prepare_blur()`, and uses protected members of
   `wf_blur_base`. It finds Wayfire's own
   blur on a surface by the name of a class (`WAYFIRES_BLUR`): if that changes, surfaces are
-  blurred twice.
+  blurred twice. `scene_watcher_t` knows the nodes that only hold others (`only_holds()`): a new
+  kind counts as one part, which is safe but may blur more often.
 
 ## lux-input-method
 

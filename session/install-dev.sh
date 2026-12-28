@@ -74,6 +74,7 @@ else
     echo "no Satty: build it with apps/build-satty.sh to edit screenshots" >&2
 fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
+as_user -m 755 dev/check-calendars.py "$home/.local/bin/check-calendars"
 # The lock screen: its script, layout, styles and picture.
 as_user -m 755 session/lux-lock "$home/.local/bin/lux-lock"
 # Lux's own build of gtklock, if apps/build-gtklock.sh made it.
@@ -211,6 +212,13 @@ if [ -d "$trial/local" ]; then
         runuser -u "$user" -- sh -c '[ -e "$1" ] || { mkdir -p "${1%/*}" && cat > "$1"; }' \
             sh "$home/$file" < "$trial/skel/$file"
     done
+    # systemd looks for the programs of login entries only in the system's folders. An
+    # entry the user turned off has another Exec line or none and stays.
+    for entry in io.github.c9dev.PenguinMail com.github.KiwiWeather; do
+        entry=$home/.config/autostart/$entry.desktop
+        [ ! -e "$entry" ] || runuser -u "$user" -- \
+            sed -i -E "s#^Exec=(penguin-mail|kiwi-weather) #Exec=$home/.local/bin/\1 #" "$entry"
+    done
     (cd "$trial/local" && find . ! -type d) | runuser -u "$user" -- tee "$trial_list" > /dev/null
     runuser -u "$user" -- update-desktop-database -q "$home/.local/share/applications" || true
     for package in python3-lxml evolution-data-server evolution-ews-core webkitgtk6.0 gvfs-goa gvfs-fuse; do
@@ -225,6 +233,8 @@ schemas=$home/.local/share/glib-2.0/schemas
 as_user -d "$home/.local/share/glib-2.0" "$schemas"
 as_user -m 644 /usr/share/glib-2.0/schemas/org.gnome.desktop.enums.xml \
     /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
+    /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml \
+    /usr/share/glib-2.0/schemas/org.gnome.system.location.gschema.xml \
     session/20_lux.gschema.override "$schemas/"
 # The same for IBus, where it's installed.
 if [ -e /usr/share/glib-2.0/schemas/org.freedesktop.ibus.engine.hangul.gschema.xml ]; then

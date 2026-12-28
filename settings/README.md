@@ -24,6 +24,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   page, which is left out.
 - `patches/0011`: the Fingerprint row on the Users page without GDM, whose setting
   GNOME asks first. It's there when there's a reader.
+- `patches/0018`: with several accounts, the page to pick a finger asks for one that no other
+  account uses: some readers can't tell two accounts' same finger apart.
 - `patches/0012`: answers in GNOME Settings' place where that isn't installed, and says so
   when an app asks for a page that is left out (below).
 - `patches/0013`: Online Accounts comes to the front when a sign-in in the browser is
@@ -101,8 +103,8 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
-| Appearance | accent color; see-through windows, off by default (open apps change when started again); background: Lux's wallpaper, those installed for GNOME, or a picture of your own | Light or dark style: Lux has one, a dark one | the accent color, for apps and Vicinae |
-| Weather | the city, searched in the list on the computer, or off; Celsius or Fahrenheit; who the data is from. The search and that name come from `lux-weather` | Automatic location: Lux has none | `lux-weather` |
+| Appearance | accent color; see-through windows, off by default; Match the Notch, only on a computer with one; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | Light or dark style: Lux has one, a dark one | the accent color, for apps and Vicinae |
+| Weather | your location or a city, searched in the list on the computer, or off; the switch for finding the location; Celsius or Fahrenheit; who the data is from. The search and that name come from `lux-weather` | | `lux-weather` |
 | Dock | icon size, magnification, window previews, the trash, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off; time until a computer on battery sleeps (shown only with a battery) | | |
 | Screen Capture | folders, pointer, window shadow, frame rate, thumbnail | | |

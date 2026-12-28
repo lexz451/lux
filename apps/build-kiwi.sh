@@ -20,7 +20,7 @@ fi
 src=build/kiwi/src
 prefix=$PWD/build/kiwi/prefix
 # A fresh source whenever the release or a patch changes.
-stamp=$(cat build-kiwi.sh patches/kiwi/* | sha256sum)
+stamp=$(cat build-kiwi.sh patches/kiwi/* kiwi-skel/.config/autostart/* | sha256sum)
 if [ "${1:-}" = --clean ] || [ "$(cat build/kiwi/stamp 2>/dev/null)" != "$stamp" ]; then
     rm -rf build/kiwi
     git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$KIWI_VERSION" \
@@ -52,4 +52,7 @@ install -Dm644 "$src/data/$id.metainfo.xml" "$prefix/share/metainfo/$id.metainfo
 mkdir -p "$prefix/share/icons"
 cp -r "$src/data/icons/hicolor" "$prefix/share/icons/"
 install -Dm644 -t "$prefix/share/licenses/kiwi-weather" "$src/LICENSE" "$src/assets/icons/LICENSE-meteocons"
+# Starts it at login, in the background: for /etc/skel, as Penguin Mail's.
+mkdir -p "$prefix/share/kiwi-weather"
+cp -r kiwi-skel "$prefix/share/kiwi-weather/skel"
 echo "built: $prefix/bin/kiwi-weather"

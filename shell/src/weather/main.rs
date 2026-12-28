@@ -1,9 +1,11 @@
 //! lux-weather: the weather for the panel and the notification pane, in a process
 //! of its own, so that a slow network or a bad answer can't hold them up. It
-//! asks nothing until the user has picked a city (`weather_config.rs`).
+//! asks nothing until the user has picked a city (`weather_config.rs`), or Kiwi Weather,
+//! which may ask for the location, says where the computer is.
 //!
 //! On D-Bus: the GApplication action `weather`, whose state is what there is to
-//! show (`src/weather.rs`), and for the settings the search for a city.
+//! show (`src/weather.rs`), for the settings the search for a city, and for Kiwi Weather
+//! (apps/patches/kiwi) the place.
 
 mod cities;
 mod days;
@@ -17,7 +19,7 @@ use gtk::{gio, glib};
 use libgweather::Info;
 use lux_shell::ini;
 use lux_shell::weather::{WEATHER_ACTION, WEATHER_ID, Weather};
-use lux_shell::weather_config::{self, Config};
+use lux_shell::weather_config::{self, City, Config};
 
 use cities::Cities;
 use days::Known;
@@ -27,7 +29,8 @@ const EVERY: i64 = 30 * 60;
 const AFTER_FAILURE: i64 = 5 * 60;
 
 const PATH: &str = "/io/github/lexz451/Lux/Weather";
-/// `Search`: name, region, latitude and longitude of the cities that fit.
+/// `Search`: name, region, latitude and longitude of the cities that fit. `SetHere`: where
+/// the computer is, to about 1 km, or that nobody may know.
 const XML: &str = "
 <node>
   <interface name='io.github.lexz451.Lux.Weather'>
@@ -35,13 +38,20 @@ const XML: &str = "
       <arg name='text' type='s' direction='in'/>
       <arg name='cities' type='a(ssdd)' direction='out'/>
     </method>
+    <method name='SetHere'>
+      <arg name='known' type='b' direction='in'/>
+      <arg name='latitude' type='d' direction='in'/>
+      <arg name='longitude' type='d' direction='in'/>
+    </method>
   </interface>
 </node>";
 
 struct Service {
     action: gio::SimpleAction,
     network: gio::NetworkMonitor,
+    /// With the place where the computer is as its city, if the user chose none.
     config: RefCell<Config>,
+    here: RefCell<Option<City>>,
     /// None without a city.
     info: RefCell<Option<Info>>,
     known: RefCell<Known>,
@@ -69,21 +79,22 @@ fn main() -> glib::ExitCode {
         eprintln!("lux-weather: no D-Bus session bus");
         return glib::ExitCode::FAILURE;
     };
-    if let Err(err) = answer_searches(&bus) {
-        eprintln!("lux-weather: {err}");
-        return glib::ExitCode::FAILURE;
-    }
 
     let state = Weather::default().to_variant();
     let service = Rc::new(Service {
         action: gio::SimpleAction::new_stateful(WEATHER_ACTION, None, &state),
         network: gio::NetworkMonitor::default(),
         config: RefCell::default(),
+        here: RefCell::default(),
         info: RefCell::default(),
         known: RefCell::default(),
         next: Cell::new(0),
     });
     app.add_action(&service.action);
+    if let Err(err) = answer(&bus, &service) {
+        eprintln!("lux-weather: {err}");
+        return glib::ExitCode::FAILURE;
+    }
     let changed = Rc::clone(&service);
     let _watch = ini::watch(&weather_config::path(), move || changed.configure());
     service.configure();
@@ -104,7 +115,10 @@ fn main() -> glib::ExitCode {
 
 impl Service {
     fn configure(self: &Rc<Self>) {
-        let config = weather_config::read();
+        let mut config = weather_config::read();
+        if config.city.is_none() && config.follow {
+            config.city = self.here.borrow().clone();
+        }
         if *self.config.borrow() == config {
             return;
         }
@@ -125,6 +139,19 @@ impl Service {
         }
         self.info.replace(info);
         self.tick();
+    }
+
+    fn set_here(self: &Rc<Self>, place: Option<(f64, f64)>) {
+        let fits =
+            |(latitude, longitude): &(f64, f64)| latitude.abs() <= 90.0 && longitude.abs() <= 180.0;
+        let here = place.filter(fits).map(|(latitude, longitude)| City {
+            name: source::nearest(latitude, longitude),
+            region: String::new(),
+            latitude,
+            longitude,
+        });
+        self.here.replace(here);
+        self.configure();
     }
 
     /// Ask if it's time to, and hide what got old.
@@ -186,13 +213,21 @@ impl Service {
     }
 }
 
-fn answer_searches(bus: &gio::DBusConnection) -> Result<(), glib::Error> {
+fn answer(bus: &gio::DBusConnection, service: &Rc<Service>) -> Result<(), glib::Error> {
     let node = gio::DBusNodeInfo::for_xml(XML)?;
     let interface = node.lookup_interface(WEATHER_ID).expect("interface in XML");
     // Read at the first search.
     let cities = OnceCell::new();
+    let service = Rc::clone(service);
     bus.register_object(PATH, &interface)
-        .method_call(move |_, _, _, _, _, arguments, invocation| {
+        .method_call(move |_, _, _, _, method, arguments, invocation| {
+            if method == "SetHere" {
+                let (known, latitude, longitude): (bool, f64, f64) =
+                    arguments.get().unwrap_or_default();
+                service.set_here(known.then_some((latitude, longitude)));
+                invocation.return_value(None);
+                return;
+            }
             let (text,): (String,) = arguments.get().unwrap_or_default();
             let found = cities.get_or_init(Cities::load).search(&text);
             let found: Vec<_> = found

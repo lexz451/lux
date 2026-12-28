@@ -31,6 +31,15 @@ pub fn find(app_id: &str) -> Option<DesktopAppInfo> {
         .cloned()
 }
 
+/// The app the user has for a type, such as text/calendar. Settings lists them under
+/// Default Apps.
+pub fn default_for(content_type: &str) -> Option<DesktopAppInfo> {
+    let app = gio::AppInfo::default_for_type(content_type, false)?;
+    app.downcast()
+        .ok()
+        .filter(|app: &DesktopAppInfo| app.should_show())
+}
+
 /// `Nautilus` in `org.gnome.Nautilus.desktop`.
 fn last_part(id: &str) -> &str {
     let id = id.strip_suffix(".desktop").unwrap_or(id);

@@ -7,15 +7,15 @@ built in a toolbox and never installed to `/usr`.
 | Script | Program | On the image |
 | --- | --- | --- |
 | `build-satty.sh` | Satty, the screenshot editor | yes |
-| `build-gtklock.sh` | gtklock, the lock screen's program | yes |
+| `build-gtklock.sh` | gtklock, the lock screen's program, with patches (`patches/gtklock/`) | yes |
 | `build-vicinae.sh` | Vicinae, the launcher, with symbols without tiles | yes |
 | `build-din.sh` | Din, a calendar | yes |
 | `build-penguin.sh` | Penguin Mail | yes |
 | `build-kiwi.sh` | Kiwi Weather | yes |
 | `build-google-drive.sh` | Google Drive in Files (`google-drive.md`) | yes, behind a switch |
 
-`patches/NAME/` has Lux's patches for a program, `penguin-skel/` what a new user's home gets
-for Penguin Mail.
+`patches/NAME/` has Lux's patches for a program, `penguin-skel/` and `kiwi-skel/` what a new user's home gets
+for Penguin Mail and Kiwi Weather.
 
 ## Vicinae
 
@@ -164,9 +164,9 @@ yet.
 
 | | Patches |
 | --- | --- |
-| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when it can't be stored · **8** offline, repeating events aren't changed, which stopped a calendar's sync for good · **9** an invitation opens also when Din is closed · **10** stored events show at once, and sync as soon as the network is back · **11** Enter on an event edits it, not deletes it · **12** as much room below the header bar's buttons as above · **13** it opens on the online calendars that are there, without its first page |
-| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first · **6** a draft opens only once, so it can't be sent twice · **7** a Google account from Settings is added by itself · **8** its first page and Add Account have the desktop's colors |
-| Kiwi Weather | **1** Lux's look, the region's units · **2** the desktop's 12 or 24 hours · **3** cities in other scripts · **4** no language runs off the window · **5** the last forecast without a network, with its age |
+| Din | **1** no jump to midnight in the week view, which moved events to a wrong time · **2** undo never deletes an online event first · **3** a changed occurrence is neither lost nor doubled when its series moves · **4** nor missing in the window · **5** other programs only read its own calendars · **6** Lux's font and accent color · **7** what was typed stays when it can't be stored · **8** offline, repeating events aren't changed, which stopped a calendar's sync for good · **9** an invitation opens also when Din is closed · **10** stored events show at once, and sync as soon as the network is back · **11** Enter on an event edits it, not deletes it · **12** as much room below the header bar's buttons as above · **13** it opens on the online calendars that are there, without its first page · **14** the link to the online accounts opens Settings |
+| Penguin Mail | **1** new Gmail mail is announced · **2** also during the first download · **3** a dead connection is noticed in half a minute, not ten · **4** an open message is kept on this computer too · **5** the Google account from Settings is offered first · **6** a draft opens only once, so it can't be sent twice · **7** a Google account from Settings is added by itself · **8** its first page and Add Account have the desktop's colors · **9** the calendar of an account from Settings |
+| Kiwi Weather | **1** Lux's look, the region's units · **2** the desktop's 12 or 24 hours · **3** cities in other scripts · **4** no language runs off the window · **5** the last forecast without a network, with its age · **6** on Lux from the start: the location, in the background, at login |
 
 Against losing something: Din 1, 2, 3, 5, 7, 8 and 11, and Penguin Mail 4 and 6. No update without them,
 or without a look at whether upstream does it now.

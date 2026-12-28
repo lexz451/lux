@@ -25,7 +25,7 @@ use lux_shell::ini;
 const USAGE: &str = "usage: lux-dock [activate <1-9>]";
 
 fn main() -> glib::ExitCode {
-    // `lux-dock activate 1` (Super+1 in session/wayfire.ini) reaches the
+    // `lux-dock activate 1` (Ctrl+Super+1 in session/wayfire.ini) reaches the
     // running dock as lux-shell's media keys do: over D-Bus, through
     // GApplication.
     let app = adw::Application::builder()

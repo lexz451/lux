@@ -342,7 +342,7 @@ State: **built, off by default** (Settings > Appearance).
   only the bars of Image Viewer and Documents, whose pictures and pages stay as they
   are. Solid: Brave, Guitarix and qpwgraph, which aren't GTK 4.
 - **The terminal** takes its background from its own profiles, so `lux-bridge` sets those
-  that were at 100% to 70% and notes them in `~/.local/state/lux/terminal.ini`, to
+  that were at 100% to 80% (70% until 2026-12-27, as the windows) and notes them in `~/.local/state/lux/terminal.ini`, to
   take back only what it set.
 - **Rules beyond the list** (Alex allowed them): a sidebar sliding over content
   is solid (the text behind showed at 2.67:1, then 1.00). So are dialogs, whose

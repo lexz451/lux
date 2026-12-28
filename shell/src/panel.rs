@@ -7,8 +7,9 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use lux_shell::notch::panel_height;
 use lux_shell::weather::{self, Weather};
-use lux_shell::{PANEL_HEIGHT, toplevels};
+use lux_shell::{ini, panel_config, toplevels};
 
 use crate::command_center::{self, CommandCenter};
 use crate::notifications::Notifications;
@@ -108,11 +109,28 @@ pub fn open(
     }
     // Reserve the panel's space so maximized windows don't cover it.
     window.auto_exclusive_zone_enable();
-    window.set_height_request(PANEL_HEIGHT);
+    window.set_height_request(panel_height(monitor));
+    // Another resolution or scale, with a notch, or the user wants it matched.
+    let weak = window.downgrade();
+    let set_height = move |monitor: &gdk::Monitor| {
+        if let Some(window) = weak.upgrade() {
+            let height = panel_height(monitor);
+            window.set_height_request(height);
+            // Without this it only grows: an open window keeps its size.
+            window.set_default_size(-1, height);
+        }
+    };
+    monitor.connect_geometry_notify(set_height.clone());
+    let watched = monitor.clone();
+    let watch = ini::watch(&panel_config::path(), move || set_height(&watched));
+    // As long as the panel is there.
+    window.connect_destroy(move |_| {
+        let _ = &watch;
+    });
 
     // The Apps button on the left; on the right the status icons, then
     // the date and time at the far end, as in macOS. The center stays empty.
-    let clock = clock::button(&services.notifications, &services.weather, name);
+    let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
@@ -202,8 +220,8 @@ pub fn vicinae(command: &str) {
 
 /// The right end: who captures the screen and the recording, while there are
 /// any, tray icons from apps, the keyboard layout, the system status button,
-/// which opens the command center, then the clock, which opens the
-/// notifications.
+/// which opens the command center, the weather, which opens its app, then the clock,
+/// which opens the notifications.
 fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.sharing.button());
@@ -211,6 +229,7 @@ fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButto
     end.append(&services.tray.area());
     end.append(&layout::button());
     end.append(status);
+    end.append(&clock::weather_button(&services.weather));
     end.append(clock);
     end
 }

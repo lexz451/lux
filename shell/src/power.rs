@@ -230,7 +230,7 @@ pub fn can_lock() -> bool {
     glib::find_program_in_path("gtklock").is_some()
 }
 
-/// Lock the screen with session/lux-lock, as Super+L does.
+/// Lock the screen with session/lux-lock, as its shortcut does.
 pub fn lock_screen() {
     if !crate::real_session() {
         eprintln!("lux-shell: power: would lock the screen, but LUX_SESSION isn't 1");

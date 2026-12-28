@@ -257,7 +257,7 @@ impl Model {
 
     // ---------------------------------------------------------- actions
 
-    /// Super+1 to 9, on the dock of the screen in use.
+    /// Ctrl+Super+1 to 9, on the dock of the screen in use.
     pub fn activate_number(&self, number: usize) {
         let docks = self.docks();
         let focused = wayfire::focused_output().unwrap_or_default();

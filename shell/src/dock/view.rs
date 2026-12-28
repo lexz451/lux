@@ -14,6 +14,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use lux_shell::toplevels::Window;
+use lux_shell::wayfire;
 
 use crate::badges::Update;
 use crate::config::{Hide, SIZES};
@@ -75,6 +76,8 @@ pub struct Dock {
     /// Where input was last set to be taken: x, y, width and height.
     input: Cell<(i32, i32, i32, i32)>,
     hide_timer: RefCell<Option<glib::SourceId>>,
+    /// What Wayfire was last told (`tell_minimize_targets`).
+    minimize_targets: RefCell<Vec<(String, i32, i32)>>,
 }
 
 impl Dock {
@@ -168,6 +171,7 @@ impl Dock {
             place: Cell::new((0, 0)),
             input: Cell::new((-1, 0, 0, 0)),
             hide_timer: RefCell::default(),
+            minimize_targets: RefCell::default(),
         });
         this.apply_config();
         this.follow_pointer();
@@ -614,8 +618,32 @@ impl Dock {
                 return glib::ControlFlow::Continue;
             }
             this.ticking.set(false);
+            this.tell_minimize_targets();
             glib::ControlFlow::Break
         });
+    }
+
+    /// Tell Wayfire where minimized windows go, when that changed. Where the icons
+    /// rest: not enlarged, and also while the dock is away.
+    fn tell_minimize_targets(&self) {
+        let size = self.model.config.borrow().icon_size;
+        let up = layout::MARGIN + layout::BELOW_ICON + size / 2;
+        let mut targets = Vec::new();
+        for (item, center) in self.items.borrow().iter().zip(self.centers()) {
+            for window in item.windows.borrow().iter() {
+                let target = (window.app_id.clone(), center.round() as i32, up);
+                if !targets.contains(&target) {
+                    targets.push(target);
+                }
+            }
+        }
+        if *self.minimize_targets.borrow() == targets {
+            return;
+        }
+        if let Err(err) = wayfire::set_minimize_targets(&self.screen, size, &targets) {
+            eprintln!("lux-dock: where windows are minimized to: {err}");
+        }
+        self.minimize_targets.replace(targets);
     }
 
     /// The window's width, which is the screen's: also before it's laid out.

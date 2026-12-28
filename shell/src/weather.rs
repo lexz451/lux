@@ -11,6 +11,10 @@ use crate::shared::Shared;
 
 pub const WEATHER_ID: &str = "io.github.lexz451.Lux.Weather";
 pub const WEATHER_ACTION: &str = "weather";
+/// What the weather app is the default for, as mail apps are for mailto: links. There's
+/// no such kind of link otherwise: session/lux-mimeapps.list names the apps for it, and
+/// Settings has it under Default Apps.
+pub const WEATHER_TYPE: &str = "x-scheme-handler/weather";
 
 #[derive(Clone, Debug, Default, PartialEq, glib::Variant)]
 pub struct Weather {

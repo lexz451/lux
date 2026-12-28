@@ -10,11 +10,14 @@ pub mod decode;
 pub mod events;
 pub mod frames;
 pub mod ini;
+pub mod keyboard_config;
 pub mod layouts;
 pub mod login_picture;
 pub mod logind;
 pub mod luminance;
 pub mod monitors;
+pub mod notch;
+pub mod panel_config;
 pub mod pictures;
 pub mod scope;
 pub mod screen;
@@ -47,7 +50,7 @@ pub const DND_ACTION: &str = "do-not-disturb";
 pub const CAPTURE_ID: &str = "io.github.lexz451.Lux.Capture";
 pub const RECORDING_ACTION: &str = "recording";
 
-/// Panel height in pixels. Later this comes from the theme palette.
+/// Panel height in pixels, on most screens: `notch::panel_height` tells it for one.
 pub const PANEL_HEIGHT: i32 = 30;
 
 /// True in a real Lux session, where `session/lux-session` sets
