@@ -24,7 +24,7 @@ use adw::prelude::*;
 use gtk::gio::ApplicationHoldGuard;
 use gtk::{gio, glib};
 use lux_shell::monitors::PerMonitor;
-use lux_shell::{account_view, decode, layouts, surface};
+use lux_shell::{account_view, decode, layouts};
 
 use crate::greetd::Greetd;
 use crate::login::Login;
@@ -81,7 +81,7 @@ fn main() -> glib::ExitCode {
 
 async fn start(app: &adw::Application, greetd: Greetd) -> (Rc<Login>, Rc<PerMonitor<gtk::Window>>) {
     account_view::load("blue");
-    surface::add_css(view::CSS);
+    account_view::add_css(view::CSS);
     let (layouts, options) = layouts::system().await.unwrap_or_else(|err| {
         eprintln!("lux-greeter: the system's keyboard layout: {err}");
         Default::default()

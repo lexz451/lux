@@ -224,6 +224,21 @@ Lux session: nested, it would take the requests of the host's.
 - The password goes from GTK's protected memory to the helper's input, and is
   overwritten. It's in no argument and no log.
 
+## lux-locker
+
+The new lock screen, on trial (`src/locker/`, `session/README.md`, "The new lock screen"). It shares its look with
+the login screen (`src/account_view.rs`, `src/backdrop.rs`) and the talk with PAM (`src/conversation.rs`).
+
+- The compositor holds the lock (`ext-session-lock`, through the `gtk4-session-lock` crate), so a crash
+  leaves the screen locked. The program ends with success only after unlocking.
+- `lux-locker check-password` is the process that asks PAM. Only its own word over a pipe that no
+  PAM module knows of unlocks, never how it ended. A second one waits for a finger meanwhile.
+- Every screen has the whole lock screen, with one text for all of them.
+- It opens no menus and tooltips: a lock screen can have no other windows.
+- It uses neither the session's bus nor the portal nor an input method, so that none of them can hold it up.
+- What was typed is kept in `secret.rs`'s `Secret`, which wipes it, and no other program may look into the
+  process. GTK and PAM keep copies of their own for a moment.
+
 ## lux-capture
 
 Screenshots and recordings (`src/capture/`), a fourth program. It isn't kept

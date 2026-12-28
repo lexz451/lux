@@ -12,7 +12,7 @@ use gtk::{gdk, gdk_pixbuf, gio, glib, pango};
 use crate::backdrop::{self, Backdrop};
 use crate::clock_format::{self, twelve_hours};
 use crate::shared::Shared;
-use crate::{surface, veil};
+use crate::veil;
 
 /// Pictures with a longer side aren't shown: they come from the users, and a
 /// small file can be a huge picture. AccountsService's are 96 to 512.
@@ -40,7 +40,6 @@ pub fn load(accent: &str) {
     let program = std::env::current_exe().unwrap_or_default();
     let prefix = program.ancestors().nth(2).map(PathBuf::from);
     let data = prefix.unwrap_or_default().join("share/lux");
-    let display = gtk::gdk::Display::default();
     adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
     // GNOME's default. The login screen has no settings to get it from (lux-login),
     // and GTK's own fallback is another font.
@@ -55,15 +54,28 @@ pub fn load(accent: &str) {
         let name = file.to_owned();
         provider.connect_parsing_error(move |_, _, err| eprintln!("lux: {name}: {err}"));
         provider.load_from_path(data.join(file));
-        if let Some(display) = &display {
-            gtk::style_context_add_provider_for_display(
-                display,
-                &provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
+        add(&provider);
     }
-    surface::add_css(CSS);
+    add_css(CSS);
+}
+
+/// Add what only one of the two has.
+pub fn add_css(css: &str) {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(css);
+    add(&provider);
+}
+
+/// Over the user's own gtk.css, which makes windows see-through or whatever else they
+/// put there: the lock screen has to stay readable.
+fn add(provider: &gtk::CssProvider) {
+    if let Some(display) = gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            provider,
+            gtk::STYLE_PROVIDER_PRIORITY_USER + 1,
+        );
+    }
 }
 
 /// All of one screen. The time is at the top, and who and the password are 11/18
@@ -238,35 +250,20 @@ pub fn tell(notice: &gtk::Label, text: &str) {
     }
 }
 
-/// A warning while Caps Lock is on.
-pub fn caps_lock(entry: &gtk::Entry) -> gtk::Label {
+/// A warning while Caps Lock is on, on whichever screen has the keyboard.
+pub fn caps_lock() -> gtk::Label {
     let label = gtk::Label::new(Some("Caps Lock is on"));
     label.set_widget_name("warning-label");
-    let update = glib::clone!(
-        #[weak]
-        label,
-        move || {
-            let seat = gdk::Display::default().and_then(|display| display.default_seat());
-            let keyboard = seat.and_then(|seat| seat.keyboard());
-            let on = keyboard.is_some_and(|keyboard| keyboard.is_caps_locked());
-            label.set_visible(on);
-        }
-    );
-    update();
-    // The compositor tells the new state after the key itself, and when a
-    // window gets the focus.
-    let later = move || {
-        update();
-        glib::timeout_add_local_once(std::time::Duration::from_millis(50), update.clone());
-    };
-    let keys = gtk::EventControllerKey::new();
-    keys.connect_key_released(glib::clone!(
-        #[strong]
-        later,
-        move |_, _, _, _| later()
-    ));
-    entry.add_controller(keys);
-    entry.connect_has_focus_notify(move |_| later());
+    label.set_visible(false);
+    let seat = gdk::Display::default().and_then(|display| display.default_seat());
+    if let Some(keyboard) = seat.and_then(|seat| seat.keyboard()) {
+        label.set_visible(keyboard.is_caps_locked());
+        keyboard.connect_caps_lock_state_notify(glib::clone!(
+            #[weak]
+            label,
+            move |keyboard| label.set_visible(keyboard.is_caps_locked())
+        ));
+    }
     label
 }
 

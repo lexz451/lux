@@ -1,7 +1,7 @@
 //! What Lux's programs share: `lux-shell` (main.rs), `lux-dock` (dock/),
 //! `lux-notifications` (notifications/), `lux-capture` (capture/),
 //! `lux-bridge` (bridge/), `lux-greeter` (greeter/), `lux-polkit` (polkit/),
-//! `lux-weather` (weather/) and `lux-events` (events/).
+//! `lux-locker` (locker/), `lux-weather` (weather/) and `lux-events` (events/).
 
 pub mod account_view;
 pub mod apps;

@@ -59,7 +59,7 @@ pub fn window(lock: &Rc<Lock>) -> gtk::Window {
     let said = gtk::Box::new(gtk::Orientation::Vertical, 0);
     said.set_widget_name("said");
     said.append(&notice);
-    said.append(&account_view::caps_lock(&entry));
+    said.append(&account_view::caps_lock());
     body.append(&said);
 
     let screen = account_view::screen(&lock.backdrop, &account_view::time(), &body);
@@ -121,7 +121,8 @@ fn field(lock: &Rc<Lock>) -> (gtk::Box, gtk::Entry) {
         account_view::show_typed(entry, shown);
         // Not insensitive, which would lose the focus.
         entry.set_editable(state.field != Field::Busy);
-        if !entry.has_focus() {
+        // Not before it's in a window.
+        if entry.root().is_some() && !entry.has_focus() {
             entry.grab_focus_without_selecting();
         }
     });

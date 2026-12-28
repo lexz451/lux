@@ -20,7 +20,7 @@ use std::time::Duration;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4_session_lock::Instance;
-use lux_shell::{account_view, decode, surface};
+use lux_shell::{account_view, decode};
 
 use crate::lock::Lock;
 
@@ -226,7 +226,7 @@ fn run(options: Options) -> glib::ExitCode {
     }
     let settings = gio::Settings::new("org.gnome.desktop.interface");
     account_view::load(&settings.string("accent-color"));
-    surface::add_css(view::CSS);
+    account_view::add_css(view::CSS);
     lock.load_pictures();
     main_loop.run();
     match unlocked.get() {

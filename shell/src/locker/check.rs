@@ -10,6 +10,7 @@
 use std::fs::File;
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::Duration;
 
@@ -49,6 +50,8 @@ impl Check {
     pub fn start(service: &str) -> io::Result<Check> {
         // Also right when the program was replaced by a new build.
         let mut child = Command::new("/proc/self/exe")
+            // PAM's lines in the log begin with it.
+            .arg0("lux-locker")
             .args([CHECK, service])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

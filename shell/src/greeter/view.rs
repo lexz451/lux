@@ -187,7 +187,7 @@ fn body(login: &Rc<Login>) -> (gtk::Box, gtk::Entry) {
     said.set_widget_name("said");
     said.append(&notice);
     said.append(&hint);
-    said.append(&account_view::caps_lock(&entry));
+    said.append(&account_view::caps_lock());
     body.append(&said);
 
     if !login.people.is_empty() {
