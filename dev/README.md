@@ -37,6 +37,10 @@ another build, and `--run COMMAND` runs something else in there. It refuses to m
 draws in software or the dock has no blur: both give times that are wrong or too good. When the
 toolbox's Mesa doesn't know the GPU, it uses the host's.
 
+`dev/bench.sh --run python3 dev/bench/drag.py` drags windows with a real pointer in that session, closes
+and minimizes them in between, and says whether Wayfire is still there (45 seconds). Run it after a
+change to a plugin that follows the scene: `lux-glass`, `lux-move`, `lux-minimize`.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only

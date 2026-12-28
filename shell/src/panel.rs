@@ -9,7 +9,7 @@ use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::notch::panel_height;
 use lux_shell::weather::{self, Weather};
-use lux_shell::{ini, panel_config, toplevels};
+use lux_shell::{ini, panel_config, toplevels, wayfire};
 
 use crate::command_center::{self, CommandCenter};
 use crate::notifications::Notifications;
@@ -28,6 +28,8 @@ pub struct Services {
     weather: Rc<Shared<Weather>>,
     /// The names of the screens with a maximized or fullscreen window.
     pub covered: Rc<Shared<BTreeSet<String>>>,
+    /// The names of the screens with a window under the panel.
+    pub under: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
 }
 
@@ -37,6 +39,15 @@ impl Services {
         let covered = Shared::new(BTreeSet::new());
         let shown = Rc::clone(&covered);
         toplevels::watch_maximized(move |screens| shown.set(screens));
+        let under = Shared::new(BTreeSet::new());
+        let shown = Rc::clone(&under);
+        glib::spawn_future_local(async move {
+            let result = wayfire::watch_views(|views| shown.set(legible::under_panel(views))).await;
+            if let Err(err) = result {
+                eprintln!("lux-shell: window positions: {err}");
+            }
+            shown.set(BTreeSet::new());
+        });
         let style = adw::StyleManager::default();
         let high_contrast = Shared::new(style.is_high_contrast());
         let follow = Rc::clone(&high_contrast);
@@ -50,6 +61,7 @@ impl Services {
             tray: Tray::new(),
             weather: weather::follow(),
             covered,
+            under,
             high_contrast,
         }
     }

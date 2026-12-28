@@ -13,9 +13,9 @@ window.lux-background {
   );
 }
 
-/* Transparent panel over the background. Behind it is always the wallpaper
-   (windows never go under the panel, it reserves its space). legible.rs
-   picks its look by that: white text, .black, or .solid. The fills are for
+/* Transparent panel over the background. legible.rs picks its look by the
+   wallpaper behind it: white text, .black, or .solid, which it also is over
+   windows. The fills are for
    buttons under the pointer and open ones. */
 window.lux-panel {
   --lux-bar-hover: color-mix(in srgb, currentColor 12%, transparent);

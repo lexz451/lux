@@ -1,15 +1,18 @@
 //! Keeps the panel's text readable on any picture: black or white, by how
 //! bright the picture is behind the text, or a solid bar where neither would
-//! do. The bar is solid too under a maximized or fullscreen window, and with
-//! high contrast.
+//! do. The bar is solid too over a maximized or fullscreen window or any other
+//! that reaches under it, and with high contrast.
 
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use lux_shell::luminance::{self, Area, Luminances, contrast};
 use lux_shell::notch::panel_height;
+use lux_shell::wayfire::View;
+use lux_shell::{PANEL_HEIGHT, monitors};
 
 use crate::background;
 use crate::panel::Services;
@@ -93,6 +96,7 @@ struct Legible {
     look: Cell<Look>,
     /// Solid, whatever the picture.
     covered: Cell<bool>,
+    under: Cell<bool>,
     high_contrast: Cell<bool>,
 }
 
@@ -111,11 +115,17 @@ pub fn follow(
         measured: Cell::new(None),
         look: Cell::new(OWN),
         covered: Cell::new(false),
+        under: Cell::new(false),
         high_contrast: Cell::new(false),
     });
-    let (name, legible) = (name.to_owned(), Rc::clone(&this));
+    let (screen, legible) = (name.to_owned(), Rc::clone(&this));
     services.covered.show_on(window, move |_, covered| {
-        legible.covered.set(covered.contains(&name));
+        legible.covered.set(covered.contains(&screen));
+        legible.show();
+    });
+    let (screen, legible) = (name.to_owned(), Rc::clone(&this));
+    services.under.show_on(window, move |_, under| {
+        legible.under.set(under.contains(&screen));
         legible.show();
     });
     let legible = Rc::clone(&this);
@@ -147,7 +157,7 @@ pub fn follow(
 impl Legible {
     fn show(&self) {
         if let Some(window) = self.window.upgrade() {
-            if self.covered.get() || self.high_contrast.get() {
+            if self.covered.get() || self.under.get() || self.high_contrast.get() {
                 Look::Solid.show(&window);
             } else {
                 self.look.get().show(&window);
@@ -191,6 +201,30 @@ impl Legible {
         };
         Some([span(&self.ends[0])?, span(&self.ends[1])?])
     }
+}
+
+/// The names of the screens where a window reaches under the panel. Dragged ones stop
+/// at its edge (compositor/plugins/lux-move), but not one made taller at its top or
+/// placed there by its app.
+pub fn under_panel(views: &[View]) -> BTreeSet<String> {
+    // How high it is takes reading files, so not for each window that moves.
+    let near = |view: &&View| view.y < i64::from(2 * PANEL_HEIGHT);
+    let reaches = |view: &&View| {
+        monitors::named(&view.output).is_some_and(|monitor| {
+            let size = (monitor.geometry().width(), panel_height(&monitor));
+            is_under(view, size)
+        })
+    };
+    let under = views.iter().filter(near).filter(reaches);
+    under.map(|view| view.output.clone()).collect()
+}
+
+/// Whether a window is behind a panel of this width and height.
+fn is_under(view: &View, (width, height): (i32, i32)) -> bool {
+    view.y < i64::from(height)
+        && view.y + view.height > 0
+        && view.x < i64::from(width)
+        && view.x + view.width > 0
 }
 
 /// What to measure for text there.
@@ -248,6 +282,23 @@ mod tests {
             on(&[[0; 19].as_slice(), &[255]].concat()),
             text(false, false)
         );
+    }
+
+    #[test]
+    fn a_window_under_the_panel() {
+        let at = |x, y| View {
+            output: "A".into(),
+            x,
+            y,
+            width: 600,
+            height: 400,
+        };
+        let under = |x, y| is_under(&at(x, y), (1280, 30));
+        assert!(under(100, 0) && under(100, 29) && under(-599, 10));
+        // Below it, as far up as they can be dragged.
+        assert!(!under(100, 30));
+        // On the workspaces around.
+        assert!(!under(1280, 0) && !under(-600, 0) && !under(100, -400));
     }
 
     #[test]
