@@ -31,7 +31,7 @@ build() {
     rm -rf .dev-data/lux/accents
     cp -r theme/build/accents .dev-data/lux/
     install_portals .dev-config .dev-data
-    install_symbols .dev-data
+    install_symbols
     mkdir -p .dev-config/fontconfig/conf.d
     cp theme/build/fontconfig/50-lux-fonts.conf .dev-config/fontconfig/conf.d/
     install_schemas .dev-data || return 1
@@ -119,10 +119,10 @@ install_portals() {
 # palette names another theme.
 install_symbols() {
     for part in symbolic base adwaita index.theme; do
-        rm -rf "$1/icons/Tiles/$part"
+        rm -rf ".dev-data/icons/Tiles/${part:?}"
         [ -e "theme/build/icons/Tiles/$part" ] || continue
-        mkdir -p "$1/icons/Tiles"
-        cp -r "theme/build/icons/Tiles/$part" "$1/icons/Tiles/"
+        mkdir -p .dev-data/icons/Tiles
+        cp -r "theme/build/icons/Tiles/$part" .dev-data/icons/Tiles/
     done
 }
 

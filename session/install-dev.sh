@@ -107,7 +107,7 @@ else
     # The index last: with it the folder is ours.
     # shellcheck disable=SC2016
     tar -c -C "$theme/icons/Tiles" symbolic base adwaita index.theme |
-        runuser -u "$user" -- sh -c 'mkdir -p "$1/Tiles" && cd "$1/Tiles" && rm -rf symbolic base adwaita && tar -x' sh "$icons"
+        runuser -u "$user" -- sh -c 'mkdir -p "${1:?}/Tiles" && cd "${1:?}/Tiles" && rm -rf symbolic base adwaita && tar -x' sh "$icons"
 fi
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.
