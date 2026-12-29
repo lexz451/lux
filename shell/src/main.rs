@@ -141,6 +141,9 @@ fn command_line(
 /// What the panels show and open, once for all screens.
 fn start(app: &adw::Application) -> Rc<PerMonitor<Screen>> {
     style::load();
+    if let Some(display) = gtk::gdk::Display::default() {
+        lux_shell::icons::follow(&display, || {});
+    }
     osd::install(app);
     power::install(app);
     glib::spawn_future_local(power_key::run());

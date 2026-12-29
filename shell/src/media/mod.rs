@@ -16,8 +16,8 @@ use std::time::Duration;
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use lux_shell::ini;
 use lux_shell::panel_config::{self, Item};
+use lux_shell::{icons, ini};
 
 use crate::dbus::{self, dict_get, prop};
 use crate::shared::Shared;
@@ -40,7 +40,7 @@ pub struct Track {
     pub player: String,
     /// What the player calls itself.
     pub identity: String,
-    pub icon: gio::Icon,
+    icon: gio::Icon,
     /// The player's name for media without one.
     pub title: String,
     pub artist: String,
@@ -56,6 +56,13 @@ pub struct Track {
     pub length: Option<i64>,
     /// The track's object path, if the player has one for it.
     id: Option<String>,
+}
+
+impl Track {
+    /// The app's icon, on its tile.
+    pub fn app_icon(&self) -> gio::Icon {
+        icons::app_icon(&self.icon)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

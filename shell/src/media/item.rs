@@ -56,7 +56,7 @@ impl MusicItem {
                 let Some(track) = first else { return };
                 match &track.cover {
                     Some(picture) => cover.set_paintable(Some(&picture.small)),
-                    None => cover.set_from_gicon(&track.icon),
+                    None => cover.set_from_gicon(&track.app_icon()),
                 }
                 text.set_label(&line(track, text.direction()));
                 playing.set_visible(track.playing);

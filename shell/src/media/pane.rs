@@ -215,7 +215,7 @@ impl View {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 11);
         row.add_css_class("lux-fill");
         row.add_css_class("lux-other-player");
-        let icon = gtk::Image::from_gicon(&track.icon);
+        let icon = gtk::Image::from_gicon(&track.app_icon());
         icon.set_pixel_size(16);
         row.append(&icon);
         let (title, state) = (line("title"), line("lux-dim"));
@@ -370,7 +370,7 @@ fn toggle(playing: bool) -> (&'static str, &'static str) {
 pub fn show_cover(cover: &gtk::Image, track: &Track) {
     match &track.cover {
         Some(picture) => cover.set_paintable(Some(&picture.large)),
-        None => cover.set_from_gicon(&track.icon),
+        None => cover.set_from_gicon(&track.app_icon()),
     }
 }
 

@@ -39,10 +39,11 @@ RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
 WORKDIR /lux
 ENV CI=1
 # Not all of apps/: a change to another app would build the shell again.
-COPY apps/build-satty.sh apps/build-gtklock.sh apps/
+COPY apps/build-satty.sh apps/build-gtklock.sh apps/build-icons.sh apps/
 COPY apps/patches/gtklock apps/patches/gtklock
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
 RUN apps/build-gtklock.sh
+RUN apps/build-icons.sh
 COPY theme theme
 RUN python3 theme/generate.py
 COPY shell shell
@@ -208,6 +209,7 @@ RUN ! ldd /usr/bin/lux-events | grep 'not found'
 RUN --mount=type=tmpfs,target=/run \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \
     gtk-update-icon-cache -q -f /usr/share/icons/hicolor && \
+    gtk-update-icon-cache -q -f /usr/share/icons/MoreWaita && \
     update-desktop-database -q && \
     systemctl enable greetd.service bluetooth.service && \
     # No remote login unless it's asked for, as on Fedora Workstation. And no

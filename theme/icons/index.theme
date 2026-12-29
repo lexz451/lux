@@ -1,0 +1,26 @@
+# Made by lux-tiles. Do not edit.
+[Icon Theme]
+Name=@NAME@
+Comment=App icons on tiles of one shape
+Inherits=@BASE@,Adwaita,hicolor
+Directories=16x16/apps,64x64/apps,256x256/apps
+
+# Without a tile: on a screen with a scale of 1, it would leave too little of the icon.
+[16x16/apps]
+Context=Applications
+Size=16
+Type=Fixed
+
+[64x64/apps]
+Context=Applications
+Size=64
+MinSize=17
+MaxSize=64
+Type=Scalable
+
+[256x256/apps]
+Context=Applications
+Size=256
+MinSize=65
+MaxSize=512
+Type=Scalable

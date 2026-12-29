@@ -65,6 +65,9 @@ leaves the fonts as they are on Fedora. The lock screen needs `gtklock`
 `apps/build-gtklock.sh` before `install-dev.sh` for the newer gtklock the image has;
 without it, or when it can't start, Fedora's locks the screen.
 
+Run `apps/build-icons.sh` before `install-dev.sh` for the icons under the tiles
+(`theme/README.md`, "Icons"); a MoreWaita you installed yourself is left alone.
+
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before
 `install-dev.sh`. The settings app is copied as it was last built for `luxdev`: run
@@ -180,6 +183,9 @@ its name to `Wants=` in `systemd/lux-session.target`. `install-dev.sh` installs
 every file in `systemd/`, but the binary needs its own line there and in
 `image/stage/lux-image-install`. The nested
 session needs its own line too, in `dev/reload.sh`.
+
+`lux-tiles` (app icons) isn't kept running: `lux-tiles.service` runs at login, and `lux-tiles.path` starts it when a
+folder with menu entries changes. `systemctl --user start lux-tiles` does it by hand.
 
 ## Apps that open at login
 

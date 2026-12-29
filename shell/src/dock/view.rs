@@ -419,7 +419,7 @@ impl Dock {
         self.load_icons();
     }
 
-    fn load_icons(&self) {
+    pub fn load_icons(&self) {
         let icon_size = self.model.config.borrow().icon_size;
         for item in self.items.borrow().iter() {
             item.load_icon(icon_size);

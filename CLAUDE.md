@@ -42,6 +42,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   windows on and off (also the terminal's), answers the Displays page, runs night light and IBus's input methods, and keeps
   the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
   calendars for the panel and the notifications; both parts are hidden without them.
+  `lux-tiles` draws app icons at login and when apps come and go, and ends.
   Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
   `dev/nested.sh`'s loops. `lux-welcome` isn't kept running: it shows a new user around, once.
@@ -86,6 +87,11 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   for code and the terminal, from `[font]` in `theme/palette.toml`: name a font nowhere else. As
   defaults only: who picked a font keeps it. A weak fontconfig rule gives them to programs that ask for
   `sans-serif` and the like. Adwaita's fonts stay installed, for Greek and other letters Geist lacks.
+- **Icons:** app icons on tiles of one shape, a theme called Tiles that `lux-tiles` makes on the
+  user's computer from the icons there are, by a rule and not by a list. MoreWaita is below it (fetched
+  pinned by `apps/build-icons.sh`), then Adwaita. As a default only: who picked an icon theme keeps it.
+  `[icons]` in `theme/palette.toml` has its name and its numbers; another name there is the way back.
+  Icon files may be anything: only `lux-tiles draw`, a process with limits, reads them.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
   fails (`image/files/usr/libexec/lux-login`). Plymouth's `two-step` engine
@@ -124,7 +130,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
-  package (Satty, the screenshot editor) or has only an older release of (gtklock), and
+  package (Satty, the screenshot editor; the MoreWaita icons) or has only an older release of (gtklock), and
   Vicinae with one patch.
   Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
   Google Drive in Files (`apps/google-drive.md`, behind a switch), all on the image: never start
@@ -141,7 +147,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## How the code fits together
 
-- **One crate, eleven programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
+- **One crate, twelve programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
   lists the shared modules. The panel's own are declared in `main.rs`, the other
   programs' are in their folders (`dock/`, `bridge/`, ...).
 - **Settings pages compile the shell's files.** `settings/pages/src/lib.rs` includes
@@ -342,6 +348,13 @@ minute; optional):
 apps/build-satty.sh
 ```
 
+Get MoreWaita, the icons under the tiles (once, a few seconds; without it more apps
+keep Adwaita's plain icon):
+
+```sh
+apps/build-icons.sh
+```
+
 Build gtklock, the lock screen's program (once, a few seconds; without it `luxdev`'s
 session uses Fedora's older one):
 
@@ -424,6 +437,12 @@ What may go wrong to the lock screen, in a container without a screen, about a m
 
 ```sh
 dev/check-lock.sh
+```
+
+Whether the dock, Cmd+Tab and notifications follow the app icons, 11 seconds (`dev/README.md`):
+
+```sh
+dev/bench.sh --shell shell/target/debug --run python3 dev/bench/tiles.py shell/target/debug
 ```
 
 How fast Wayfire draws with the shell's glass, before and after a change to either

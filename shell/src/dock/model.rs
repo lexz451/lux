@@ -9,6 +9,7 @@ use std::rc::Rc;
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use lux_shell::icons;
 use lux_shell::monitors::PerMonitor;
 use lux_shell::toplevels::{Toplevels, Window};
 use lux_shell::wayfire::{self, View};
@@ -151,6 +152,18 @@ impl Model {
         });
         // Kept for as long as the program runs, or it would stop reporting.
         std::mem::forget(monitor);
+
+        // Their icons: another theme, or new tiles.
+        let this = self.clone();
+        if let Some(display) = gdk::Display::default() {
+            icons::follow(&display, move || {
+                for dock in this.docks() {
+                    dock.load_icons();
+                }
+                this.switcher.forget();
+                this.sync();
+            });
+        }
 
         if let Some(connection) = app.dbus_connection() {
             let this = self.clone();

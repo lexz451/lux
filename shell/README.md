@@ -177,6 +177,26 @@ that ends with it. When it opens is in `session/README.md`.
 
 To see it nested: `dev/in-nested.sh shell/target/debug/lux-welcome`.
 
+## lux-tiles
+
+Makes the icon theme with every app's icon on a tile (`src/tiles/`; the rule is in
+`theme/README.md`, "Icons"). It draws what is new, takes away what is gone and ends:
+systemd runs it at login and when menu entries change (`session/systemd/lux-tiles.*`). About 0.8 s for
+70 apps the first time, 0.05 s when nothing changed.
+
+- `find.rs` picks the file for each menu entry, `measure.rs` looks at the icon, `draw.rs` is the rule,
+  `update.rs` keeps the folder. `sources` in the theme's folder has the hash of each icon:
+  the same hash isn't drawn again, nor is a file that gave no tile.
+- **Icon files come from any package**, so each is read in a process of its own (`lux-tiles draw`, `picture.rs`):
+  its input and output are pipes, it can open no files or connections, and it has 1 GB of memory and 5 seconds of
+  the processor. If it fails, the app keeps its icon.
+- Outside a session of Lux's it does nothing, and nested it writes only to that session's own folder.
+- **Programs find a tile** by the icon's name, through GTK. An icon given as a file (Slack, Docker Desktop, AmpliTube) and one that also stands for
+  something else (the trash, a printer) has its tile under another name, which `icons::tiled` finds
+  (`src/icons.rs`). `icons::follow` reads the theme again when `sources` changes: GTK by itself notices only
+  late. The dock, Cmd+Tab (through the dock), notifications and what's playing (`src/media/`) do both.
+- **Not yet:** the launcher and Settings show tiles by name, but an app's icon given as a file stays plain there.
+
 ## lux-weather
 
 The weather for the panel, beside the date, and for the five days under the calendar, in
