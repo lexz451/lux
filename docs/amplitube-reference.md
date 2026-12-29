@@ -151,5 +151,11 @@ closed. At the logout two copies were open. Both units ended within 0.1 s, and n
 
 Closing its window ends all of it: no unit and no Wine process was left (checked twice).
 
-Open, both in `roadmap.md`: the plugin in a DAW, and a second start while it is open, which starts a second full copy
-(1.4 GB). Both play into the interface then.
+Starting it while it is open brings its window to the front. Until 2026-12-29 that started a second full copy (1.4 GB), and
+both played into the interface.
+
+Open, in `roadmap.md`: the plugin in a DAW.
+
+Wine 12.0-rc3, which the COPR has since 2026-12: WineASIO as built with 11.23 works with it, also when the buffer changes
+(`dev/asio-test.c` on a PipeWire without hardware), and so does pasting. AmpliTube itself wasn't tried with it. The COPR no longer has
+11.23; Fedora's updates do.

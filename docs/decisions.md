@@ -3040,6 +3040,8 @@ The power readings varied too much from run to run to say what it saves.
   only once are open to the same: not looked into yet.
 - **Connections:** WineASIO connects itself, the default devices first. The start command only makes the same connections
   again when the interface is back. It doesn't move them to another interface while the program runs.
+- **Once only** (2026-12-29): a second start brings up the open window (`lux-focus-window`). A lock tells, not the unit: that one
+  lasts as long as any of Wine's programs.
 - **Leftovers:** it runs in a systemd unit that is part of the graphical session, so logging out ends all of it.
 - **No menu entries from Wine** in this prefix, and no shortcuts on the desktop.
 - **Icon:** AmpliTube's own, which the start command reads out of the installed program (`lux-exe-icon`, Python's standard

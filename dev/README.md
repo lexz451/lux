@@ -62,6 +62,9 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 `lux-x11-paste`, and with a new Wayfire, wlroots or Wine. `--without` at its end turns the plugin off, to see it fail.
 `--xwayland` has to come first: the session has no X11 programs otherwise.
 
+`dev/bench.sh --run python3 dev/bench/amplitube.py` starts `session/lux-amplitube` twice in all the ways it may happen, with
+stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that script.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only

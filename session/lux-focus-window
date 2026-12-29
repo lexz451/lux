@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Bring a program's window to the front, wherever it is: lux-focus-window APP-ID
+
+The one used last, minimized or on another workspace too. Fails when there is none.
+"""
+
+import json
+import os
+import socket
+import struct
+import sys
+
+
+def call(wayfire, method, **data):
+    message = json.dumps({"method": method, "data": data}).encode()
+    wayfire.sendall(struct.pack("<I", len(message)) + message)
+    with wayfire.makefile("rb") as reply:
+        return json.loads(reply.read(struct.unpack("<I", reply.read(4))[0]))
+
+
+with socket.socket(socket.AF_UNIX) as wayfire:
+    wayfire.settimeout(5)
+    wayfire.connect(os.environ["WAYFIRE_SOCKET"])
+    windows = [view for view in call(wayfire, "window-rules/list-views")
+               if view["mapped"] and view["role"] == "toplevel" and view["app-id"].lower() == sys.argv[1].lower()]
+    if not windows:
+        sys.exit(1)
+    last = max(windows, key=lambda view: view["last-focus-timestamp"])
+    if call(wayfire, "window-rules/focus-view", id=last["id"]).get("result") != "ok":
+        sys.exit(1)

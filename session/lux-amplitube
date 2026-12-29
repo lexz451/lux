@@ -63,7 +63,6 @@ set_up() {
     [ ! -e "$WINEPREFIX/lux-ready" ] || return 0
     tell "Preparing AmpliTube" "The first start takes a little longer."
     trap 'tell "AmpliTube could not be prepared" "Opening it again tries once more."' EXIT
-    mkdir -p "$(dirname "$WINEPREFIX")"
     # No menu entries and file types from Wine: ours is the one that works.
     WINEDLLOVERRIDES=winemenubuilder.exe= wineboot -i
     wine reg add 'HKCU\Software\Wine\DllOverrides' /v winemenubuilder.exe /d '' /f
@@ -175,12 +174,24 @@ keep_connected() {
     done
 }
 
+# Open already: its window comes to the front, in place of a second copy. The lock is this
+# script's alone, not Wine's, some of which may stay longer. It ends with the program, a crash too.
+once() {
+    exec 9> "$WINEPREFIX/$(basename "$1").lock"
+    if ! flock -n 9; then
+        # No window yet: it's just starting.
+        "$here/lux-focus-window" "$(basename "$1")" || :
+        exit 0
+    fi
+}
+
 run() {
     sound
-    keep_connected "$1" &
+    keep_connected "$1" 9>&- &
     watcher=$!
     status=0
-    wine "$@" || status=$?
+    wine "$@" 9>&- || status=$?
+    exec 9>&-
     # The rest of the unit lasts as long as Wine's programs do.
     wineserver -w
     pkill -P "$watcher" || :
@@ -188,7 +199,12 @@ run() {
     exit "$status"
 }
 
-set_up
+# One at a time: a second start waits until the first has prepared all.
+mkdir -p "$(dirname "$WINEPREFIX")"
+(
+    flock 8
+    set_up
+) 8> "$WINEPREFIX.lock"
 
 amplitube=$(first "$programs"/AmpliTube*/AmpliTube*.exe)
 manager=$(first "$programs"/*Product\ Manager*/*Product\ Manager*.exe)
@@ -202,10 +218,10 @@ case ${1:-} in
     ;;
 --manager) ;;
 *)
-    [ -z "$amplitube" ] || run "$amplitube"
+    [ -z "$amplitube" ] || { once "$amplitube" && run "$amplitube"; }
     ;;
 esac
-[ -z "$manager" ] || run "$manager"
+[ -z "$manager" ] || { once "$manager" && run "$manager"; }
 
 # IK's download is a zip with the installer in it.
 installer=$(newest_installer)
