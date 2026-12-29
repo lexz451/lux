@@ -73,14 +73,12 @@ window.lux-panel.solid {
   font-weight: normal;
 }
 
-.lux-bar > box > button image,
+/* All icons in the bar alike, also beside text and those of apps: at 18px the battery, a low
+   drawing, is as high as the digits beside it. Below the button's own box, so not in menus
+   that open from it. */
+.lux-bar > box > button > image,
+.lux-bar > box > button > box image,
 .lux-bar > box > .lux-tray > button image {
-  -gtk-icon-size: 16px;
-}
-
-/* The network, the battery and the controls: low drawings, which look smaller than the
-   others. At 18px the battery is as high as the digits beside it. */
-.lux-bar > box > .lux-status > box > image {
   -gtk-icon-size: 18px;
 }
 
