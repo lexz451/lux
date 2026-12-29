@@ -18,7 +18,7 @@
 		<option name="font" type="string">
 			<_short>Title font</_short>
 			<_long>Pango font description of the title.</_long>
-			<default>Adwaita Sans Bold 11</default>
+			<default>Sans Bold 11</default>
 		</option>
 		<option name="button_layout" type="string">
 			<_short>Button layout</_short>
