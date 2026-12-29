@@ -603,15 +603,21 @@ async fn saved_networks() -> Result<HashMap<String, String>, glib::Error> {
             .and_then(|wifi| dbus::dict_get(&wifi, "ssid"))
             .and_then(|ssid| ssid.get::<Vec<u8>>());
         if let Some(ssid) = ssid {
-            saved.insert(String::from_utf8_lossy(&ssid).into_owned(), path);
+            saved.insert(ssid_text(&ssid), path);
         }
     }
     Ok(saved)
 }
 
 fn ssid(ap: &gio::DBusProxy) -> String {
-    let bytes = prop::<Vec<u8>>(ap, "Ssid").unwrap_or_default();
-    String::from_utf8_lossy(&bytes).into_owned()
+    ssid_text(&prop::<Vec<u8>>(ap, "Ssid").unwrap_or_default())
+}
+
+/// A network's name may be any bytes, and whoever is nearby picks them: GTK takes no
+/// zeros in a text, and one of them would leave the whole list empty.
+fn ssid_text(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    text.replace(char::is_control, "\u{fffd}")
 }
 
 /// Object paths from an `ao` value.
@@ -654,7 +660,14 @@ fn signal_icon(strength: u8) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Network, Security, signal_icon, sort_networks};
+    use super::{Network, Security, signal_icon, sort_networks, ssid_text};
+
+    #[test]
+    fn odd_names_can_be_shown() {
+        assert_eq!(ssid_text("Café 5 GHz".as_bytes()), "Café 5 GHz");
+        assert_eq!(ssid_text(b"a\0b\nc\xff"), "a\u{fffd}b\u{fffd}c\u{fffd}");
+        assert_eq!(ssid_text(b""), "");
+    }
 
     fn net(ssid: &str, strength: u8, ap: &str) -> Network {
         Network {
