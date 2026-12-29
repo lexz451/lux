@@ -109,13 +109,16 @@ What went wrong with the packages as they are:
 - WineASIO hangs at the start where little memory may be locked, crashes the program when the buffer or rate changes, and
   when `WINEASIO_CLIENT_NAME` is longer than 5 letters. `apps/patches/wineasio/` fixes these.
 
+The Scarlett was unplugged while it played and plugged in again nine seconds later: guitar and headphones were connected
+again within 0.2 s of its ports being back. Meanwhile AmpliTube plays through another output, here the monitor's.
+
 Good to know:
 
 - AmpliTube is silent while its settings panel is open. It opened by itself at the first starts, which were all ended
-  without closing the program. Whether it stays closed after a normal end is not seen yet.
+  without closing the program. After a normal end it stayed closed.
 - "Couldn't open the input device!" came once, while Wine's other sound was kept from the interface for a test. Not
   with a normal start.
 - Pasting into Wine's windows needs `lux-x11-paste`.
 
-Left of the test: unplugging the real interface (tried with stand-ins only), the round trip,
+Left of the test: the round trip,
 the plugin in a DAW (none is chosen yet), logging out with it open (tried by stopping its unit), and a start from the menu entry.
