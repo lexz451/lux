@@ -124,6 +124,8 @@ impl Parts {
         if let Some(body) = &self.body {
             body.set_wrap(all);
             body.set_lines(if all { 10 } else { 1 });
+            // Cut to a natural width, one line would be as high as the font's own.
+            body.set_max_width_chars(if all { 1 } else { -1 });
             if all {
                 body.set_markup(&self.markup);
             } else {
@@ -204,7 +206,6 @@ pub fn new(
         let body = label("", "lux-body");
         body.set_wrap_mode(pango::WrapMode::WordChar);
         body.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-        body.set_max_width_chars(1);
         body.set_hexpand(true);
         body.set_ellipsize(pango::EllipsizeMode::End);
         text.append(&body);

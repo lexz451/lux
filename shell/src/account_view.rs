@@ -11,14 +11,13 @@ use gtk::{gdk, gdk_pixbuf, gio, glib, pango};
 
 use crate::backdrop::{self, Backdrop};
 use crate::clock_format::{self, twelve_hours};
+use crate::fonts;
 use crate::shared::Shared;
 use crate::veil;
 
 /// Pictures with a longer side aren't shown: they come from the users, and a
 /// small file can be a huge picture. AccountsService's are 96 to 512.
 const LARGEST_PICTURE: i32 = 2048;
-
-const FONT: &str = "Adwaita Sans 11";
 
 /// What gtklock's CSS doesn't have.
 const CSS: &str = "
@@ -41,11 +40,12 @@ pub fn load(accent: &str) {
     let prefix = program.ancestors().nth(2).map(PathBuf::from);
     let data = prefix.unwrap_or_default().join("share/lux");
     adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
-    // GNOME's default. The login screen has no settings to get it from (lux-login),
+    // The desktop's. The login screen has no settings to get it from (lux-login),
     // and GTK's own fallback is another font.
     if let Some(settings) = gtk::Settings::default() {
-        settings.set_gtk_font_name(Some(FONT));
+        settings.set_gtk_font_name(Some(&fonts::interface()));
     }
+    fonts::even_lines(gtk::STYLE_PROVIDER_PRIORITY_USER + 1);
     let accent = format!("accents/{accent}/lock.css");
     for file in ["gtk.css", &accent, "lock/dark.css"] {
         let provider = gtk::CssProvider::new();

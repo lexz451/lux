@@ -11,6 +11,7 @@ pub mod conversation;
 pub mod dbus;
 pub mod decode;
 pub mod events;
+pub mod fonts;
 pub mod frames;
 pub mod ini;
 pub mod key_names;
