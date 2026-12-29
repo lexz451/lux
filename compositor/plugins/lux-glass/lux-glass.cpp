@@ -62,6 +62,7 @@
 #include <wayfire/view.hpp>
 
 #include "background-effect.hpp"
+#include "glass-signal.hpp"
 
 namespace
 {
@@ -317,6 +318,13 @@ class glass_node_t : public wf::scene::transformer_base_node_t
         painter->surfaces.insert(this);
     }
 
+    // Behind what another plugin draws (glass-signal.hpp).
+    glass_node_t(const window_shape_t& shape, std::shared_ptr<painter_t> painter) :
+        transformer_base_node_t(false), painter(painter), is_window(true), fixed(shape)
+    {
+        painter->surfaces.insert(this);
+    }
+
     ~glass_node_t()
     {
         painter->surfaces.erase(this);
@@ -349,6 +357,11 @@ class glass_node_t : public wf::scene::transformer_base_node_t
     // The part of the scene this is in: the view itself with its subsurfaces.
     const wf::scene::node_t *get_part() const
     {
+        if (fixed)
+        {
+            return this;
+        }
+
         auto v = view.lock();
         return v ? v->get_transformed_node().get() : nullptr;
     }
@@ -429,6 +442,11 @@ class glass_node_t : public wf::scene::transformer_base_node_t
     // shell's surfaces, and a size of 0 when there's nothing to draw behind.
     std::optional<window_shape_t> get_shape()
     {
+        if (fixed)
+        {
+            return fixed;
+        }
+
         if (!is_window)
         {
             return {};
@@ -574,6 +592,8 @@ class glass_node_t : public wf::scene::transformer_base_node_t
   private:
     std::weak_ptr<wf::view_interface_t> view;
     bool is_window;
+    // The shape of what has no view.
+    std::optional<window_shape_t> fixed;
     wf::wl_idle_call on_solid_changed;
 
     // As it was when last seen open: closing windows fade out without these.
@@ -1292,6 +1312,16 @@ class lux_glass_t : public wf::plugin_interface_t
         update(ev->view);
     };
 
+    wf::signal::connection_t<lux::glass_request_signal> on_request = [=] (lux::glass_request_signal *ev)
+    {
+        if (works())
+        {
+            const auto& at = ev->place;
+            ev->node = std::make_shared<glass_node_t>(window_shape_t{{at.x, at.y}, {1, 0}, {0, 1},
+                {at.width, at.height}, ev->radius, ev->radius}, painter);
+        }
+    };
+
     wf::signal::connection_t<wf::ipc::client_disconnected_signal> on_watcher_gone =
         [=] (wf::ipc::client_disconnected_signal *ev)
     {
@@ -1423,6 +1453,7 @@ class lux_glass_t : public wf::plugin_interface_t
         });
         wf::get_core().connect(&on_render_pass_begin);
         wf::get_core().connect(&on_view_mapped);
+        wf::get_core().connect(&on_request);
         update_all();
     }
 

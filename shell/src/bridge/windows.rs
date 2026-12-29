@@ -30,6 +30,8 @@ const LINK: &str = "gtk-4.0/lux-windows.css";
 const SOLID: &str = "gtk-solid.css";
 const SEE_THROUGH: &str = "gtk-see-through.css";
 const OPTION: &str = "lux-glass/windows";
+/// The cards of Cmd+Tab, which look as the windows do. Not OPTION: that stays on.
+const SWITCHER: &str = "lux-switcher/see_through";
 /// Wayfire may be too busy to answer while the session starts.
 const RETRY: Duration = Duration::from_secs(1);
 const RETRIES: u32 = 10;
@@ -105,8 +107,23 @@ impl State {
         Ok(())
     }
 
+    /// Only a change: as long as it's never on, `wayfire.ini` stays in charge.
+    fn tell_switcher(&self, see_through: bool) {
+        let value = if see_through { "true" } else { "false" };
+        let is_on = |value: &str| matches!(value, "true" | "1");
+        let told = match wayfire::option(SWITCHER) {
+            Ok((now, _)) if is_on(&now) == see_through => Ok(()),
+            Ok(_) => wayfire::set_options(&[(SWITCHER, value)]),
+            Err(err) => Err(err),
+        };
+        if let Err(err) = told {
+            eprintln!("lux-bridge: the app switcher's look: {err}");
+        }
+    }
+
     fn use_style(&self, see_through: bool) {
         terminal::follow(see_through);
+        self.tell_switcher(see_through);
         // Not at login: apps start after this.
         if turn_link(see_through) && (self.chosen.get() || !see_through) {
             glib::spawn_future_local(accent::restyle_apps());

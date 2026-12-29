@@ -17,6 +17,7 @@ use crate::apps;
 use crate::badges::{self, Update};
 use crate::config::{self, Config};
 use crate::item::Item;
+use crate::switcher;
 use crate::trash;
 use crate::view::Dock;
 
@@ -60,6 +61,7 @@ pub struct Model {
     /// Apps by window app ID, and by desktop file ID.
     found: RefCell<HashMap<String, Option<DesktopAppInfo>>>,
     pub drag: RefCell<Option<Drag>>,
+    pub switcher: switcher::Told,
 }
 
 impl Model {
@@ -141,6 +143,7 @@ impl Model {
         let this = self.clone();
         monitor.connect_changed(move |_| {
             this.found.borrow_mut().clear();
+            this.switcher.forget();
             for dock in this.docks() {
                 dock.clear();
             }
