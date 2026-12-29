@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
+use lux_shell::icons;
 use lux_shell::surface::{PADDING, WIDTH as PANE};
 
 use crate::image::Picture;
@@ -375,7 +376,7 @@ fn icon(item: &Notification) -> gtk::Image {
 
 fn image(picture: &Picture, size: i32) -> gtk::Image {
     let image = match picture {
-        Picture::Icon(icon) => gtk::Image::from_gicon(icon),
+        Picture::Icon(icon) => gtk::Image::from_gicon(&icons::app_icon(icon)),
         Picture::Pixels(pixels) => {
             let format = if pixels.has_alpha() {
                 gdk::MemoryFormat::R8g8b8a8
