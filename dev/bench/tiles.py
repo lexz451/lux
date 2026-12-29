@@ -149,10 +149,15 @@ try:
     icon(f"{DATA}/elsewhere/icon.svg", PINK)
     app("by-name", "by-name")
     app("by-path", f"{DATA}/elsewhere/icon.svg")
+    # As Settings' pages have.
+    icon(f"{DATA}/icons/hicolor/symbolic/apps/page-symbolic.svg", PURPLE)
+    app("page", "page-symbolic")
     put(f"{os.environ['XDG_CONFIG_HOME']}/lux/dock.ini",
         "[dock]\npinned=by-name.desktop;by-path.desktop;later.desktop;\nhide=never\nmagnify=false\ntrash=true\n")
     done = tiles()
     check("the first run: " + done.stdout.strip(), done.returncode == 0 and done.stdout.startswith("drew "))
+    symbols = [file for _, _, files in os.walk(THEME) for file in files if "symbolic" in file]
+    check("a symbol gets no tile", not symbols)
     done = tiles()
     check("the second has nothing to do", done.returncode == 0 and not done.stdout)
     dock = start("lux-dock")
