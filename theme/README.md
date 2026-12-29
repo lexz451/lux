@@ -56,11 +56,40 @@ is cut to a natural width (`max-width-chars` with an ellipsis) ignores it, and G
 
 To go back to GNOME's fonts: `Adwaita Sans`, `Noto Serif`, `Adwaita Mono`, and `line_height = 1`.
 
+## Icons
+
+`[icons]` in the palette names the icon theme and has the numbers of its tiles. The theme is
+called Tiles, and `lux-tiles` (`shell/src/tiles/`) makes it on each user's computer, in
+`~/.local/share/icons/Tiles`, from the icons of the apps that are there:
+
+- **An icon that is a plate already**, square or round, fills the tile. Its own ground is carried
+  on into the corners, and thin edges in another tone are cut off.
+- **Any other** goes on a plate in a dark shade of its own main color, gray for orange, yellow and many
+  colors. What can't be seen on a dark plate gets a light one.
+- **A dark plate** is made as light as `plate` says, with a thin light line around it (`edge`), to be
+  seen on the dock.
+- **At 16px on a screen with a scale of 1** there is no tile: too little of the icon would be left.
+- **No tile**, and the app's own icon as before, for a file that can't be read, is smaller than 32px, or is an SVG with
+  text in it (fonts aren't read).
+
+All other icons come from `base` (MoreWaita, `apps/build-icons.sh`) and then Adwaita. It is a default
+(`build/gschema/23_lux-icons.gschema.override`): who picked an icon theme keeps it. After a change of a number, build the
+shell again: programs have the palette built in, and `lux-tiles` then draws all tiles anew. After a change to the rule
+itself raise `RULE` in `shell/src/tiles/main.rs`.
+
+**The way back:** another theme's name in `theme`, `MoreWaita` or `Adwaita`. Then build and install: `lux-tiles` takes
+its folder away at the next login. One user alone: `gsettings set org.gnome.desktop.interface icon-theme Adwaita`.
+
+To look at one: `lux-tiles show FILE.svg OUT.png` prints what the rule made of it. Of about 150 apps looked at, none
+needs an exception. The least good ones: mpv, Spotifast and qBittorrent (the edge of the old circle can still be seen
+faintly), Vicinae and Rygel (a hard outline on a light plate).
+
 ## Output
 
 | File | What it is |
 | --- | --- |
 | `build/gschema/22_lux-fonts.gschema.override` | The fonts as defaults of GNOME's settings. |
+| `build/gschema/23_lux-icons.gschema.override` | The icon theme, in the same way. |
 | `build/fontconfig/50-lux-fonts.conf` | The fontconfig rule. `lux-session` links to it while Lux runs; the image has it in `/etc/fonts/conf.d`. |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
 | `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 80%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |

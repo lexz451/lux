@@ -50,6 +50,10 @@ path = "src/events/main.rs"
 name = "lux-welcome"
 path = "src/welcome/main.rs"
 
+[[bin]]
+name = "lux-tiles"
+path = "src/tiles/main.rs"
+
 [dependencies]
 gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
@@ -64,6 +68,7 @@ libc = "0.2"
 libgweather = "4.8"
 serde_json = "1.0.157"
 pipewire = "0.10"
+resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
 
 # luxdev's session runs these builds: without it, a new wallpaper is measured for seconds.
 [profile.dev]

@@ -52,6 +52,9 @@ fn main() -> glib::ExitCode {
     };
 
     style::load();
+    if let Some(display) = gtk::gdk::Display::default() {
+        lux_shell::icons::follow(&display, || {});
+    }
     let center = center::Center::new(&app, &connection);
     if let Err(err) = server::start(&connection, &center) {
         eprintln!("lux-notifications: {err}");

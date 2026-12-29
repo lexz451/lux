@@ -3106,3 +3106,34 @@ The power readings varied too much from run to run to say what it saves.
   `install-dev.sh` leaves all as it was.
 - **Which side:** cutting-edge in looks, stable in its way back.
 - **Alternatives:** Adwaita Sans, as before (nothing to ship, has Greek); Geist Mono for the terminal alone.
+
+## 2026-12-29 · App icons on tiles, made by Lux itself
+
+- **Decision:** Alex's, after trials with pictures: a family of icons of our own, in three steps. This is the first: every
+  app's icon on a tile of one shape, as an icon theme called Tiles. Folders and file types, and then symbols, come
+  after a yes to the look of this one (`docs/roadmap.md`).
+- **How:** `lux-tiles` draws the tiles on the user's computer by a rule (`theme/README.md`, "Icons"). A pack of finished icons
+  always lacks some app; a rule has them all, also those installed tomorrow. Below it MoreWaita 50.1, then Adwaita.
+- **The look:** a dark tint of the icon's own color. Plates at a lightness of 0.46 with a thin light line: at 0.40, as in the
+  first trial, Brave, Terminal and TwinDesk could hardly be told from the dock; at 0.54 colors look washed out. The dock's trash has a tile too.
+- **By the rule, not by a list:** the eight apps that looked wrong in the trial (Carla and its control, Hydrogen, foot, 1Password,
+  VSCodium, Darktable, Rygel) needed no exceptions: frames are cut off, and a plate counts as one by its outline.
+- **Only a default**, as with the fonts: who picked an icon theme keeps it.
+- **Safety:** an icon can be any file. Each is read by a process of its own in Rust, without files or network, with 1 GB
+  and 5 seconds. Tried: an entity bomb, 20,000 nested groups, 100,000 paths, huge filters, a PNG of 12000x12000, one that
+  names another file. None gives a tile, and the app keeps its icon.
+- **Crate:** `resvg` 0.51 (with `usvg` and `tiny-skia`; no text, no async, no UI): draws SVGs and PNGs in safe Rust. librsvg would read the
+  same files in C libraries, and needs Cairo and Pango in that process.
+- **Costs:** 0.8 s of drawing at the first login for 70 apps, 0.05 s after that; about 3 MB for each user, and 32 MB for MoreWaita
+  on the image. The dock starts cheaper, since tiles are small PNGs: 180 ms of the processor for 450, and about 80 MB for 150
+  (16 apps, scale 2, three runs). Wayfire's frames cost the same as before.
+- **Not in it:** the launcher and Settings. Both show tiles by name. For icons given as a file, Settings needs a patch with one
+  helper in place of `gtk_image_set_from_gicon` at about ten places. Vicinae needs one where it turns a menu entry into
+  an icon, and its source wasn't looked at for this: so an estimate, not a finding.
+- **Open, for the image:** apps' logos are their makers' trademarks. A tile changes how they look, and some makers forbid that. Lux ships
+  none of the tiles, they are made on the user's computer; but MoreWaita, which the image does ship, has redrawn logos. To be settled before anything is
+  published.
+- **Which side:** cutting-edge. **The way back** is one name, `theme` in `[icons]` in `theme/palette.toml`: `lux-tiles` then takes its folder
+  away. Tried in a headless session.
+- **Alternatives:** MoreWaita, Papirus or Hatter alone (none has every app, and each has its own shape); pastel plates and larger icons (Alex
+  preferred dark); tiles drawn by the dock (each program would need it); a pack with all tiles made beforehand (shipping others' logos, and new apps have none).

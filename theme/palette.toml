@@ -36,6 +36,24 @@ mono_fallback = "Adwaita Mono"
 # 1.21, which the heights of rows, cards and header bars were measured with.
 line_height = 0.93
 
+[icons]
+# The icon theme for who hasn't picked one. "Tiles" is the one lux-tiles makes: every app's
+# icon on a tile of one shape. The way back: another theme's name here, "MoreWaita" or
+# "Adwaita". lux-tiles then takes its tiles away.
+theme = "Tiles"
+# Whose icons go on the tiles, and what has all the other icons. Adwaita is behind it.
+base = "MoreWaita"
+# The numbers of a tile, as parts of the icon's size: how large it is, and its corners as a
+# part of the tile's side (0.25 is 9px on a tile of 36, a button's corner).
+tile = 0.875
+corner = 0.25
+# How large the icon on it looks: the side of a square of the same area, in tiles.
+fill = 0.78
+# How light a plate is at the top, from 0 (black) to 1. It gets darker downwards.
+plate = 0.46
+# The light line around dark tiles, from 0 (none) to 1.
+edge = 0.2
+
 [dark]
 destructive_bg = "#c01c28"
 destructive_fg = "#0a0a0a"

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use lux_shell::icons;
 use lux_shell::pictures;
 use lux_shell::surface::GAP;
 
@@ -269,7 +270,7 @@ impl Media {
         let cover = (player.name.clone(), address.unwrap_or_default());
         if *self.shown.borrow() != cover {
             self.shown.replace(cover);
-            self.cover.set_from_gicon(&player.icon);
+            self.cover.set_from_gicon(&icons::app_icon(&player.icon));
             if !self.reading.replace(true) {
                 glib::spawn_future_local(Rc::clone(self).read_covers());
             }

@@ -20,6 +20,7 @@ locker_bin=shell/target/debug/lux-locker
 weather_bin=shell/target/debug/lux-weather
 events_bin=shell/target/debug/lux-events
 welcome_bin=shell/target/debug/lux-welcome
+tiles_bin=shell/target/debug/lux-tiles
 apps=apps/build/prefix
 theme=theme/build
 compositor=compositor/build/prefix
@@ -32,8 +33,8 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$welcome_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
-    "$theme/gschema/22_lux-fonts.gschema.override" "$theme/fontconfig/50-lux-fonts.conf" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$welcome_bin" "$tiles_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
+    "$theme/gschema/22_lux-fonts.gschema.override" "$theme/fontconfig/50-lux-fonts.conf" "$theme/gschema/23_lux-icons.gschema.override" \
     "$theme/vicinae/lux.json" "$theme/gtklock/dark.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
     if [ ! -e "$f" ]; then
@@ -75,11 +76,24 @@ as_user -m 755 "$locker_bin" "$home/.local/bin/lux-locker"
 as_user -m 755 "$weather_bin" "$home/.local/bin/lux-weather"
 as_user -m 755 "$events_bin" "$home/.local/bin/lux-events"
 as_user -m 755 "$welcome_bin" "$home/.local/bin/lux-welcome"
+as_user -m 755 "$tiles_bin" "$home/.local/bin/lux-tiles"
+# The icons for what Adwaita has none for, if apps/build-icons.sh got them. As luxdev,
+# whose folder it is. A MoreWaita of the user's own stays: it has no .lux in it.
+icons=$home/.local/share/icons
+if [ ! -e "$apps/share/icons/MoreWaita/.lux" ]; then
+    echo "no MoreWaita: get it with apps/build-icons.sh for more apps' icons" >&2
+elif [ -e "$icons/MoreWaita" ] && [ ! -e "$icons/MoreWaita/.lux" ]; then
+    echo "left alone: $icons/MoreWaita isn't from here" >&2
+else
+    as_user -d "$icons"
+    # shellcheck disable=SC2016
+    tar -c -C "$apps/share/icons" MoreWaita |
+        runuser -u "$user" -- sh -c 'cd "$1" && rm -rf MoreWaita && tar -x' sh "$icons"
+fi
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.
 if [ -e "$apps/bin/satty" ]; then
     as_user -m 755 "$apps/bin/satty" "$home/.local/bin/satty"
-    icons=$home/.local/share/icons
     as_user -d "$home/.local/share/applications" "$icons" "$icons/hicolor" \
         "$icons/hicolor/scalable" "$icons/hicolor/scalable/apps"
     as_user -m 644 "$apps/share/applications/satty.desktop" "$home/.local/share/applications/"
@@ -288,6 +302,8 @@ if $fonts; then
 else
     rm -f "$schemas/22_lux-fonts.gschema.override" "$home/.local/share/lux/fonts.conf"
 fi
+# The icon theme, which lux-tiles makes at login.
+as_user -m 644 "$theme/gschema/23_lux-icons.gschema.override" "$schemas/"
 glib-compile-schemas "$schemas"
 chown "$user:$user" "$schemas/gschemas.compiled"
 

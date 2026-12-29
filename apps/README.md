@@ -7,6 +7,7 @@ built in a toolbox and never installed to `/usr`.
 | Script | Program | On the image |
 | --- | --- | --- |
 | `build-satty.sh` | Satty, the screenshot editor | yes |
+| `build-icons.sh` | MoreWaita, icons for what Adwaita has none for: only its pictures, nothing of it is run | yes |
 | `build-gtklock.sh` | gtklock, the lock screen's program, with patches (`patches/gtklock/`) | yes |
 | `build-wineasio.sh` | WineASIO, low-latency sound for Windows music programs, with a patch (`patches/wineasio/`) | not yet |
 | `build-vicinae.sh` | Vicinae, the launcher, with symbols without tiles | yes |

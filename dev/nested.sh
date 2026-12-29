@@ -136,6 +136,15 @@ case ${1:-} in
     keep_running ./shell/target/debug/lux-weather
     exit 0
     ;;
+--tiles)
+    # In place of session/systemd/lux-tiles.path: a look every few seconds, which takes
+    # a twentieth of one when nothing changed.
+    while [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do
+        ./shell/target/debug/lux-tiles || true
+        sleep 5
+    done
+    exit 0
+    ;;
 --running)
     running
     exit

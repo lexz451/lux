@@ -3,7 +3,9 @@
 use std::cell::{Cell, RefCell};
 
 use gio_unix::DesktopAppInfo;
+use gtk::gio;
 use gtk::prelude::*;
+use lux_shell::icons;
 use lux_shell::toplevels::Window;
 
 use crate::badges::{Update, count_text};
@@ -103,27 +105,21 @@ impl Item {
         let size = icon_size + layout::growth(icon_size);
         let theme = gtk::IconTheme::for_display(&self.widget.display());
         let icon = self.app.as_ref().and_then(|app| app.icon());
-        let paintable = match icon {
-            Some(icon) => theme.lookup_by_gicon(
-                &icon,
-                size,
-                self.widget.scale_factor(),
-                gtk::TextDirection::None,
-                gtk::IconLookupFlags::empty(),
-            ),
-            None => theme.lookup_icon(
-                match self.id.as_str() {
-                    trash::ID if self.full.get() => "user-trash-full",
-                    trash::ID => "user-trash",
-                    _ => "application-x-executable",
-                },
-                &[],
-                size,
-                self.widget.scale_factor(),
-                gtk::TextDirection::None,
-                gtk::IconLookupFlags::empty(),
-            ),
-        };
+        let icon = icon.unwrap_or_else(|| {
+            gio::ThemedIcon::new(match self.id.as_str() {
+                trash::ID if self.full.get() => "user-trash-full",
+                trash::ID => "user-trash",
+                _ => "application-x-executable",
+            })
+            .upcast()
+        });
+        let paintable = theme.lookup_by_gicon(
+            &icons::tiled(&theme, &icon),
+            size,
+            self.widget.scale_factor(),
+            gtk::TextDirection::None,
+            gtk::IconLookupFlags::empty(),
+        );
         self.image.set_paintable(Some(&paintable));
         self.set_size(icon_size);
     }

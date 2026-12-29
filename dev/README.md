@@ -62,6 +62,11 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 `lux-x11-paste`, and with a new Wayfire, wlroots or Wine. `--without` at its end turns the plugin off, to see it fail.
 `--xwayland` has to come first: the session has no X11 programs otherwise.
 
+`dev/bench.sh --shell shell/target/debug --run python3 dev/bench/tiles.py shell/target/debug` installs, changes and removes
+apps there and looks at the screen whether the dock, Cmd+Tab and notifications have their tiles without a restart, that a picked icon theme
+stays, and that `lux-tiles` touches no home from outside (11 seconds). Run it after a change to `shell/src/tiles` or
+`shell/src/icons.rs`. `--shots DIR` at its end saves pictures.
+
 `dev/bench.sh --run python3 dev/bench/amplitube.py` starts `session/lux-amplitube` twice in all the ways it may happen, with
 stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that script.
 
@@ -90,6 +95,7 @@ How the nested session is kept apart from the host desktop:
   runs in the session's own user namespace: they stay light and blue, as an app
   does that ignores the style. Lux's own
   programs, and apps opened from the dock or Vicinae, follow the settings.
+- `lux-tiles` looks for new apps every 5 seconds, in place of systemd, and writes to `.dev-data/icons/Tiles`.
 - `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
   it would start Evolution Data Server, which keeps files in your own `~/.cache`.
 - `LUX_SESSION` stays unset, so Suspend, Restart and Power Off only print what they
