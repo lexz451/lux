@@ -543,12 +543,14 @@ class lux_mac_keys_t : public wf::plugin_interface_t
             return;
         }
 
+        // The keys too: after a change of its options, Wayfire takes no modifier for held.
         told = pressed(kbd);
         for (uint32_t key : wf::get_core().seat->get_pressed_keys())
         {
             if (auto bit = modifier(kbd, key))
             {
                 modifier_keys[bit] = key;
+                told |= bit;
             }
         }
 
@@ -697,6 +699,53 @@ class lux_mac_keys_t : public wf::plugin_interface_t
         }
     }
 
+    // -- The end of a drag ----------------------------------------------------------
+
+    // Meanwhile no app hears of keys, but the one it began in keeps the keyboard. Wayfire then
+    // gives it the keyboard again, which wlroots leaves out as it has it: a key let go during
+    // the drag would stay down for it. So take the keyboard away first. Also without the
+    // shortcuts of a Mac.
+    wf::wl_listener_wrapper on_drag, on_grab_end;
+    wlr_surface *drag_from = nullptr;
+    bool keys_at_drag = false;
+
+    void watch_drags()
+    {
+        on_drag.set_callback([=] (void*)
+        {
+            drag_from    = seat()->keyboard_state.focused_surface;
+            keys_at_drag = !wf::get_core().seat->get_pressed_keys().empty();
+        });
+        // After Wayfire's own, which was there first.
+        on_grab_end.set_callback([=] (void *data)
+        {
+            auto drag = seat()->drag;
+            if (!drag || (data != &drag->keyboard_grab))
+            {
+                return;
+            }
+
+            auto& core = wf::get_core();
+            const bool same = seat()->keyboard_state.focused_surface == drag_from;
+            if (same && !for_an_app())
+            {
+                wlr_seat_keyboard_clear_focus(seat());
+            } else if (same && (keys_at_drag || !core.seat->get_pressed_keys().empty()))
+            {
+                wlr_seat_keyboard_clear_focus(seat());
+                core.seat->get_active_node()->keyboard_interaction().handle_keyboard_enter(core.seat.get());
+            }
+
+            if (on)
+            {
+                held_key.reset();
+                start_over();
+            }
+        });
+        on_drag.connect(&seat()->events.start_drag);
+        on_grab_end.connect(&seat()->events.keyboard_grab_end);
+    }
+
     // -------------------------------------------------------------------------------
 
     bool on = false;
@@ -750,6 +799,7 @@ class lux_mac_keys_t : public wf::plugin_interface_t
     {
         enabled.set_callback([=] () { turn(enabled); });
         turn(enabled);
+        watch_drags();
     }
 
     void fini() override

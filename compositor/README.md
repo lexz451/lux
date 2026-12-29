@@ -94,6 +94,13 @@ so that Cmd is next to the space bar. Keychron's aren't swapped either: they hav
 their own, which belongs on Mac. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
 from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
 
+**The end of a drag:** during a drag wlroots passes no keys on, but the app it began in keeps the keyboard.
+At the end Wayfire gives the keyboard to the app again, which wlroots leaves out, as the app has it already. So a key
+let go during the drag stayed down for that app, and one pressed during it went up without having gone down. That
+is in Wayfire 0.11 and wlroots 0.20 without this plugin too. The plugin takes the keyboard away first when any key is or was
+held, so the app gets the list of keys as they are now: with the Mac shortcuts on and off. `dev/bench/keys.py`
+tests it, and the same for a change of an option while a key is held. This can go once `--without` passes there too.
+
 ## lux-menu-paste
 
 Paste in an app's menu pastes. GTK apps close the menu first and ask for what was copied right after;
@@ -264,7 +271,7 @@ too, Escape or a click beside them cancels.
 - **Solid**, or see-through over blur (`see_through`, also from `lux-bridge`) with see-through app windows. The
   blur is `lux-glass`'s: any plugin can ask it for one with the signal in `lux-glass/glass-signal.hpp`. It's read when the cards open.
 - **Icons and names come from the dock**, over IPC (`lux-switcher/app`): the compositor reads no icon files. Without the dock
-  there are titles and no icons. It asks with each change of the windows which apps are known (`lux-switcher/state`), and
+  there are titles and no icons. When an app or a window comes or goes, it asks which apps are known (`lux-switcher/state`), and
   tells the rest: all of them after the plugin was loaded anew. Windows without an app ID get a card each.
 - **The app keeps the keyboard until the cards show**, so a short press doesn't make its window look inactive.
 - **It doesn't open** on the lock screen, while a window is dragged or in the overview. It does while a workspace slides in, or a
@@ -272,7 +279,7 @@ too, Escape or a click beside them cancels.
   the cards stay away: the app would take their grab for the end of the drag.
 - **Going to another screen**, with a click for example, closes the cards, and the focus stays there.
 - **Pictures** are taken again once a second, one card at a time: twelve at once took 22 ms of the GPU, longer than a frame.
-  When a card comes or goes, the others keep theirs.
+  When a card comes or goes, the others keep theirs until their turn, which goes on where it was.
 - **The keys** are still those of Wayfire's own switcher (`switcher/next_view`, `prev_view`), so the Shortcuts page and changed keys
   stay as they were. **The way back:** `switcher` in place of `lux-switcher` in the list of plugins.
 - **Tests:** `test.cpp` for the layout, `dev/bench/switcher.py` for the rest.

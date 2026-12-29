@@ -28,7 +28,8 @@ parser.add_argument("--time", action="store_true")
 parser.add_argument("--time-old", action="store_true")
 parser.add_argument("--scale", choices=("1", "2"))
 parser.add_argument("cases", nargs="*")
-args = parser.parse_args()
+# keys.py takes the helpers from here.
+args = parser.parse_args(None if __name__ == "__main__" else [])
 
 SECOND_SCREEN = "HEADLESS-2"
 STILL = "sleep 600"
@@ -90,7 +91,7 @@ def focused():
     return info and info["title"]
 
 
-def build(name, *protocols):
+def build(name, *protocols, libraries=("-lwayland-client",)):
     """The program of this name beside this script, once."""
     folder = os.environ["XDG_CACHE_HOME"]
     program = f"{folder}/{name}"
@@ -103,7 +104,7 @@ def build(name, *protocols):
             subprocess.run(["wayland-scanner", kind, f"/usr/share/wayland-protocols/{protocol}.xml", f"{path}.{end}"],
                            check=True)
         sources.append(f"{path}.c")
-    subprocess.run(["cc", "-I", folder, *sources, "-o", program, "-lwayland-client"], check=True)
+    subprocess.run(["cc", "-I", folder, *sources, "-o", program, *libraries], check=True)
     return program
 
 
@@ -114,6 +115,13 @@ def told(name):
         return []
     with open(path) as file:
         return file.read().splitlines()
+
+
+def open_log(name):
+    """What `told` reads. Appended to, so that it can be emptied meanwhile."""
+    path = f"{os.environ['XDG_CACHE_HOME']}/{name}.told"
+    open(path, "w").close()
+    return open(path, "a")
 
 
 def keys_down(name):
@@ -139,7 +147,7 @@ def open_window(name, app="foot", x=100, y=100, width=600, height=400, script=No
             ["foot", "--app-id", app, "--title", name, "-o", "locked-title=yes", "-o", "csd.preferred=server",
              "sh", "-c", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        with open(f"{os.environ['XDG_CACHE_HOME']}/{name}.told", "w") as file:
+        with open_log(name) as file:
             programs[name] = subprocess.Popen(
                 [build("client", "stable/xdg-shell/xdg-shell"), name, app, *(["drag"] if drags else [])], stdout=file)
     wait(f"the window {name}", lambda: find(name))
@@ -425,6 +433,49 @@ def closing():
     for name in ("three", "two", "one"):
         close_window(name)
     let_go()
+
+
+def pixel(x, y):
+    picture = subprocess.run(["grim", "-s", "1", "-t", "ppm", "-g", f"{x},{y} 1x1", "-"],
+                             check=True, capture_output=True).stdout
+    return tuple(picture[-3:])
+
+
+def coming_and_going():
+    """The last card still gets new pictures when windows come and go all the time."""
+    path = f"{os.environ['XDG_CACHE_HOME']}/green"
+    # Again and again: a change of its size takes the color away.
+    paint = r"printf '\033[?25l\033[48;2;%sm\033[2J'"
+    open_window("last", "last", script=f"color='200;0;0'; while :; do [ -e {path} ] && color='0;200;0'; "
+                                       f"{paint} $color; sleep 0.05; done")
+    for i in range(11):
+        open_window(f"window {i}", f"app {i}", 30 * i, 20 * i)
+    open_cards()
+    card = state()["cards"][-1]
+    expect(names()[-1], "last", "the last card")
+    # Above the middle there is the picture, whatever the windows do to the card's place.
+    at = int(card["x"]), int(card["y"] - 10)
+
+    def red():
+        now = pixel(*at)
+        return now[0] > 150 and now[1] < 50
+
+    wait("the last card to be red", red)
+    open(path, "w").close()
+    for i in range(10):
+        if i % 2:
+            close_window("guest")
+        else:
+            with open_log("guest") as file:
+                programs["guest"] = subprocess.Popen(
+                    [build("client", "stable/xdg-shell/xdg-shell"), "guest", "guest"], stdout=file)
+            wait("the guest", lambda: "guest" in names())
+        time.sleep(0.3)
+    assert "guest" not in names()
+    now = pixel(*at)
+    let_go()
+    os.remove(path)
+    assert now[1] > 150 and now[0] < 50, f"the last card still has its old picture: {now}"
 
 
 def left_behind():
@@ -733,7 +784,7 @@ def many():
         let_go()
 
 
-CASES = [quick, keys, mouse, apps, minimized, workspaces, closing, left_behind, no_app_id, told_again, nothing,
+CASES = [quick, keys, mouse, apps, minimized, workspaces, closing, coming_and_going, left_behind, no_app_id, told_again, nothing,
          fullscreen, other_grab, dragging, screens, see_through, lock, lock_early, many]
 
 
@@ -881,4 +932,5 @@ def main():
 
 
 SCALE = "2"
-main()
+if __name__ == "__main__":
+    main()

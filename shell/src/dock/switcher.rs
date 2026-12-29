@@ -14,37 +14,59 @@ use crate::item::Item;
 /// In pixels. The cards show it at 20, on screens with a scale of up to 3 sharp.
 const SIZE: i32 = 64;
 
-/// What was told of each app: the name, and its windows' app IDs.
+/// An app's ID, its name, and the app ID of each of its windows.
+type App = (String, String, Vec<String>);
+
 #[derive(Default)]
-pub struct Told(RefCell<HashMap<String, (String, Vec<String>)>>);
+pub struct Told {
+    /// What was told of each app: the name, and its windows' app IDs.
+    apps: RefCell<HashMap<String, (String, Vec<String>)>>,
+    /// The apps and windows there were then.
+    last: RefCell<Vec<App>>,
+}
 
 impl Told {
     /// Icons or names may be others now.
     pub fn forget(&self) {
-        self.0.borrow_mut().clear();
+        self.apps.borrow_mut().clear();
+        self.last.borrow_mut().clear();
+    }
+
+    /// Whether an app, a window or a name came or went. Asking the plugin takes Wayfire's time,
+    /// and the dock is brought up to date at every title and every change of focus.
+    fn is_new(&self, mut now: Vec<App>) -> bool {
+        now.sort();
+        self.last.replace_with(|_| now.clone()) != now
     }
 
     /// Only what is new: with each app's first window, usually. The plugin says what it
     /// knows, which is nothing after it was loaded anew.
-    pub fn tell<'a>(&self, items: impl Iterator<Item = &'a Item>, renderer: &gsk::Renderer) {
+    pub fn tell<'a>(
+        &self,
+        items: impl Iterator<Item = &'a Item> + Clone,
+        renderer: &gsk::Renderer,
+    ) {
+        let now = items.clone().map(|item| {
+            let mut ids = app_ids(item);
+            ids.sort();
+            (item.id.clone(), item.name.clone(), ids)
+        });
+        if !self.is_new(now.collect()) {
+            return;
+        }
         // Without the plugin, there's nobody to tell.
         let Ok(known) = wayfire::switcher_apps() else {
             return;
         };
         for item in items {
-            let mut ids: Vec<String> = item
-                .windows
-                .borrow()
-                .iter()
-                .map(|window| window.app_id.clone())
-                .collect();
+            let mut ids = app_ids(item);
             ids.sort();
             ids.dedup();
             if ids.is_empty() {
                 continue;
             }
             let new = (item.name.clone(), ids);
-            if known.contains(&item.id) && self.0.borrow().get(&item.id) == Some(&new) {
+            if known.contains(&item.id) && self.apps.borrow().get(&item.id) == Some(&new) {
                 continue;
             }
             let icon = item.icon().and_then(|icon| pixels(&icon, renderer));
@@ -54,9 +76,14 @@ impl Told {
                 eprintln!("lux-dock: an app's name for the switcher: {err}");
                 continue;
             }
-            self.0.borrow_mut().insert(item.id.clone(), new);
+            self.apps.borrow_mut().insert(item.id.clone(), new);
         }
     }
+}
+
+fn app_ids(item: &Item) -> Vec<String> {
+    let windows = item.windows.borrow();
+    windows.iter().map(|window| window.app_id.clone()).collect()
 }
 
 /// Rows of B, G, R, A, premultiplied.
@@ -76,4 +103,33 @@ fn pixels(icon: &gdk::Paintable, renderer: &gsk::Renderer) -> Option<Vec<u8>> {
             .copied()
             .collect(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app(id: &str, name: &str, windows: &[&str]) -> App {
+        let windows = windows.iter().map(|id| id.to_string()).collect();
+        (id.into(), name.into(), windows)
+    }
+
+    #[test]
+    fn asks_only_when_something_came_or_went() {
+        let told = Told::default();
+        let files = app("files", "Files", &["org.gnome.Nautilus"]);
+        let web = app("web", "Web", &["web"]);
+        assert!(told.is_new(vec![files.clone(), web.clone()]));
+        // A title, the focus, or another order in the dock.
+        assert!(!told.is_new(vec![files.clone(), web.clone()]));
+        assert!(!told.is_new(vec![web.clone(), files.clone()]));
+        // The plugin may have been loaded anew before this window.
+        let two = app("web", "Web", &["web", "web"]);
+        assert!(told.is_new(vec![files.clone(), two.clone()]));
+        assert!(!told.is_new(vec![files.clone(), two]));
+        assert!(told.is_new(vec![files.clone(), app("web", "Browser", &["web"])]));
+        assert!(told.is_new(vec![files.clone()]));
+        told.forget();
+        assert!(told.is_new(vec![files]));
+    }
 }
