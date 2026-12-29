@@ -90,7 +90,8 @@ Shortcuts as on a Mac, for the app that has the focus. Super (Cmd) is sent as wh
 Ctrl in most, Ctrl+Shift in terminals, so that Ctrl+C still interrupts there. `rules.cpp` has the
 tables, by kind of app, after Toshy; `test.cpp` tests them. Not taken over from Toshy: Enter to rename in
 Files, and Option for special characters. On keyboards that aren't Apple's it swaps Alt and Super,
-so that Cmd is next to the space bar. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
+so that Cmd is next to the space bar. Keychron's aren't swapped either: they have a Mac/Windows switch of
+their own, which belongs on Mac. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
 from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
 
 ## lux-minimize

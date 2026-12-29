@@ -4,7 +4,8 @@
 use gtk::gdk;
 use gtk::gdk::prelude::DisplayExtManual;
 
-/// Apple's keyboards say Cmd, Option and Control.
+/// Apple's keyboards say Cmd, Option and Control. So do Keychron's, with their switch on
+/// Mac: the plugin lux-mac-keys takes the same ones for a Mac's.
 pub fn apple_keyboard() -> bool {
     std::fs::read_to_string("/proc/bus/input/devices").is_ok_and(|text| has_apple_keyboard(&text))
 }
@@ -12,7 +13,9 @@ pub fn apple_keyboard() -> bool {
 fn has_apple_keyboard(devices: &str) -> bool {
     devices.split("\n\n").any(|device| {
         let has = |text: &str| device.contains(text);
-        let apple = has("Vendor=05ac") || has("Vendor=004c") || has("Name=\"Apple");
+        let apple = ["Vendor=05ac", "Vendor=004c", "Vendor=3434", "Name=\"Apple"]
+            .into_iter()
+            .any(has);
         apple && device.to_lowercase().contains("keyboard") && has("kbd")
     })
 }
@@ -144,6 +147,10 @@ mod tests {
         };
         assert!(has_apple_keyboard(&device("05ac", "Magic Keyboard")));
         assert!(has_apple_keyboard(&device("0000", "Apple MTP keyboard")));
+        assert!(has_apple_keyboard(&device(
+            "3434",
+            "Keychron Keychron K2 HE Keyboard"
+        )));
         assert!(!has_apple_keyboard(&device("046d", "Logitech Keyboard")));
         // Two devices, and only the mouse is Apple's.
         let both = [device("05ac", "Magic Mouse"), device("046d", "Keyboard")].join("\n");

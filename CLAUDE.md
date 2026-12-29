@@ -28,7 +28,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   (pastel symbols without tiles); the COPR's package is what to fall back on.
 - **Keyboard:** shortcuts as on a Mac are the default, in every app: the `lux-mac-keys` plugin turns
   Cmd+C into what the app has for it, after Toshy. Where Lux used a Mac key itself, macOS wins. A switch
-  under Keyboard shortcuts turns it off. On other keyboards the key next to the space bar is Cmd.
+  under Keyboard shortcuts turns it off. On other keyboards the key next to the space bar is Cmd;
+  Keychron's have a Mac/Windows switch for that and are left as they are.
 - **Default apps:** what opens mail, the calendar and the weather is the user's default app
   (`session/lux-mimeapps.list`, Default Apps in Settings), never a name in the code. For the weather the
   type is `x-scheme-handler/weather`.

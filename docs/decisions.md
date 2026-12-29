@@ -2988,3 +2988,12 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge, with gtklock as the way back.
 - **Alternatives:** staying with gtklock (no more releases); hyprlock or swaylock (another look, and another toolkit
   to style); making it the default at once (a lockout is the one thing that may not happen).
+
+## 2026-12-28 · Keychron keyboards count as a Mac's
+
+- **Decision:** `lux-mac-keys` doesn't swap Alt and the Windows key on them, and Settings and the welcome window say Cmd.
+- **Why:** they have a Mac/Windows switch. On Mac, Cmd is next to the space bar already, and Lux's swap turned it into
+  Alt: Cmd+C and V did nothing on Alex's K2 HE. The keyboard doesn't tell where its switch is.
+- **Costs:** with the switch on Windows, Cmd is the Windows key.
+- **Way back:** the switch itself.
+- **Alternatives:** a setting for each keyboard (more to explain; when another brand needs it).
