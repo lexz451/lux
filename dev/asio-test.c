@@ -5,7 +5,7 @@
  *   asio-test.exe [seconds] [load in % of each cycle] [tone]
  *
  * ASIO_DRIVER picks another driver by its name in the registry. A buffer or rate that
- * changes meanwhile makes it start over, as music programs do.
+ * changes meanwhile makes it close the driver and open it again, as AmpliTube does.
  *
  * "tone" plays 440 Hz at -60 dB. Nothing of what comes in is ever played.
  */
@@ -198,6 +198,12 @@ int main(int argc, char **argv)
             resets++;
             asio->v->stop(asio);
             asio->v->dispose_buffers(asio);
+            asio->v->Release(asio);
+            r = CoCreateInstance(&id, NULL, CLSCTX_INPROC_SERVER, &id, (void **)&asio);
+            if (r || !asio->v->init(asio, GetDesktopWindow())) {
+                printf("the driver didn't open again: %08lx\n", r);
+                return 1;
+            }
             asio->v->buffer_size(asio, &min, &max, &size, &step);
             asio->v->rate(asio, &rate);
             last.QuadPart = 0;
