@@ -73,18 +73,15 @@ window.lux-panel.solid {
   font-weight: normal;
 }
 
-/* Panel icons at 14px instead of GTK's 16px. Not those of apps in the tray: they have
-   space around them in the picture, so at 16px they look as large as ours. */
-.lux-bar > box > button image {
-  -gtk-icon-size: 14px;
+.lux-bar > box > button image,
+.lux-bar > box > .lux-tray > button image {
+  -gtk-icon-size: 16px;
 }
 
-.lux-bar > box > .lux-apps image,
-.lux-bar > box > .lux-status > box > image:last-child,
-.lux-bar > box > .lux-tray > button image,
-.lux-bar > box > .lux-playing image,
-.lux-bar > box > .lux-weather image {
-  -gtk-icon-size: 16px;
+/* The network, the battery and the controls: low drawings, which look smaller than the
+   others. At 18px the battery is as high as the digits beside it. */
+.lux-bar > box > .lux-status > box > image {
+  -gtk-icon-size: 18px;
 }
 
 /* Panel buttons: 24px high, 4px apart and 6px from the bar's ends. The 3px
