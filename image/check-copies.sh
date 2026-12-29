@@ -71,6 +71,11 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
             touch "$work/done/$app"
             ;;
         *theme/generate.py*) python3 theme/generate.py ;;
+        *theme/build-symbols.sh*)
+            [ "$(cd "$repo" && ls -R theme/icons theme/build-symbols.sh)" = "$(ls -R theme/icons theme/build-symbols.sh)" ] ||
+                { echo "check-copies: not all of theme/icons is copied" >&2; exit 1; }
+            touch "$work/done/symbols"
+            ;;
         "cargo build "*shell/Cargo.toml*)
             check shell/Cargo.toml
             touch "$work/done/shell"
@@ -90,7 +95,7 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
         esac
     done < "$work/$stage.lines"
 done
-for step in compositor shell settings install satty gtklock icons vicinae din kiwi penguin google-drive; do
+for step in compositor shell settings install satty gtklock icons symbols vicinae din kiwi penguin google-drive; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

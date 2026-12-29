@@ -5,12 +5,15 @@
 //!   lux-tiles          bring the theme up to date
 //!   lux-tiles draw     one icon, from its input to its output. Only for lux-tiles itself.
 //!   lux-tiles show FILE OUT    a file's tile as a PNG, to look at
+//!   lux-tiles symbols SOURCES FOLDER [BASE]    the theme's symbols, from theme/icons. For
+//!                      theme/build-symbols.sh; BASE is MoreWaita's folder, if it's there
 
 mod color;
 mod draw;
 mod find;
 mod measure;
 mod picture;
+mod symbols;
 mod update;
 
 use std::io::{Read, Write};
@@ -36,6 +39,8 @@ fn main() -> ExitCode {
         [] => keep_up(),
         ["draw"] => draw_input(),
         ["show", file, out] => show(file, out),
+        ["symbols", sources, folder] => make_symbols(sources, folder, None),
+        ["symbols", sources, folder, base] => make_symbols(sources, folder, Some(base)),
         _ => Err("usage: lux-tiles".into()),
     };
     match done {
@@ -132,6 +137,14 @@ fn show(file: &str, out: &str) -> Result<(), String> {
     let (tile, kind) = draw::tile(&source, Look::from_palette()).ok_or("nothing to see")?;
     println!("{kind:?}");
     tile.save_png(out).map_err(|err| err.to_string())
+}
+
+fn make_symbols(sources: &str, folder: &str, base: Option<&str>) -> Result<(), String> {
+    let base = base.map(Path::new);
+    let adwaita = Path::new("/usr/share/icons/Adwaita");
+    let done = symbols::build(Path::new(sources), adwaita, base, Path::new(folder))?;
+    println!("{done}");
+    Ok(())
 }
 
 #[cfg(test)]

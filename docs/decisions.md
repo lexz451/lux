@@ -3199,3 +3199,27 @@ The power readings varied too much from run to run to say what it saves.
 - **A limit of Wayfire's, not new:** after a change of any setting it reads its keymap again and takes held keys for let go. A
   shortcut pressed in that very moment goes to the app. Otherwise none of 180 presses was lost.
 - **Alternatives:** GNOME's Super+S and Super+V, which are Save and Paste with Mac shortcuts; fn, which most keyboards keep to themselves.
+
+## 2026-12-29 · Symbols in Lucide's lines
+
+- **Decision:** Alex's, from pictures: the one-colored symbols of the panel, menus and buttons are Lucide's, a little thicker, in
+  our icon theme. Step 3 of the family, before folders and file types, because Adwaita's were still in the command center.
+- **How:** Lucide draws lines and GTK colors only what is filled. `lux-tiles symbols` turns lines into shapes when Lux is
+  built (`theme/README.md`, "Symbols"). 610 names have a drawing of Lucide's (1.96.0, pinned, with its license) or one of ours in
+  the same manner; the 80 others of Adwaita are made thinner, so that nothing is empty or stands out.
+- **All names, by a test:** what `shell/`, `settings/` and `session/` ask for, and what UPower and the weather name, is
+  read from the code. A new name without a drawing fails the build's tests, as do two states that look alike at 16px.
+- **Lines of 1.6px** at 16px, for Lucide's 1.33: thinner than Adwaita's 2, and as strong as Geist's letters beside them.
+- **Play, pause, stop, skip, seek and record are filled**, as on every player (Alex, 2026-12-29, after the pictures).
+- **Colors stay GTK's:** symbols take the text's color, and warnings, errors and charging their classes.
+- **In the theme called Tiles**, not one of its own: one name is one switch and one way back. The theme has the colored icons too
+  that would otherwise lose to a symbol, since GTK tries all names of an icon in the first theme before the next.
+- **The window buttons** of `lux-decoration` and the three symbols built into the shell are drawn in the same lines.
+- **Crate:** `i_overlay` 9.5 (MIT or Apache-2.0, about 17 million downloads, the engine under `geo`; no async, no UI): outlines of
+  lines, and union and difference of shapes. By hand that is some thousand lines with many corner cases. No Python
+  package was needed.
+- **Costs:** 5 MB on the image. `lux-shell` has its window after 93 ms for 86, uses 210 ms of the processor for 200 and 91 MB for
+  89 (median of nine starts each, in turns, scale 2).
+- **Which side:** cutting-edge. **The way back** is `theme` in `[icons]`, as for the tiles. Who picked an icon theme keeps it.
+- **Alternatives:** all of Adwaita's made thinner and rounder by a script (the other finalist in the trial); Lucide's own SVGs as
+  they are (GTK fills the lines); finished files in the repo (a change of the width would touch 700 files); a patch for GTK (never).

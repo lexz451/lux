@@ -26,41 +26,54 @@ void set_color(cairo_t *cr, rgba c, double opacity = 1.0)
     cairo_set_source_rgba(cr, c.r, c.g, c.b, c.a * opacity);
 }
 
-// Adwaita's 16px symbolic window-control icons
-// (adwaita-icon-theme, symbolic/ui/window-*-symbolic.svg): filled shapes.
+// The lines of the icon theme's window symbols (theme/icons/drawn/window-*.svg and
+// x-small.svg), which header bars have: 24 units on 16px, 2.4 of them wide.
 void draw_glyph(cairo_t *cr, glyph_t glyph)
 {
+    auto rounded = [cr] (double x, double y, double size, double r)
+    {
+        cairo_new_sub_path(cr);
+        cairo_arc(cr, x + r, y + r, r, M_PI, 3 * M_PI / 2);
+        cairo_arc(cr, x + size - r, y + r, r, 3 * M_PI / 2, 2 * M_PI);
+        cairo_arc(cr, x + size - r, y + size - r, r, 0, M_PI / 2);
+        cairo_arc(cr, x + r, y + size - r, r, M_PI / 2, M_PI);
+        cairo_close_path(cr);
+    };
+    cairo_save(cr);
+    cairo_scale(cr, 16.0 / 24, 16.0 / 24);
+    cairo_set_line_width(cr, 2.4);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
     switch (glyph)
     {
       case glyph_t::close:
-        // Two bars corner to corner of the 4..12 square: 1.4px wide in the
-        // SVG, but GTK renders it heavier.
-        cairo_set_line_width(cr, 1.75);
-        cairo_set_line_cap(cr, CAIRO_LINE_CAP_SQUARE);
-        cairo_move_to(cr, 4.5, 4.5);
-        cairo_line_to(cr, 11.5, 11.5);
-        cairo_move_to(cr, 11.5, 4.5);
-        cairo_line_to(cr, 4.5, 11.5);
-        cairo_stroke(cr);
+        cairo_move_to(cr, 7, 7);
+        cairo_line_to(cr, 17, 17);
+        cairo_move_to(cr, 17, 7);
+        cairo_line_to(cr, 7, 17);
         break;
 
       case glyph_t::minimize:
-        cairo_rectangle(cr, 4, 10, 8, 2);
-        cairo_fill(cr);
+        cairo_move_to(cr, 6.5, 12);
+        cairo_line_to(cr, 17.5, 12);
         break;
 
       case glyph_t::maximize:
-      case glyph_t::restore:
-      {
-        // A square frame, 2px wide: 8px for maximize, 6px for restore.
-        double o = glyph == glyph_t::maximize ? 4 : 5, size = glyph == glyph_t::maximize ? 8 : 6;
-        cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
-        cairo_rectangle(cr, o, o, size, size);
-        cairo_rectangle(cr, o + 2, o + 2, size - 4, size - 4);
-        cairo_fill(cr);
+        rounded(6.5, 6.5, 11, 2);
         break;
-      }
+
+      case glyph_t::restore:
+        // A smaller one, and the edge of another behind it.
+        rounded(6, 9.5, 8.5, 1.7);
+        cairo_move_to(cr, 10, 6);
+        cairo_line_to(cr, 16, 6);
+        cairo_arc(cr, 16, 8, 2, 3 * M_PI / 2, 2 * M_PI);
+        cairo_line_to(cr, 18, 14);
+        break;
     }
+
+    cairo_stroke(cr);
+    cairo_restore(cr);
 }
 
 // --------------------------------------------------------------- shadow

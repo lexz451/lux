@@ -69,6 +69,7 @@ libgweather = "4.8"
 serde_json = "1.0.157"
 pipewire = "0.10"
 resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
+i_overlay = "9.5"
 
 # luxdev's session runs these builds: without it, a new wallpaper is measured for seconds.
 [profile.dev]

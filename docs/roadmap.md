@@ -178,9 +178,10 @@ Decided 2026-12-29 (`decisions.md`, "App icons on tiles"). Each step works alone
 
 1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`), tested only in headless sessions. Alex said yes to the look on
    2026-12-29. Still open: some days of use, a first login on the image, and the logos, before anything is published.
-2. **Folders, file types and drives**, folders in the accent color. Next.
-3. **Symbols** for the panel, menus and buttons, in one line width. A theme with symbols must have the colored
-   file types too: GTK tries all names of an icon in the first theme before it goes to the next.
+2. **Folders, file types and drives**, folders in the accent color. Next, after the symbols.
+3. **Symbols** for the panel, menus and buttons, in one line width: built 2026-12-29, before step 2, because Alex saw
+   Adwaita's in the command center (`theme/README.md`, "Symbols"). Tested only in headless sessions. Still open: Alex's
+   look at them on a real screen, and the lock and login screens on the image.
 
 ### A faster Alt+Tab: trying it by hand
 
