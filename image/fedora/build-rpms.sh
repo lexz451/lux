@@ -114,7 +114,8 @@ rm -rf "$src"
 podman run --rm --security-opt label=disable --tmpfs /root/rpmbuild --tmpfs /var/cache/libdnf5 \
     -v "$PWD/$out:/work" "registry.fedoraproject.org/fedora:$FEDORA" sh -euxc '
     dnf install -y --setopt=install_weak_deps=False \
-        rpm-build systemd-rpm-macros python3 pango adwaita-sans-fonts plymouth-theme-spinner
+        rpm-build systemd-rpm-macros python3 pango fontconfig \
+        vercel-geist-vf-fonts vercel-geist-mono-vf-fonts plymouth-theme-spinner
     rpmbuild -bb --define "_sourcedir /work" --define "_rpmdir /work/rpms" \
         --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" \
         --define "lux_version $1" --define "satty_version $2" /work/lux-desktop.spec

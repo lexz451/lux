@@ -57,7 +57,9 @@ The host needs these Fedora packages at run time: `wlroots` and `yyjson`
 (Wayfire links to both), `dbus-tools` (without it only a gray screen shows:
 `lux-session` can't start the panel and the rest), `gtk4-layer-shell`,
 `wayland-logout` and `ptyxis`.
-The install command is in the root `CLAUDE.md`. The lock screen needs `gtklock`
+The install command is in the root `CLAUDE.md`. The fonts are `vercel-geist-vf-fonts`,
+`vercel-geist-serif-vf-fonts` and `vercel-geist-mono-vf-fonts`: without them `install-dev.sh` says so and
+leaves the fonts as they are on Fedora. The lock screen needs `gtklock`
 (which brings its PAM file, `/etc/pam.d/gtklock`), `adw-gtk3-theme` and
 `swayidle`; without them the session runs, but can't lock. Run
 `apps/build-gtklock.sh` before `install-dev.sh` for the newer gtklock the image has;
@@ -142,7 +144,8 @@ switched as layouts are, with Super+Shift+Space or the panel's button.
 - **X11 programs** show the candidates at the bottom of their window, not at the text cursor.
   Some find IBus only by `XMODIFIERS` or `QT_IM_MODULES`, which `lux-session` sets
   when an input method is in the list: from the next login after choosing the first.
-- `21_lux-ibus.gschema.override` has Lux's defaults for IBus's own settings.
+- `21_lux-ibus.gschema.override` has Lux's defaults for IBus's own settings. The fonts'
+  are generated (`theme/README.md`).
 
 ```sh
 systemctl --user status lux-ibus      # runs?

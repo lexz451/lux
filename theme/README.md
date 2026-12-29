@@ -29,17 +29,46 @@ python3 theme/generate.py --out DIR  # somewhere else
 
 Needs Python 3.11+ (for `tomllib`), standard library only.
 
+## Fonts
+
+`[font]` in the palette names them: Geist for the interface and documents, Geist Serif where
+a serif is asked for, Geist Mono for code and terminals. Everything takes them from there:
+
+- **GTK, libadwaita, Qt and the terminal** follow GNOME's three font settings, whose
+  defaults change (`build/gschema/`). Who picked a font keeps it.
+- **Programs that ask for a kind of font** (`sans-serif`, `system-ui`, `serif`,
+  `monospace`: browsers, some GTK 3 and Qt programs) get it from a fontconfig rule
+  (`build/fontconfig/`). A font asked for by name stays, and the user's own
+  `~/.config/fontconfig/fonts.conf` wins.
+- **The rest** has it written in: the title bars and the app switcher, the launcher, the lock and
+  login screens (`shell/src/fonts.rs`), and the startup screen (`image/stage/lux-image-plymouth`).
+
+Geist has no Greek, Hebrew, Arabic, Chinese, Japanese or Korean, few rare Latin letters and
+no ⌘ or ✓. The `*_fallback` fonts have some of it, Greek among them; other languages get the font
+Fedora has for them, as the rule is a weak one. To see what a language gets:
+`fc-match -s sans-serif:lang=el family | head -3`. Geist Serif has one weight and no
+italic, so both are made from it, and no Cyrillic (Noto Serif stands in).
+
+Geist's lines are 1.30 of the text's size, Adwaita Sans's 1.21. `line_height` evens that
+out, to the pixel at all sizes in use: in the shell for all text (`shell/src/fonts.rs`), in apps only
+for titles in header bars and for list rows. Two things in GTK to know: a label that
+is cut to a natural width (`max-width-chars` with an ellipsis) ignores it, and GTK 3 has no line heights.
+
+To go back to GNOME's fonts: `Adwaita Sans`, `Noto Serif`, `Adwaita Mono`, and `line_height = 1`.
+
 ## Output
 
 | File | What it is |
 | --- | --- |
+| `build/gschema/22_lux-fonts.gschema.override` | The fonts as defaults of GNOME's settings. |
+| `build/fontconfig/50-lux-fonts.conf` | The fontconfig rule. `lux-session` links to it while Lux runs; the image has it in `/etc/fonts/conf.d`. |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
 | `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 80%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
 | `build/vicinae/themes/lux.toml` | The theme for Vicinae, the launcher: its bundled dark libadwaita theme with the shell's surface, lines and text colors and the pastels (translucent colors flattened, since Vicinae takes Qt's `#aarrggbb`). |
 | `build/vicinae/lux.json` | Vicinae settings: that theme for both of Vicinae's slots, the font, corners and border, no tray icon (the panel's Apps button and Super+Space open it), no usage statistics sent (`telemetry.system_info`), a systemd scope for each app it starts (`launchPrefix`), and Lux's own questions for Log Out, Reboot and Power Off. It imports `lux-clock.json` and `lux-surface.json` (how see-through the window is), which `lux-bridge` writes, and so sets neither. The user's `settings.json` imports it and overrides it. |
 | `build/gtklock/dark.css`, `picture.css` | The lock screen's styles (GTK3 CSS), for the layout in `session/lock/lock.ui`, and the user's own picture in the background. The login screen loads `dark.css` too. |
 | `build/accents/<name>/` | What an accent color changes: `lux.toml`, which `lux-bridge` puts in place of Vicinae's theme; `gtk3-dark.css`, the GTK 3 theme (below), which it puts in place too; `lock.css`, which `session/lux-lock` adds to the lock screen's styles; and `color`, which `lux-bridge` tells apps. |
-| `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius and the `headerbar_*` colors, with `sidebar_backdrop` for an unfocused window. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
+| `build/wayfire/lux-decoration.ini` | The `[lux-decoration]` section of `wayfire.ini`: title bar height, corner radius, font and the `headerbar_*` colors, with `sidebar_backdrop` for an unfocused window. `dev/reload.sh` and `session/install-dev.sh` append it to the Wayfire config. |
 
 ## See-through windows
 

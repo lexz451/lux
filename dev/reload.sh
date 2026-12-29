@@ -30,6 +30,8 @@ build() {
     rm -rf .dev-data/lux/accents
     cp -r theme/build/accents .dev-data/lux/
     install_portals .dev-config .dev-data
+    mkdir -p .dev-config/fontconfig/conf.d
+    cp theme/build/fontconfig/50-lux-fonts.conf .dev-config/fontconfig/conf.d/
     install_schemas .dev-data || return 1
     {
         sed -e 's/^binding_launcher = .*/binding_launcher = <alt> <shift> KEY_SPACE/' \
@@ -121,7 +123,7 @@ install_schemas() {
             /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.system.location.gschema.xml \
-            session/20_lux.gschema.override "$1/glib-2.0/schemas/"
+            session/20_lux.gschema.override theme/build/gschema/22_lux-fonts.gschema.override "$1/glib-2.0/schemas/"
         glib-compile-schemas "$1/glib-2.0/schemas"
     ' sh "$1"
 }

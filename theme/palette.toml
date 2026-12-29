@@ -21,6 +21,21 @@ radius = 15
 # 30px. Even, so the buttons center, and at least 36.
 titlebar_height = 38
 
+[font]
+# The desktop's fonts, by family name: for the interface and documents, for where a serif
+# is asked for, and for code and terminals. Programs that ask for just "sans-serif", "serif"
+# or "monospace" get them too. The packages are in image/packages.
+sans = "Geist"
+serif = "Geist Serif"
+mono = "Geist Mono"
+# What has the letters those don't, Greek for one, and stands in where they aren't installed.
+sans_fallback = "Adwaita Sans"
+serif_fallback = "Noto Serif"
+mono_fallback = "Adwaita Mono"
+# Lines, as a part of the font's own: Geist's are 1.30 of the text's size, Adwaita Sans's
+# 1.21, which the heights of rows, cards and header bars were measured with.
+line_height = 0.93
+
 [dark]
 destructive_bg = "#c01c28"
 destructive_fg = "#0a0a0a"

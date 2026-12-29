@@ -3077,3 +3077,30 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge. The way back is one word in `wayfire.ini`: `switcher` for `lux-switcher`, with the same keys.
 - **Alternatives:** Wayfire's `fast-switcher` (quick, but no previews and no names); a shorter animation for `switcher`
   (still turns the windows, and has no names); cards drawn by the shell (one more process between the key and the screen).
+
+## 2026-12-29 · Geist on the whole desktop
+
+- **Decision:** Alex's, after a trial with pictures: Geist for the interface and documents, Geist Mono for code and the
+  terminal, Geist Serif where a serif is asked for, also for programs that ask for just `sans-serif`, `serif`, `monospace` or
+  `system-ui`. Geist Pixel is for display only and has no place here.
+- **Reverses** "Adwaita Sans everywhere" of 2026-12-26 (`docs/change-list-2026-12-26.md`), which had compared Geist and
+  kept GNOME's font.
+- **How:** one source, `[font]` in `theme/palette.toml` (`theme/README.md`, "Fonts"). Only defaults: who picked a font
+  keeps it, and a font that a program or a web page names stays.
+- **Languages:** Geist has no Greek (5 of 73 letters), Hebrew, Arabic, Chinese, Japanese or Korean, and few rare Latin
+  letters. Greek, those letters and signs such as ⌘ come from Adwaita Sans, the closest in shape, the others from the
+  fonts Fedora has for them, as before.
+- **Only while Lux runs:** `lux-session` links the fontconfig rule into the user's folder and takes the link away
+  at logout. Fontconfig can ask for the desktop's name in a rule, but fills it in only after the rules ran. The image has
+  the rule for everyone.
+- **Taller lines:** 1.30 of the text's size against 1.21. `line-height: 0.93` gives the old heights to the pixel in the shell,
+  in titles of header bars and in list rows. Elsewhere in apps (text, dialogs) lines are 1 to 2px higher: more CSS rules
+  aren't worth that.
+- **Brave** asks for Arial and Times New Roman where a page names no font. New profiles start with the generic names
+  (`session/brave-preferences.json`); one that exists is the user's own.
+- **Costs:** three more packages (Fedora's, under 1 MB), and Geist Serif has a single weight without an italic, so bold and italic serif text is made by the
+  computer.
+- **Way back:** Adwaita's fonts stay installed. Four values in the palette bring them back; without Geist's packages
+  `install-dev.sh` leaves all as it was.
+- **Which side:** cutting-edge in looks, stable in its way back.
+- **Alternatives:** Adwaita Sans, as before (nothing to ship, has Greek); Geist Mono for the terminal alone.

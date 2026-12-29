@@ -149,7 +149,7 @@ const CSS: &str = "
   font-feature-settings: \"tnum\";
 }
 .lux-forecast label {
-  line-height: 1.334;
+  line-height: calc(1.334 * var(--lux-line-height, 1));
 }
 .lux-forecast .high {
   font-weight: 600;

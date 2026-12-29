@@ -20,7 +20,7 @@ struct style_t
 {
     int titlebar_height = 38;
     int radius = 15;
-    std::string font    = "Adwaita Sans Bold 11";
+    std::string font    = "Sans Bold 11";
     rgba bg       = {0.09, 0.09, 0.09, 1};
     rgba backdrop = {0.075, 0.075, 0.075, 1};
     rgba fg = {1, 1, 1, 1};

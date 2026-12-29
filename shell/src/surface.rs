@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use gtk::glib;
 
+use crate::fonts;
 use crate::wayfire;
 
 /// A pane's width.
@@ -166,6 +167,7 @@ const GLASS: &str = "
 pub fn load() {
     adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
     add_css(CSS);
+    fonts::even_lines(gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
 /// See-through surfaces, for as long as they can be read. For programs whose

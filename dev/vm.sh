@@ -93,6 +93,9 @@ packages:
   - gtk4-layer-shell
   - libgweather
   - adw-gtk3-theme
+  - vercel-geist-vf-fonts
+  - vercel-geist-serif-vf-fonts
+  - vercel-geist-mono-vf-fonts
   - gtklock
   - swayidle
   - mesa-dri-drivers
