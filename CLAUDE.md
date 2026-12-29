@@ -109,6 +109,9 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   programs. Settings > Sound stores its rate and buffer size as WirePlumber
   settings, for every program to follow. Real-time priority for users is in the
   image only. Each setting has a measured reason in `docs/decisions.md`.
+- **AirPods:** Pods, built by Lux and a process of its own (`lux-pods.service`), reads their battery and sets noise control
+  for the command center. Its microphone, notifications and tray icon stay off. Never start it outside the real session: it would
+  reach the real AirPods. `lux-bridge` asks for the music connection when headphones come back for calls only.
 - **Apps:** native packages only, from Fedora, another repository or built by Lux.
   Flathub is only a list to find apps in. No Flatpak on the image, and none suggested to
   users. Users can always install any RPM package they want: choose nothing that stops
@@ -132,7 +135,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   login screen (GTK4)
 - `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors); the symbols (`theme/icons/`)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
-  package (Satty, the screenshot editor; the MoreWaita icons) or has only an older release of (gtklock), and
+  package (Satty, the screenshot editor; Pods, for AirPods; the MoreWaita icons) or has only an older release of (gtklock), and
   Vicinae with one patch.
   Also Din, Penguin Mail and Kiwi Weather with Lux's patches (`apps/README.md`), and
   Google Drive in Files (`apps/google-drive.md`, behind a switch), all on the image: never start
@@ -348,6 +351,12 @@ minute; optional):
 
 ```sh
 apps/build-satty.sh
+```
+
+Build Pods, for the battery and noise control of AirPods (once, about a minute; optional):
+
+```sh
+apps/build-pods.sh
 ```
 
 Get MoreWaita, the icons under the tiles (once, a few seconds; without it more apps

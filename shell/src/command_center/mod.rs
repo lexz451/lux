@@ -24,6 +24,7 @@ mod brightness;
 mod do_not_disturb;
 mod keyboard;
 mod media;
+mod pods;
 mod power_mode;
 mod tile;
 mod volume;

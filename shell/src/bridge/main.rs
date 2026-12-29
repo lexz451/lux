@@ -7,6 +7,7 @@ mod animations;
 mod clock;
 mod displays;
 mod gtk3_theme;
+mod headphones;
 mod input;
 mod input_method;
 mod night_light;
@@ -66,6 +67,8 @@ fn main() -> glib::ExitCode {
     glib::spawn_future_local(accent::run());
     if real_session() {
         glib::spawn_future_local(screensaver::run());
+        // BlueZ is the whole computer's.
+        glib::spawn_future_local(headphones::run());
     }
     main_loop.run();
     glib::ExitCode::SUCCESS

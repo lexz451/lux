@@ -3223,3 +3223,23 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge. **The way back** is `theme` in `[icons]`, as for the tiles. Who picked an icon theme keeps it.
 - **Alternatives:** all of Adwaita's made thinner and rounder by a script (the other finalist in the trial); Lucide's own SVGs as
   they are (GTK fills the lines); finished files in the repo (a change of the width would touch 700 files); a patch for GTK (never).
+
+## 2026-12-29 · AirPods: battery, noise control and the connection for music
+
+- **Decision:** Alex's, after a trial with their AirPods 4. The Bluetooth list in the command center shows the battery of each bud and the case,
+  and has buttons for Off, Transparency, Adaptive and Cancel Noise. Other devices show the battery they report to BlueZ.
+- **How:** Pods (`apps/build-pods.sh`, MIT, Rust) speaks Apple's protocol, as `lux-pods.service`, and the panel asks it over D-Bus. It has an async
+  runtime of its own (tokio), but in its own process: no crate of Lux's changes, and a crash reaches neither the panel nor the sound. No root.
+- **Off in it:** its microphone (it would become the default input), notifications, tray icon and pausing when a bud is taken out.
+  Its files, with the AirPods' keys, are in a folder of Lux's own. The pictures of its tray icon are Apple's outlines, which its license
+  leaves out: the build puts empty ones in their place.
+- **The connection for music:** AirPods sometimes come back for calls only, and music then plays in the quality of a call. `lux-bridge` asks
+  BlueZ for the rest, once, 8 seconds later, for all headphones.
+- **Range isn't solved, and no setting tried solves it.** In the kitchen no packet got through for up to 8 seconds, while the link stayed up.
+  Turning the antenna and packets of half the size (AAC at 128 kb/s) didn't help. What is left to try is another adapter, nearer.
+- **Two flaws in PipeWire 1.6.12's AAC,** to be reported: in variable mode the encoder ignores its requests for a lower rate, and in constant mode it
+  climbs to 380 kb/s where 256 were agreed on. Lux leaves the default.
+- **Which side:** cutting-edge: Pods is a month old, and an update by Apple can break it. **The way back:** without `pods` the unit is skipped and
+  AirPods are headphones like any other.
+- **Alternatives:** LibrePods, podsd and EarPort (GPL-3, larger or by one author; EarPort for switching with an iPhone, later); a module of
+  our own (the protocol would be ours to keep up with); no battery at all.
