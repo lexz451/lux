@@ -116,18 +116,23 @@ def stand_ins():
 
 
 def look():
-    """Lux's style and fonts, if theme/generate.py made them: for the pictures."""
+    """Lux's style, fonts and symbols, if theme/generate.py and theme/build-symbols.sh made
+    them: for the pictures."""
     made = os.path.join(HERE, "../../theme/build")
     if not os.path.isdir(made):
         return
     config, data = os.environ["XDG_CONFIG_HOME"], os.environ["XDG_DATA_HOME"]
     shutil.copytree(f"{made}/gtk-4.0", f"{config}/gtk-4.0")
     shutil.copytree(f"{made}/fontconfig", f"{config}/fontconfig/conf.d")
+    symbols = f"{made}/icons/Tiles"
+    if os.path.isdir(symbols):
+        shutil.copytree(symbols, f"{data}/icons/Tiles", symlinks=True)
     schemas = f"{data}/glib-2.0/schemas"
     os.makedirs(schemas)
     names = ("enums.xml", "interface.gschema.xml", "wm.preferences.gschema.xml", "background.gschema.xml")
     for path in [*(f"/usr/share/glib-2.0/schemas/org.gnome.desktop.{name}" for name in names),
-                 f"{made}/gschema/22_lux-fonts.gschema.override", f"{HERE}/../../session/20_lux.gschema.override"]:
+                 f"{made}/gschema/22_lux-fonts.gschema.override",
+                 *([f"{made}/gschema/23_lux-icons.gschema.override"] if os.path.isdir(symbols) else []), f"{HERE}/../../session/20_lux.gschema.override"]:
         shutil.copy(path, schemas)
     subprocess.run(["glib-compile-schemas", schemas], check=True, stderr=subprocess.DEVNULL)
 

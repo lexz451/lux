@@ -56,3 +56,9 @@ install -D -m 644 session/brave-preferences.json "$out/opt/brave.com/brave-origi
 
 # With Satty, gtklock and the icons lux-tiles stands on.
 cp -r apps/build/prefix/. "$out/usr/"
+# The symbols, unless the palette names another icon theme. lux-tiles adds each user's
+# apps in a folder of the same name in their home.
+if [ -d "$theme/icons/Tiles" ]; then
+    mkdir -p "$share/icons"
+    cp -r "$theme/icons/Tiles" "$share/icons/"
+fi

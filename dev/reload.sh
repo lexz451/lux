@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 build() {
     toolbox run -c lux-dev sh -c 'cd shell && cargo build' || return 1
     toolbox run -c lux-dev python3 theme/generate.py >/dev/null || return 1
+    theme/build-symbols.sh >/dev/null || return 1
     compositor/build.sh >/dev/null || return 1
 
     # Config for the nested session (gitignored dev folders): the theme, and
@@ -30,6 +31,7 @@ build() {
     rm -rf .dev-data/lux/accents
     cp -r theme/build/accents .dev-data/lux/
     install_portals .dev-config .dev-data
+    install_symbols .dev-data
     mkdir -p .dev-config/fontconfig/conf.d
     cp theme/build/fontconfig/50-lux-fonts.conf .dev-config/fontconfig/conf.d/
     install_schemas .dev-data || return 1
@@ -111,6 +113,17 @@ install_portals() {
         > "$2/dbus-1/services/org.freedesktop.impl.portal.desktop.lux.service"
     cp session/portals/xdg-desktop-portal-wlr.ini "$1/xdg-desktop-portal-wlr/Lux"
     cp session/lux-mimeapps.list "$2/applications/"
+}
+
+# The icon theme's symbols, beside the tiles that lux-tiles makes there. None when the
+# palette names another theme.
+install_symbols() {
+    for part in symbolic base adwaita index.theme; do
+        rm -rf "$1/icons/Tiles/$part"
+        [ -e "theme/build/icons/Tiles/$part" ] || continue
+        mkdir -p "$1/icons/Tiles"
+        cp -r "theme/build/icons/Tiles/$part" "$1/icons/Tiles/"
+    done
 }
 
 # Lux's defaults for GNOME's settings, over a copy of the schema they change:
