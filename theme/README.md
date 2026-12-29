@@ -72,17 +72,49 @@ called Tiles, and `lux-tiles` (`shell/src/tiles/`) makes it on each user's compu
 - **No tile**, and the app's own icon as before, for a file that can't be read, is smaller than 32px, or is an SVG with
   text in it (fonts aren't read).
 
-All other icons come from `base` (MoreWaita, `apps/build-icons.sh`) and then Adwaita. It is a default
+Symbols are Lux's own (below). All other icons come from `base` (MoreWaita, `apps/build-icons.sh`) and then Adwaita. It is a default
 (`build/gschema/23_lux-icons.gschema.override`): who picked an icon theme keeps it. After a change of a number, build the
 shell again: programs have the palette built in, and `lux-tiles` then draws all tiles anew. After a change to the rule
 itself raise `RULE` in `shell/src/tiles/main.rs`.
 
 **The way back:** another theme's name in `theme`, `MoreWaita` or `Adwaita`. Then build and install: `lux-tiles` takes
-its folder away at the next login. One user alone: `gsettings set org.gnome.desktop.interface icon-theme Adwaita`.
+its folder away at the next login, and `install-dev.sh` puts no symbols there. One user alone: `gsettings set org.gnome.desktop.interface icon-theme Adwaita`.
 
 To look at one: `lux-tiles show FILE.svg OUT.png` prints what the rule made of it. Of about 150 apps looked at, none
 needs an exception. The least good ones: mpv, Spotifast and qBittorrent (the edge of the old circle can still be seen
 faintly), Vicinae and Rygel (a hard outline on a light plate).
+
+### Symbols
+
+The one-colored symbols of the panel, menus and buttons are Lucide's lines, 2.4 wide instead of 2 (1.6px at 16px).
+GTK colors only what is filled, so `lux-tiles symbols` (`shell/src/tiles/symbols.rs`) turns the lines into shapes. It
+runs when Lux is built, not on the user's computer:
+
+```sh
+theme/build-symbols.sh     # after the shell and apps/build-icons.sh, half a second
+```
+
+- `icons/symbols.txt` says which drawing each name gets; how to write a line is at its top. Edit it, build, look.
+- `icons/lucide/` has the drawings used, unchanged from Lucide 1.96.0, with its license (ISC, some from Feather under
+  MIT). `icons/drawn/` has our own in the same manner, for what Lucide lacks: levels of batteries, Wi-Fi and
+  volume, window buttons, the marks in a corner. They are plain SVGs with lines, to edit by hand: a box of 24, lines of 2
+  with round ends. White cuts away what is below; red, yellow and lime become GTK's error, warning and success colors;
+  `opacity=".35"` is for the part of a level that is off.
+- **All of Adwaita's other symbols** are in it too, 0.2px thinner on each side and rounder, so that nothing is empty.
+- **Colored icons** that Adwaita or MoreWaita have under the name of a symbol are in it as well (`base/`, `adwaita/`): GTK
+  tries all names of an icon in one theme before it goes to the next, and would show a line drawing for a folder.
+- The result, `build/icons/Tiles`, goes to `/usr/share/icons` on the image and to `~/.local/share/icons` for `luxdev`.
+  `lux-tiles` puts its tiles in a folder of the same name, and GTK takes both for one theme.
+- Tests in `symbols.rs` fail when `shell/`, `settings/`, `session/`, UPower or the weather ask for a name that isn't in the
+  list, when two states look alike at 16px, or when Adwaita mirrors a symbol and we don't.
+
+Three symbols are elsewhere and need changing by hand to stay alike: those in `shell/assets/` and the window buttons
+that `lux-decoration` draws (`draw_glyph` in `draw.cpp`).
+
+**A new GNOME, Adwaita or MoreWaita** (measured with adwaita-icon-theme 51.0 and MoreWaita 50.1): build the symbols and run the
+shell's tests, which name what is new in Adwaita's mirrored ones and in our code. Then look at Files, Settings and Text Editor
+for symbols thicker than the rest: an app may have new ones of its own (built into it, a theme's go before them only
+under the same name), or ask for a new name. Such a name gets a line in `symbols.txt`.
 
 ## Output
 
@@ -90,6 +122,7 @@ faintly), Vicinae and Rygel (a hard outline on a light plate).
 | --- | --- |
 | `build/gschema/22_lux-fonts.gschema.override` | The fonts as defaults of GNOME's settings. |
 | `build/gschema/23_lux-icons.gschema.override` | The icon theme, in the same way. |
+| `build/icons/Tiles/` | The symbols of the icon theme, and the colored icons that go with them (`build-symbols.sh`, not `generate.py`). |
 | `build/fontconfig/50-lux-fonts.conf` | The fontconfig rule. `lux-session` links to it while Lux runs; the image has it in `/etc/fonts/conf.d`. |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
 | `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 80%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |

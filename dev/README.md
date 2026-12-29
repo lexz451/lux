@@ -73,6 +73,7 @@ stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that scr
 `dev/bench.sh --run python3 dev/bench/topbar.py` clicks through the top bar and its panes there, at scales 2 and 1
 (about three minutes; `--scale 1` or names of cases for a part, which can run side by side). NetworkManager,
 UPower, logind, music players, tray icons, the weather and the programs it starts are made up (`dev/bench/fake.py`), so it can choose Power Off. Run it after a change to the panel.
+Its pictures (`--shots DIR`) have Lux's symbols after `theme/build-symbols.sh`.
 
 `dev/bench.sh --run python3 dev/bench/pane-keys.py shell/target/release` presses the keys for the command center and the
 notifications, with Mac shortcuts and without (`--mode mac` or `other` for one, half a minute each): on two screens,
@@ -103,7 +104,8 @@ How the nested session is kept apart from the host desktop:
   runs in the session's own user namespace: they stay light and blue, as an app
   does that ignores the style. Lux's own
   programs, and apps opened from the dock or Vicinae, follow the settings.
-- `lux-tiles` looks for new apps every 5 seconds, in place of systemd, and writes to `.dev-data/icons/Tiles`.
+- `lux-tiles` looks for new apps every 5 seconds, in place of systemd, and writes to `.dev-data/icons/Tiles`,
+  where `dev/reload.sh` puts the symbols.
 - `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
   it would start Evolution Data Server, which keeps files in your own `~/.cache`.
 - `LUX_SESSION` stays unset, so Sleep, Restart and Power Off only print what they

@@ -197,6 +197,8 @@ systemd runs it at login and when menu entries change (`session/systemd/lux-tile
   something else (the trash, a printer) has its tile under another name, which `icons::tiled` finds
   (`src/icons.rs`). `icons::follow` reads the theme again when `sources` changes: GTK by itself notices only
   late. The dock, Cmd+Tab (through the dock), notifications and what's playing (`src/media/`) do both.
+- `symbols.rs` is another job of the same program: `lux-tiles symbols` makes the theme's symbols when Lux is built
+  (`theme/build-symbols.sh`). It never runs on the user's computer.
 - **Not yet:** the launcher and Settings show tiles by name, but an app's icon given as a file stays plain there.
 
 ## lux-weather

@@ -91,6 +91,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   user's computer from the icons there are, by a rule and not by a list. MoreWaita is below it (fetched
   pinned by `apps/build-icons.sh`), then Adwaita. As a default only: who picked an icon theme keeps it.
   `[icons]` in `theme/palette.toml` has its name and its numbers; another name there is the way back.
+  Symbols are Lucide's lines, a little thicker, in the same theme (`theme/icons/symbols.txt`, made when Lux is built);
+  every name our code asks for has one there, which a test checks. Names we don't list are Adwaita's, thinner.
   Icon files may be anything: only `lux-tiles draw`, a process with limits, reads them.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
@@ -128,7 +130,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 - `shell/`: panel, OSD, dock, notifications, screen capture, password window and the image's
   login screen (GTK4)
-- `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors)
+- `theme/`: palette file → generated gtk.css, title bar settings and GTK 3 theme (Qt takes its colors); the symbols (`theme/icons/`)
 - `apps/`: build scripts for other people's apps Lux uses that Fedora doesn't
   package (Satty, the screenshot editor; the MoreWaita icons) or has only an older release of (gtklock), and
   Vicinae with one patch.
@@ -298,7 +300,7 @@ step with Alex:
    ask Alex: either install it on the host or inside the toolbox (`sudo dnf
    install gh` there, then `gh auth login` in the toolbox).
 4. Build: the theme, `compositor/build.sh` (a few minutes the first time),
-   `apps/build-gtklock.sh`, then the shell. Run the lint and test commands below.
+   `apps/build-gtklock.sh`, `apps/build-icons.sh`, then the shell and `theme/build-symbols.sh`. Run the lint and test commands below.
 5. Start the everyday loop (`dev/nested.sh` and `dev/reload.sh --watch`,
    below) and ask Alex to confirm the panel, background and title bars show
    up.
@@ -353,6 +355,13 @@ keep Adwaita's plain icon):
 
 ```sh
 apps/build-icons.sh
+```
+
+Make the symbols of the icon theme (half a second; after the shell and MoreWaita, and again after a change in
+`theme/icons/`; `dev/reload.sh` does it by itself):
+
+```sh
+theme/build-symbols.sh
 ```
 
 Build gtklock, the lock screen's program (once, a few seconds; without it `luxdev`'s
