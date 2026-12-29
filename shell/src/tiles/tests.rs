@@ -146,8 +146,31 @@ fn bad_files_give_nothing() {
             svg("<rect width='99' height='99'/><text y='50'>Hi</text>"),
         ),
     ];
+    // Ten times ten times ten... of one letter.
+    let more = (1..10).map(|i| format!("<!ENTITY e{i} '{}'>", format!("&e{};", i - 1).repeat(10)));
+    let bomb = format!(
+        "<!DOCTYPE svg [<!ENTITY e0 'x'>{}]><svg xmlns='http://www.w3.org/2000/svg'>&e9;</svg>",
+        more.collect::<String>()
+    );
+    assert!(make(bomb.as_bytes()).is_err());
     for (name, data) in cases {
         assert!(make(&data).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn an_old_svg_is_fine() {
+    let line = b"<?xml version='1.0'?><!DOCTYPE svg PUBLIC '-//W3C//DTD SVG 1.1//EN' \
+        'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'>";
+    let icon = svg("<circle cx='64' cy='64' r='60' fill='#e01b24'/>");
+    assert!(make(&[&line[..], &icon].concat()).is_ok());
+    // Notes that drawing programs leave beside the picture, or hidden in it.
+    for note in [
+        "<text y='400'>16x16</text>",
+        "<g style='display: none'><text y='9'>Hicolor</text></g>",
+    ] {
+        let icon = svg(&format!("<circle cx='64' cy='64' r='60'/>{note}"));
+        assert!(make(&icon).is_ok(), "{note}");
     }
 }
 

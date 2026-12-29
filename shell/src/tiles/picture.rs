@@ -38,7 +38,13 @@ impl Source {
         let error = |err: usvg::Error| err.to_string();
         // Not compressed: icon themes have no such files.
         let text = std::str::from_utf8(data).map_err(|err| err.to_string())?;
-        let document = usvg::roxmltree::Document::parse(text).map_err(|err| err.to_string())?;
+        // Older drawing programs write a line for it. What it may define is limited.
+        let options = usvg::roxmltree::ParsingOptions {
+            allow_dtd: true,
+            ..Default::default()
+        };
+        let document = usvg::roxmltree::Document::parse_with_options(text, options)
+            .map_err(|err| err.to_string())?;
         // Text needs fonts, which aren't read here. Better no tile than one without its letters.
         if document.descendants().any(|part| is_seen_text(&part)) {
             return Err("an SVG with text".into());

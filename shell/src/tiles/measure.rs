@@ -173,7 +173,7 @@ impl Icon {
             // Its tone, when it has one all along.
             let tone = |depth: usize| {
                 let line = line(depth);
-                let even = line[line.len() * 19 / 20] - line[line.len() / 20] < 0.1;
+                let even = line[line.len() * 19 / 20] - line[line.len() / 20] < 0.15;
                 even.then(|| line[line.len() / 2])
             };
             // The last step from one tone to another: behind it is the ground. What is drawn
