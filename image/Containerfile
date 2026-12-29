@@ -28,7 +28,7 @@ RUN cd "$LUX_COMPOSITOR_PREFIX" && rm -r include lib64/pkgconfig
 COPY image/stage /usr/local/bin
 RUN lux-image-requires /usr/lib/lux-compositor > /requires
 
-# --- The shell, the theme, Satty and gtklock ----------------------------------
+# --- The shell, the theme, Satty, Pods and gtklock ----------------------------------
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS shell
 RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
@@ -39,9 +39,10 @@ RUN --mount=type=cache,id=lux-dnf-shell,target=/var/cache/libdnf5 \
 WORKDIR /lux
 ENV CI=1
 # Not all of apps/: a change to another app would build the shell again.
-COPY apps/build-satty.sh apps/build-gtklock.sh apps/build-icons.sh apps/
+COPY apps/build-satty.sh apps/build-gtklock.sh apps/build-icons.sh apps/build-pods.sh apps/
 COPY apps/patches/gtklock apps/patches/gtklock
 RUN --mount=type=cache,target=/root/.cargo/registry apps/build-satty.sh
+RUN --mount=type=cache,target=/root/.cargo/registry apps/build-pods.sh
 RUN apps/build-gtklock.sh
 RUN apps/build-icons.sh
 COPY theme theme

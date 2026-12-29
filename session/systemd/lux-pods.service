@@ -1,0 +1,29 @@
+# Battery and noise control of AirPods, for the command center: Pods, if
+# apps/build-pods.sh built it. Sound doesn't go through it.
+[Unit]
+Description=AirPods
+PartOf=lux-session.target
+After=graphical-session-pre.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# A crash loop stops at the fifth start within a minute.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+# Without it the unit is skipped, not failed.
+ExecCondition=/bin/sh -c 'command -v pods >/dev/null'
+# Its files in a folder of Lux's own, apart from a Pods the user installs. They
+# include the keys of the AirPods.
+Environment=XDG_STATE_HOME=%S/lux PODS_TRAY=0
+StateDirectory=lux/pods
+StateDirectoryMode=0700
+UMask=0077
+# At the first start: its microphone off, which would become the default input, and no
+# notifications. It pauses nothing when a bud is taken out.
+ExecStartPre=/bin/sh -c 'test -e "$STATE_DIRECTORY/settings.json" || echo \'{"version":1,"ear_detection":"off","notifications":false,"microphone":"off","mic_models":[]}\' > "$STATE_DIRECTORY/settings.json"'
+ExecStart=/usr/bin/env pods daemon
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=5
+NoNewPrivileges=yes

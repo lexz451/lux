@@ -7,6 +7,7 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
+use super::pods::{self, Pods};
 use super::tile::Tile;
 use super::{Details, Refresh, Row, clear, details_list, details_note};
 use crate::dbus;
@@ -15,6 +16,7 @@ const BLUEZ: &str = "org.bluez";
 const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
 const ADAPTER_IFACE: &str = "org.bluez.Adapter1";
 const DEVICE_IFACE: &str = "org.bluez.Device1";
+const BATTERY_IFACE: &str = "org.bluez.Battery1";
 
 /// What BlueZ knows: the first adapter and the paired devices.
 #[derive(Default)]
@@ -28,6 +30,10 @@ struct Device {
     alias: String,
     icon: String,
     connected: bool,
+    /// Headphones by Apple, which `pods` knows more about.
+    apple_audio: bool,
+    /// In percent, from devices that report it.
+    battery: Option<u8>,
 }
 
 pub fn tile(details: &Rc<Details>) -> (Tile, Refresh) {
@@ -103,6 +109,14 @@ fn subtitle(powered: bool, connected: &[&str]) -> String {
     }
 }
 
+fn device_state(connected: bool, battery: Option<u8>) -> String {
+    match (connected, battery) {
+        (false, _) => "Not connected".into(),
+        (true, None) => "Connected".into(),
+        (true, Some(percent)) => format!("Connected, {percent}% battery"),
+    }
+}
+
 async fn load_devices(list: gtk::Box, refresh: Refresh) {
     clear(&list);
     let bluez = match read().await {
@@ -123,6 +137,10 @@ async fn load_devices(list: gtk::Box, refresh: Refresh) {
     if bluez.devices.is_empty() {
         list.append(&details_note("No paired devices."));
     }
+    let mut pods = match bluez.devices.iter().any(|d| d.connected && d.apple_audio) {
+        true => pods::read().await,
+        false => None,
+    };
     for device in bluez.devices {
         let icon = if device.icon.is_empty() {
             "bluetooth-active-symbolic".to_owned()
@@ -130,11 +148,13 @@ async fn load_devices(list: gtk::Box, refresh: Refresh) {
             format!("{}-symbolic", device.icon)
         };
         let row = Row::new(&icon, &device.alias);
-        row.set_subtitle(if device.connected {
-            "Connected"
-        } else {
-            "Not connected"
-        });
+        // It follows one pair: the first that is connected.
+        let pods = match device.connected && device.apple_audio {
+            true => pods.take(),
+            false => None,
+        };
+        let state = device_state(device.connected, device.battery);
+        row.set_subtitle(&pods.as_ref().and_then(Pods::battery).unwrap_or(state));
         if device.connected {
             row.set_current();
         }
@@ -164,6 +184,9 @@ async fn load_devices(list: gtk::Box, refresh: Refresh) {
             });
         });
         list.append(&row.button);
+        if let Some(choices) = pods.and_then(|pods| pods.noise_control()) {
+            list.append(&choices);
+        }
     }
 }
 
@@ -211,6 +234,9 @@ async fn read() -> Result<Bluez, glib::Error> {
                 connected: get(DEVICE_IFACE, "Connected")
                     .and_then(|v| v.get::<bool>())
                     .unwrap_or(false),
+                apple_audio: string("Modalias").is_some_and(|id| id.starts_with("bluetooth:v004C"))
+                    && string("Icon").is_some_and(|icon| icon.starts_with("audio-")),
+                battery: get(BATTERY_IFACE, "Percentage").and_then(|v| v.get::<u8>()),
                 path,
             });
         }
@@ -223,7 +249,7 @@ async fn read() -> Result<Bluez, glib::Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::subtitle;
+    use super::{device_state, subtitle};
 
     #[test]
     fn subtitle_names_one_device_and_counts_more() {
@@ -231,5 +257,12 @@ mod tests {
         assert_eq!(subtitle(true, &[]), "On");
         assert_eq!(subtitle(true, &["Headphones"]), "Headphones");
         assert_eq!(subtitle(true, &["Headphones", "Mouse"]), "2 connected");
+    }
+
+    #[test]
+    fn a_device_shows_its_battery_only_while_connected() {
+        assert_eq!(device_state(true, Some(50)), "Connected, 50% battery");
+        assert_eq!(device_state(true, None), "Connected");
+        assert_eq!(device_state(false, Some(50)), "Not connected");
     }
 }

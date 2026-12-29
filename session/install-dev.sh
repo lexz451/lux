@@ -101,6 +101,12 @@ if [ -e "$apps/bin/satty" ]; then
 else
     echo "no Satty: build it with apps/build-satty.sh to edit screenshots" >&2
 fi
+# What reads AirPods, if apps/build-pods.sh built it.
+if [ -e "$apps/bin/pods" ]; then
+    as_user -m 755 "$apps/bin/pods" "$home/.local/bin/pods"
+else
+    echo "no Pods: build it with apps/build-pods.sh for the battery and noise control of AirPods" >&2
+fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 as_user -m 755 dev/check-calendars.py "$home/.local/bin/check-calendars"
 # The lock screen: its script, layout, styles and picture.
