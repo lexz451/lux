@@ -27,7 +27,7 @@ building, which `podman system df` shows.
 ## What is where
 
 - `Containerfile`: stages build Wayfire with its plugins, the shell with
-  the theme, Satty and gtklock, and the settings app, with the same scripts as in the
+  the theme, Satty, gtklock and the MoreWaita icons, and the settings app, with the same scripts as in the
   toolboxes. The one called `lux` is `fedora-bootc` plus packages plus their results.
   Vicinae and the calendar, mail and weather apps with Google Drive (`apps/README.md`) have
   stages of their own.

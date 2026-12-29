@@ -167,7 +167,17 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 ## To fix next
 
-Asked for by Alex on 2026-12-28.
+Asked for by Alex on 2026-12-28 and 2026-12-29.
+
+### A family of icons
+
+Decided 2026-12-29 (`decisions.md`, "App icons on tiles"). Each step works alone.
+
+1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`), tested only in headless sessions. Still open: Alex's yes to the look,
+   some days of use, a first login on the image, and the logos, before anything is published.
+2. **Folders, file types and drives**, folders in the accent color. Only after that yes.
+3. **Symbols** for the panel, menus and buttons, in one line width. A theme with symbols must have the colored
+   file types too: GTK tries all names of an icon in the first theme before it goes to the next.
 
 ### A faster Alt+Tab: trying it by hand
 
