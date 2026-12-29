@@ -43,6 +43,7 @@ use lux_shell::settings_app;
 use lux_shell::side_pane::{Change, SidePane};
 use lux_shell::surface::{GAP, PADDING, WIDTH};
 
+use crate::media::Media;
 use crate::notifications::Notifications;
 use crate::style::asset_icon;
 use crate::{battery, menus, network, power};
@@ -128,7 +129,11 @@ fn state(network: &str, battery: Option<&str>) -> String {
     }
 }
 
-pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<CommandCenter> {
+pub fn new(
+    app: &adw::Application,
+    notifications: &Rc<Notifications>,
+    playing: &Rc<Media>,
+) -> Rc<CommandCenter> {
     let details = Details::new();
     // Shared, so airplane mode can refresh everything it changes.
     let refreshes: Rc<RefCell<Vec<Refresh>>> = Rc::default();
@@ -184,7 +189,7 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
         add_tile_row(&content, &details, &refreshes, tiles);
     }
 
-    content.append(&media::card());
+    content.append(&media::card(playing));
 
     pane.connect_changed(move |change| match change {
         Change::Opening => {
@@ -458,7 +463,7 @@ fn clear(list: &gtk::Box) {
 const INSET: i32 = 10;
 
 /// A button with only an icon; `kind` is one of `.lux-button`'s in surface.rs.
-fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
+pub fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
     button.add_css_class("lux-button");
     button.add_css_class(kind);

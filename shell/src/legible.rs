@@ -81,6 +81,10 @@ impl Look {
     }
 }
 
+/// The bar's left end while music with a long title plays. It's measured up to there
+/// also without: the bar mustn't change its look whenever the music does.
+const WITH_MUSIC: usize = 320;
+
 /// Width and height.
 type Size = (usize, usize);
 /// From and to, across the screen.
@@ -97,6 +101,7 @@ struct Legible {
     /// Solid, whatever the picture.
     under: Cell<bool>,
     high_contrast: Cell<bool>,
+    music: Cell<bool>,
 }
 
 /// Follow the picture behind the panel in `window`, on the screen `name`.
@@ -115,6 +120,12 @@ pub fn follow(
         look: Cell::new(OWN),
         under: Cell::new(false),
         high_contrast: Cell::new(false),
+        music: Cell::new(false),
+    });
+    let legible = Rc::clone(&this);
+    services.media.wanted.show_on(window, move |_, wanted| {
+        legible.music.set(*wanted);
+        legible.measure();
     });
     let (screen, legible) = (name.to_owned(), Rc::clone(&this));
     services.under.show_on(window, move |_, under| {
@@ -192,7 +203,11 @@ impl Legible {
             let end = ((bounds.x() + bounds.width()).ceil() as usize).min(width);
             (end > start).then_some((start, end))
         };
-        Some([span(&self.ends[0])?, span(&self.ends[1])?])
+        let (mut left, right) = (span(&self.ends[0])?, span(&self.ends[1])?);
+        if self.music.get() {
+            left.1 = left.1.max(WITH_MUSIC.min(right.0));
+        }
+        Some([left, right])
     }
 }
 

@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -26,6 +27,9 @@ from switcher import ipc, wait
 
 WORK = os.environ["XDG_CACHE_HOME"]
 SHELL_LOG = f"{WORK}/shell.log"
+# How long something paused stays in the bar here, in seconds.
+PAUSED_FOR = 5
+os.environ["LUX_MUSIC_PAUSED_FOR"] = str(PAUSED_FOR)
 NM = "org.freedesktop.NetworkManager"
 NM_PATH = "/org/freedesktop/NetworkManager"
 ACTIVE = f"{NM_PATH}/ActiveConnection"
@@ -436,7 +440,305 @@ def weather():
             service.end(kill=True)
 
 
-CASES = [controls_open, menu, corners, wired, weather, menu_without_logind]
+MPRIS = "org.mpris.MediaPlayer2"
+PLAYER = f"{MPRIS}.Player"
+MPRIS_PATH = "/org/mpris/MediaPlayer2"
+MUSIC = 80
+
+
+def cover():
+    """A made-up one."""
+    path = f"{WORK}/cover.ppm"
+    side = 300
+    near = lambda x, y: (x - 190) ** 2 + (y - 120) ** 2 < 60 ** 2
+    with open(path, "wb") as file:
+        file.write(b"P6 %d %d 255\n" % (side, side))
+        file.write(b"".join(bytes((250, 200, 120) if near(x, y) else (40 + y // 3, 70, 150 - y // 4))
+                            for y in range(side) for x in range(side)))
+    return f"file://{path}"
+
+
+def about(title="Paper Lanterns", artist="Northbound Choir", art=None, length=228):
+    texts = {"xesam:title": f"<{json.dumps(title)}>", "xesam:artist": f"<[{json.dumps(artist)}]>",
+             "xesam:album": "<'Slow Weather'>", "mpris:length": f"<int64 {length * 1000000}>",
+             "mpris:trackid": "<objectpath '/track/1'>", "mpris:artUrl": f"<{json.dumps(art or cover())}>"}
+    return "{" + ", ".join(f"'{key}': {text}" for key, text in texts.items()) + "}"
+
+
+class Player(Fake):
+    def __init__(self, key, status="Playing", identity="Example Player", deaf=(), **properties):
+        self.name = key
+        nothing = {name: [[], [], ""] for name in ("PlayPause", "Play", "Previous", "Next")}
+        super().__init__(key, "session", {"name": f"{MPRIS}.{key}", "deaf": list(deaf), "objects": {MPRIS_PATH: {
+            MPRIS: {"properties": {"Identity": json.dumps(identity), "DesktopEntry": "''"}},
+            PLAYER: {"properties": {"PlaybackStatus": f"'{status}'", "Metadata": about(), "Volume": "0.5",
+                                    "Position": "int64 87000000", **properties},
+                     "methods": {**nothing, "SetPosition": [["o", "x"], [], ""], "Seek": [["x"], [], ""]}}}}})
+        time.sleep(0.5)
+
+    def set(self, **properties):
+        for name, text in properties.items():
+            self.tell(MPRIS_PATH, PLAYER, name, text)
+        time.sleep(0.3)
+
+    def called(self, *wanted):
+        wait(f"{wanted} at {self.name}", lambda: self.calls() == list(wanted), seconds=3)
+
+
+def without_music():
+    """The bar with nothing playing."""
+    main.go(700, 400)
+    time.sleep(0.3)
+    return main.bar()
+
+
+def music():
+    """One player: the item, its clicks and wheel, the pane, a long pause, and its end."""
+    without = without_music()
+    player = Player("one")
+    try:
+        assert main.bar() != without, "nothing in the bar"
+        main.go(MUSIC, 15)
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        time.sleep(0.3)
+        main.picture("music")
+        main.click(MUSIC, 15)
+        opened()
+        main.click(MUSIC, 15, "BTN_MIDDLE")
+        player.called("PlayPause ()")
+        opened()
+        wheel(down=False)
+        time.sleep(0.4)
+        wheel(down=True, times=2)
+        time.sleep(0.6)
+        sets = [call.split(" ")[-1] for call in player.calls() if call.startswith("set Volume")]
+        expect(sets[:1] + sets[-1:], ["0.55000000000000004", "0.45000000000000001"], "volumes")
+        # The keyboard: pause has it first, then next, the slider and previous.
+        before = len(player.calls())
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        time.sleep(0.2)
+        key("SPACE", "TAB", "ENTER", "TAB", "RIGHT")
+        time.sleep(0.5)
+        key("TAB", "ENTER")
+        time.sleep(0.3)
+        expect(player.calls()[before:], ["PlayPause ()", "Next ()", "SetPosition ('/track/1', 92000000)", "Previous ()"],
+               "what the keys did")
+        main.click(WEATHER, 400)
+        opened()
+        # Paused: dimmed, then gone, and in the command center.
+        player.set(PlaybackStatus="'Paused'")
+        assert main.bar() != without, "gone as soon as it's paused"
+        main.click(CONTROLS, 15)
+        opened("lux-command-center")
+        main.picture("music-paused")
+        key("ESC")
+        opened()
+        main.go(700, 400)
+        wait("the long pause", lambda: main.bar() == without, seconds=PAUSED_FOR + 3)
+        main.click(CONTROLS, 15)
+        opened("lux-command-center")
+        time.sleep(0.2)
+        main.picture("music-card")
+        key("ESC")
+        opened()
+        main.go(700, 400)
+        player.set(PlaybackStatus="'Playing'")
+        assert main.bar() != without, "playing again, but not in the bar"
+        ini("[panel]\nmusic=false\n")
+        assert main.bar() == without, "left out, but still in the bar"
+        ini("")
+        assert main.bar() != without, "back in the bar, but not there"
+        player.set(PlaybackStatus="'Stopped'")
+        assert main.bar() == without, "stopped, but still in the bar"
+        player.set(PlaybackStatus="'Playing'")
+        # It crashes with the pane open.
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        player.end(kill=True)
+        opened()
+        main.go(700, 400)
+        time.sleep(0.3)
+        assert main.bar() == without, "closed, but still in the bar"
+    finally:
+        end(player)
+
+
+def end(*players):
+    for player in players:
+        if player.process.poll() is None:
+            player.process.send_signal(signal.SIGCONT)
+            player.end(kill=True)
+    time.sleep(0.3)
+
+
+def players():
+    """Several: the last one that plays shows, the others have a row."""
+    without = without_music()
+    first = Player("first", Metadata=about("How Lighthouses Work", "", "https://example.org/a.png"), identity="Browser")
+    second = Player("second")
+    third = Player("third", status="Paused", Metadata=about("Third"))
+    try:
+        main.click(MUSIC, 15, "BTN_MIDDLE")
+        second.called("PlayPause ()")
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        time.sleep(0.2)
+        main.picture("music-several")
+        # From pause over next to the first row's.
+        key("TAB", "TAB", "ENTER")
+        first.called("PlayPause ()")
+        key("TAB", "ENTER")
+        third.called("PlayPause ()")
+        key("ESC")
+        opened()
+        end(second)
+        main.click(MUSIC, 15, "BTN_MIDDLE")
+        first.called("PlayPause ()", "PlayPause ()")
+        end(first)
+        main.click(MUSIC, 15, "BTN_MIDDLE")
+        third.called("PlayPause ()", "PlayPause ()")
+        end(third)
+        assert without_music() == without, "all closed, but still in the bar"
+    finally:
+        end(first, second, third)
+
+
+def odd_players():
+    """Nonsense, one that hangs, a volume that does nothing, long and right-to-left titles."""
+    without = without_music()
+    odd = Player("odd", Metadata="'text'", Volume="'loud'", Position="'here'", CanPlay="5")
+    try:
+        assert main.bar() != without, "a player without a title has no name in the bar"
+        for metadata in ("[1, 2]", "{1: <2>}", "{'xesam:title': <5>, 'xesam:artist': <7>, 'mpris:length': <'long'>}",
+                         "{'mpris:length': <int64 -5>, 'mpris:trackid': <'not a path'>, 'mpris:artUrl': <'data:x'>}",
+                         "@a{sv} {}"):
+            odd.set(Metadata=metadata)
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        time.sleep(0.2)
+        main.picture("music-nothing-known")
+        key("ESC")
+        opened()
+        main.go(MUSIC, 15)
+        wheel(down=True)
+        odd.process.send_signal(signal.SIGSTOP)
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        other = Player("other", deaf=["Volume"])
+        try:
+            key("ESC")
+            opened()
+            main.click(MUSIC, 15, "BTN_MIDDLE")
+            other.called("PlayPause ()")
+            wheel(down=True)
+            time.sleep(2.8)
+            wheel(down=True)
+            time.sleep(0.5)
+            sets = [call for call in other.calls() if call.startswith("set")]
+            expect(len(sets), 1, "times a volume was set that does nothing")
+            for name, title, artist in (("long", "A Very Long Title That Goes On and On " * 9, "Someone " * 40),
+                                        ("rtl", "שלום עולם", "Northbound Choir"),
+                                        ("rtl-long", "אבגדהוזחטיכלמנסעפצקרשת " * 9, "فرقة الشمال")):
+                other.set(Metadata=about(title, artist))
+                main.click(MUSIC, 15)
+                opened("lux-music-pane")
+                time.sleep(0.2)
+                main.picture(f"music-{name}")
+                key("ESC")
+                opened()
+        finally:
+            end(other)
+    finally:
+        end(odd)
+
+
+ITEM = "org.kde.StatusNotifierItem"
+
+
+def tray_icon(at):
+    icons = ("mail-unread", "folder-remote", "audio-input-microphone", "network-vpn", "printer", "camera-photo")
+    fake = Fake(f"tray{at}", "session", {"name": f"org.example.tray{at}", "objects": {"/StatusNotifierItem": {ITEM: {
+        "properties": {"Menu": "objectpath '/Menu'", "Status": "'Active'", "Title": f"'Icon {at}'", "IconName": f"'{icons[at % 6]}-symbolic'"},
+        "methods": {"Activate": [["i", "i"], [], ""]}}},
+        "/Menu": {"com.canonical.dbusmenu": {"methods": {
+            "GetLayout": [["i", "i", "as"], ["u", "(ia{sv}av)"],
+                          "(uint32 1, (0, @a{sv} {}, [<(1, {'label': <'Something'>}, @av [])>]))"],
+            "AboutToShow": [["i"], ["b"], "(false,)"], "Event": [["i", "s", "v", "u"], [], ""]}}}}})
+    subprocess.run(["gdbus", "call", "--session", "-d", "org.kde.StatusNotifierWatcher", "-o", "/StatusNotifierWatcher",
+                    "-m", "org.kde.StatusNotifierWatcher.RegisterStatusNotifierItem", f"org.example.tray{at}"],
+                   check=True, stdout=subprocess.DEVNULL)
+    return fake
+
+
+def screens():
+    """A second screen that is narrow: the title goes first, then tray icons; panes open there."""
+    known = {o["name"] for o in ipc.call("window-rules/list-outputs")}
+    ipc.call("wayfire/create-headless-output", width=700, height=600)
+    wait("the second screen", lambda: len(ipc.call("window-rules/list-outputs")) == len(known) + 1)
+    name = next(o["name"] for o in ipc.call("window-rules/list-outputs") if o["name"] not in known)
+    second = Screen(name)
+    time.sleep(1)
+    icons, player = [], Player("one")
+    try:
+        main.picture("wide")
+        second.picture("narrow-0")
+        second.click(MUSIC, 15)
+        opened("lux-music-pane")
+        second.picture("narrow-pane")
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        main.click(MUSIC, 15)
+        opened()
+        for at in range(12):
+            icons.append(tray_icon(at))
+        time.sleep(0.6)
+        main.picture("wide-12")
+        second.picture("narrow-12")
+        # Nine and the arrow before them have room there.
+        second.click(144, 15)
+        time.sleep(0.2)
+        second.picture("narrow-folded")
+        key("ENTER")
+        time.sleep(0.4)
+        pressed = [at for at, icon in enumerate(icons) if icon.calls()]
+        expect(pressed, [9], "icons pressed behind the arrow")
+        # The menu of one there, which opens from the menu it's in.
+        second.click(144, 15)
+        second.click(144, 58, "BTN_RIGHT")
+        time.sleep(0.4)
+        second.picture("narrow-menu")
+        key("ENTER")
+        time.sleep(0.3)
+        clicked = [at for at, icon in enumerate(icons) if any(call.startswith("Event") for call in icon.calls())]
+        expect(clicked, [10], "icons whose menu was used")
+        # The keyboard is the apps' again: this Escape must reach none of ours.
+        key("ESC")
+        for icon in icons:
+            icon.end(kill=True)
+        time.sleep(0.5)
+        second.picture("narrow-again")
+        second.click(MUSIC, 15)
+        opened("lux-music-pane")
+        ipc.call("wayfire/destroy-headless-output", output=name)
+        time.sleep(0.8)
+        opened()
+        main.click(MUSIC, 15)
+        opened("lux-music-pane")
+        key("ESC")
+        opened()
+    finally:
+        for icon in icons:
+            if icon.process.poll() is None:
+                icon.end(kill=True)
+        end(player)
+        if name in {o["name"] for o in ipc.call("window-rules/list-outputs")}:
+            ipc.call("wayfire/destroy-headless-output", output=name)
+        time.sleep(0.5)
+
+
+CASES = [controls_open, menu, corners, wired, weather, music, players, odd_players, screens, menu_without_logind]
 
 
 def main_loop():

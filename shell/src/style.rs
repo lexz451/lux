@@ -82,6 +82,7 @@ window.lux-panel.solid {
 .lux-bar > box > .lux-apps image,
 .lux-bar > box > .lux-status > box > image:last-child,
 .lux-bar > box > .lux-tray > button image,
+.lux-bar > box > .lux-playing image,
 .lux-bar > box > .lux-weather image {
   -gtk-icon-size: 16px;
 }
@@ -111,13 +112,22 @@ window.lux-panel.solid {
   border-right-width: 6px;
   border-radius: 12px 15px 15px 12px / 12px;
 }
+/* What's playing (media/item.rs), with its picture closer to the edge. */
+.lux-bar > box > .lux-playing {
+  padding: 0 8px 0 4px;
+}
+.lux-bar > box > .lux-playing .lux-small-cover {
+  -gtk-icon-size: 18px;
+  border-radius: 4px;
+}
 .lux-bar > box > button:hover,
 .lux-bar > box > .lux-tray > button:hover {
   background-color: var(--lux-bar-hover);
 }
 .lux-bar > box > button:active,
 .lux-bar > box > button:checked,
-.lux-bar > box > .lux-tray > button:active {
+.lux-bar > box > .lux-tray > button:active,
+.lux-bar > box > .lux-tray > button:checked {
   background-color: var(--lux-bar-open);
 }
 
@@ -237,7 +247,47 @@ window.lux-panel popover {
   background-color: var(--lux-line);
 }
 
-/* What's playing (command_center/media.rs). */
+/* Tray icons without room in the bar (tray/area.rs). */
+.lux-folded > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+/* What's playing: its pane (media/pane.rs), and the command center's card. */
+.lux-music {
+  padding: 10px;
+}
+.lux-music .title {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.lux-music > scale {
+  padding: 6px 0 0;
+}
+.lux-music > scale > trough > slider {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -5px;
+}
+.lux-music > scale:focus:focus-visible > trough > slider {
+  outline-color: var(--accent-color);
+}
+.lux-music .lux-button.flat {
+  min-width: 36px;
+  min-height: 36px;
+}
+.lux-other-player {
+  padding: 6px 8px 6px 14px;
+}
+.lux-other-player .title {
+  font-size: 0.886rem;
+  font-weight: 600;
+}
+.lux-other-player .lux-button.flat {
+  min-width: 32px;
+  min-height: 32px;
+}
 .lux-media {
   padding: 8px;
 }

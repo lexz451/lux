@@ -5,6 +5,7 @@
 //! ```ini
 //! [panel]
 //! match-notch=true
+//! music=true
 //! weather=false
 //! ```
 
@@ -20,12 +21,14 @@ const KEY: &str = "match-notch";
 /// Something that can be left out of the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Item {
+    Music,
     Weather,
 }
 
 impl Item {
     fn key(self) -> &'static str {
         match self {
+            Item::Music => "music",
             Item::Weather => "weather",
         }
     }
@@ -98,6 +101,7 @@ mod tests {
         assert!(weather("[panel]\nweather=true\n"));
         assert!(weather("[panel]\nweather=perhaps\n"));
         assert!(weather("[panel]\nmatch-notch=true\n"));
+        assert!(parse_shows("[panel]\nweather=false\n", Item::Music));
         assert!(weather("") && weather("not a key file"));
     }
 }

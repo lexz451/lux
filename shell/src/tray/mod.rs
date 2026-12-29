@@ -5,19 +5,22 @@
 //! system status icons, as in macOS. One host for all screens; each panel has
 //! an area with a button per item.
 
+mod area;
 mod item;
 mod menu;
 mod watcher;
 
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+pub use area::{Area, ICON};
+
 #[derive(Default)]
 pub struct Tray {
-    areas: RefCell<Vec<glib::WeakRef<gtk::Box>>>,
+    areas: RefCell<Vec<Weak<Area>>>,
     /// In the order they came.
     items: RefCell<Vec<(String, Rc<item::Item>)>>,
     /// Held for as long as the tray lives: dropping the proxy would stop its
@@ -38,16 +41,15 @@ impl Tray {
         this
     }
 
-    /// The tray area of one panel.
-    pub fn area(&self) -> gtk::Box {
-        let area = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        area.add_css_class("lux-tray");
+    /// The tray area of one panel, which keeps it.
+    pub fn area(&self) -> Rc<Area> {
+        let area = Area::new();
         for (_, item) in self.items.borrow().iter() {
-            area.append(&item.button());
+            area.add(&item.button());
         }
         let mut areas = self.areas.borrow_mut();
         areas.retain(|area| area.upgrade().is_some());
-        areas.push(area.downgrade());
+        areas.push(Rc::downgrade(&area));
         area
     }
 
@@ -172,7 +174,7 @@ fn add(host: &Rc<Tray>, id: String) {
                     return;
                 }
                 for area in host.areas.borrow().iter().filter_map(|area| area.upgrade()) {
-                    area.append(&item.button());
+                    area.add(&item.button());
                 }
                 host.items.borrow_mut().push((id, item));
             }

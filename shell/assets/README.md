@@ -8,5 +8,6 @@
   scaled to 3840x2160. Source:
   <https://commons.wikimedia.org/wiki/File:Kanchenjunga_South_Peak_(Unsplash).jpg>
 
-`apps-symbolic.svg` is the icon of the Apps button, made for Lux. GTK draws it in
+`apps-symbolic.svg` (the Apps button), `controls-symbolic.svg` (the command center's) and
+`playing-symbolic.svg` (music in the bar) are made for Lux. GTK draws them in
 the color of the text (`url(#gpa:foreground)`).

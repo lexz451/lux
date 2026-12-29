@@ -14,6 +14,9 @@ use lux_shell::{ini, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
 use crate::corner::CornerButton;
+use crate::media::Media;
+use crate::media::item::MusicItem;
+use crate::media::pane::MusicPane;
 use crate::notifications::Notifications;
 use crate::recording::Recording;
 use crate::shared::Shared;
@@ -21,7 +24,7 @@ use crate::sharing::Sharing;
 use crate::style::asset_icon;
 use crate::tray::Tray;
 use crate::weather_pane::WeatherPane;
-use crate::{background, clock, layout, legible, menus};
+use crate::{background, clock, fit, layout, legible, menus};
 
 pub struct Services {
     notifications: Rc<Notifications>,
@@ -30,6 +33,8 @@ pub struct Services {
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
     weather: Rc<WeatherPane>,
+    pub media: Rc<Media>,
+    music: MusicPane,
     /// The names of the screens with a window under the panel.
     pub under: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
@@ -52,13 +57,16 @@ impl Services {
         let follow = Rc::clone(&high_contrast);
         style.connect_high_contrast_notify(move |style| follow.set(style.is_high_contrast()));
         let recording = Recording::new();
+        let media = Media::new(app);
         let services = Services {
-            command_center: command_center::new(app, &notifications),
+            command_center: command_center::new(app, &notifications, &media),
             notifications,
             sharing: Sharing::new(&recording),
             recording,
             tray: Tray::new(),
             weather: WeatherPane::new(app),
+            music: MusicPane::new(app, &media),
+            media,
             under,
             high_contrast,
         };
@@ -68,7 +76,11 @@ impl Services {
 
     /// The notifications' is a program of its own, which knows nothing of the others.
     fn one_pane_at_a_time(&self) {
-        for pane in [&self.command_center.pane, &self.weather.pane] {
+        for pane in [
+            &self.command_center.pane,
+            &self.weather.pane,
+            &self.music.pane,
+        ] {
             let notifications = Rc::clone(&self.notifications);
             pane.connect_changed(move |change| {
                 if change == Change::Opened {
@@ -162,8 +174,9 @@ pub fn open(
         let _ = &watch;
     });
 
-    // The Apps button on the left; on the right the date and time at the far
-    // end, as in macOS. The center stays empty: a notch may be there.
+    // The Apps button on the left, then what's playing: nothing else is there that it
+    // could move. On the right the date and time at the far end, as in macOS. The
+    // center stays empty: a notch may be there.
     let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
     let weather = services.weather.button(name);
@@ -171,16 +184,21 @@ pub fn open(
     bar.add_css_class("lux-bar");
     let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     start.append(&apps_button());
-    let end = end(services, &weather, &status, &clock);
+    let music = MusicItem::new(&services.media, &services.music, name);
+    start.append(&music.button);
+    let tray = services.tray.area();
+    let end = end(services, &tray.root, &weather, &status, &clock);
     bar.set_start_widget(Some(&start));
     bar.set_end_widget(Some(&end));
     let sides = vec![
         (status, Rc::clone(&services.command_center.pane)),
         (weather, Rc::clone(&services.weather.pane)),
+        (music.button.clone(), Rc::clone(&services.music.pane)),
     ];
     close_on_click(&bar, services, &clock, sides);
     window.set_child(Some(&bar));
 
+    fit::follow(&window, monitor, (&start, &end), music, tray);
     let ends = [start.upcast_ref(), end.upcast_ref()];
     legible::follow(&window, monitor, name, ends, services);
     window.present();
@@ -264,6 +282,7 @@ pub fn vicinae(command: &str) {
 /// goes moves them.
 fn end(
     services: &Services,
+    tray: &gtk::Box,
     weather: &gtk::ToggleButton,
     status: &gtk::ToggleButton,
     clock: &gtk::ToggleButton,
@@ -271,7 +290,7 @@ fn end(
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.sharing.button());
     end.append(&services.recording.button());
-    end.append(&services.tray.area());
+    end.append(tray);
     end.append(&layout::button());
     end.append(weather);
     end.append(status);

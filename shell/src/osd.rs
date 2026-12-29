@@ -10,7 +10,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::prelude::*;
@@ -71,6 +71,7 @@ impl Key {
 pub fn install(app: &adw::Application) {
     audio::mixer::start();
     let osd = Osd::new(app.upcast_ref());
+    SHOWN.set(Rc::downgrade(&osd));
     let pressed = Rc::clone(&osd);
     glib::spawn_future_local(async move {
         loop {
@@ -90,6 +91,18 @@ pub fn install(app: &adw::Application) {
         }
     });
     app.add_action(&action);
+}
+
+thread_local! {
+    /// The one there is, for what changes a level of its own.
+    static SHOWN: RefCell<Weak<Osd>> = const { RefCell::new(Weak::new()) };
+}
+
+/// Show another level, such as a music player's volume.
+pub fn show(icon: &str, level: f64) {
+    if let Some(osd) = SHOWN.with_borrow(Weak::upgrade) {
+        osd.show(icon, level);
+    }
 }
 
 struct Osd {

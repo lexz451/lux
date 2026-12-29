@@ -66,8 +66,8 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that script.
 
 `dev/bench.sh --run python3 dev/bench/topbar.py` clicks through the top bar and its panes there, at scales 2 and 1
-(about a minute and a half; `--scale 1` or names of cases for a part). NetworkManager, UPower, logind and the programs
-it starts are made up (`dev/bench/fake.py`), so it can choose Power Off. Run it after a change to the panel.
+(about three minutes; `--scale 1` or names of cases for a part, which can run side by side). NetworkManager,
+UPower, logind, music players, tray icons, the weather and the programs it starts are made up (`dev/bench/fake.py`), so it can choose Power Off. Run it after a change to the panel.
 
 How the nested session is kept apart from the host desktop:
 
@@ -96,7 +96,7 @@ How the nested session is kept apart from the host desktop:
   programs, and apps opened from the dock or Vicinae, follow the settings.
 - `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
   it would start Evolution Data Server, which keeps files in your own `~/.cache`.
-- `LUX_SESSION` stays unset, so Suspend, Restart and Power Off only print what they
+- `LUX_SESSION` stays unset, so Sleep, Restart and Power Off only print what they
   would do, the power button stays the host's, and do not disturb is only kept in
   memory. Restart and Power Off do close the apps in the session first, and Log Out
   ends it.

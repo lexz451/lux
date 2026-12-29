@@ -14,11 +14,18 @@ use crate::panel_config::{self, Item};
 use crate::{ini, windows_config};
 
 /// What can be left out of the top bar.
-const ITEMS: [(Item, &str, &str); 1] = [(
-    Item::Weather,
-    "Weather in the Top Bar",
-    "A click on it shows the hours and days ahead.",
-)];
+const ITEMS: [(Item, &str, &str); 2] = [
+    (
+        Item::Music,
+        "Music in the Top Bar",
+        "While something plays. Else it's in the command center.",
+    ),
+    (
+        Item::Weather,
+        "Weather in the Top Bar",
+        "A click on it shows the hours and days ahead.",
+    ),
+];
 
 mod imp {
     use super::*;

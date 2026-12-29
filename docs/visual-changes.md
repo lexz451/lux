@@ -122,7 +122,8 @@ Vicinae didn't read that file before 2026-12-26.
 ### L-06 Top bar height, and text that follows the wallpaper
 
 State: **built** (2026-12-23); since 2026-12-28 a maximized window doesn't change the bar.
-Since 2026-12-29 it has a controls icon (decisions), and Apps and the clock reach the corners.
+Since 2026-12-29 it has a controls icon and what's playing (decisions), and Apps and the clock
+reach the corners. The text color is measured to 320px at the left, for a long title.
 
 - The bar is 30px. It takes black or white text by the picture behind the text
   (`shell/src/luminance.rs`, `legible.rs`), measured per screen.

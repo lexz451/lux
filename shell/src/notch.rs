@@ -13,15 +13,25 @@ use crate::{PANEL_HEIGHT, monitors};
 
 /// How high the panel is on this screen.
 pub fn panel_height(monitor: &gdk::Monitor) -> i32 {
-    let connector = monitor.connector().unwrap_or_default();
-    if !connector.starts_with("eDP") || !match_notch() {
-        return PANEL_HEIGHT;
-    }
+    let matched = match_notch().then(|| notch_height(monitor)).flatten();
+    matched.unwrap_or(PANEL_HEIGHT)
+}
+
+/// How much of the screen's width the notch takes, with some air: 12% on a MacBook.
+pub const WIDTH: f64 = 0.15;
+
+/// Whether the panel is beside a notch on this screen, whichever height it has.
+pub fn beside(monitor: &gdk::Monitor) -> bool {
+    notch_height(monitor).is_some()
+}
+
+/// How high the strip beside the notch is, if the screen uses that.
+fn notch_height(monitor: &gdk::Monitor) -> Option<i32> {
+    let connector = monitor.connector().filter(|name| name.starts_with("eDP"))?;
     let geometry = monitor.geometry();
-    notch()
-        .and_then(|notch| Some((notch, panel_pixels(&connector)?)))
-        .and_then(|(notch, pixels)| height(notch, pixels, (geometry.width(), geometry.height())))
-        .unwrap_or(PANEL_HEIGHT)
+    let notch = notch()?;
+    let size = (geometry.width(), geometry.height());
+    height(notch, panel_pixels(&connector)?, size)
 }
 
 /// The highest panel of all screens, for a window whose screen isn't known yet.

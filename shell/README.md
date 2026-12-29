@@ -8,27 +8,34 @@ top edge that reserves its space, over a desktop background
 (`src/background.rs`: the wallpaper in `assets/`, built into the binary, on the
 background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
 
-- start: the Apps button, which runs `vicinae toggle`, as Super+Space does
-  (`session/wayfire.ini`).
+- start:
+  - the Apps button, which runs `vicinae toggle`, as Super+Space does
+    (`session/wayfire.ini`).
+  - what's playing (`src/media/`), through MPRIS, while something does and for ten minutes
+    paused. A click opens its pane, a middle click plays or pauses, the wheel changes the
+    volume.
 - end:
   - tray icons from apps (`src/tray/`): a StatusNotifierItem host, with
-    the watcher too when the session has none, and dbusmenu menus.
+    the watcher too when the session has none, and dbusmenu menus. Those without room
+    go behind an arrow (`src/tray/area.rs`, `src/fit.rs`).
+  - the weather (`src/weather_pane.rs`), which opens a pane.
   - the system status button: network (`src/network.rs`) and battery
-    (`src/battery.rs`) icons, which open the command center
+    (`src/battery.rs`) icons, when they have something to say, and one that is always
+    there. A right click has a menu for power, a click opens the command center
     (`src/command_center/`): buttons for a screenshot, the settings,
     locking and power, each only there when its program is; volume, with an
     arrow to choose the output when there are several (`src/audio/outputs.rs`,
     needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode,
     airplane mode and do not disturb (a switch of `lux-notifications`);
-    and, while something plays, a card for it (`src/command_center/media.rs`).
+    and a card for what's playing while the bar doesn't have it (`src/command_center/media.rs`).
     The power page (`src/power.rs`) has
-    Suspend, Restart and Power Off through systemd-logind and Log Out
+    Sleep, Restart and Power Off through systemd-logind and Log Out
     through `wayland-logout`. When a program blocks one (an inhibitor), its
-    row says so, and choosing it shows who and why and asks. All but Suspend have the
+    row says so, and choosing it shows who and why and asks. All but Sleep have the
     apps close first, and wait for them (`src/closing.rs`). The power button
     (`src/power_key.rs`), Ctrl+Alt+Backspace (`lux-shell leave`) and the launcher
     (`lux-shell log-out`, `restart` and `power-off`) open the same questions.
-    Suspend, Restart and Power Off only act when `LUX_SESSION=1`, which
+    Sleep, Restart and Power Off only act when `LUX_SESSION=1`, which
     `session/lux-session` sets; nested they only print what they would do.
   - the clock (`src/clock.rs`), a button that opens the notification pane.
     `src/notifications.rs` reaches `lux-notifications` for it.
@@ -44,9 +51,9 @@ own CSS. The app ID lives in `APP_ID` in `src/lib.rs`. Run `cargo test` for
 the unit tests, and `cargo run --example tray-test` for a test tray icon (see
 `dev/README.md`).
 
-The command center (`src/side_pane.rs`) and the notification pane
-(`src/notifications/window.rs`) behave the same: Escape or a click anywhere else closes
-them, opening one closes the other, and each opens once off the screen after the program
+The command center, the panes of the weather and the music (all `src/side_pane.rs`) and the
+notification pane (`src/notifications/window.rs`) behave the same: Escape or a click anywhere else closes
+them, opening one closes the others, and each opens once off the screen after the program
 starts, so that the first opening is smooth. They share their look with the banners, the
 OSD and Lux's dialogs (`src/dialog.rs`): `src/surface.rs` has every color, size
 and shape, and Wayfire blurs what's behind (`[blur]` in `session/wayfire.ini`).
@@ -54,7 +61,7 @@ There is only a dark style, whatever GNOME's `color-scheme` says. The surfaces a
 while Lux's `lux-glass` plugin says that it limits how bright the blur gets, else, and with
 high contrast, at 92% (`follow_glass`). What's drawn on an accent color is dark
 (`--lux-on-accent`).
-`src/menus.rs` closes the tray's menus for Escape and clicks on the wallpaper.
+`src/menus.rs` closes the bar's menus for Escape and clicks on the wallpaper.
 
 ## Several screens
 
@@ -65,7 +72,7 @@ high contrast, at 92% (`follow_glass`). What's drawn on an accent color is dark
   network, the battery, a recording and the panes' state (`Services` in
   `src/panel.rs`, handed to each panel's widgets by `src/shared.rs`), and the
   dock's windows, badges, settings and drags (`src/dock/model.rs`).
-- There is one command center and one notification pane. They open on the
+- There is one of each pane. They open on the
   screen whose panel was clicked, move there from another one, and close when
   their screen goes. The panel passes the screen's name to
   `lux-notifications` with the `pane` action.

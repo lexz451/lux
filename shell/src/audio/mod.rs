@@ -33,7 +33,7 @@ pub fn toggle_mute() {
 
 /// The volume after a step, rounded to whole steps so that repeated presses
 /// land on 0%, 5%, 10%, ... even from a slider value in between.
-fn stepped(volume: f64, delta: f64) -> f64 {
+pub fn stepped(volume: f64, delta: f64) -> f64 {
     let steps = ((volume + delta) / STEP).round();
     (steps * STEP).clamp(0.0, 1.0)
 }

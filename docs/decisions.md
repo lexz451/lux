@@ -3135,3 +3135,23 @@ The power readings varied too much from run to run to say what it saves.
 - **Panes open under their button** (`shell/src/side_pane.rs`), one at a time with the command center and the notifications.
 - **A switch** on the Appearance page, `weather=` in `panel.ini`: only for the bar, the calendar keeps its days.
 - **Alternatives:** the hours in the calendar's pane, which is long already; the app as before.
+
+## 2026-12-29 · What's playing is in the top bar
+
+- **Decision:** Alex's, from the same proposals. The picture, "Title – Artist" (30 characters at most) and a sign, on the left
+  after Apps, where nothing else is that it could move. A click opens a pane with the position, the buttons and the other
+  players; a middle click plays or pauses; the wheel changes the volume, as in KDE.
+- **Only while there is something:** gone when the player stops or closes, and after 10 minutes paused. The card in the
+  command center shows only while the bar doesn't have it, so it's always in one place. `music=` in `panel.ini` leaves it out.
+- **The sign stands still.** Moving, it cost 12 ms of processor time and some 270 wakeups a second at 30 pictures a second.
+  Closed, the shell has as many wakeups (7 a second) and as much memory (77 MB, with the unused panes) as before.
+- **Volume:** the player's own. Browsers accept a volume and ignore it, so the first change is read back, and
+  the computer's is changed from then on for one that did nothing.
+- **Covers** come from `file:` and `data:` addresses only. Nothing is fetched from the internet, so Spotify shows its icon.
+- **When it gets narrow** the title goes first, then tray icons go behind an arrow (`shell/src/fit.rs`); beside a notch each
+  side has its own half.
+- **The bar's color** is measured to where a long title ends, also without music, or the bar would change its look with
+  it. On Fedora's 64 pictures the bar is solid on 23 instead of 20 at 1440x900, and on 17 instead of 14 at 2560x1440.
+- **What players send is checked:** wrong types, a player that hangs and one that crashes with the pane open are in the tests.
+- **Alternatives:** only the picture, on the right (less to see, and it moves the tray); in the center (a notch hides it);
+  buttons in the bar, which the middle click does without.
