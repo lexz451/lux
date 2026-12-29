@@ -194,7 +194,14 @@ as_user -m 644 session/lux-mimeapps.list session/io.github.lexz451.Lux.Welcome.d
 # AmpliTube's start command and menu entry, where apps/build-wineasio.sh made what it needs.
 if [ -d apps/build/wine ]; then
     as_user -m 755 session/lux-amplitube "$home/.local/bin/lux-amplitube"
-    as_user -m 644 session/io.github.lexz451.Lux.AmpliTube.desktop "$home/.local/share/applications/"
+    as_user -m 755 session/lux-exe-icon "$home/.local/bin/lux-exe-icon"
+    entry=$home/.local/share/applications/io.github.lexz451.Lux.AmpliTube.desktop
+    as_user -m 644 session/io.github.lexz451.Lux.AmpliTube.desktop "$entry"
+    # Its own icon, which lux-amplitube has put there at an earlier start.
+    if [ -e "$home/.local/share/lux/amplitube.png" ]; then
+        sed -i "s|^Icon=.*|Icon=$home/.local/share/lux/amplitube.png|" "$entry"
+        chown "$user:$user" "$entry"
+    fi
     rm -rf "$home/.local/lib/lux-wine"
     as_user -d "$home/.local/lib"
     cp -r apps/build/wine "$home/.local/lib/lux-wine"

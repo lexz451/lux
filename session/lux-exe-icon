@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Write the icon of a Windows program to a PNG file: lux-exe-icon PROGRAM.exe ICON.png
+
+Its first icon, in the largest size that is stored as PNG, which 256 pixels are.
+"""
+import mmap
+import os
+import struct
+import sys
+
+ICON, GROUP_ICON = 3, 14
+
+
+def resources(data):
+    """The resources of a kind, by their number, from the program's .rsrc section."""
+    pe = struct.unpack_from("<I", data, 60)[0]
+    sections, optional = struct.unpack_from("<H12xH", data, pe + 6)
+    for i in range(sections):
+        name, _, address, _, start = struct.unpack_from("<8s4I", data, pe + 24 + optional + 40 * i)
+        if name.rstrip(b"\0") == b".rsrc":
+            break
+    else:
+        sys.exit("no icon in it")
+
+    def folder(offset):
+        named, numbered = struct.unpack_from("<12xHH", data, start + offset)
+        return [struct.unpack_from("<II", data, start + offset + 16 + 8 * i) for i in range(named + numbered)]
+
+    def content(offset):
+        while offset >> 31:  # a folder: of languages, of which any will do
+            offset = folder(offset & 0x7FFFFFFF)[0][1]
+        place, size = struct.unpack_from("<II", data, start + offset)
+        return data[start + place - address : start + place - address + size]
+
+    kinds = dict(folder(0))
+    return lambda kind: [(n, lambda o=o: content(o)) for n, o in folder(kinds[kind] & 0x7FFFFFFF)] if kind in kinds else []
+
+
+def main():
+    program, target = sys.argv[1:]
+    with open(program, "rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        of_kind = resources(data)
+        groups, icons = of_kind(GROUP_ICON), dict(of_kind(ICON))
+        if not groups:
+            sys.exit("no icon in it")
+        group = groups[0][1]()
+        count = struct.unpack_from("<4xH", group)[0]
+        # Width (0 is 256) and number of each size.
+        sizes = [struct.unpack_from("<B11xH", group, 6 + 14 * i) for i in range(count)]
+        for _, number in sorted(sizes, key=lambda size: size[0] or 256, reverse=True):
+            picture = icons[number]()
+            if picture.startswith(b"\x89PNG"):
+                break
+        else:
+            sys.exit("no PNG icon in it")
+    with open(target + ".new", "wb") as file:
+        file.write(picture)
+    os.replace(target + ".new", target)
+
+
+main()

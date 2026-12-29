@@ -87,6 +87,21 @@ set_up() {
     trap - EXIT
 }
 
+# AmpliTube's own icon for the menu entry, out of the program: it's IK's, so Lux doesn't
+# bring it. Again after an update. By its path, as a new icon's name may not be found at once.
+menu_icon() {
+    data=${XDG_DATA_HOME:-$HOME/.local/share}
+    entry=$data/applications/io.github.lexz451.Lux.AmpliTube.desktop
+    icon=$data/lux/amplitube.png
+    if [ ! "$icon" -nt "$1" ]; then
+        mkdir -p "$data/lux"
+        "$here/lux-exe-icon" "$1" "$icon" || return 0
+    fi
+    if [ -e "$entry" ] && ! grep -qxF "Icon=$icon" "$entry"; then
+        sed -i "s|^Icon=.*|Icon=$icon|" "$entry"
+    fi
+}
+
 # How WineASIO, a JACK program, is to run.
 sound() {
     buffer=$(pipewire_setting clock.force-quantum)
@@ -177,6 +192,8 @@ set_up
 
 amplitube=$(first "$programs"/AmpliTube*/AmpliTube*.exe)
 manager=$(first "$programs"/*Product\ Manager*/*Product\ Manager*.exe)
+
+[ -z "$amplitube" ] || menu_icon "$amplitube" || :
 
 case ${1:-} in
 --exec)
