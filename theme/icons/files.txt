@@ -1,0 +1,120 @@
+# Folders, files and devices in color: which drawing each name gets. `lux-tiles symbols`
+# makes them (theme/README.md, "Folders and files").
+#
+#   folder [symbol]: name ...           a folder, one for each accent color
+#   page color [symbol]: name ...       a sheet of paper, in a color of [pages] in palette.toml
+#   tile symbol: name ...               a dark tile, as apps have
+#   full-tile symbol: name ...          the same in the accent color
+#
+# A symbol is a drawing as in symbols.txt. A type that isn't here gets the page of its kind
+# (`x-office-document`, `text-x-generic`, ...), which GTK asks for next.
+
+# --- Folders
+folder: folder inode-directory folder-open folder-visiting inode-mount-point
+folder plus: folder-drag-accept folder-new
+folder file-text: folder-documents
+folder download: folder-download folder-downloads
+folder eighth-notes: folder-music
+folder image: folder-pictures
+folder video: folder-videos
+folder code: folder-projects folder-code
+folder layout-template: folder-templates
+folder users: folder-publicshare
+folder globe: folder-remote folder-remote-dav folder-remote-davs folder-remote-ftp folder-remote-nfs folder-remote-ssh
+folder house: user-home
+folder monitor: user-desktop
+folder bookmark: user-bookmarks
+folder clock: folder-recent document-open-recent
+folder star: folder-starred user-starred
+folder search: folder-saved-search
+folder gamepad-2: folder-games
+folder book-open: folder-books
+folder camera: folder-camera folder-screenshot
+folder archive: folder-backup
+folder cloud: folder-cloud
+folder lock: folder-private
+
+# --- Text and documents
+page gray file: application-x-generic application-octet-stream application-x-zerosize inode-x-generic unknown x-epoc-x-generic
+page gray text-align-start: text-x-generic text-plain text-x-readme text-x-changelog text-x-copying text-x-authors text-x-install text-x-log text-x-preview text-x-generic-template
+page gray hash: text-markdown text-x-markdown text-asciidoc text-x-rst text-x-typst text-x-tex text-x-bibtex text-x-texinfo
+page gray link: inode-symlink emblem-symbolic-link application-x-mswinurl
+page blue file-text: x-office-document application-msword application-rtf text-rtf
+page blue layout-template: x-office-document-template
+page red file-text: application-pdf application-postscript application-x-gzpdf application-x-bzpdf image-x-eps
+page amber book-open: application-epub+zip application-x-mobipocket-ebook application-x-mobi8-ebook application-x-fictionbook+xml application-vnd.amazon.mobi8-ebook application-vnd.comicbook+zip application-vnd.comicbook-rar application-x-cbr application-x-cbz application-x-cb7 application-x-cbt image-vnd.djvu image-vnd.djvu+multipage x-content-ebook-reader
+page green table: x-office-spreadsheet application-vnd.ms-excel text-csv text-tab-separated-values text-spreadsheet
+page green layout-template: x-office-spreadsheet-template
+page orange presentation: x-office-presentation application-vnd.ms-powerpoint
+page orange layout-template: x-office-presentation-template
+page pink pen-tool: x-office-drawing image-svg+xml image-svg+xml-compressed application-illustrator
+page cyan contact: x-office-address-book x-office-addressbook text-vcard text-directory
+page cyan calendar: x-office-calendar text-calendar text-x-vcalendar
+page cyan mail: message-x-generic multipart-x-generic emblem-mail message-rfc822 application-mbox
+
+# --- Sound, pictures, fonts
+page rose eighth-notes: audio-x-generic
+page rose list-music: audio-x-mpegurl audio-x-scpls application-vnd.apple.mpegurl application-xspf+xml
+page red play: video-x-generic
+page red captions: application-x-subrip text-vtt text-x-ssa text-x-subviewer text-x-microdvd text-x-mpsub application-x-ass
+page violet image: image-x-generic
+page gray type: font-x-generic
+
+# --- Code and data
+page teal terminal: text-x-script application-x-shellscript application-x-sh application-x-csh application-x-fishscript
+page teal code: text-x-csrc text-x-chdr text-x-c++src text-x-c++hdr text-x-csharp text-x-objcsrc text-x-go text-x-java text-x-java-source text-x-kotlin text-x-scala text-swift text-x-vala text-x-lua application-x-lua text-x-haskell text-x-ocaml text-x-erlang text-x-elixir application-x-perl text-x-r application-x-ruby text-x-ruby application-x-php text-x-php text-x-pascal text-x-fortran text-x-opencl-src text-x-zig text-x-dsrc text-x-nim application-x-gdscript
+page blue code: text-x-python text-x-python3 application-x-python-bytecode application-x-ipynb+json
+page orange code: text-rust text-x-rust
+page olive code: text-javascript application-javascript application-x-javascript text-typescript application-typescript text-x-typescript text-vnd.trolltech.linguist
+page sky globe: text-html application-xhtml+xml application-x-mimearchive
+page sky brush: text-css text-x-css text-x-scss text-x-sass text-less
+page olive braces: application-json application-ld+json application-schema+json application-geo+json application-toml application-yaml application-x-yaml text-x-yaml application-xml text-xml text-x-qml text-x-uil
+page gray settings: application-x-desktop text-x-systemd-unit text-x-meson text-x-makefile text-x-cmake text-x-ini text-x-dockerfile text-x-containerfile text-x-nix
+page lime git-compare: text-x-patch text-x-diff
+page teal database: application-vnd.sqlite3 application-x-sqlite3 application-x-sqlite2 application-sql text-x-sql application-vnd.ms-access x-office-database
+page violet flask-conical: chemical-x-generic application-x-matlab-data application-x-octave application-x-hdf
+
+# --- Archives, programs, disks
+page amber archive: package-x-generic
+page amber package: x-package-repository application-x-rpm application-x-source-rpm application-x-deb application-vnd.debian.binary-package application-vnd.flatpak application-vnd.flatpak.ref application-vnd.flatpak.repo application-vnd.snap application-vnd.android.package-archive application-x-java-archive application-java-archive
+page gray app-window: application-x-executable application-x-pie-executable application-vnd.microsoft.portable-executable application-x-ms-dos-executable application-x-msdownload application-x-msi application-vnd.appimage application-x-iso9600-appimage application-wasm
+page gray blocks: application-x-sharedlib application-x-object application-x-archive
+page lime puzzle: application-x-addon application-x-xpinstall application-x-gnome-extension
+page cyan cpu: application-x-firmware application-x-core application-x-appliance application-x-virtual-machine
+page cyan disc-3: application-vnd.efi.iso application-x-cd-image application-x-iso9660-image application-x-cue application-x-raw-disk-image application-x-raw-disk-image-xz-compressed application-vnd.efi.img application-x-raw-floppy-disk-image application-x-apple-diskimage application-x-qemu-disk application-x-virtualbox-vdi application-x-vmdk-disk application-x-virtualbox-vmdk application-x-vhd-disk application-x-vhdx-disk
+page cyan magnet: application-x-bittorrent
+page cyan box: model model-x-generic
+page olive award: application-certificate application-x-x509-ca-cert application-x-x509-user-cert application-pkix-cert application-pkix-cert+pem application-x-pem-file application-x-pkcs12 application-pkcs12
+page olive key-round: application-pgp-keys application-pgp-signature application-pgp-encrypted application-x-pem-key application-pkcs8 application-x-keepass2 application-x-keepassxc security-high
+
+# --- Drives and devices
+tile trash: user-trash
+full-tile trash-full: user-trash-full
+tile hard-drive: drive-harddisk drive-harddisk-solidstate drive-harddisk-system drive-harddisk-usb drive-harddisk-ieee1394 drive-harddisk-encrypted
+tile usb: drive-removable-media drive-removable-media-usb drive-removable-media-ieee1394 drive-removable-media-flash media-removable
+tile disc-3: drive-optical drive-optical-recorder media-optical media-optical-audio media-optical-cd media-optical-cd-audio media-optical-cd-rom media-optical-cd-r media-optical-cd-rw media-optical-dvd media-optical-dvd-rom media-optical-dvd-r media-optical-dvd-rw media-optical-dvd-ram media-optical-bd media-optical-bd-rom media-optical-bd-r media-optical-bd-re
+tile memory-stick: media-flash media-flash-cf media-flash-ms media-flash-mmc media-flash-sd media-flash-sd-hc media-flash-sd-xc media-flash-sdhc media-flash-sdxc media-flash-sm
+tile save: media-floppy media-floppy-jaz media-floppy-zip media-zip
+tile cassette-tape: media-tape drive-tape
+tile server: network-server network-server-afp drive-multidisk
+tile network: network-workgroup network-wired
+tile smartphone: phone phone-apple-iphone
+tile music-player: multimedia-player multimedia-player-apple-ipod-touch
+tile book-open: ebook-reader
+tile camera: camera-photo
+tile video: camera-video
+tile webcam: camera-web
+tile printer: printer printer-network
+tile scan-line: scanner
+tile monitor: computer video-display
+tile pen-tool: input-tablet
+tile keyboard: input-keyboard
+tile mouse: input-mouse
+tile gamepad-2: input-gaming
+tile headphones: audio-headphones
+tile headset: audio-headset
+tile speaker: audio-speakers audio-card
+tile mic: microphone audio-input-microphone
+tile battery: battery uninterruptible-power-supply
+tile image: image-loading
+tile image-off: image-missing

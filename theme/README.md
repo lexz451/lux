@@ -13,7 +13,7 @@ on the Appearance page in Settings. libadwaita gives it to apps, the panel, the
 dock and the notifications. `gtk.css` doesn't pick one either, it makes a pastel
 of the one picked, `oklch(from @accent_bg_color 0.80 min(c, 0.09) h)`, and the
 same of the status colors. For what isn't libadwaita, `generate.py` has the same
-nine colors (`ACCENTS`), works out the same pastels and writes a folder for each.
+nine colors (`[accents]` in the palette), works out the same pastels and writes a folder for each.
 Text on a pastel is white in apps and `#0a0a0a` in the shell, the launcher, the
 lock screen and, in high contrast, everywhere. White on a pastel is about 1.9:1,
 a known trade-off (`docs/decisions.md`, 2026-12-26).

@@ -16,6 +16,8 @@
 //!   which Flatpak goes by for the theme of its own GTK 3 apps, and a theme of
 //!   that name in the user's folder still comes first. Its light version is dark
 //!   too.
+//! - The icon theme's folders: a link in the user's part of it leads to the ones in this
+//!   color (`icons::set_accent`), and open apps are told to read it again.
 //! - The style: this backend says "dark", whatever GNOME's setting is. That one
 //!   stays as it is, as the user's other desktops share it. The portal asks this
 //!   backend before GTK's.
@@ -28,11 +30,13 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::icons;
 
 const SCHEMA: &str = "org.gnome.desktop.interface";
 const KEY: &str = "accent-color";
 const STYLE_KEY: &str = "color-scheme";
 const THEME_KEY: &str = "gtk-theme";
+const ICONS_KEY: &str = "icon-theme";
 /// Lux's GTK 3 theme stands on this one, and does nothing without it.
 const ADW_GTK3: &str = "/usr/share/themes/adw-gtk3";
 /// Another name for the same theme, for a moment: programs load a theme again
@@ -106,6 +110,11 @@ fn folder(settings: &gio::Settings) -> PathBuf {
 
 fn follow(settings: &gio::Settings) {
     theme_vicinae(settings);
+    match icons::set_accent(&settings.string(KEY)) {
+        Ok(true) => reload_icons(settings),
+        Ok(false) => {}
+        Err(err) => eprintln!("lux-bridge: accent color: folders: {err}"),
+    }
     match theme_gtk3(settings) {
         Ok(true) => reload_gtk3(settings),
         Ok(false) => {}
@@ -150,6 +159,26 @@ fn reload_gtk3(settings: &gio::Settings) {
         // Unless the style changed in between, and the theme with it.
         if settings.string(THEME_KEY) == reload {
             set_theme(&settings, &theme);
+        }
+    });
+}
+
+/// Have open GTK 4 apps read the icon theme again: they do when its name changes, so another
+/// is announced and at once the real one. Nothing is stored. GTK 3 programs look at the
+/// theme's folder by themselves, once they draw anew.
+fn reload_icons(settings: &gio::Settings) {
+    let theme = settings.string(ICONS_KEY);
+    if theme != icons::TILES {
+        return; // The user's own choice.
+    }
+    glib::spawn_future_local(async move {
+        match gio::bus_get_future(gio::BusType::Session).await {
+            Ok(bus) => {
+                for name in [RELOAD, &theme] {
+                    signal_in(&bus, SCHEMA, ICONS_KEY, &name.to_variant());
+                }
+            }
+            Err(err) => eprintln!("lux-bridge: open apps keep their folders: {err}"),
         }
     });
 }
@@ -287,8 +316,12 @@ async fn motion(bus: &gio::DBusConnection) -> u32 {
 }
 
 fn signal(bus: &gio::DBusConnection, key: &str, value: &glib::Variant) {
+    signal_in(bus, NAMESPACE, key, value);
+}
+
+fn signal_in(bus: &gio::DBusConnection, namespace: &str, key: &str, value: &glib::Variant) {
     let value = glib::Variant::from_variant(value);
-    let change = glib::Variant::tuple_from_iter([NAMESPACE.to_variant(), key.to_variant(), value]);
+    let change = glib::Variant::tuple_from_iter([namespace.to_variant(), key.to_variant(), value]);
     if let Err(err) = bus.emit_signal(None, PATH, INTERFACE, "SettingChanged", Some(&change)) {
         eprintln!("lux-bridge: {key}: {err}");
     }

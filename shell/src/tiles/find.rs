@@ -7,8 +7,8 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::icons;
 
-/// Not an app's, but on the dock beside them.
-const OTHERS: [&str; 3] = ["user-trash", "user-trash-full", "application-x-executable"];
+/// Not an app's, but on the dock beside them: what an app without an icon gets.
+const OTHERS: [&str; 1] = ["application-x-executable"];
 
 /// The themes to look in, one after the other, each with its folders for icons.
 pub struct Themes {

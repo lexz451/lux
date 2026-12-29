@@ -8,15 +8,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
-use lux_shell::{icons, palette};
+use lux_shell::icons::{self, ours};
+use lux_shell::palette;
 
 use crate::picture::MOST_BYTES;
 
 /// As in theme/icons/index.theme. The child writes one picture for each, in this order.
 pub const SIZES: [u32; 3] = [16, 64, 256];
 const INDEX: &str = include_str!("../../../theme/icons/index.theme");
-/// Its first line: only a folder with it is ours to change.
-const MARK: &str = "# Made by lux-tiles.";
 /// How many are drawn at once: quick, without taking the whole computer at login.
 const AT_ONCE: usize = 4;
 
@@ -58,10 +57,6 @@ fn write(file: &Path, data: &[u8]) -> io::Result<()> {
     new.push(".new");
     fs::write(&new, data)?;
     fs::rename(&new, file)
-}
-
-fn ours(folder: &Path) -> bool {
-    fs::read_to_string(folder.join("index.theme")).is_ok_and(|text| text.starts_with(MARK))
 }
 
 fn other(folder: &Path) -> io::Error {
@@ -308,7 +303,7 @@ mod tests {
 
     #[test]
     fn the_index_is_filled_in() {
-        assert!(index().starts_with(MARK) && !index().contains('@'));
+        assert!(index().starts_with(icons::MARK) && !index().contains('@'));
         for size in SIZES {
             assert!(index().contains(&format!("\n[{size}x{size}/apps]\n")));
         }

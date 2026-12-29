@@ -5,6 +5,17 @@ const PALETTE: &str = include_str!("../../theme/palette.toml");
 
 /// A value, as it's written there. Empty when there is none.
 pub fn value(section: &str, key: &str) -> &'static str {
+    lines(section)
+        .find(|(name, _)| *name == key)
+        .map_or("", |(_, value)| value)
+}
+
+/// The names in a section, in their order.
+pub fn keys(section: &str) -> impl Iterator<Item = &'static str> {
+    lines(section).map(|(name, _)| name)
+}
+
+fn lines(section: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
     let mut lines = PALETTE.lines();
     let head = |line: &str| {
         line.strip_prefix('[')
@@ -14,14 +25,14 @@ pub fn value(section: &str, key: &str) -> &'static str {
     lines.by_ref().find(|line| head(line));
     lines
         .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.starts_with('#'))
         .filter_map(|line| line.split_once('='))
-        .find(|(name, _)| name.trim() == key)
-        .map_or("", |(_, value)| value.trim().trim_matches('"'))
+        .map(|(name, value)| (name.trim(), value.trim().trim_matches('"')))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::value;
+    use super::{keys, value};
 
     #[test]
     fn reads_one_section() {
@@ -29,5 +40,6 @@ mod tests {
         assert_eq!(value("font", "radius"), "");
         assert_eq!(value("none", "radius"), "");
         assert!(value("dark", "window_bg").starts_with('#'));
+        assert_eq!(keys("accents").count(), 9);
     }
 }

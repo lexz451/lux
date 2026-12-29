@@ -8,9 +8,8 @@
 # in the generated files.
 #
 # Colors are hex: #rrggbb, or #rrggbbaa for translucent ones.
-# The accent color isn't here: the user picks it in Settings (ACCENTS in
-# generate.py). The *_bg colors of destructive, success, warning and error are
-# made pastels like it.
+# The user picks the accent color in Settings: [accents] has the nine there are. They are
+# shown as pastels, and so are the *_bg colors of destructive, success, warning and error.
 # Each color key becomes a libadwaita variable: `headerbar_bg` -> `--headerbar-bg-color`.
 
 [window]
@@ -53,6 +52,36 @@ fill = 0.78
 plate = 0.46
 # The light line around dark tiles, from 0 (none) to 1.
 edge = 0.2
+
+[accents]
+# GNOME's nine accent colors, by the names its setting has. Folders are in them too.
+blue = "#3584e4"
+teal = "#2190a4"
+green = "#3a944a"
+yellow = "#c88800"
+orange = "#ed5b00"
+red = "#e62d42"
+pink = "#d56199"
+purple = "#9141ac"
+slate = "#6f8396"
+
+[pages]
+# The icons of files are sheets of paper in these; theme/icons/files.txt says which type has
+# which. All as light and as colorful. The fold and the symbol are darker shades of them.
+gray = "#c7c7c7"
+blue = "#9dccfd"
+sky = "#8cd2f4"
+cyan = "#87d6e4"
+teal = "#90d8c9"
+green = "#9bd8af"
+lime = "#b5d398"
+olive = "#d4c988"
+amber = "#e5c287"
+orange = "#f8b59e"
+red = "#fdb1aa"
+rose = "#f8b1c0"
+pink = "#e8b4e2"
+violet = "#c6befb"
 
 [dark]
 destructive_bg = "#c01c28"

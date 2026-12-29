@@ -3,7 +3,7 @@
 Name=@NAME@
 Comment=App icons on tiles of one shape
 Inherits=@BASE@,Adwaita,hicolor
-Directories=16x16/apps,64x64/apps,256x256/apps,symbolic,base/scalable/devices,base/scalable/legacy,base/scalable/mimetypes,base/scalable/places,base/16x16/places,adwaita/scalable,adwaita/16x16
+Directories=16x16/apps,64x64/apps,256x256/apps,accent,files,symbolic,colored
 
 # The apps, which lux-tiles makes on each computer, in the user's own folder.
 
@@ -36,49 +36,27 @@ MinSize=8
 MaxSize=512
 Type=Scalable
 
-# The colored icons of the themes below, sized as there: without them, a symbol above
-# would be found first (shell/src/tiles/symbols.rs).
-[base/scalable/devices]
-Context=Devices
-Size=64
-MinSize=16
-MaxSize=512
-Type=Scalable
-
-[base/scalable/legacy]
-Context=Legacy
-Size=64
-MinSize=16
-MaxSize=512
-Type=Scalable
-
-[base/scalable/mimetypes]
-Context=MimeTypes
-Size=96
-MinSize=16
-MaxSize=512
-Type=Scalable
-
-[base/scalable/places]
+# Folders and the full trash, in the accent color: a link to one of accents/, the user's
+# before the system's (shell/src/icons.rs).
+[accent]
 Context=Places
-Size=96
-MinSize=18
+Size=128
+MinSize=8
 MaxSize=512
 Type=Scalable
 
-[base/16x16/places]
-Context=Places
-Size=16
-Type=Fixed
-
-[adwaita/scalable]
+# All other files, and devices (theme/icons/files.txt).
+[files]
 Context=MimeTypes
 Size=128
 MinSize=8
 MaxSize=512
 Type=Scalable
 
-[adwaita/16x16]
-Context=MimeTypes
-Size=16
-Type=Fixed
+# Of the themes below, what a symbol above would hide (shell/src/tiles/symbols.rs).
+[colored]
+Context=Legacy
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
