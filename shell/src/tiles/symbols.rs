@@ -834,10 +834,9 @@ mod tests {
         for name in symbols_in(Path::new("/usr/share/icons/Adwaita/symbolic")).keys() {
             if let Some(name) = name.strip_suffix("-symbolic-rtl")
                 && let Some(entry) = list.get(name)
+                && !entry.mirrored
             {
-                if !entry.mirrored {
-                    missing.push(name.to_owned());
-                }
+                missing.push(name.to_owned());
             }
         }
         assert!(missing.is_empty(), "add a ~ in symbols.txt: {missing:?}");
