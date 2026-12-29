@@ -90,7 +90,7 @@ With AmpliTube, Alex playing through its default amplifier, a video with sound r
 | 256 | 10 min | 0 | 0.22 and 0.38 ms of 5.3 |
 | 128 | 10 min | 0 | 0.11 and 0.19 ms of 2.7 |
 
-The buffer was changed from 256 to 128 and back while it played: a short gap, then the sound goes on.
+Alex heard no clicks in either. The buffer was changed from 256 to 128 and back while it played: a short gap, then the sound goes on.
 
 With `dev/asio-test.c`, which burns half of each cycle, three of 24 threads busy with something else:
 
