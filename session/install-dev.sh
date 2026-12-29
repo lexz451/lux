@@ -233,8 +233,10 @@ chown -R "$user:$user" "$home/.local/lib/lux-compositor"
 if [ -d settings/build/luxdev ]; then
     # New files, not the old ones written over: Settings may be running, and a program that
     # has the compiled schemas open crashes when they change under it, the panel too.
-    cp -r --remove-destination settings/build/luxdev/home/luxdev/.local/. "$home/.local/"
-    chown -R "$user:$user" "$home/.local"
+    # As luxdev, and no chown of all of ~/.local: its toolboxes are in there, and their files
+    # have to stay their root's.
+    tar -C settings/build/luxdev/home/luxdev/.local --owner=0 --group=0 -c . |
+        runuser -u "$user" -- tar -C "$home/.local" --no-same-owner --no-overwrite-dir -x
 fi
 
 # The calendar, mail, weather app and Google Drive, on trial: only when
