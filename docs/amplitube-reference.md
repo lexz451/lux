@@ -100,8 +100,23 @@ With `dev/asio-test.c`, which burns half of each cycle, three of 24 threads busy
 | 128 | 40 s | 15008, 15000 | 0 | 7.5 ms (a cycle is 2.7), one gap over two cycles |
 | 64 | 10 s | 7502, 7500 | 0 | 3.8 ms (a cycle is 1.3), one gap over two cycles |
 
-WineASIO reports 384 samples in and 384 out at 256 (16 ms together), 256 and 256 at 128 (10.7 ms). That is what
-PipeWire computes, not a measured round trip: that needs a cable from the output to the input.
+The round trip, measured with a cable from the Scarlett's first line output to its first input (`asio-test.exe 24 0 loop`,
+119 clicks each, 48 kHz):
+
+| Buffer | Measured, middle | From, to | What WineASIO reports, in and out together |
+| --- | --- | --- | --- |
+| 256 | 1617 samples, 33.7 ms | 1491, 1698 | 768 samples, 16 ms |
+| 128 | 1325 samples, 27.6 ms | 1187, 1387 | 448 to 512 samples, 9.3 to 10.7 ms |
+
+That is about 17 ms more than reported, for two reasons:
+
+- About 14 ms wait in the kernel's USB driver, which PipeWire doesn't count. How much depends on the size of the hardware
+  buffer. Measured with `aplay` and silence, periods of 128 samples: 670 to 770 samples with 8 periods or more (PipeWire takes
+  256), about 460 with 4, 330 with 3, 200 with 2. PipeWire can't run a longer buffer than half of the hardware's, so
+  a small one (`api.alsa.period-num`) would force a short buffer on all sound of the interface. Not tried with PipeWire.
+- One more buffer goes by between the program and PipeWire's port: at the ports the round trip was about 1350 samples at 256.
+
+The delay moves by up to 200 samples in the first ten seconds or so after a start, and then stays.
 
 What went wrong with the packages as they are:
 
@@ -120,5 +135,5 @@ Good to know:
   with a normal start.
 - Pasting into Wine's windows needs `lux-x11-paste`.
 
-Left of the test: the round trip,
-the plugin in a DAW (none is chosen yet), logging out with it open (tried by stopping its unit), and a start from the menu entry.
+Left of the test: the plugin in a DAW (none is chosen yet), logging out with it open (tried by stopping its unit), and a
+start from the menu entry.

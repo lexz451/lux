@@ -144,6 +144,10 @@ session/lux-amplitube --exec "$PWD/.dev-config/asio-test.exe" 40 50    # 40 seco
 journalctl --user -t lux-amplitube -e
 ```
 
+With `loop` as the third argument it measures the round trip: `--exec "$PWD/.dev-config/asio-test.exe" 24 0 loop`. That
+needs a cable from the interface's first output to its first input. Close AmpliTube, turn direct monitoring off and take the
+headphones off before, or the sound goes round in circles.
+
 ## The lock screen
 
 ```sh

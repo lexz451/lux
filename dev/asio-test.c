@@ -2,12 +2,14 @@
  * runs for a while and says what it got and whether the sound kept up. It plays
  * silence, or a very quiet tone. See dev/README.md.
  *
- *   asio-test.exe [seconds] [load in % of each cycle] [tone]
+ *   asio-test.exe [seconds] [load in % of each cycle] [tone | loop]
  *
  * ASIO_DRIVER picks another driver by its name in the registry. A buffer or rate that
  * changes meanwhile makes it close the driver and open it again, as AmpliTube does.
  *
- * "tone" plays 440 Hz at -60 dB. Nothing of what comes in is ever played.
+ * "tone" plays 440 Hz at -60 dB. "loop" measures the round trip, with a cable from the
+ * first output to the first input: five quiet clicks a second, and how many samples later
+ * each comes back. Nothing of what comes in is ever played.
  */
 #include <windows.h>
 #include <stdio.h>
@@ -60,7 +62,10 @@ struct Asio { const AsioVtbl *v; };
 static BufferInfo buffers[CHANNELS];
 static LONG size;
 static double rate, load, phase;
-static int tone;
+static int tone, loop;
+static LONG position, clicks, delays[1000];
+static float loudest, faintest = 1, quiet;
+static LONG found;
 static LARGE_INTEGER frequency, last;
 static double longest;
 static float peak[2];
@@ -72,6 +77,37 @@ static double since(LARGE_INTEGER t)
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     return (double)(now.QuadPart - t.QuadPart) / frequency.QuadPart;
+}
+
+/* Five clicks a second. The loudest sample until the next one is the click coming back. */
+static void click(const float *in, float *out)
+{
+    LONG every = (LONG)rate / 5;
+    for (LONG i = 0; i < size; i++) {
+        if (position == every) {
+            if (clicks && loudest < faintest)
+                faintest = loudest;
+            if (clicks < 1000)
+                delays[clicks++] = found;
+            position = 0;
+            loudest = 0;
+        }
+        if (fabsf(in[i]) > loudest) {
+            loudest = fabsf(in[i]);
+            found = position;
+        }
+        /* The last tenth of the time has only noise in it. */
+        if (position > every * 9 / 10 && fabsf(in[i]) > quiet)
+            quiet = fabsf(in[i]);
+        if (!position)
+            out[i] = 0.1f;
+        position++;
+    }
+}
+
+static int by_size(const void *a, const void *b)
+{
+    return *(const LONG *)a - *(const LONG *)b;
 }
 
 static void buffer_switch(LONG index, LONG direct)
@@ -99,6 +135,8 @@ static void buffer_switch(LONG index, LONG direct)
         ((float *)buffers[2].buffers[index])[i] = s;
         ((float *)buffers[3].buffers[index])[i] = s;
     }
+    if (loop)
+        click(buffers[0].buffers[index], buffers[2].buffers[index]);
     while (since(now) < cycle * load)
         ;
     cycles++;
@@ -143,6 +181,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     load = (argc > 2 ? atoi(argv[2]) : 0) / 100.0;
     tone = argc > 3 && !strcmp(argv[3], "tone");
+    loop = argc > 3 && !strcmp(argv[3], "loop");
     QueryPerformanceFrequency(&frequency);
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     GetEnvironmentVariableW(L"ASIO_DRIVER", driver, 64);
@@ -217,6 +256,14 @@ int main(int argc, char **argv)
         cycles, seconds, seconds * rate / size, longest * 1000, size / rate * 1000, late);
     printf("latency at the end: %ld in, %ld out; loudest input %.1f and %.1f dB; %ld requests to start over\n", in, out,
         20 * log10(peak[0] + 1e-9), 20 * log10(peak[1] + 1e-9), resets);
+    if (loop && clicks > 1) {
+        /* The first one went out while the driver was starting. */
+        qsort(delays + 1, clicks - 1, sizeof *delays, by_size);
+        LONG middle = delays[1 + (clicks - 1) / 2];
+        printf("round trip: %ld samples, %.2f ms; %ld clicks, %ld to %ld; the faintest %.1f dB, noise %.1f dB\n",
+            middle, middle / rate * 1000, clicks - 1, delays[1], delays[clicks - 1],
+            20 * log10(faintest + 1e-9), 20 * log10(quiet + 1e-9));
+    }
     asio->v->dispose_buffers(asio);
     asio->v->Release(asio);
     return 0;
