@@ -253,6 +253,26 @@ keys that are one already, so Settings can't see them. It adds
   key, when the focus goes elsewhere (the lock screen takes it too), when the
   program closes its connection or crashes, or after 10 seconds.
 
+## lux-switcher
+
+Cmd+Tab and Cmd+Shift+Tab (Alt+Tab without the Mac shortcuts). A short press goes to the last app at once. Held for
+150 ms (`delay`), or at the second Tab, cards with previews show; letting go chooses. Arrows and the mouse choose
+too, Escape or a click beside them cancels.
+
+- **One card for each app** (`apps`) with the Mac shortcuts, going to its window used last, and one for each window without
+  them. `lux-bridge` sets it, with the shortcuts. Windows of other workspaces and screens and minimized ones (paler) are there too.
+- **Solid**, or see-through over blur (`see_through`, also from `lux-bridge`) with see-through app windows. The
+  blur is `lux-glass`'s: any plugin can ask it for one with the signal in `lux-glass/glass-signal.hpp`. It's read when the cards open.
+- **Icons and names come from the dock**, over IPC (`lux-switcher/app`): the compositor reads no icon files. Without the dock
+  there are titles and no icons.
+- **The app keeps the keyboard until the cards show**, so a short press doesn't make its window look inactive.
+- **It doesn't open** on the lock screen, during a drag or in the overview. It does while a workspace slides in, or a quick
+  second press would get lost.
+- **Pictures** are taken again once a second, one card at a time: twelve at once took 22 ms of the GPU, longer than a frame.
+- **The keys** are still those of Wayfire's own switcher (`switcher/next_view`, `prev_view`), so the Shortcuts page and changed keys
+  stay as they were. **The way back:** `switcher` in place of `lux-switcher` in the list of plugins.
+- **Tests:** `test.cpp` for the layout, `dev/bench/switcher.py` for the rest.
+
 ## lux-unlock
 
 After unlocking, the lock screen fades out in 250 ms instead of vanishing. Locking and

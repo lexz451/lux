@@ -547,6 +547,9 @@ def timed(press):
         time.sleep(0.6 if args.time_old else 0.2)
     if min(first) < 0:
         return "nothing changed"
+    if press is not short and not args.time_old:
+        # The cards' pictures go on being taken again.
+        return f"first change {statistics.median(first):.1f} ({min(first):.1f}-{max(first):.1f})"
     return (f"first change {statistics.median(first):.1f} ({min(first):.1f}-{max(first):.1f}), "
             f"last {statistics.median(last):.1f} ({min(last):.1f}-{max(last):.1f})")
 

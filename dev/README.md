@@ -41,6 +41,12 @@ toolbox's Mesa doesn't know the GPU, it uses the host's.
 and minimizes them in between, and says whether Wayfire is still there (45 seconds). Run it after a
 change to a plugin that follows the scene: `lux-glass`, `lux-move`, `lux-minimize`.
 
+`dev/bench.sh --shell shell/target/debug --run python3 dev/bench/switcher.py --shell shell/target/debug` presses Cmd+Tab there in all
+the ways that could go wrong (windows that close, a drag, the lock screen, a screen that goes), at scale 2 and 1. Run it after a
+change to `lux-switcher` or `lux-glass`. `--scale 2` or names of cases run only those, so that parts can run side by side;
+`--shots DIR` saves pictures. `--time` says how soon the screen changes after the key and what the cards cost, `--time-old` the same for
+Wayfire's own switcher: about a minute each, with nothing else using the GPU, not even a browser.
+
 `dev/bench.sh --run python3 dev/bench/paste.py` pastes into a terminal there, with its menu and with the
 keyboard (15 seconds). Run it after a change to `lux-menu-paste` or `lux-mac-keys`, and with a new Wayfire or wlroots.
 
