@@ -132,7 +132,8 @@ def look():
     names = ("enums.xml", "interface.gschema.xml", "wm.preferences.gschema.xml", "background.gschema.xml")
     for path in [*(f"/usr/share/glib-2.0/schemas/org.gnome.desktop.{name}" for name in names),
                  f"{made}/gschema/22_lux-fonts.gschema.override",
-                 *([f"{made}/gschema/23_lux-icons.gschema.override"] if os.path.isdir(symbols) else []), f"{HERE}/../../session/20_lux.gschema.override"]:
+                 *([f"{made}/gschema/23_lux-icons.gschema.override"] if os.path.isdir(symbols) else []),
+                 f"{HERE}/../../session/20_lux.gschema.override"]:
         shutil.copy(path, schemas)
     subprocess.run(["glib-compile-schemas", schemas], check=True, stderr=subprocess.DEVNULL)
     if not os.path.isdir(symbols):
@@ -712,17 +713,25 @@ def screens():
         time.sleep(0.6)
         main.picture("wide-12")
         second.picture("narrow-12")
-        # Nine and the arrow before them have room there.
-        second.click(144, 15)
-        time.sleep(0.2)
-        second.picture("narrow-folded")
-        key("ENTER")
-        time.sleep(0.4)
-        pressed = [at for at, icon in enumerate(icons) if icon.calls()]
-        expect(pressed, [9], "icons pressed behind the arrow")
+        # Eight or nine have room there, with the length of the date, and the arrow is before
+        # them: the first thing from the left.
+        pressed = []
+        for x in range(132, 204, 12):
+            second.click(x, 15)
+            time.sleep(0.2)
+            second.picture("narrow-folded")
+            key("ENTER")
+            time.sleep(0.4)
+            pressed = [at for at, icon in enumerate(icons) if icon.calls()]
+            if pressed:
+                break
+        expect(pressed in ([8], [9]), True, f"one icon behind the arrow pressed, not {pressed}")
         # The menu of one there, which opens from the menu it's in.
-        second.click(144, 15)
-        second.click(144, 58, "BTN_RIGHT")
+        # The arrow is 34 wide and x is near its left edge: this is a bit right of its middle,
+        # where the tenth is, of three as of four.
+        second.click(x + 17, 15)
+        time.sleep(0.2)
+        second.click(x + 17, 58, "BTN_RIGHT")
         time.sleep(0.4)
         second.picture("narrow-menu")
         key("ENTER")
