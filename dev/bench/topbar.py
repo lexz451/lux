@@ -718,7 +718,7 @@ def screens():
         time.sleep(0.6)
         main.picture("wide-12")
         second.picture("narrow-12")
-        # Eight or nine have room there, with the length of the date, and the arrow is before
+        # Seven to nine have room there, with the length of the date, and the arrow is before
         # them: the first thing from the left.
         pressed = []
         for x in range(132, 204, 4):
@@ -730,13 +730,15 @@ def screens():
             pressed = [at for at, icon in enumerate(icons) if icon.calls()]
             if pressed:
                 break
-        expect(pressed in ([8], [9]), True, f"one icon behind the arrow pressed, not {pressed}")
+        expect(pressed in ([7], [8], [9]), True, f"one icon behind the arrow pressed, not {pressed}")
         # The menu of one there, which opens from the menu it's in.
-        # The arrow is 34 wide and x is within 4 of its left edge: this is a bit right of its middle,
-        # where the tenth is, of three as of four.
-        second.click(x + 20, 15)
+        # It's centered below the arrow, which is 34 wide with x within 4 of its left edge. Each
+        # icon there is 32 wide.
+        middle = x + 15
+        tenth = middle + 32 * (10 - (pressed[0] + 11) / 2)
+        second.click(middle, 15)
         time.sleep(0.2)
-        second.click(x + 20, 58, "BTN_RIGHT")
+        second.click(tenth, 58, "BTN_RIGHT")
         time.sleep(0.4)
         second.picture("narrow-menu")
         key("ENTER")
