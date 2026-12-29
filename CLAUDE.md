@@ -73,7 +73,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   see-through over blur, behind a switch that is off by default.
   CSS rules there only for what variables can't set, and only for
   these: header bar height, the size of buttons and button groups there, no background for them, smaller titles with a
-  second line, switch size, list row height, the
+  second line, switch size, list row height, the height of lines in titles and list rows, the
   text and button size of alert dialogs and menus, the outline of windows, dialogs
   and menus, the lines between list rows, and, only with see-through windows, a solid
   background for a sidebar that slides over the content, for dialogs and for the knobs
@@ -82,6 +82,10 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   (`theme/README.md`). Any other rule needs asking. Don't patch libadwaita.
   GTK 3 and Qt programs get adw-gtk3 with the same palette and accent color, which
   `lux-bridge` puts in place, under adw-gtk3's name: keep that name.
+- **Fonts:** Geist for the interface and documents, Geist Serif where a serif is asked for, Geist Mono
+  for code and the terminal, from `[font]` in `theme/palette.toml`: name a font nowhere else. As
+  defaults only: who picked a font keeps it. A weak fontconfig rule gives them to programs that ask for
+  `sans-serif` and the like. Adwaita's fonts stay installed, for Greek and other letters Geist lacks.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
   fails (`image/files/usr/libexec/lux-login`). Plymouth's `two-step` engine
@@ -175,7 +179,7 @@ apply the same on every machine.
 - Allowed host changes, nothing else without asking: the `luxdev` user;
   runtime packages for the `luxdev` session, not build deps: `wlroots`,
   `yyjson`, `dbus-tools`, `wayland-logout`, `ptyxis`, `gtk4-layer-shell`,
-  `adw-gtk3-theme`, `libgweather`, `python3-lxml`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
+  `adw-gtk3-theme`, `vercel-geist-vf-fonts`, `vercel-geist-serif-vf-fonts`, `vercel-geist-mono-vf-fonts`, `libgweather`, `python3-lxml`, `gtklock`, `swayidle`, `grim`, `wl-clipboard`,
   `wf-recorder`, `xdg-desktop-portal-wlr`, `wlsunset`, and `ibus` with `ibus-panel`,
   `ibus-gtk3`, `ibus-gtk4`, `ibus-libpinyin`, `ibus-anthy` and `ibus-hangul` from
   Fedora, and `vicinae` from
@@ -238,6 +242,7 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   libxkbcommon-devel systemd-devel libjpeg-turbo-devel libpng-devel \
   libxcb-devel xcb-util-wm-devel yyjson-devel glm-devel pipewire-utils \
   adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
+  vercel-geist-vf-fonts vercel-geist-serif-vf-fonts vercel-geist-mono-vf-fonts \
   wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel \
   libgweather-devel evolution-data-server-devel libical-glib-devel \
   pipewire-devel clang-devel python3-gobject-base
@@ -450,7 +455,8 @@ sudo dnf copr enable quadratech188/vicinae
 sudo dnf install wlroots yyjson dbus-tools wayland-logout ptyxis gtk4-layer-shell \
   adw-gtk3-theme libgweather python3-lxml gtklock swayidle grim wl-clipboard wf-recorder \
   xdg-desktop-portal-wlr vicinae wlsunset \
-  ibus ibus-panel ibus-gtk3 ibus-gtk4 ibus-libpinyin ibus-anthy ibus-hangul
+  ibus ibus-panel ibus-gtk3 ibus-gtk4 ibus-libpinyin ibus-anthy ibus-hangul \
+  vercel-geist-vf-fonts vercel-geist-serif-vf-fonts vercel-geist-mono-vf-fonts
 sudo useradd -m luxdev && sudo passwd luxdev
 ```
 

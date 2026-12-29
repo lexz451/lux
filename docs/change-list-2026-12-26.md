@@ -88,6 +88,8 @@ The full CSS is in L-22. The values here are the solid ones; L-23 makes windows 
 
 Adwaita Sans everywhere. This is decided; it is already the system default, so there is no font to ship or set.
 
+*Changed on 2026-12-29: Geist, Geist Serif and Geist Mono (`docs/decisions.md`).*
+
 | Style | Size | Weight | Used for |
 |---|---|---|---|
 | Body | 15px | 400 | Notification text, calendar days |
@@ -686,7 +688,7 @@ Do not build. It only fixed light mode. In dark mode Adwaita's own 55% already p
 - **A table of nine accent colors** written by Lux on every change. One line of CSS does the same.
 - **The same plate behind every dock icon.** It settles the mixed styles, but it changes how the dock looks more than this direction should.
 - **Evening out dock icon sizes.** The step 1 overview listed this. It needs measurements for each icon, for an effect few people would see.
-- **Another font.** Inter, Geist, Google Sans, IBM Plex Sans and Source Sans 3 were compared on the desktop screen, and Adwaita Sans was kept. San Francisco was ruled out because Apple licenses it only for its own systems.
+- **Another font.** Inter, Geist, Google Sans, IBM Plex Sans and Source Sans 3 were compared on the desktop screen, and Adwaita Sans was kept. San Francisco was ruled out because Apple licenses it only for its own systems. *Changed on 2026-12-29: Geist after all (`docs/decisions.md`).*
 - **Window buttons on the left.** Too close to macOS.
 - **Other Apps icons:** nine dots, four tiles, a search glass and a light. Tiles and a dot was chosen.
 - **Dark wallpaper scrims under the top bar.** The solid bar already exists and does the job.
