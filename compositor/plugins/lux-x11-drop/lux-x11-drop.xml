@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-x11-drop">
+		<_short>Drop files in X11 programs</_short>
+		<_long>Files dragged from other programs arrive in Wine programs that take a drop a moment later.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>

@@ -62,6 +62,10 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 `lux-x11-paste`, and with a new Wayfire, wlroots or Wine. `--without` at its end turns the plugin off, to see it fail.
 `--xwayland` has to come first: the session has no X11 programs otherwise.
 
+`dev/bench.sh --xwayland --run python3 dev/bench/x11-drop.py` drags a file from a Wayland window to an X11 program that takes it a
+moment late, as Wine does (25 seconds). Run it after a change to `lux-x11-drop`, and with a new Wayfire or wlroots. `--without`
+turns the plugin off, to see it fail.
+
 `dev/bench.sh --shell shell/target/debug --run python3 dev/bench/tiles.py shell/target/debug` installs, changes and removes
 apps there and looks at the screen whether the dock, Cmd+Tab and notifications have their tiles without a restart, that folders in open GTK 4 and
 GTK 3 windows and the trash follow the accent color, that no file type has another theme's look, that a picked icon theme

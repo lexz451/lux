@@ -309,6 +309,18 @@ picture on top once a screen is unlocked. Put `lux-unlock` in the list of plugin
   with the locker's unlock request and before its surfaces go, and in wlroots that a lock
   surface's `destroy` event does.
 
+## lux-x11-drop
+
+Files dragged from a Wayland program, such as Files, arrive in Wine programs. After a drop on an X11 window wlroots also sends
+XdndLeave, which should only come without one. Most programs have taken the drop by then. The Wine of the COPR
+`patrickl/wine-staging-dev` takes it a moment later since 12.0, and has forgotten the files by then. The plugin keeps
+that one message from arriving. No options.
+
+- **How:** while wlroots sends it, the window has a number no window has, so the X server throws it away. wlroots' own state
+  goes on as before. Taking wlroots off the signal would be simpler, but it then crashes when a program closes on a drop.
+- `dev/bench/x11-drop.py` tests it. It can go once `--without` passes there too, with a new wlroots.
+- **At a new release** of wlroots: look at `seat_handle_drag_focus` in `xwayland/selection/dnd.c`.
+
 ## lux-x11-paste
 
 What was copied in another program can be pasted into Wine programs. Wine asks what there is only
