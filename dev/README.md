@@ -134,6 +134,8 @@ the host:
   host, so every `vicinae` call in the session goes through `dev/bin/vicinae`.
   That wrapper gives it `.dev-data/runtime/` instead. `dev/nested.sh` stops
   its server when the session ends.
+- Its input helper opens all keyboards and mice, which are the host's too. The wrapper hides them
+  from it, so snippets don't work there.
 - Its server is Lux's own build when `apps/build-vicinae.sh` made one, else the
   packaged one, as in a real session.
 - Its power commands (power off, reboot, sleep) are off in the nested

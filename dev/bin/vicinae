@@ -10,6 +10,16 @@ case ${WAYLAND_DISPLAY:-} in
 /*) ;;
 *) export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ;;
 esac
+# Its input helper, for snippets, opens every keyboard and mouse and makes one of its own,
+# and those are the host's. So it gets a /dev without them, or doesn't start.
+if [ "${1:-}" != --no-input ]; then
+    # shellcheck disable=SC2016
+    exec unshare --user --map-current-user --mount --keep-caps sh -c '
+        mount -t tmpfs -o mode=755 tmpfs /dev/input || exit 1
+        [ ! -e /dev/uinput ] || mount --bind /dev/null /dev/uinput || exit 1
+        exec setpriv --ambient-caps=-all --inh-caps=-all "$@"' sh "$0" --no-input "$@"
+fi
+shift
 export XDG_RUNTIME_DIR="$repo/.dev-data/runtime"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
