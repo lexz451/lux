@@ -89,17 +89,28 @@ pub fn wanted(themes: &Themes) -> BTreeMap<String, PathBuf> {
     // All of them, also those that aren't in the menu: they have windows and notifications.
     for icon in gio::AppInfo::all().iter().filter_map(AppInfoExt::icon) {
         if let Some(path) = icon.downcast_ref::<gio::FileIcon>() {
-            if let Some(path) = path.file().path() {
+            if let Some(path) = path.file().path()
+                && !path
+                    .file_stem()
+                    .is_some_and(|name| symbol(&name.to_string_lossy()))
+            {
                 tiles.insert(icons::alias(&path.display().to_string()), path);
             }
         } else if let Some(icon) = icon.downcast_ref::<gio::ThemedIcon>()
             && let Some(name) = icon.names().first()
+            && !symbol(name)
             && let Some(file) = themes.find(name)
         {
             tiles.insert(tile_name(name, &file), file);
         }
     }
     tiles
+}
+
+/// A symbol takes the color of the text beside it, on a tile it couldn't. Settings' pages
+/// have menu entries with one.
+fn symbol(name: &str) -> bool {
+    name.ends_with("-symbolic") || name.ends_with("-symbolic-rtl")
 }
 
 /// The icon's own name, but not for one that stands for something else too, such as a
@@ -167,6 +178,14 @@ mod tests {
         assert_eq!(find("e"), None);
         assert_eq!(find("../../pixmaps/d"), None);
         std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn symbols_get_no_tile() {
+        assert!(symbol("org.gnome.Settings-sound-symbolic"));
+        assert!(symbol("go-next-symbolic-rtl"));
+        assert!(!symbol("org.gnome.Settings"));
+        assert!(!symbol("org.x.symbolic-links"));
     }
 
     #[test]
