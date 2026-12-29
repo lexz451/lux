@@ -83,12 +83,12 @@ authorized by Alex through IK Product Manager 1.1.16, plays the guitar here. IK'
 | Two menu entries | one: Wine makes none in this prefix |
 | `pipewire` group | not needed to start or for real-time priority (rtkit gives 20) |
 
-With AmpliTube, Alex playing through its default amplifier, nothing else running, 48 kHz:
+With AmpliTube, Alex playing through its default amplifier, a video with sound running in Brave, 48 kHz:
 
 | Buffer | Time | PipeWire's errors | AmpliTube's part of each cycle, median and most |
 | --- | --- | --- | --- |
-| 256 | 40 s | 0 | 0.23 and 0.44 ms of 5.3 |
-| 128 | 40 s | 0 | 0.11 and 0.15 ms of 2.7 |
+| 256 | 10 min | 0 | 0.22 and 0.38 ms of 5.3 |
+| 128 | 10 min | 0 | 0.11 and 0.19 ms of 2.7 |
 
 The buffer was changed from 256 to 128 and back while it played: a short gap, then the sound goes on.
 
@@ -117,5 +117,5 @@ Good to know:
   with a normal start.
 - Pasting into Wine's windows needs `lux-x11-paste`.
 
-Left of the test: ten minutes with a video, unplugging the real interface (tried with stand-ins only), the round trip,
-the plugin in a DAW, logging out with it open (tried by stopping its unit), and a start from the menu entry.
+Left of the test: unplugging the real interface (tried with stand-ins only), the round trip,
+the plugin in a DAW (none is chosen yet), logging out with it open (tried by stopping its unit), and a start from the menu entry.
