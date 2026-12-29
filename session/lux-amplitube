@@ -121,21 +121,40 @@ keep_connected() {
     # WineASIO's name in PipeWire: the program's, up to 31 bytes.
     client=$(basename "$1" .exe | cut -b -31)
     wanted=
+    away=
     tab=$(printf '\t')
     pw-link -o -i -m | while read -r event; do
-        port=${event#+}
+        port=${event#[-+]}
         case $event in
         "+$client:"*)
-            # Started, or started over: the connections follow at once.
+            # Started, or started over: the connections follow at once. A program also starts
+            # over when the interface is unplugged, and gets another output for the time being.
             sleep 1
-            wanted=$(connections)
+            now=$(connections)
+            if [ -z "$away" ] && [ -n "$now" ]; then
+                wanted=$now
+            fi
+            ;;
+        "-$client:"*) ;;
+        -*)
+            if printf '%s\n' "$wanted" | tr '\t' '\n' | grep -qxF -e "$port"; then
+                away=$(printf '%s\n%s\n' "$away" "$port" | grep .)
+            fi
             ;;
         +*)
+            printf '%s\n' "$away" | grep -qxF -e "$port" || continue
+            away=$(printf '%s\n' "$away" | grep -vxF -e "$port" || :)
             printf '%s\n' "$wanted" | while IFS=$tab read -r from to; do
-                if [ -n "$from" ] && { [ "$port" = "$from" ] || [ "$port" = "$to" ]; }; then
+                if [ "$port" = "$from" ] || [ "$port" = "$to" ]; then
                     pw-link "$from" "$to" 2>/dev/null || :
                 fi
             done
+            if [ -z "$away" ]; then
+                # All of it is back: what stood in for it goes.
+                connections | while IFS=$tab read -r from to; do
+                    printf '%s\n' "$wanted" | grep -qxF -e "$from$tab$to" || pw-link -d "$from" "$to" || :
+                done
+            fi
             ;;
         esac
     done
