@@ -194,11 +194,13 @@ systemd runs it at login and when menu entries change (`session/systemd/lux-tile
   the processor. If it fails, the app keeps its icon.
 - Outside a session of Lux's it does nothing, and nested it writes only to that session's own folder.
 - **Programs find a tile** by the icon's name, through GTK. An icon given as a file (Slack, Docker Desktop, AmpliTube) and one that also stands for
-  something else (the trash, a printer) has its tile under another name, which `icons::tiled` finds
+  something else (a printer) has its tile under another name, which `icons::tiled` finds
   (`src/icons.rs`). `icons::follow` reads the theme again when `sources` changes: GTK by itself notices only
   late. The dock, Cmd+Tab (through the dock), notifications and what's playing (`src/media/`) do both.
 - `symbols.rs` is another job of the same program: `lux-tiles symbols` makes the theme's symbols when Lux is built
-  (`theme/build-symbols.sh`). It never runs on the user's computer.
+  (`theme/build-symbols.sh`), and `files.rs` its folders, files and devices. It never runs on the user's computer.
+- **Folders follow the accent color:** `icons::set_accent` turns a link, here at login and in `lux-bridge` (`accent.rs`) after a
+  change, which then has open programs read the theme again (`theme/README.md`, "Folders and files").
 - **Not yet:** the launcher and Settings show tiles by name, but an app's icon given as a file stays plain there.
 
 ## lux-weather

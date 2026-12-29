@@ -172,7 +172,7 @@ fn whole(source: &Source, icon: &Icon, ground: &[[Lab; 2]], look: Look) -> Optio
 }
 
 /// How light a gray plate is at the top and at the bottom.
-fn gray(plate: f32) -> (f32, f32) {
+pub fn gray(plate: f32) -> (f32, f32) {
     (plate - 0.05, plate - 0.15)
 }
 

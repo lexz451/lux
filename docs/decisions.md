@@ -3224,6 +3224,28 @@ The power readings varied too much from run to run to say what it saves.
 - **Alternatives:** all of Adwaita's made thinner and rounder by a script (the other finalist in the trial); Lucide's own SVGs as
   they are (GTK fills the lines); finished files in the repo (a change of the width would touch 700 files); a patch for GTK (never).
 
+## 2026-12-29 · Our own folders, file types and drives
+
+- **Decision:** Alex's, from pictures: folders in the user's accent color with a symbol, files as sheets in a pastel for each kind, drives,
+  devices and the trash as dark tiles. Lucide's symbols on all of them, in the theme that has the app tiles and the symbols.
+- **How:** drawn from the symbols' own files when Lux is built (`lux-tiles symbols`; `theme/README.md`, "Folders and files"). The list is
+  `theme/icons/files.txt`; the colors are in `theme/palette.toml`, where the nine accent colors are now too.
+- **Following the accent color:** all nine sets of folders are in the theme, and one link says which is used. `lux-bridge` turns it and
+  has open programs read the theme again. Measured in a headless session: a GTK 4 and a GTK 3 window and the dock have the new
+  color within 0.3 s, without a restart. Only folders and the full trash exist nine times (1.6 MB), not the theme.
+- **It writes a setting for 0.3 s:** `icon-theme` becomes `lux-reload` and is reset, as `gtk-theme` is already. An announcement through the
+  portal alone, with nothing stored, was enough for GTK 4 but not for GTK 3, which reads the setting itself.
+- **No type in another look:** GTK looks for all of a type's names in one theme first, but Files takes the first name any theme has.
+  So MoreWaita's names that we don't list lead to our page of their kind. None of 1027 types shows anything else, by either way.
+- **The trash:** empty is a gray tile with a can in lines, full a filled can on the accent color. Adwaita's two were hard to tell apart at 36px.
+- **Costs:** the theme is 9.0 MB on disk for 4.9 (3.7 of content; most files are small links). The dock is as before: its window after
+  107 ms, 100 ms of the processor, 62 MB for 61 (median of nine starts each, in turns).
+- **Limits:** an app that brings an icon for its own files keeps it. Thumbnails stay. Files' sidebar has symbols, as before.
+- **Which side:** cutting-edge. **The way back** is `theme` in `[icons]`, as for the tiles.
+- **Alternatives:** nine themes, with the setting switched between them (it would no longer be the default, and who picked a theme
+  couldn't be told from who didn't); folders drawn on the user's computer at each change (slower, for 1.6 MB); MoreWaita's folders (blue only,
+  and its pages in a look of their own).
+
 ## 2026-12-29 · AirPods: battery, noise control and the connection for music
 
 - **Decision:** Alex's, after a trial with their AirPods 4. The Bluetooth list in the command center shows the battery of each bud and the case,

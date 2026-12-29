@@ -72,17 +72,7 @@ BACKDROP_OPACITY = 0.5  # headerbar:backdrop > windowhandle { filter: opacity(0.
 # dock and the notifications get it from libadwaita, so gtk.css must not set it:
 # it only makes a pastel of it. lux-bridge and the lock screen need the same
 # values (accents/).
-ACCENTS = {
-    "blue": "#3584e4",
-    "teal": "#2190a4",
-    "green": "#3a944a",
-    "yellow": "#c88800",
-    "orange": "#ed5b00",
-    "red": "#e62d42",
-    "pink": "#d56199",
-    "purple": "#9141ac",
-    "slate": "#6f8396",
-}
+ACCENTS = ("blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate")
 DEFAULT_ACCENT = "blue"  # the setting's own default
 # The pastel: every accent and status color at this lightness (Oklab), with no
 # more than this chroma.
@@ -227,11 +217,20 @@ def load_palette(path):
         if not least <= icons.get(key, -1) <= most:
             raise PaletteError(f"[icons] {key}: missing or not between {least} and {most}")
 
-    extra = set(data) - {"window", "font", "icons", "dark"}
+    accents = data.get("accents", {})
+    if set(accents) != set(ACCENTS):
+        raise PaletteError(f"[accents] must have just these: {', '.join(ACCENTS)}")
+    # The pages are for lux-tiles too.
+    for section in ("accents", "pages"):
+        for key, value in data.get(section, {}).items():
+            if parse_hex(value, f"[{section}] {key}")[3] < 1:
+                raise PaletteError(f"[{section}] {key}: must be opaque")
+
+    extra = set(data) - {"window", "font", "icons", "accents", "pages", "dark"}
     if extra:
         raise PaletteError(f"unknown sections: {', '.join(sorted(extra))}")
 
-    return window, font, icons, colors
+    return window, font, icons, accents, colors
 
 # ---------------------------------------------------------------- geometry
 
@@ -728,7 +727,7 @@ def flatten(fg, bg):
     return tuple(round(f * a + b * (1 - a)) for f, b in zip(fg[:3], bg[:3])) + (1.0,)
 
 
-def vicinae_theme(colors, accent):
+def vicinae_theme(colors, accents, accent):
     """A Vicinae theme on top of its bundled dark libadwaita one, with the
     palette's colors and the pastels, and the panes' lines and fills
     (shell/src/surface.rs)."""
@@ -737,8 +736,8 @@ def vicinae_theme(colors, accent):
     def tint(opacity):  # the text color over the window's: dim text, lines, fills
         return to_hex(flatten(colors["window_fg"][:3] + (opacity,), bg))
 
-    nine = {name: pastel(color) for name, color in ACCENTS.items()}
-    accent = pastel(accent)
+    nine = {name: pastel(color) for name, color in accents.items()}
+    accent = pastel(accents[accent])
     dim = tint(0.68)
     line = tint(0.14)
     return f"""\
@@ -1200,7 +1199,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        window, font, icons, colors = load_palette(args.palette)
+        window, font, icons, accents, colors = load_palette(args.palette)
     except (PaletteError, tomllib.TOMLDecodeError, OSError) as e:
         print(f"{args.palette}: {e}", file=sys.stderr)
         return 1
@@ -1217,13 +1216,13 @@ def main(argv=None):
     write(out / "gtk-4.0" / "gtk-solid.css", SOLID_CSS)
     write(out / "wayfire" / "lux-decoration.ini", ini)
     write(out / "vicinae" / "themes" / "lux.toml",
-          vicinae_theme(colors, ACCENTS[DEFAULT_ACCENT]))
+          vicinae_theme(colors, accents, DEFAULT_ACCENT))
     write(out / "gtklock" / "dark.css", lock)
-    for accent, color in ACCENTS.items():
-        write(out / "accents" / accent / "lux.toml", vicinae_theme(colors, color))
+    for accent, color in accents.items():
+        write(out / "accents" / accent / "lux.toml", vicinae_theme(colors, accents, accent))
         write(out / "accents" / accent / "gtk3-dark.css", gtk3_css(window, colors, color))
     write(out / "gtklock" / "picture.css", gtklock_picture_css())
-    for accent, color in ACCENTS.items():
+    for accent, color in accents.items():
         write(out / "accents" / accent / "lock.css", gtklock_accent_css(color))
         # As the user picked it: apps look for the nearest of the nine.
         write(out / "accents" / accent / "color", color + "\n")

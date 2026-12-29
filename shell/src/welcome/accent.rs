@@ -123,18 +123,18 @@ pub fn row() -> adw::PreferencesRow {
 
 #[cfg(test)]
 mod tests {
+    use lux_shell::palette;
+
     use super::*;
 
     /// The colors and the pastel are the theme's.
     #[test]
     fn as_in_the_theme() {
         let theme = include_str!("../../../theme/generate.py");
-        let colors = theme.split_once("ACCENTS = {").unwrap().1;
-        let colors = colors.split_once('}').unwrap().0;
-        assert_eq!(colors.matches(": \"#").count(), COLORS.len());
         for (name, _) in COLORS {
-            assert!(colors.contains(&format!("\"{name}\":")), "{name}");
+            assert!(palette::value("accents", name).starts_with('#'), "{name}");
         }
+        assert_eq!(palette::keys("accents").count(), COLORS.len());
         assert!(theme.contains("\nPASTEL_LIGHTNESS = 0.80\n"));
         assert!(theme.contains("\nPASTEL_CHROMA = 0.09\n"));
     }

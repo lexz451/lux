@@ -7,7 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
 use std::io;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -18,14 +17,14 @@ use i_overlay::float::single::SingleFloatOverlay;
 use i_overlay::mesh::float::outline::offset::OutlineOffset;
 use i_overlay::mesh::float::stroke::offset::StrokeOffset;
 use i_overlay::mesh::float::style::{LineCap, LineJoin, OutlineStyle, StrokeStyle};
-use lux_shell::{icons, palette};
+use lux_shell::icons;
 use resvg::tiny_skia::{PathSegment, Point};
 use resvg::usvg;
 
-use crate::update;
+use crate::{files, update};
 
 /// The side of a symbol. Everything here is measured in its pixels.
-const SIDE: f64 = 16.0;
+pub const SIDE: f64 = 16.0;
 /// Lucide's lines are 2 wide in 24. A little thicker they go with the letters beside them.
 const THICKER: f64 = 1.2;
 /// What Adwaita's lose on each side: their lines are 2 wide, and Lucide's now 1.6.
@@ -365,6 +364,10 @@ fn add(
 // ------------------------------------------------------------------ making one
 
 fn make(recipe: &Recipe, sources: &Path) -> Result<Vec<Layer>, String> {
+    make_as(recipe, sources, THICKER)
+}
+
+fn make_as(recipe: &Recipe, sources: &Path, thicker: f64) -> Result<Vec<Layer>, String> {
     let drawing = |name: &str| {
         let own = sources.join(format!("drawn/{name}.svg"));
         let file = if own.exists() {
@@ -373,7 +376,7 @@ fn make(recipe: &Recipe, sources: &Path) -> Result<Vec<Layer>, String> {
             sources.join(format!("lucide/{name}.svg"))
         };
         let text = fs::read_to_string(&file).map_err(|err| format!("{}: {err}", file.display()))?;
-        read(&text, THICKER)
+        read(&text, thicker)
     };
     let mut layers = drawing(&recipe.drawing)?;
     if recipe.dim {
@@ -395,23 +398,46 @@ fn make(recipe: &Recipe, sources: &Path) -> Result<Vec<Layer>, String> {
     Ok(layers)
 }
 
+/// A drawing in one color, for a larger picture: its paths, in a box of `SIDE`.
+pub fn paths(name: &str, sources: &Path, thicker: f64, color: &str) -> Result<String, String> {
+    let recipe = Recipe {
+        drawing: name.to_owned(),
+        dim: false,
+        over: Vec::new(),
+    };
+    let layers = make_as(&recipe, sources, thicker)?;
+    let line = |layer: &Layer| {
+        let mut path = format!("<path fill=\"{color}\"");
+        if layer.opacity < 1.0 {
+            let _ = write!(path, " opacity=\"{:.2}\"", layer.opacity);
+        }
+        path + &format!(" d=\"{}\"/>", outline(layer))
+    };
+    Ok(layers.iter().map(line).collect())
+}
+
+/// A layer as SVG writes a path.
+fn outline(layer: &Layer) -> String {
+    let mut line = String::new();
+    for contour in layer.shapes.iter().flatten() {
+        for (at, [x, y]) in fewer(contour).iter().enumerate() {
+            let start = if at == 0 { 'M' } else { 'L' };
+            // To a thousandth, without zeros at the end.
+            let round = |value: &f64| (value * 1000.0).round() / 1000.0;
+            let _ = write!(line, "{start}{} {}", round(x), round(y));
+        }
+        line.push('Z');
+    }
+    line
+}
+
 /// As a file. The color is what GTK 3 looks for, and what is seen where nothing colors it.
 fn svg(layers: &[Layer]) -> String {
     let mut text = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{SIDE}\" height=\"{SIDE}\" viewBox=\"0 0 {SIDE} {SIDE}\">"
     );
     for layer in layers {
-        let mut line = String::new();
-        for contour in layer.shapes.iter().flatten() {
-            let points = fewer(contour);
-            for (at, [x, y]) in points.iter().enumerate() {
-                let start = if at == 0 { 'M' } else { 'L' };
-                // To a thousandth, without zeros at the end.
-                let round = |value: &f64| (value * 1000.0).round() / 1000.0;
-                let _ = write!(line, "{start}{} {}", round(x), round(y));
-            }
-            line.push('Z');
-        }
+        let line = outline(layer);
         if line.is_empty() {
             continue;
         }
@@ -488,20 +514,19 @@ fn files_in(folder: &Path, deep: usize) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The folders of the theme below (`base` in the palette) that this one shows as its own,
-/// as in theme/icons/index.theme.
-const BASE_FOLDERS: [&str; 5] = [
+/// Where the themes below have colored icons that aren't an app's.
+const COLORED: [&str; 5] = [
     "scalable/devices",
     "scalable/legacy",
     "scalable/mimetypes",
     "scalable/places",
-    "16x16/places",
+    "scalable/status",
 ];
 
-/// The part of the theme that is the same for everyone, into `folder`: the symbols, and the
-/// colored icons that would be hidden by them. GTK looks for all of an icon's names in one
-/// theme before the next, so with a symbol for "a document" here and the colored PDF
-/// further down, lists of files would show the symbol.
+/// The part of the theme that is the same for everyone, into `folder`: the symbols, the
+/// folders and files (files.rs), and the colored icons of others that would be hidden by a
+/// symbol. GTK looks for all of an icon's names in one theme before the next, so with a
+/// symbol here and the colored one further down, it would show the symbol.
 pub fn build(
     sources: &Path,
     adwaita: &Path,
@@ -557,10 +582,12 @@ pub fn build(
     if !failed.is_empty() {
         return Err(failed.join("\n"));
     }
-    colored(adwaita, base, folder).map_err(error)?;
+    let files = files::build(sources, base, folder)?;
+    let others = colored(adwaita, base, folder, &files).map_err(error)?;
     Ok(format!(
-        "{count} symbols, {} of them in the list",
-        list.len()
+        "{count} symbols, {} of them in the list; {} names of folders and files, {others} of others",
+        list.len(),
+        files.len()
     ))
 }
 
@@ -603,34 +630,35 @@ fn their_symbol(name: &str, file: &Path, to: &Path) -> Result<(), String> {
     fs::write(to.join(format!("{name}.svg")), text).map_err(|err| err.to_string())
 }
 
-/// The base theme's folders as links beside it, and of Adwaita's colored icons those that
-/// it doesn't have.
-fn colored(adwaita: &Path, base: Option<&Path>, folder: &Path) -> io::Result<()> {
-    let name = |file: &Path| Some(file.file_stem()?.to_str()?.to_owned());
-    let mut there = BTreeSet::new();
-    if let Some(base) = base {
-        for part in BASE_FOLDERS {
-            let link = folder.join("base").join(part);
-            fs::create_dir_all(link.parent().unwrap_or(folder))?;
-            let theme = palette::value("icons", "base");
-            symlink(format!("../../../{theme}/{part}"), &link)?;
-            there.extend(files_in(&base.join(part), 0).iter().filter_map(|f| name(f)));
-        }
-    }
-    for size in ["scalable", "16x16"] {
-        let to = folder.join("adwaita").join(size);
-        fs::create_dir_all(&to)?;
-        for file in files_in(&adwaita.join(size), 1) {
-            if let Some(stem) = name(&file)
-                && !there.contains(&stem)
-                && let Some(full) = file.file_name()
-            {
+/// The colored icons that Adwaita and the base theme have beside a symbol of ours, and we
+/// have no picture for. How many there are.
+fn colored(
+    adwaita: &Path,
+    base: Option<&Path>,
+    folder: &Path,
+    ours: &BTreeSet<String>,
+) -> io::Result<usize> {
+    let to = folder.join("colored");
+    fs::create_dir_all(&to)?;
+    let mut there = ours.clone();
+    let mut count = 0;
+    for theme in base.into_iter().chain([adwaita]) {
+        for file in COLORED
+            .iter()
+            .flat_map(|part| files_in(&theme.join(part), 0))
+        {
+            let Some(name) = file.file_stem().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let symbol = folder.join(format!("symbolic/{name}-symbolic.svg"));
+            if symbol.is_file() && there.insert(name.to_owned()) {
                 // What a link leads to, not the link.
-                fs::copy(&file, to.join(full))?;
+                fs::copy(&file, to.join(format!("{name}.svg")))?;
+                count += 1;
             }
         }
     }
-    Ok(())
+    Ok(count)
 }
 
 #[cfg(test)]
@@ -733,7 +761,7 @@ mod tests {
 
     #[test]
     fn every_drawing_gives_a_symbol() {
-        let mut used = BTreeSet::new();
+        let mut used = files::drawings(&sources());
         for (name, entry) in list() {
             let layers = make(&entry.recipe, &sources()).unwrap_or_else(|err| panic!("{err}"));
             let text = svg(&layers);
@@ -889,19 +917,32 @@ mod tests {
         }
         let name = format!("lux-symbols-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
-        // A theme below with one of its own, which must stay before Adwaita's.
+        // A theme below with one of its own, which must stay before Adwaita's, and with one
+        // that only GTK's fallback leads to.
         let base = folder.join("Base");
-        fs::create_dir_all(base.join("scalable/places")).unwrap();
-        fs::write(base.join("scalable/places/folder.svg"), "").unwrap();
+        fs::create_dir_all(base.join("scalable/legacy")).unwrap();
+        for name in ["system-users", "folder", "of-its-own"] {
+            fs::write(base.join(format!("scalable/legacy/{name}.svg")), name).unwrap();
+        }
         let theme = folder.join("Tiles");
         build(&sources(), adwaita, Some(&base), &theme).unwrap();
-        let there = |file: &str| theme.join("adwaita/scalable").join(file).exists();
-        assert!(there("text-x-generic.svg") && !there("folder.svg"));
+        let text = |file: &str| fs::read_to_string(theme.join(file)).unwrap_or_default();
+        assert_eq!(text("colored/system-users.svg"), "system-users");
+        assert!(text("colored/folder.svg").is_empty() && text("colored/of-its-own.svg").is_empty());
+        assert!(text("colored/avatar-default.svg").contains("<svg"));
         assert!(theme.join("symbolic/folder-symbolic.svg").exists());
         assert!(theme.join("symbolic/go-next-symbolic-rtl.svg").exists());
-        for part in BASE_FOLDERS {
-            assert!(theme.join("base").join(part).is_symlink());
-            assert!(update::index().contains(&format!("\n[base/{part}]\n")));
+        let index = update::index();
+        let folders = index
+            .lines()
+            .find_map(|line| line.strip_prefix("Directories="));
+        for part in folders.unwrap().split(',') {
+            assert!(index.contains(&format!("\n[{part}]\n")), "{part}");
+            // Those of apps are lux-tiles' at login.
+            assert!(
+                part.ends_with("/apps") || theme.join(part).is_dir(),
+                "{part}"
+            );
         }
         // All of Adwaita's have one.
         for name in symbols_in(&adwaita.join("symbolic")).keys() {

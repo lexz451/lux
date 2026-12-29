@@ -10,6 +10,7 @@
 
 mod color;
 mod draw;
+mod files;
 mod find;
 mod measure;
 mod picture;
@@ -22,7 +23,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::SystemTime;
 
-use gtk::glib;
+use gtk::prelude::*;
+use gtk::{gio, glib};
 use lux_shell::{icons, own_settings, palette, real_session};
 use resvg::tiny_skia::Transform;
 
@@ -71,11 +73,14 @@ fn keep_up() -> Result<(), String> {
     let wanted = find::wanted(&find::Themes::new(&data, &themes));
     let program = std::env::current_exe().map_err(|err| err.to_string())?;
     let look = format!("{RULE} {:?}", Look::from_palette());
+    // First, if the theme is there already: programs may be starting.
+    set_accent();
     let start = std::time::Instant::now();
     let count = update::update(&folder, &wanted, &look, |data| {
         update::draw_apart(&program, data)
     })
     .map_err(|err| err.to_string())?;
+    set_accent();
     if count > 0 {
         println!("drew {count} of {} in {:?}", wanted.len(), start.elapsed());
     }
@@ -85,6 +90,14 @@ fn keep_up() -> Result<(), String> {
         return Err(Command::new(program).exec().to_string());
     }
     Ok(())
+}
+
+/// Folders in the color chosen in Settings. lux-bridge follows it from then on.
+fn set_accent() {
+    let settings = gio::Settings::new("org.gnome.desktop.interface");
+    if let Err(err) = icons::set_accent(&settings.string("accent-color")) {
+        eprintln!("the color of folders: {err}");
+    }
 }
 
 fn data_folders() -> Vec<PathBuf> {

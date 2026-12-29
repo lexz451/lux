@@ -16,6 +16,8 @@
 //!   which Flatpak goes by for the theme of its own GTK 3 apps, and a theme of
 //!   that name in the user's folder still comes first. Its light version is dark
 //!   too.
+//! - The icon theme's folders: a link in the user's part of it leads to the ones in this
+//!   color (`icons::set_accent`), and open apps are told to read it again.
 //! - The style: this backend says "dark", whatever GNOME's setting is. That one
 //!   stays as it is, as the user's other desktops share it. The portal asks this
 //!   backend before GTK's.
@@ -28,11 +30,13 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use lux_shell::icons;
 
 const SCHEMA: &str = "org.gnome.desktop.interface";
 const KEY: &str = "accent-color";
 const STYLE_KEY: &str = "color-scheme";
 const THEME_KEY: &str = "gtk-theme";
+const ICONS_KEY: &str = "icon-theme";
 /// Lux's GTK 3 theme stands on this one, and does nothing without it.
 const ADW_GTK3: &str = "/usr/share/themes/adw-gtk3";
 /// Another name for the same theme, for a moment: programs load a theme again
@@ -83,6 +87,8 @@ type Color = (f64, f64, f64);
 /// Runs until the process ends.
 pub async fn run() {
     let settings = gio::Settings::new(SCHEMA);
+    // Left behind by a crash.
+    restore_icons(&settings);
     follow(&settings);
     settings.connect_changed(Some(KEY), |settings, _| follow(settings));
     if let Err(err) = serve(&settings).await {
@@ -106,6 +112,11 @@ fn folder(settings: &gio::Settings) -> PathBuf {
 
 fn follow(settings: &gio::Settings) {
     theme_vicinae(settings);
+    match icons::set_accent(&settings.string(KEY)) {
+        Ok(true) => reload_icons(settings),
+        Ok(false) => {}
+        Err(err) => eprintln!("lux-bridge: accent color: folders: {err}"),
+    }
     match theme_gtk3(settings) {
         Ok(true) => reload_gtk3(settings),
         Ok(false) => {}
@@ -152,6 +163,38 @@ fn reload_gtk3(settings: &gio::Settings) {
             set_theme(&settings, &theme);
         }
     });
+}
+
+/// Have running programs read the icon theme again. The other name is a theme without an
+/// icon that stands on this one, so nothing looks different in between, nor after a crash.
+fn reload_icons(settings: &gio::Settings) {
+    if settings.string(ICONS_KEY) != icons::TILES {
+        return; // The user's own choice, or one is under way: that ends with these.
+    }
+    let folder = glib::user_data_dir().join("icons").join(RELOAD);
+    let index = format!(
+        "[Icon Theme]\nName={RELOAD}\nHidden=true\nInherits={}\nDirectories=\n",
+        icons::TILES
+    );
+    if let Err(err) = replace(&folder.join("index.theme"), index.as_bytes()) {
+        return eprintln!("lux-bridge: open apps keep their folders: {err}");
+    }
+    if let Err(err) = settings.set_string(ICONS_KEY, RELOAD) {
+        return eprintln!("lux-bridge: accent color: {ICONS_KEY}: {err}");
+    }
+    let settings = settings.clone();
+    glib::timeout_add_local_once(RELOAD_TIME, move || restore_icons(&settings));
+}
+
+/// Lux's default again, unless another was picked in between.
+fn restore_icons(settings: &gio::Settings) {
+    if settings.string(ICONS_KEY) == RELOAD {
+        settings.reset(ICONS_KEY);
+        // Where another is the default, it was the user's choice.
+        if settings.string(ICONS_KEY) != icons::TILES {
+            let _ = settings.set_string(ICONS_KEY, icons::TILES);
+        }
+    }
 }
 
 fn set_theme(settings: &gio::Settings, theme: &str) {

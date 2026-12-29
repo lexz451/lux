@@ -63,8 +63,9 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 `--xwayland` has to come first: the session has no X11 programs otherwise.
 
 `dev/bench.sh --shell shell/target/debug --run python3 dev/bench/tiles.py shell/target/debug` installs, changes and removes
-apps there and looks at the screen whether the dock, Cmd+Tab and notifications have their tiles without a restart, that a picked icon theme
-stays, and that `lux-tiles` touches no home from outside (11 seconds). Run it after a change to `shell/src/tiles` or
+apps there and looks at the screen whether the dock, Cmd+Tab and notifications have their tiles without a restart, that folders in open GTK 4 and
+GTK 3 windows and the trash follow the accent color, that no file type has another theme's look, that a picked icon theme
+stays, and that `lux-tiles` touches no home from outside (15 seconds). Run it after a change to `shell/src/tiles` or
 `shell/src/icons.rs`. `--shots DIR` at its end saves pictures.
 
 `dev/bench.sh --run python3 dev/bench/amplitube.py` starts `session/lux-amplitube` twice in all the ways it may happen, with

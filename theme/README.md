@@ -13,7 +13,7 @@ on the Appearance page in Settings. libadwaita gives it to apps, the panel, the
 dock and the notifications. `gtk.css` doesn't pick one either, it makes a pastel
 of the one picked, `oklch(from @accent_bg_color 0.80 min(c, 0.09) h)`, and the
 same of the status colors. For what isn't libadwaita, `generate.py` has the same
-nine colors (`ACCENTS`), works out the same pastels and writes a folder for each.
+nine colors (`[accents]` in the palette), works out the same pastels and writes a folder for each.
 Text on a pastel is white in apps and `#0a0a0a` in the shell, the launcher, the
 lock screen and, in high contrast, everywhere. White on a pastel is about 1.9:1,
 a known trade-off (`docs/decisions.md`, 2026-12-26).
@@ -72,7 +72,7 @@ called Tiles, and `lux-tiles` (`shell/src/tiles/`) makes it on each user's compu
 - **No tile**, and the app's own icon as before, for a file that can't be read, is smaller than 32px, or is an SVG with
   text in it (fonts aren't read).
 
-Symbols are Lux's own (below). All other icons come from `base` (MoreWaita, `apps/build-icons.sh`) and then Adwaita. It is a default
+Symbols, folders, files and devices are Lux's own (below). All other icons come from `base` (MoreWaita, `apps/build-icons.sh`) and then Adwaita. It is a default
 (`build/gschema/23_lux-icons.gschema.override`): who picked an icon theme keeps it. After a change of a number, build the
 shell again: programs have the palette built in, and `lux-tiles` then draws all tiles anew. After a change to the rule
 itself raise `RULE` in `shell/src/tiles/main.rs`.
@@ -101,8 +101,8 @@ theme/build-symbols.sh     # after the shell and apps/build-icons.sh, half a sec
   with round ends. White cuts away what is below; red, yellow and lime become GTK's error, warning and success colors;
   `opacity=".35"` is for the part of a level that is off.
 - **All of Adwaita's other symbols** are in it too, 0.2px thinner on each side and rounder, so that nothing is empty.
-- **Colored icons** that Adwaita or MoreWaita have under the name of a symbol are in it as well (`base/`, `adwaita/`): GTK
-  tries all names of an icon in one theme before it goes to the next, and would show a line drawing for a folder.
+- **Colored icons** that MoreWaita or Adwaita have under the name of a symbol, and we don't, are in it as well (`colored/`):
+  GTK tries all names of an icon in one theme before it goes to the next, and would show a line drawing.
 - The result, `build/icons/Tiles`, goes to `/usr/share/icons` on the image and to `~/.local/share/icons` for `luxdev`.
   `lux-tiles` puts its tiles in a folder of the same name, and GTK takes both for one theme.
 - Tests in `symbols.rs` fail when `shell/`, `settings/`, `session/`, UPower or the weather ask for a name that isn't in the
@@ -116,13 +116,32 @@ shell's tests, which name what is new in Adwaita's mirrored ones and in our code
 for symbols thicker than the rest: an app may have new ones of its own (built into it, a theme's go before them only
 under the same name), or ask for a new name. Such a name gets a line in `symbols.txt`.
 
+### Folders and files
+
+`theme/build-symbols.sh` makes these too, from the same drawings (`shell/src/tiles/files.rs`). `icons/files.txt` says which name
+gets what; how to write a line is at its top. Edit it, build, look.
+
+- **Folders** are in the accent color, as a pastel, with a symbol for the known ones. **Files** are a sheet in a color of `[pages]` in the
+  palette, with a symbol. **Drives, devices and the trash** are dark tiles like those of apps, with `[icons]`' numbers. The full
+  trash is filled and in the accent color.
+- **A type that isn't in the list** gets the page of its kind, as the system's list of types has it (`x-office-document`, `text-x-generic`).
+  Files takes the first of a type's names that any theme has, so MoreWaita's other type names are links to our pages:
+  otherwise its own would show between ours. An app that brings an icon for its own type keeps it.
+- **The accent color:** `accents/` has the folders and the full trash in all nine, and `accent`, a link, leads to those in use. The
+  link is in the user's part of the theme, which comes before the system's; `lux-tiles` sets it at login and `lux-bridge` after a
+  change (`icons::set_accent`). Open programs read a theme again only when its name changes, so `lux-bridge` sets `icon-theme`
+  for 0.3 s to `lux-reload`, a theme with no icons that stands on Tiles: nothing looks different in between. Then the setting is
+  reset. After a crash in that moment all looks right too, and the next start resets it.
+- Tests in `files.rs` fail when a name has no picture, when Adwaita has a folder, type or device that the list lacks, or when the empty and
+  the full trash look alike at 36px. `dev/bench/tiles.py` goes through all types the system knows.
+
 ## Output
 
 | File | What it is |
 | --- | --- |
 | `build/gschema/22_lux-fonts.gschema.override` | The fonts as defaults of GNOME's settings. |
 | `build/gschema/23_lux-icons.gschema.override` | The icon theme, in the same way. |
-| `build/icons/Tiles/` | The symbols of the icon theme, and the colored icons that go with them (`build-symbols.sh`, not `generate.py`). |
+| `build/icons/Tiles/` | The symbols, folders, files and devices of the icon theme, and the colored icons that go with them (`build-symbols.sh`, not `generate.py`). |
 | `build/fontconfig/50-lux-fonts.conf` | The fontconfig rule. `lux-session` links to it while Lux runs; the image has it in `/etc/fonts/conf.d`. |
 | `build/gtk-4.0/gtk.css` | libadwaita's CSS variables (`--window-bg-color` and friends) for the dark style and the pastels, the outline of windows, dialogs and menus, no lines between list rows, and rules for sizes no variable sets: header bars, switches, list rows, alert dialogs and menus. Needs libadwaita 1.6+; checked with 1.9.4 and GTK 4.22.5. |
 | `build/gtk-4.0/gtk-see-through.css`, `gtk-solid.css` | What `gtk.css` imports at its end, as `lux-windows.css`: nothing (`gtk-solid.css`), or see-through windows: the window at 80%, what lies on it a light tint, menus and dialogs solid, and so is a sidebar that slides over the content. For the switch that is off by default: only with Wayfire's blur and brightness limit behind the window. |
