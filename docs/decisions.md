@@ -3008,3 +3008,18 @@ The power readings varied too much from run to run to say what it saves.
   something else is copied.
 - **Alternatives:** a patch for wlroots (Lux uses Fedora's); one for Wayfire (only merged ones). Worth reporting to wlroots.
 - **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
+
+## 2026-12-28 · Pasting into Wine programs
+
+- **Decision:** a small plugin, `lux-x11-paste`, tells X11 programs again what can be pasted when the keyboard comes
+  to one of them. Clipboard histories don't hear of it.
+- **Why:** nothing copied elsewhere could be pasted into a Wine program. wlroots 0.20 gives X11 programs nothing while
+  another program has the keyboard, and Wine 11.23 asks only once, at the copy. Tested in a headless session: a Wine text
+  field got nothing in 7 of 7 tries without the plugin and all of it in 7 of 7 with it.
+- **Security:** no program may read more than before. A copy that a password manager marks still stays out of
+  Vicinae's history (tested with `wl-copy --sensitive`).
+- **Costs:** Wine asks for the list of types at each change to an X11 window, not for the content.
+- **Alternatives:** sending wlroots' signal to all (simpler, but histories hear of 8 copies where there were 4, and Vicinae
+  reads each again); letting X11 programs read at any time (they could read along); patches for wlroots or Wine (both
+  are Fedora's; worth reporting to wlroots).
+- **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.

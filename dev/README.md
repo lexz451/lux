@@ -44,6 +44,11 @@ change to a plugin that follows the scene: `lux-glass`, `lux-move`, `lux-minimiz
 `dev/bench.sh --run python3 dev/bench/paste.py` pastes into a terminal there, with its menu and with the
 keyboard (15 seconds). Run it after a change to `lux-menu-paste` or `lux-mac-keys`, and with a new Wayfire or wlroots.
 
+`dev/bench.sh --xwayland --run python3 dev/bench/x11-paste.py` copies in a Wayland program and pastes in X11 ones,
+also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40 seconds). Run it after a change to
+`lux-x11-paste`, and with a new Wayfire, wlroots or Wine. `--without` at its end turns the plugin off, to see it fail.
+`--xwayland` has to come first: the session has no X11 programs otherwise.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only

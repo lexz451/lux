@@ -278,6 +278,22 @@ picture on top once a screen is unlocked. Put `lux-unlock` in the list of plugin
   with the locker's unlock request and before its surfaces go, and in wlroots that a lock
   surface's `destroy` event does.
 
+## lux-x11-paste
+
+What was copied in another program can be pasted into Wine programs. Wine asks what there is only
+once, when it's told of a copy. Another program has the keyboard then, and wlroots answers X11 programs
+only while one of them has it, so Wine got nothing, for good. The plugin tells X11 programs again
+each time the keyboard comes to one of them from elsewhere. It reads nothing itself. No options.
+
+- **Who may read what is as before:** wlroots still refuses while no X11 window has the keyboard.
+- **Clipboard histories don't hear of it.** wlroots has one signal for them and for X11; the plugin takes
+  them off it meanwhile. Otherwise Vicinae would read everything copied again at each change to an X11
+  window. A clipboard history that is an X11 program itself does hear of it.
+- **What was copied in an X11 program** isn't announced again: Wine keeps what is its own.
+- `dev/bench/x11-paste.py` tests it. It can go once `--without` passes there too, with a new wlroots or Wine.
+- **At a new release** of wlroots: it uses private members of its clipboard protocols
+  (`seat_set_selection`). If they change, it doesn't build.
+
 ## lux-curtain
 
 From the login screen to the desktop without a gap. The login screen's picture, the
