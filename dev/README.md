@@ -113,6 +113,7 @@ How the nested session is kept apart from the host desktop:
   where `dev/reload.sh` puts the symbols.
 - `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
   it would start Evolution Data Server, which keeps files in your own `~/.cache`.
+- `lux-agents` runs too, and shows your own sessions of Claude Code, which it only reads.
 - `LUX_SESSION` stays unset, so Sleep, Restart and Power Off only print what they
   would do, the power button stays the host's, and do not disturb is only kept in
   memory. Restart and Power Off do close the apps in the session first, and Log Out

@@ -3277,3 +3277,21 @@ The power readings varied too much from run to run to say what it saves.
 - **Alternatives:** Files on X11 (works, but only for those who know); Fedora's Wine 11.23 (AmpliTube's folder is already converted
   to 12); patches for wlroots or Wine (neither is built by Lux). Worth reporting to both.
 - **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
+
+## 2026-12-29 · Coding agents in the top bar, step one
+
+- **Decision:** Alex's, after WaveMascot (github.com/Marescaa/wavemascot, MIT): a face in the top bar, after Apps, that says what the
+  open sessions of Claude Code do, and a pane with a row for each that goes to its terminal. Built anew: WaveMascot is 21,000 lines
+  of Python and PyQt6 that float over the bar through XWayland and don't know Wayfire. No code or drawing of it is used.
+- **Reads only:** the files Claude Code keeps for each open session. No hooks, no change to its settings, no network. The files aren't
+  documented, so what looks unexpected is left out: the face is gone then, not wrong.
+- **A process of its own,** `lux-agents`, as for the weather: 14 MB, and not one wakeup in 20 seconds while nothing changes.
+- **The face** is a small screen with two eyes, Alex's choice of three seen in the bar: it fits the line symbols beside it. The others were
+  a ghost and only the eyes, which looked like a pause button beside the music.
+- **It moves only when something changes,** with a blink, after what the moving music sign had cost. It's always as wide, so the
+  music beside it stays where it is, and there only while a session is open. `agents=` in `panel.ini`, a switch under Appearance, leaves it out.
+- **Later, each behind a yes:** a notification when one is done and Allow and Deny in the bar, which need hooks; Codex and Cursor.
+  Left out: guesses of the time left, weekly summaries.
+- **Which side:** cutting-edge, for the undocumented files. **The way back:** the switch, or without `lux-agents` all is as before.
+- **Alternatives:** WaveMascot itself; hooks from the start (they change Claude's settings, and Orca has its own on the same events);
+  a place in the center (a notch hides it).

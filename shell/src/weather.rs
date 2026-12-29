@@ -4,9 +4,9 @@
 
 use std::rc::Rc;
 
-use gtk::prelude::*;
-use gtk::{gio, glib};
+use gtk::glib;
 
+use crate::dbus;
 use crate::shared::Shared;
 
 pub const WEATHER_ID: &str = "io.github.lexz451.Lux.Weather";
@@ -85,45 +85,13 @@ pub fn spoken(now: &Now) -> String {
 
 /// The weather, kept up to date for as long as the program runs.
 pub fn follow() -> Rc<Shared<Weather>> {
-    let weather = Shared::new(Weather::default());
-    let read = |state: Option<glib::Variant>| -> Weather {
-        state.and_then(|state| state.get()).unwrap_or_default()
-    };
-    let path = format!("/{}", WEATHER_ID.replace('.', "/"));
-    // Dropped with the program that owned the name; nothing else holds it.
-    let group = Rc::new(std::cell::RefCell::new(None));
-    let (shown, gone) = (Rc::clone(&weather), Rc::clone(&weather));
-    let kept = Rc::clone(&group);
-    gio::bus_watch_name(
-        gio::BusType::Session,
-        WEATHER_ID,
-        gio::BusNameWatcherFlags::NONE,
-        move |connection, _, owner| {
-            // A new one for each run of the process, as for the notifications.
-            let actions = gio::DBusActionGroup::get(&connection, Some(owner), &path);
-            let show = Rc::clone(&shown);
-            actions.connect_action_added(Some(WEATHER_ACTION), move |actions, name| {
-                show.set(read(actions.action_state(name)));
-            });
-            let show = Rc::clone(&shown);
-            actions.connect_action_state_changed(Some(WEATHER_ACTION), move |_, _, state| {
-                show.set(read(Some(state.clone())));
-            });
-            // Asks for the action; it arrives as a signal.
-            actions.list_actions();
-            kept.replace(Some(actions));
-        },
-        move |_, _| {
-            group.replace(None);
-            gone.set(Weather::default());
-        },
-    );
-    weather
+    dbus::follow_state(WEATHER_ID, WEATHER_ACTION)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gtk::prelude::*;
 
     #[test]
     fn writes_temperatures() {
