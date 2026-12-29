@@ -2997,3 +2997,14 @@ The power readings varied too much from run to run to say what it saves.
 - **Costs:** with the switch on Windows, Cmd is the Windows key.
 - **Way back:** the switch itself.
 - **Alternatives:** a setting for each keyboard (more to explain; when another brand needs it).
+
+## 2026-12-28 · Paste in an app's menu
+
+- **Decision:** a small plugin, `lux-menu-paste`, keeps what an app was offered from the clipboard for a second after
+  its menu closes.
+- **Why:** Paste in the terminal's menu pasted nothing, every time. GTK closes the menu and then asks, and wlroots has
+  dropped the offer by then, since the keyboard went back to the window. wlroots' newest code does the same.
+- **Security:** no app sees more than before. The offers are those of the app with the focus, and are still dropped when
+  something else is copied.
+- **Alternatives:** a patch for wlroots (Lux uses Fedora's); one for Wayfire (only merged ones). Worth reporting to wlroots.
+- **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.

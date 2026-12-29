@@ -94,6 +94,13 @@ so that Cmd is next to the space bar. Keychron's aren't swapped either: they hav
 their own, which belongs on Mac. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
 from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
 
+## lux-menu-paste
+
+Paste in an app's menu pastes. GTK apps close the menu first and ask for what was copied right after;
+by then wlroots had taken it back, because the keyboard went from the menu to the window, and nothing
+was pasted. The plugin keeps it there for a second. `dev/bench/paste.py` tests it. It can go once wlroots
+leaves the clipboard alone when the keyboard stays with the same app. No options.
+
 ## lux-minimize
 
 Windows shrink into their app's icon in the dock when they're minimized, and grow
