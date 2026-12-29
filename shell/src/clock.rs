@@ -1,14 +1,13 @@
 //! Clock at the right end of the panel: a button that opens and closes the notification
-//! pane, which lux-notifications shows. Before it the weather, which opens the weather app.
+//! pane, which lux-notifications shows.
 
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use lux_shell::shared::Shared;
-use lux_shell::weather::{self, Weather};
-use lux_shell::{apps, clock_format};
+use lux_shell::clock_format;
 
+use crate::corner::CornerToggle;
 use crate::notifications::Notifications;
 
 /// Clock text, in GLib's `g_date_time_format` syntax: "Sun Dec 20 3:42 PM" or
@@ -23,7 +22,7 @@ fn format(twelve_hours: bool) -> &'static str {
 
 /// `screen` is the name of the one the panel is on.
 pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleButton {
-    let button = gtk::ToggleButton::new();
+    let button: gtk::ToggleButton = CornerToggle::default().upcast();
     button.set_has_frame(false);
     button.add_css_class("lux-clock");
     button.set_child(Some(&clock()));
@@ -42,53 +41,6 @@ pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleBut
         show(button, &notifications.pane.get());
     });
     button
-}
-
-/// Gone while there is nothing to show.
-pub fn weather_button(weather: &Shared<Weather>) -> gtk::Button {
-    let icon = gtk::Image::new();
-    let temperature = gtk::Label::new(None);
-    temperature.add_css_class("numeric");
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    content.append(&icon);
-    content.append(&temperature);
-    let shown = gtk::Button::builder()
-        .child(&content)
-        .has_frame(false)
-        .build();
-    // Not css_classes(), which takes away the class that has_frame(false) sets.
-    shown.add_css_class("lux-weather");
-    shown.connect_clicked(|_| open_weather_app());
-    weather.show_on(&shown, move |shown, weather| {
-        let now = weather.now.first();
-        shown.set_visible(now.is_some());
-        if let Some(now) = now {
-            icon.set_icon_name(Some(&now.icon));
-            icon.set_visible(!now.icon.is_empty());
-            temperature.set_label(&weather::degrees(now.temperature));
-            let spoken = weather::spoken(now);
-            shown.update_property(&[gtk::accessible::Property::Label(&spoken)]);
-            shown.set_tooltip_text(Some(match weather.city.as_str() {
-                "" => "Weather",
-                city => city,
-            }));
-        }
-    });
-    shown
-}
-
-fn open_weather_app() {
-    let Some(app) = apps::default_for(weather::WEATHER_TYPE) else {
-        eprintln!("lux-shell: no weather app");
-        return;
-    };
-    let context = gtk::gdk::Display::default().map(|display| display.app_launch_context());
-    if let Some(context) = &context {
-        lux_shell::scope::follow(context.upcast_ref());
-    }
-    if let Err(err) = app.launch(&[], context.as_ref()) {
-        eprintln!("lux-shell: starting {}: {err}", app.name());
-    }
 }
 
 fn clock() -> gtk::Label {

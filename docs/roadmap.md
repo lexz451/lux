@@ -40,6 +40,9 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Kept across restarts
   and logins, sounds, and replying from a banner: done 2026-12-23.
+- Top bar: a controls icon with a menu for power, a pane for the weather, and what's
+  playing with a pane of its own, done 2026-12-29 (decisions), also keys for the
+  command center and the notifications. Still open: trying it beside a real notch.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. The notification pane as separate groups, which a banner becomes
   part of: done 2026-12-23. Joining a new Wi-Fi network with its password, and a card for what's
@@ -173,9 +176,9 @@ Asked for by Alex on 2026-12-28 and 2026-12-29.
 
 Decided 2026-12-29 (`decisions.md`, "App icons on tiles"). Each step works alone.
 
-1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`), tested only in headless sessions. Still open: Alex's yes to the look,
-   some days of use, a first login on the image, and the logos, before anything is published.
-2. **Folders, file types and drives**, folders in the accent color. Only after that yes.
+1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`), tested only in headless sessions. Alex said yes to the look on
+   2026-12-29. Still open: some days of use, a first login on the image, and the logos, before anything is published.
+2. **Folders, file types and drives**, folders in the accent color. Next.
 3. **Symbols** for the panel, menus and buttons, in one line width. A theme with symbols must have the colored
    file types too: GTK tries all names of an icon in the first theme before it goes to the next.
 

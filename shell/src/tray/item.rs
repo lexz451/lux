@@ -121,7 +121,7 @@ impl Item {
             self,
             #[weak]
             popover,
-            move |_| {
+            move |button| {
                 let (is_menu, has_menu) = {
                     let props = this.props.borrow();
                     (props.item_is_menu, props.menu.is_some())
@@ -130,6 +130,10 @@ impl Item {
                     this.show_menu(&popover);
                 } else {
                     call(&this.proxy, "Activate", (0i32, 0i32).to_variant());
+                    // The app's window needs the keyboard (area.rs).
+                    if let Some(folded) = button.ancestor(gtk::Popover::static_type()) {
+                        folded.downcast::<gtk::Popover>().unwrap().popdown();
+                    }
                 }
             }
         ));

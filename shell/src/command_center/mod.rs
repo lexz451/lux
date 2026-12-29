@@ -1,7 +1,8 @@
 //! Command center: the system status icons at the right of the panel
-//! (network, battery) are one button, and clicking it opens the
-//! command center, as GNOME's quick settings do. None of the icons has a
-//! menu of its own.
+//! (network, battery, and always the one for the controls) are one button, and
+//! clicking it opens the command center, as GNOME's quick settings do. None of
+//! the icons has a menu of its own; a right click on the button opens the one
+//! with Settings, Lock and what ends the session (`power::menu`).
 //!
 //! It's a pane like the notifications' (`lux_shell::side_pane`). From the top:
 //! buttons for a screenshot, the settings, locking the screen and the
@@ -37,23 +38,24 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use lux_shell::settings_app;
 use lux_shell::side_pane::{Change, SidePane};
-use lux_shell::surface::{GAP, PADDING};
+use lux_shell::surface::{GAP, PADDING, WIDTH};
 
+use crate::media::Media;
 use crate::notifications::Notifications;
-use crate::shared::Shared;
-use crate::{battery, network, power};
+use crate::style::asset_icon;
+use crate::{battery, menus, network, power};
+
+static CONTROLS: &[u8] = include_bytes!("../../assets/controls-symbolic.svg");
 
 /// Reads a part's state again; run each time the command center opens.
 pub type Refresh = Rc<dyn Fn()>;
 
 /// One for all screens: it opens on the one whose panel was clicked.
 pub struct CommandCenter {
-    pane: Rc<SidePane>,
-    /// The name of the screen it's open on.
-    open_on: Rc<Shared<Option<String>>>,
+    pub pane: Rc<SidePane>,
     network: Rc<network::State>,
     battery: Rc<battery::State>,
 }
@@ -64,22 +66,51 @@ impl CommandCenter {
         let icons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         icons.append(&network::indicator(&self.network));
         icons.append(&battery::indicator(&self.battery));
+        // The same on every computer: without Wi-Fi and a battery it's all there is.
+        icons.append(&asset_icon(CONTROLS));
         let button = gtk::ToggleButton::new();
         button.set_child(Some(&icons));
         button.set_has_frame(false);
         button.add_css_class("lux-status");
-        button.set_tooltip_text(Some("System"));
-        let name = screen.to_owned();
-        let show = move |button: &gtk::ToggleButton, open_on: &Option<String>| {
-            button.set_active(open_on.as_ref() == Some(&name));
+        let name = gtk::accessible::Property::Label("Command Center");
+        button.update_property(&[name]);
+        let tell = {
+            let (network, battery) = (Rc::clone(&self.network), Rc::clone(&self.battery));
+            move |button: &gtk::ToggleButton| {
+                let battery = battery.get().map(|(_, level)| level);
+                button.set_tooltip_text(Some(&state(network.get().words, battery.as_deref())));
+            }
         };
-        self.open_on.show_on(&button, show.clone());
-        let (this, screen) = (Rc::clone(self), screen.to_owned());
-        button.connect_clicked(move |button| {
-            this.pane.toggle(&screen);
-            show(button, &this.open_on.get());
-        });
+        let told = tell.clone();
+        self.network.show_on(&button, move |button, _| told(button));
+        self.battery.show_on(&button, move |button, _| tell(button));
+        self.add_menu(&button);
+        self.pane.follow(&button, screen, false);
         button
+    }
+
+    fn add_menu(self: &Rc<Self>, button: &gtk::ToggleButton) {
+        let (model, actions, refresh) = power::menu();
+        button.insert_action_group("power", Some(&actions));
+        let menu = gtk::PopoverMenu::from_model(Some(&model));
+        menu.set_has_arrow(false);
+        menu.set_halign(gtk::Align::End);
+        menu.set_parent(button);
+        menus::watch(&menu);
+        // Parented by hand, so it doesn't go with the button by itself.
+        let gone = menu.clone();
+        button.connect_destroy(move |_| gone.unparent());
+        let click = gtk::GestureClick::new();
+        click.set_button(gdk::BUTTON_SECONDARY);
+        let this = Rc::downgrade(self);
+        click.connect_released(move |_, _, _, _| {
+            if let Some(this) = this.upgrade() {
+                this.close();
+            }
+            refresh();
+            menu.popup();
+        });
+        button.add_controller(click);
     }
 
     pub fn close(&self) {
@@ -87,7 +118,22 @@ impl CommandCenter {
     }
 }
 
-pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<CommandCenter> {
+/// The button's tooltip: "Wired, connected", and the battery's level under it.
+fn state(network: &str, battery: Option<&str>) -> String {
+    let battery = battery.map(|level| format!("Battery {level}"));
+    let known = [network, battery.as_deref().unwrap_or_default()];
+    let known: Vec<&str> = known.into_iter().filter(|text| !text.is_empty()).collect();
+    match known.is_empty() {
+        true => "Command Center".into(),
+        false => known.join("\n"),
+    }
+}
+
+pub fn new(
+    app: &adw::Application,
+    notifications: &Rc<Notifications>,
+    playing: &Rc<Media>,
+) -> Rc<CommandCenter> {
     let details = Details::new();
     // Shared, so airplane mode can refresh everything it changes.
     let refreshes: Rc<RefCell<Vec<Refresh>>> = Rc::default();
@@ -113,7 +159,8 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
     scroll.set_propagate_natural_height(true);
     scroll.set_vexpand(true);
     scroll.set_child(Some(&content));
-    let pane = SidePane::new(app, "lux-command-center", "Command Center", &scroll);
+    let name = "lux-command-center";
+    let pane = SidePane::new(app, name, "Command Center", WIDTH, &scroll);
 
     let (row, refresh) = top_row(&pane, &details);
     content.append(&row);
@@ -142,44 +189,20 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
         add_tile_row(&content, &details, &refreshes, tiles);
     }
 
-    content.append(&media::card());
+    content.append(&media::card(playing));
 
-    // One pane at a time.
-    let open_on = Shared::new(None);
-    let (others, shown) = (Rc::clone(notifications), Rc::clone(&open_on));
-    let weak = Rc::downgrade(&pane);
     pane.connect_changed(move |change| match change {
         Change::Opening => {
             details.close();
             refresh_all();
         }
-        Change::Opened => {
-            watch_sound(true);
-            shown.set(weak.upgrade().and_then(|pane| pane.open_on()));
-            others.close_pane();
-        }
-        Change::Closing => {
-            watch_sound(false);
-            shown.set(None);
-        }
+        Change::Opened => watch_sound(true),
+        Change::Closing => watch_sound(false),
         Change::Closed => {}
-    });
-    let was_on = Cell::new(false);
-    let (weak, others) = (Rc::downgrade(&pane), Rc::downgrade(notifications));
-    notifications.connect_changed(move || {
-        let on = others.upgrade().is_some_and(|o| !o.pane.get().is_empty());
-        if on
-            && !was_on.replace(on)
-            && let Some(pane) = weak.upgrade()
-        {
-            pane.close();
-        }
-        was_on.set(on);
     });
     pane.prepare();
     Rc::new(CommandCenter {
         pane,
-        open_on,
         network: network::watch(),
         battery: battery::watch(),
     })
@@ -233,14 +256,9 @@ fn top_row(pane: &Rc<SidePane>, details: &Rc<Details>) -> (gtk::Box, Refresh) {
     settings.connect_clicked(glib::clone!(
         #[weak]
         pane,
-        move |button| {
+        move |_| {
             pane.close();
-            let context = button.display().app_launch_context();
-            if let Some(app) = settings_app::find()
-                && let Err(err) = app.launch(&[], Some(&context))
-            {
-                eprintln!("lux-shell: settings: {err}");
-            }
+            settings_app::launch();
         }
     ));
     let space = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -445,7 +463,7 @@ fn clear(list: &gtk::Box) {
 const INSET: i32 = 10;
 
 /// A button with only an icon; `kind` is one of `.lux-button`'s in surface.rs.
-fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
+pub fn icon_button(icon: &str, name: &str, kind: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
     button.add_css_class("lux-button");
     button.add_css_class(kind);
@@ -588,4 +606,17 @@ fn slider_icon(icon: &str, name: &str) -> gtk::Image {
     image.set_size_request(26, -1);
     image.set_tooltip_text(Some(name));
     image
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn says_what_the_icons_mean() {
+        let state = super::state;
+        assert_eq!(state("Wired, connected", None), "Wired, connected");
+        let laptop = "Wi-Fi, connected\nBattery 82%";
+        assert_eq!(state("Wi-Fi, connected", Some("82%")), laptop);
+        assert_eq!(state("", Some("82%")), "Battery 82%");
+        assert_eq!(state("", None), "Command Center");
+    }
 }

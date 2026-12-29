@@ -2,9 +2,10 @@
 //!
 //! Icons follow GNOME's top bar: wired, Wi-Fi by signal strength, VPN or
 //! mobile; "acquiring" while connecting; "no route" when NetworkManager's
-//! connectivity check says the internet isn't reachable.
+//! connectivity check says the internet isn't reachable. A wired connection that
+//! works has no icon: there's nothing to know about it, unless a VPN runs over it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
@@ -19,27 +20,34 @@ const ACTIVE_IFACE: &str = "org.freedesktop.NetworkManager.Connection.Active";
 const AP_IFACE: &str = "org.freedesktop.NetworkManager.AccessPoint";
 const WIFI_TYPE: &str = "802-11-wireless";
 
-/// The icon to show, or None without a network to speak of.
-pub type State = Shared<Option<&'static str>>;
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct View {
+    /// None without a network to speak of, or with a wired one that works.
+    icon: Option<&'static str>,
+    /// "Wired, connected", or empty without NetworkManager.
+    pub words: &'static str,
+}
+
+pub type State = Shared<View>;
 
 /// Follow the network, for as long as the shell runs.
 pub fn watch() -> Rc<State> {
-    let icon = Shared::new(None);
-    let shown = Rc::clone(&icon);
+    let view = Shared::new(View::default());
+    let shown = Rc::clone(&view);
     glib::spawn_future_local(async move {
         match dbus::system_proxy(NM, NM_PATH, NM).await {
             Ok(nm) => Watch::start(nm, shown),
             Err(err) => eprintln!("lux-shell: network: {err}"),
         }
     });
-    icon
+    view
 }
 
 pub fn indicator(state: &State) -> gtk::Image {
     let image = gtk::Image::new();
-    state.show_on(&image, |image, icon| {
-        image.set_visible(icon.is_some());
-        if let Some(icon) = icon {
+    state.show_on(&image, |image, view| {
+        image.set_visible(view.icon.is_some());
+        if let Some(icon) = view.icon {
             image.set_icon_name(Some(icon));
         }
     });
@@ -51,7 +59,11 @@ type Watched = Option<(gio::DBusProxy, glib::SignalHandlerId)>;
 
 struct Watch {
     nm: gio::DBusProxy,
-    icon: Rc<State>,
+    view: Rc<State>,
+    /// The paths of the active connections, and whether one is a VPN: also one that
+    /// isn't the primary connection, for a company's network alone.
+    all: RefCell<Vec<String>>,
+    vpn: Cell<bool>,
     /// Object path of the primary connection we last saw, and whether it's Wi-Fi.
     /// NetworkManager tells the two one after the other.
     primary: RefCell<(String, bool)>,
@@ -62,10 +74,12 @@ struct Watch {
 }
 
 impl Watch {
-    fn start(nm: gio::DBusProxy, icon: Rc<State>) {
+    fn start(nm: gio::DBusProxy, view: Rc<State>) {
         let watch = Rc::new(Watch {
             nm: nm.clone(),
-            icon,
+            view,
+            all: RefCell::default(),
+            vpn: Cell::new(false),
             primary: RefCell::default(),
             active: RefCell::default(),
             ap: RefCell::default(),
@@ -89,7 +103,33 @@ impl Watch {
                 glib::spawn_future_local(Rc::clone(self).follow_active(primary));
             }
         }
+        let all = self.nm.cached_property("ActiveConnections");
+        let all: Vec<String> = all
+            .iter()
+            .flat_map(|all| all.iter())
+            .filter_map(|path| path.str().map(str::to_owned))
+            .collect();
+        if *self.all.borrow() != all {
+            self.all.replace(all.clone());
+            glib::spawn_future_local(Rc::clone(self).look_for_vpn(all));
+        }
         self.redraw();
+    }
+
+    async fn look_for_vpn(self: Rc<Self>, all: Vec<String>) {
+        let mut vpn = false;
+        for path in &all {
+            // One that just ended has no answer.
+            if let Ok(active) = dbus::system_proxy(NM, path, ACTIVE_IFACE).await {
+                let kind = prop::<String>(&active, "Type").unwrap_or_default();
+                vpn |= matches!(Kind::from_type(&kind), Kind::Vpn);
+            }
+        }
+        // Others came or went while we asked: that asks again.
+        if *self.all.borrow() == all {
+            self.vpn.set(vpn);
+            self.redraw();
+        }
     }
 
     fn redraw(&self) {
@@ -98,11 +138,12 @@ impl Watch {
             .borrow()
             .as_ref()
             .and_then(|(ap, _)| prop::<u8>(ap, "Strength"));
-        self.icon.set(icon_name(
+        self.view.set(view(
             prop(&self.nm, "State").unwrap_or(0),
             prop(&self.nm, "Connectivity").unwrap_or(0),
             &prop::<String>(&self.nm, "PrimaryConnectionType").unwrap_or_default(),
             strength,
+            self.vpn.get(),
         ));
     }
 
@@ -210,6 +251,51 @@ impl Kind {
     }
 }
 
+/// What to show for them, with `vpn` for one beside the primary connection.
+fn view(
+    state: u32,
+    connectivity: u32,
+    connection_type: &str,
+    wifi_strength: Option<u8>,
+    vpn: bool,
+) -> View {
+    const WIRED: &str = "network-wired-symbolic";
+    let Some(icon) = icon_name(state, connectivity, connection_type, wifi_strength) else {
+        return View::default();
+    };
+    let [connected, connecting, no_internet] = match Kind::from_type(connection_type) {
+        Kind::Wired => [
+            "Wired, connected",
+            "Wired, connecting",
+            "Wired, no internet",
+        ],
+        Kind::Wifi => [
+            "Wi-Fi, connected",
+            "Wi-Fi, connecting",
+            "Wi-Fi, no internet",
+        ],
+        Kind::Vpn => ["VPN, connected", "VPN, connecting", "VPN, no internet"],
+        Kind::Cellular => [
+            "Mobile, connected",
+            "Mobile, connecting",
+            "Mobile, no internet",
+        ],
+    };
+    let words = match state {
+        10..=30 => "Not connected",
+        40 => connecting,
+        _ if (1..=3).contains(&connectivity) => no_internet,
+        _ if icon == WIRED && vpn => "Wired, with a VPN",
+        _ => connected,
+    };
+    let icon = match icon {
+        WIRED if vpn => Some("network-vpn-symbolic"),
+        WIRED => None,
+        icon => Some(icon),
+    };
+    View { icon, words }
+}
+
 /// The icon for NetworkManager's `State` and `Connectivity` and the primary
 /// connection's type, or `None` when NetworkManager isn't running.
 fn icon_name(
@@ -250,7 +336,7 @@ fn icon_name(
 
 #[cfg(test)]
 mod tests {
-    use super::icon_name;
+    use super::{View, icon_name, view};
 
     const FULL: u32 = 4;
 
@@ -283,6 +369,41 @@ mod tests {
             icon_name(70, 0, "802-3-ethernet", None),
             Some("network-wired-symbolic")
         );
+    }
+
+    #[test]
+    fn a_wired_connection_shows_only_what_matters() {
+        let wired = |state, connectivity, vpn| {
+            let View { icon, words } = view(state, connectivity, "802-3-ethernet", None, vpn);
+            (icon, words)
+        };
+        assert_eq!(wired(70, FULL, false), (None, "Wired, connected"));
+        assert_eq!(wired(70, 0, false), (None, "Wired, connected"));
+        let vpn = (Some("network-vpn-symbolic"), "Wired, with a VPN");
+        assert_eq!(wired(70, FULL, true), vpn);
+        let broken = (
+            Some("network-wired-no-route-symbolic"),
+            "Wired, no internet",
+        );
+        assert_eq!(wired(70, 1, false), broken);
+        assert_eq!(wired(60, 3, true), broken);
+        let starting = (
+            Some("network-wired-acquiring-symbolic"),
+            "Wired, connecting",
+        );
+        assert_eq!(wired(40, 0, false), starting);
+        // Unplugged: there's no primary connection then.
+        let none = view(20, 1, "", None, false);
+        assert_eq!(none.icon, Some("network-offline-symbolic"));
+        assert_eq!(none.words, "Not connected");
+        // The others always have theirs.
+        let wifi = view(70, FULL, "802-11-wireless", Some(90), true);
+        assert_eq!(
+            wifi.icon,
+            Some("network-wireless-signal-excellent-symbolic")
+        );
+        assert!(view(70, FULL, "vpn", None, true).icon.is_some());
+        assert_eq!(view(0, 0, "", None, false), View::default());
     }
 
     #[test]

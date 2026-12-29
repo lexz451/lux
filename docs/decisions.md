@@ -3107,6 +3107,55 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge in looks, stable in its way back.
 - **Alternatives:** Adwaita Sans, as before (nothing to ship, has Greek); Geist Mono for the terminal alone.
 
+## 2026-12-29 · The top bar: a controls icon that is always there
+
+- **Decision:** Alex's, from three proposals with pictures. The button for the command center always ends in the same
+  icon, two switches. On a computer without a battery and Wi-Fi there was only a network icon, and nothing said that power,
+  sound and settings are behind it.
+- **A wired connection that works has no icon.** It comes back while connecting, without internet or a cable, and as a VPN's when
+  one runs over it, also one that isn't for all traffic. The tooltip always says the state: "Wired, connected".
+- **A right click** opens a menu: Settings, Lock, Sleep, Restart, Power Off, Log Out. They are the command center's own
+  (`power.rs`), with the same questions. Log Out needs no answer from logind. Ctrl+Alt+Backspace stays the way out
+  without the panel. "Suspend" is called Sleep now, everywhere.
+- **Order:** the weather is before the button, so what comes and goes never moves the button or the clock.
+- **The screen's top corners** now belong to Apps and the clock. GTK doesn't count a click in a button's round corner
+  (`shell/src/corner.rs`).
+- **Taken from:** macOS (an icon that is always there) and GNOME (which shows a power icon without a battery).
+- **Alternatives:** a power icon for it, which would say less than what it opens; a power button of its own, for something used
+  once a day.
+
+## 2026-12-29 · The weather in the top bar opens a pane
+
+- **Decision:** Alex's, from the same proposals. A click shows now, what it feels like, the next six hours and the days
+  ahead. Before, it started the weather app, a whole window for "will it rain at three?".
+- **The app is one button away:** "Open Weather" opens the default app for `x-scheme-handler/weather`, and isn't there without
+  one. The credit the service asks for is in the pane, with its link.
+- **Same data:** `lux-weather` had the hours already and now passes them on. No new requests to any service.
+- **The five days under the calendar stay** for now.
+- **Panes open under their button** (`shell/src/side_pane.rs`), one at a time with the command center and the notifications.
+- **A switch** on the Appearance page, `weather=` in `panel.ini`: only for the bar, the calendar keeps its days.
+- **Alternatives:** the hours in the calendar's pane, which is long already; the app as before.
+
+## 2026-12-29 · What's playing is in the top bar
+
+- **Decision:** Alex's, from the same proposals. The picture, "Title – Artist" (30 characters at most) and a sign, on the left
+  after Apps, where nothing else is that it could move. A click opens a pane with the position, the buttons and the other
+  players; a middle click plays or pauses; the wheel changes the volume, as in KDE.
+- **Only while there is something:** gone when the player stops or closes, and after 10 minutes paused. The card in the
+  command center shows only while the bar doesn't have it, so it's always in one place. `music=` in `panel.ini` leaves it out.
+- **The sign stands still.** Moving, it cost 12 ms of processor time and some 270 wakeups a second at 30 pictures a second.
+  Closed, the shell has as many wakeups (7 a second) and as much memory (77 MB, with the unused panes) as before.
+- **Volume:** the player's own. Browsers accept a volume and ignore it, so the first change is read back, and
+  the computer's is changed from then on for one that did nothing.
+- **Covers** come from `file:` and `data:` addresses only. Nothing is fetched from the internet, so Spotify shows its icon.
+- **When it gets narrow** the title goes first, then tray icons go behind an arrow (`shell/src/fit.rs`); beside a notch each
+  side has its own half.
+- **The bar's color** is measured to where a long title ends, also without music, or the bar would change its look with
+  it. On Fedora's 64 pictures the bar is solid on 23 instead of 20 at 1440x900, and on 17 instead of 14 at 2560x1440.
+- **What players send is checked:** wrong types, a player that hangs and one that crashes with the pane open are in the tests.
+- **Alternatives:** only the picture, on the right (less to see, and it moves the tray); in the center (a notch hides it);
+  buttons in the bar, which the middle click does without.
+
 ## 2026-12-29 · App icons on tiles, made by Lux itself
 
 - **Decision:** Alex's, after trials with pictures: a family of icons of our own, in three steps. This is the first: every
@@ -3137,3 +3186,16 @@ The power readings varied too much from run to run to say what it saves.
   away. Tried in a headless session.
 - **Alternatives:** MoreWaita, Papirus or Hatter alone (none has every app, and each has its own shape); pastel plates and larger icons (Alex
   preferred dark); tiles drawn by the dock (each program would need it); a pack with all tiles made beforehand (shipping others' logos, and new apps have none).
+
+## 2026-12-29 · Keys for the command center and the notifications
+
+- **Decision:** Alex's. Ctrl+Cmd+C opens the command center and Ctrl+Cmd+N the notifications; without Mac shortcuts Super+A and
+  Super+N. A second press closes the pane, on whichever screen it is. It opens on the screen in use and has the keyboard.
+- **The letters** are macOS's, which has both with its fn key (C, N). Super+A and Super+N are Windows 11's. Mac shortcuts
+  with Cmd alone were no choice: Cmd+C copies, Cmd+N opens a window. `lux-mac-keys` leaves Ctrl+Cmd+C alone.
+- **How:** `lux-shell command-center` and `lux-shell notifications` tell the running panel, as Ctrl+Alt+Backspace does. They are in the
+  list under Keyboard shortcuts, where they can be changed.
+- **Not on the lock screen:** plain bindings, which Wayfire keeps from it.
+- **A limit of Wayfire's, not new:** after a change of any setting it reads its keymap again and takes held keys for let go. A
+  shortcut pressed in that very moment goes to the app. Otherwise none of 180 presses was lost.
+- **Alternatives:** GNOME's Super+S and Super+V, which are Save and Paste with Mac shortcuts; fn, which most keyboards keep to themselves.

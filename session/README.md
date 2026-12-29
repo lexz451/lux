@@ -79,6 +79,8 @@ and editing them needs Satty: run `apps/build-satty.sh` before
 | Ctrl+Print or Super+Shift+4 | screenshot of an area |
 | Shift+Print or Super+Shift+3 | screenshot of the screen |
 | Super+Ctrl+Escape | stop recording |
+| Ctrl+Cmd+C (Super+A without Mac shortcuts) | the command center |
+| Ctrl+Cmd+N (Super+N) | the notifications |
 
 In the session: Ctrl+Cmd+Enter opens a terminal (Ptyxis), and Log
 Out is in the command center's power menu. The power button asks before it turns the

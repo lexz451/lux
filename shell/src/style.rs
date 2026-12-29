@@ -1,6 +1,14 @@
 //! The shell's own CSS, on top of libadwaita's stylesheet and the generated
 //! gtk.css (whose CSS variables it uses). Loaded at application priority.
 
+use gtk::glib;
+
+/// One of the panel's own symbols (`assets/`), in the color of its text.
+pub fn asset_icon(svg: &'static [u8]) -> gtk::Image {
+    let icon = gtk::Svg::from_bytes(&glib::Bytes::from_static(svg));
+    gtk::Image::from_paintable(Some(&icon))
+}
+
 const CSS: &str = "
 /* Behind the wallpaper (background.rs): a gradient from the accent color, dark
    enough for the panel's white text. */
@@ -55,7 +63,7 @@ window.lux-panel.solid {
 }
 
 /* The rules for the bar itself name its buttons by their place in the bar
-   (.lux-bar > button, .lux-bar > box > button, the tray's buttons), because
+   (.lux-bar > box > button, the tray's buttons), because
    popovers opened from the panel, like the tray's menus, are its descendants
    in CSS too. */
 
@@ -67,13 +75,14 @@ window.lux-panel.solid {
 
 /* Panel icons at 14px instead of GTK's 16px. Not those of apps in the tray: they have
    space around them in the picture, so at 16px they look as large as ours. */
-.lux-bar > box > button image,
-.lux-bar > button image {
+.lux-bar > box > button image {
   -gtk-icon-size: 14px;
 }
 
-.lux-bar > .lux-apps image,
+.lux-bar > box > .lux-apps image,
+.lux-bar > box > .lux-status > box > image:last-child,
 .lux-bar > box > .lux-tray > button image,
+.lux-bar > box > .lux-playing image,
 .lux-bar > box > .lux-weather image {
   -gtk-icon-size: 16px;
 }
@@ -81,12 +90,8 @@ window.lux-panel.solid {
 /* Panel buttons: 24px high, 4px apart and 6px from the bar's ends. The 3px
    around them are a see-through border, so that a click at the screen's edge
    counts; the corner is that border's, and 9px inside it. */
-.lux-bar {
-  padding: 0 4px;
-}
 .lux-bar > box > button,
-.lux-bar > box > .lux-tray > button,
-.lux-bar > button {
+.lux-bar > box > .lux-tray > button {
   min-height: 24px;
   min-width: 0;
   padding: 0 9px;
@@ -96,15 +101,33 @@ window.lux-panel.solid {
   background-clip: padding-box;
   outline-offset: -5px;
 }
+/* The first and the last reach the screen's edge, and its corners (corner.rs). */
+.lux-bar > box > .lux-apps {
+  margin-left: 0;
+  border-left-width: 6px;
+  border-radius: 15px 12px 12px 15px / 12px;
+}
+.lux-bar > box > .lux-clock {
+  margin-right: 0;
+  border-right-width: 6px;
+  border-radius: 12px 15px 15px 12px / 12px;
+}
+/* What's playing (media/item.rs), with its picture closer to the edge. */
+.lux-bar > box > .lux-playing {
+  padding: 0 8px 0 4px;
+}
+.lux-bar > box > .lux-playing .lux-small-cover {
+  -gtk-icon-size: 18px;
+  border-radius: 4px;
+}
 .lux-bar > box > button:hover,
-.lux-bar > box > .lux-tray > button:hover,
-.lux-bar > button:hover {
+.lux-bar > box > .lux-tray > button:hover {
   background-color: var(--lux-bar-hover);
 }
 .lux-bar > box > button:active,
 .lux-bar > box > button:checked,
 .lux-bar > box > .lux-tray > button:active,
-.lux-bar > button:active {
+.lux-bar > box > .lux-tray > button:checked {
   background-color: var(--lux-bar-open);
 }
 
@@ -224,7 +247,47 @@ window.lux-panel popover {
   background-color: var(--lux-line);
 }
 
-/* What's playing (command_center/media.rs). */
+/* Tray icons without room in the bar (tray/area.rs). */
+.lux-folded > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+/* What's playing: its pane (media/pane.rs), and the command center's card. */
+.lux-music {
+  padding: 10px;
+}
+.lux-music .title {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.lux-music > scale {
+  padding: 6px 0 0;
+}
+.lux-music > scale > trough > slider {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -5px;
+}
+.lux-music > scale:focus:focus-visible > trough > slider {
+  outline-color: var(--accent-color);
+}
+.lux-music .lux-button.flat {
+  min-width: 36px;
+  min-height: 36px;
+}
+.lux-other-player {
+  padding: 6px 8px 6px 14px;
+}
+.lux-other-player .title {
+  font-size: 0.886rem;
+  font-weight: 600;
+}
+.lux-other-player .lux-button.flat {
+  min-width: 32px;
+  min-height: 32px;
+}
 .lux-media {
   padding: 8px;
 }
@@ -238,6 +301,35 @@ window.lux-panel popover {
 .lux-media .lux-button.flat {
   min-width: 32px;
   min-height: 32px;
+}
+
+/* The weather's pane (weather_pane.rs). */
+.lux-weather-now {
+  padding: 6px 8px 4px;
+}
+.lux-weather-now .large {
+  font-size: 2.4rem;
+  font-weight: 300;
+}
+.lux-weather-now .heading {
+  font-size: 1rem;
+}
+.lux-weather-hours {
+  padding: 9px 4px;
+  font-size: 0.886rem;
+}
+.lux-weather-days {
+  padding: 5px 12px;
+  font-size: 0.886rem;
+}
+.lux-weather-days > box {
+  min-height: 28px;
+}
+.lux-weather-foot {
+  padding-left: 10px;
+}
+.lux-weather-foot link {
+  color: inherit;
 }
 
 /* dialog.rs */

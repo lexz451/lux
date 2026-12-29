@@ -1,6 +1,6 @@
 //! The group Lux adds to GNOME's Appearance page: the switch for see-through
-//! app windows and, on a MacBook with a notch, the one for a panel as high as
-//! that. It only writes `~/.config/lux/windows.ini` and `panel.ini`; `lux-bridge` turns
+//! app windows, those for what the top bar shows and, on a MacBook with a notch, the
+//! one for a bar as high as that. It only writes `~/.config/lux/windows.ini` and `panel.ini`; `lux-bridge` turns
 //! the windows see-through, and only where Wayfire blurs what's behind them, and
 //! the panel follows its own.
 
@@ -10,7 +10,22 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gio, glib};
 
-use crate::{ini, panel_config, windows_config};
+use crate::panel_config::{self, Item};
+use crate::{ini, windows_config};
+
+/// What can be left out of the top bar.
+const ITEMS: [(Item, &str, &str); 2] = [
+    (
+        Item::Music,
+        "Music in the Top Bar",
+        "While something plays. Else it's in the command center.",
+    ),
+    (
+        Item::Weather,
+        "Weather in the Top Bar",
+        "A click on it shows the hours and days ahead.",
+    ),
+];
 
 mod imp {
     use super::*;
@@ -18,6 +33,7 @@ mod imp {
     #[derive(Default)]
     pub struct SeeThroughGroup {
         row: adw::SwitchRow,
+        items: [adw::SwitchRow; ITEMS.len()],
         notch: adw::SwitchRow,
         monitors: OnceCell<Vec<gio::FileMonitor>>,
         /// While the files' values are put in the switches.
@@ -50,6 +66,7 @@ mod imp {
                 }
             });
             self.obj().add(&self.row);
+            self.add_items();
             if panel_config::notch().is_some() {
                 self.add_notch();
             }
@@ -71,6 +88,24 @@ mod imp {
     impl PreferencesGroupImpl for SeeThroughGroup {}
 
     impl SeeThroughGroup {
+        fn add_items(&self) {
+            for (row, (item, title, subtitle)) in self.items.iter().zip(ITEMS) {
+                row.set_title(title);
+                row.set_subtitle(subtitle);
+                let weak = self.downgrade();
+                row.connect_active_notify(move |row| {
+                    if let Some(this) = weak.upgrade()
+                        && !this.loading.get()
+                        && let Err(err) = panel_config::set_shows(item, row.is_active())
+                    {
+                        eprintln!("lux-settings: the top bar: {err}");
+                        this.load();
+                    }
+                });
+                self.obj().add(row);
+            }
+        }
+
         fn add_notch(&self) {
             self.notch.set_title("Match the Notch");
             self.notch
@@ -91,6 +126,9 @@ mod imp {
         fn load(&self) {
             self.loading.set(true);
             self.row.set_active(windows_config::see_through());
+            for (row, (item, ..)) in self.items.iter().zip(ITEMS) {
+                row.set_active(panel_config::shows(item));
+            }
             self.notch.set_active(panel_config::match_notch());
             self.loading.set(false);
         }

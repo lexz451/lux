@@ -122,6 +122,8 @@ Vicinae didn't read that file before 2026-12-26.
 ### L-06 Top bar height, and text that follows the wallpaper
 
 State: **built** (2026-12-23); since 2026-12-28 a maximized window doesn't change the bar.
+Since 2026-12-29 it has a controls icon and what's playing (decisions), and Apps and the clock
+reach the corners. The text color is measured to 320px at the left, for a long title.
 
 - The bar is 30px. It takes black or white text by the picture behind the text
   (`shell/src/luminance.rs`, `legible.rs`), measured per screen.
@@ -261,8 +263,9 @@ isn't reached.
 
 ### L-19 Weather
 
-State: **built**. A 16px icon and temperature in the clock button, a five-day
-tile under the calendar.
+State: **built**. A 16px icon and temperature in a button of its own, a five-day
+tile under the calendar. Since 2026-12-29 the button opens a pane, 352px wide, with
+the hours too.
 
 - Data through libgweather, in a process of its own (`lux-weather`). A city from
   its offline list (4349 entries; Berlin is there, Rostock isn't); the forecast

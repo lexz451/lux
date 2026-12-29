@@ -70,6 +70,14 @@ stays, and that `lux-tiles` touches no home from outside (11 seconds). Run it af
 `dev/bench.sh --run python3 dev/bench/amplitube.py` starts `session/lux-amplitube` twice in all the ways it may happen, with
 stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that script.
 
+`dev/bench.sh --run python3 dev/bench/topbar.py` clicks through the top bar and its panes there, at scales 2 and 1
+(about three minutes; `--scale 1` or names of cases for a part, which can run side by side). NetworkManager,
+UPower, logind, music players, tray icons, the weather and the programs it starts are made up (`dev/bench/fake.py`), so it can choose Power Off. Run it after a change to the panel.
+
+`dev/bench.sh --run python3 dev/bench/pane-keys.py shell/target/release` presses the keys for the command center and the
+notifications, with Mac shortcuts and without (`--mode mac` or `other` for one, half a minute each): on two screens,
+on the lock screen, over an open menu, and changed in Settings.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only
@@ -98,7 +106,7 @@ How the nested session is kept apart from the host desktop:
 - `lux-tiles` looks for new apps every 5 seconds, in place of systemd, and writes to `.dev-data/icons/Tiles`.
 - `lux-weather` runs too, with a cache of its own (`.dev-data/cache`). `lux-events` doesn't:
   it would start Evolution Data Server, which keeps files in your own `~/.cache`.
-- `LUX_SESSION` stays unset, so Suspend, Restart and Power Off only print what they
+- `LUX_SESSION` stays unset, so Sleep, Restart and Power Off only print what they
   would do, the power button stays the host's, and do not disturb is only kept in
   memory. Restart and Power Off do close the apps in the session first, and Log Out
   ends it.

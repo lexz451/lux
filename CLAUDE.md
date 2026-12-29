@@ -162,6 +162,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   system services, and `own_settings()` before changing GNOME settings.
 - **A new plugin** needs its `subdir` in `compositor/plugins/meson.build` and, to be loaded,
   its name in `plugins` in `session/wayfire.ini`.
+- **The top bar** opens panes (`shell/src/side_pane.rs`), one at a time: a new one also goes in `Services` in
+  `panel.rs` and by its namespace in `session/wayfire.ini` (blur, and no fade). Try changes with `dev/bench/topbar.py`.
 - **Look:** shared colors, sizes and shapes of the shell are in `src/surface.rs`; those of
   apps come from `theme/palette.toml`.
 

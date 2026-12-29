@@ -1,6 +1,7 @@
 //! What lux-shell puts on each screen: the background and the panel. What they
 //! show and open is there once (`Services`), and every panel has buttons for it.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -8,16 +9,43 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::notch::panel_height;
-use lux_shell::weather::{self, Weather};
-use lux_shell::{ini, panel_config, wayfire};
+use lux_shell::side_pane::{Change, SidePane};
+use lux_shell::{ini, locked, monitors, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
+use crate::corner::CornerButton;
+use crate::media::Media;
+use crate::media::item::MusicItem;
+use crate::media::pane::MusicPane;
 use crate::notifications::Notifications;
 use crate::recording::Recording;
 use crate::shared::Shared;
 use crate::sharing::Sharing;
+use crate::style::asset_icon;
 use crate::tray::Tray;
-use crate::{background, clock, layout, legible, menus};
+use crate::weather_pane::WeatherPane;
+use crate::{background, clock, fit, layout, legible, menus, remote};
+
+/// What `lux-shell` can be told to open or close, by the shortcuts for them
+/// (session/wayfire.ini).
+pub const PANES: [&str; 2] = ["command-center", "notifications"];
+/// The app's action for them.
+const PANE_ACTION: &str = "toggle-pane";
+
+/// `lux-shell command-center` and the like, a process of its own.
+pub fn tell(word: &str) -> glib::ExitCode {
+    // Wayfire keeps the key from the lock screen; this is for one that was pressed just before.
+    if locked() {
+        return glib::ExitCode::SUCCESS;
+    }
+    match remote::activate(PANE_ACTION, word) {
+        Ok(()) => glib::ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("lux-shell: {word}: no answer from the panel: {err}");
+            glib::ExitCode::FAILURE
+        }
+    }
+}
 
 pub struct Services {
     notifications: Rc<Notifications>,
@@ -25,7 +53,9 @@ pub struct Services {
     recording: Rc<Recording>,
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
-    weather: Rc<Shared<Weather>>,
+    weather: Rc<WeatherPane>,
+    pub media: Rc<Media>,
+    music: MusicPane,
     /// The names of the screens with a window under the panel.
     pub under: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
@@ -48,21 +78,83 @@ impl Services {
         let follow = Rc::clone(&high_contrast);
         style.connect_high_contrast_notify(move |style| follow.set(style.is_high_contrast()));
         let recording = Recording::new();
-        Services {
-            command_center: command_center::new(app, &notifications),
+        let media = Media::new(app);
+        let services = Services {
+            command_center: command_center::new(app, &notifications, &media),
             notifications,
             sharing: Sharing::new(&recording),
             recording,
             tray: Tray::new(),
-            weather: weather::follow(),
+            weather: WeatherPane::new(app),
+            music: MusicPane::new(app, &media),
+            media,
             under,
             high_contrast,
+        };
+        services.one_pane_at_a_time();
+        services
+    }
+
+    /// Add the app's action for `PANES`.
+    pub fn install(self: &Rc<Self>, app: &adw::Application) {
+        let action = gio::SimpleAction::new(PANE_ACTION, Some(glib::VariantTy::STRING));
+        let this = Rc::clone(self);
+        action.connect_activate(move |_, word| {
+            if let Some(word) = word.and_then(|word| word.str()) {
+                this.toggle_pane(word);
+            }
+        });
+        app.add_action(&action);
+    }
+
+    /// Open a pane on the screen in use, or close it, wherever it is.
+    fn toggle_pane(&self, word: &str) {
+        let screen = wayfire::focused_output().unwrap_or_else(|err| {
+            eprintln!("lux-shell: the screen in use: {err}");
+            let first = monitors::every().into_iter().next();
+            let name = first.and_then(|monitor| monitor.connector());
+            name.unwrap_or_default().into()
+        });
+        menus::close();
+        match word {
+            "command-center" => self.command_center.pane.toggle(&screen),
+            "notifications" if self.notifications.pane.get().is_empty() => {
+                self.notifications.toggle_pane(&screen);
+            }
+            "notifications" => self.notifications.close_pane(),
+            _ => {}
         }
+    }
+
+    /// The notifications' is a program of its own, which knows nothing of the others.
+    fn one_pane_at_a_time(&self) {
+        for pane in [
+            &self.command_center.pane,
+            &self.weather.pane,
+            &self.music.pane,
+        ] {
+            let notifications = Rc::clone(&self.notifications);
+            pane.connect_changed(move |change| {
+                if change == Change::Opened {
+                    notifications.close_pane();
+                }
+            });
+        }
+        let was_on = Cell::new(false);
+        let notifications = Rc::downgrade(&self.notifications);
+        self.notifications.connect_changed(move || {
+            let pane = notifications.upgrade().map(|n| n.pane.get());
+            let on = pane.is_some_and(|screen| !screen.is_empty());
+            if on && !was_on.replace(on) {
+                SidePane::close_open();
+            }
+            was_on.set(on);
+        });
     }
 
     fn close_panes(&self) {
         self.notifications.close_pane();
-        self.command_center.close();
+        SidePane::close_open();
     }
 }
 
@@ -134,18 +226,31 @@ pub fn open(
         let _ = &watch;
     });
 
-    // The Apps button on the left; on the right the status icons, then
-    // the date and time at the far end, as in macOS. The center stays empty.
+    // The Apps button on the left, then what's playing: nothing else is there that it
+    // could move. On the right the date and time at the far end, as in macOS. The
+    // center stays empty: a notch may be there.
     let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
+    let weather = services.weather.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
-    let (start, end) = (apps_button(), end(services, &status, &clock));
+    let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    start.append(&apps_button());
+    let music = MusicItem::new(&services.media, &services.music, name);
+    start.append(&music.button);
+    let tray = services.tray.area();
+    let end = end(services, &tray.root, &weather, &status, &clock);
     bar.set_start_widget(Some(&start));
     bar.set_end_widget(Some(&end));
-    close_on_click(&bar, services, &clock, &status);
+    let sides = vec![
+        (status, Rc::clone(&services.command_center.pane)),
+        (weather, Rc::clone(&services.weather.pane)),
+        (music.button.clone(), Rc::clone(&services.music.pane)),
+    ];
+    close_on_click(&bar, services, &clock, sides);
     window.set_child(Some(&bar));
 
+    fit::follow(&window, monitor, (&start, &end), music, tray);
     let ends = [start.upcast_ref(), end.upcast_ref()];
     legible::follow(&window, monitor, name, ends, services);
     window.present();
@@ -162,7 +267,7 @@ fn close_on_click(
     bar: &gtk::CenterBox,
     services: &Rc<Services>,
     clock: &gtk::ToggleButton,
-    status: &gtk::ToggleButton,
+    sides: Vec<(gtk::ToggleButton, Rc<SidePane>)>,
 ) {
     let click = gtk::GestureClick::new();
     click.set_button(0);
@@ -174,8 +279,6 @@ fn close_on_click(
         services,
         #[weak]
         clock,
-        #[weak]
-        status,
         move |_, _, x, y| {
             if let Some(window) = bar.root() {
                 menus::close_others(&window);
@@ -189,8 +292,10 @@ fn close_on_click(
             if !on(&clock) {
                 services.notifications.close_pane();
             }
-            if !on(&status) {
-                services.command_center.close();
+            for (button, pane) in &sides {
+                if !on(button) {
+                    pane.close();
+                }
             }
         }
     ));
@@ -199,11 +304,10 @@ fn close_on_click(
 
 /// Opens and closes Vicinae, the launcher, like Super+Space does
 /// (session/wayfire.ini).
-fn apps_button() -> gtk::Button {
+fn apps_button() -> CornerButton {
     static ICON: &[u8] = include_bytes!("../assets/apps-symbolic.svg");
-    let icon = gtk::Svg::from_bytes(&glib::Bytes::from_static(ICON));
-    let button = gtk::Button::new();
-    button.set_child(Some(&gtk::Image::from_paintable(Some(&icon))));
+    let button = CornerButton::default();
+    button.set_child(Some(&asset_icon(ICON)));
     button.set_has_frame(false);
     button.add_css_class("lux-apps");
     button.set_tooltip_text(Some("Apps"));
@@ -225,17 +329,23 @@ pub fn vicinae(command: &str) {
 }
 
 /// The right end: who captures the screen and the recording, while there are
-/// any, tray icons from apps, the keyboard layout, the system status button,
-/// which opens the command center, the weather, which opens its app, then the clock,
-/// which opens the notifications.
-fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
+/// any, tray icons from apps, the keyboard layout, the weather, the system status button, which opens the command center, then the clock, which
+/// opens the notifications. The last two are always there, so nothing that comes or
+/// goes moves them.
+fn end(
+    services: &Services,
+    tray: &gtk::Box,
+    weather: &gtk::ToggleButton,
+    status: &gtk::ToggleButton,
+    clock: &gtk::ToggleButton,
+) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.sharing.button());
     end.append(&services.recording.button());
-    end.append(&services.tray.area());
+    end.append(tray);
     end.append(&layout::button());
+    end.append(weather);
     end.append(status);
-    end.append(&clock::weather_button(&services.weather));
     end.append(clock);
     end
 }
