@@ -16,6 +16,11 @@ window.lux-dock-window {
 .lux-dock-stage {
   background: linear-gradient(rgb(0 0 0 / 0.5%), rgb(0 0 0 / 0.5%)) left bottom / 1px 1px no-repeat;
 }
+/* libadwaita outlines what takes a drop, here all around the dock. The dock marks the
+   item under the pointer instead. */
+.lux-dock-stage:drop(active) {
+  box-shadow: none;
+}
 .lux-dock.away {
   transform: translateY(130px);
   /* Once it's off the screen. Without it GTK leaves out the last frame, and

@@ -169,16 +169,6 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 Asked for by Alex on 2026-12-28.
 
-### Dragging in the dock draws a rectangle around it
-
-- **What is seen:** while an item is dragged along the dock, a rectangle larger than the dock
-  has an outline.
-- **Likely cause**, from the code, not tried: libadwaita outlines whatever takes a drop
-  (`:not(window):drop(active)`, 1px in the accent color). In the dock that is `stage`, the area around
-  the visible dock (`accept_drops` in `shell/src/dock/view.rs`).
-- **What could fix it:** no `box-shadow` for it in `shell/src/dock/style.rs`. The mark on the app or the trash
-  a file is dropped onto is the dock's own and stays.
-
 ### A faster Alt+Tab, with previews
 
 - **Now:** Wayfire's `switcher`. It turns the windows themselves in 3D, at its default of 500 ms.
