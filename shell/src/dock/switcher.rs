@@ -24,8 +24,13 @@ impl Told {
         self.0.borrow_mut().clear();
     }
 
-    /// Only what is new: with each app's first window, usually.
+    /// Only what is new: with each app's first window, usually. The plugin says what it
+    /// knows, which is nothing after it was loaded anew.
     pub fn tell<'a>(&self, items: impl Iterator<Item = &'a Item>, renderer: &gsk::Renderer) {
+        // Without the plugin, there's nobody to tell.
+        let Ok(known) = wayfire::switcher_apps() else {
+            return;
+        };
         for item in items {
             let mut ids: Vec<String> = item
                 .windows
@@ -39,7 +44,7 @@ impl Told {
                 continue;
             }
             let new = (item.name.clone(), ids);
-            if self.0.borrow().get(&item.id) == Some(&new) {
+            if known.contains(&item.id) && self.0.borrow().get(&item.id) == Some(&new) {
                 continue;
             }
             let icon = item.icon().and_then(|icon| pixels(&icon, renderer));
@@ -47,8 +52,8 @@ impl Told {
             let icon = icon.as_deref().unwrap_or_default();
             if let Err(err) = wayfire::set_switcher_app(&item.id, &new.0, &new.1, SIZE, icon) {
                 eprintln!("lux-dock: an app's name for the switcher: {err}");
+                continue;
             }
-            // Also after an error: without the plugin there would be one each time.
             self.0.borrow_mut().insert(item.id.clone(), new);
         }
     }

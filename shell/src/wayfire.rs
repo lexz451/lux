@@ -303,6 +303,18 @@ pub fn set_switcher_app(
     }
 }
 
+/// The apps those cards know. An error without the plugin.
+pub fn switcher_apps() -> io::Result<Vec<String>> {
+    let reply = call(&json!({"method": "lux-switcher/state", "data": {}}))?;
+    let apps = reply["apps"].as_array();
+    apps.map(|apps| {
+        apps.iter()
+            .filter_map(|app| app.as_str().map(str::to_owned))
+            .collect()
+    })
+    .ok_or_else(|| io::Error::other(reply.to_string()))
+}
+
 /// Whether any app has a window open, also minimized or on another workspace.
 pub fn has_windows() -> io::Result<bool> {
     let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;

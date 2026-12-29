@@ -18,13 +18,14 @@
  *   lux-switcher/app {"app": "org.gnome.Nautilus.desktop", "name": "Files",
  *       "app-ids": ["org.gnome.Nautilus"], "size": 64, "icon": <pixels in base64>}
  *
- * The pixels are B, G, R, A, premultiplied. `lux-switcher/state` says what is shown, for
- * dev/bench/switcher.py.
+ * The pixels are B, G, R, A, premultiplied. `lux-switcher/state` says which apps it was told
+ * of, for the dock, and what is shown, for dev/bench/switcher.py.
  */
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,12 @@ wf::owned_texture_t to_texture(cairo_surface_t *surface)
     cairo_surface_flush(surface);
     wf::owned_texture_t texture{surface};
     cairo_surface_destroy(surface);
+    // Without memory for it there is one with nothing in it, which can't be drawn.
+    if (!texture.get_texture() || !texture.get_texture()->get_wlr_texture())
+    {
+        return {};
+    }
+
     return texture;
 }
 
@@ -328,15 +335,23 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         return last;
     }
 
+    // Empty without one, for which Wayfire has a word.
+    static std::string id_of(wayfire_toplevel_view view)
+    {
+        const auto id = view->get_app_id();
+        return id == "nil" ? "" : id;
+    }
+
     std::shared_ptr<app_t> app_of(wayfire_toplevel_view view) const
     {
-        auto found = apps.find(view->get_app_id());
+        const auto id = id_of(view);
+        auto found    = id.empty() ? apps.end() : apps.find(id);
         return found == apps.end() ? nullptr : found->second;
     }
 
     std::string key_of(wayfire_toplevel_view view) const
     {
-        const auto id = view->get_app_id();
+        const auto id = id_of(view);
         if (!by_app || id.empty())
         {
             return "window:" + std::to_string(view->get_id());
@@ -426,6 +441,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         wf::get_core().connect(&on_modifiers);
         wf::get_core().connect(&on_unmapped);
         wf::get_core().connect(&on_mapped);
+        wf::get_core().connect(&on_other_output);
         wf::get_core().output_layout->connect(&on_output_gone);
         wf::get_core().output_layout->connect(&on_layout);
         show_timer.set_timeout(std::max(1, (int)delay), [=] () { show(); });
@@ -444,6 +460,12 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         {
             // It was let go where this didn't hear of it.
             choose();
+            return;
+        }
+
+        // An app would take the grab for the end of the drag, and drop what is dragged.
+        if (wf::get_core().get_current_seat()->drag)
+        {
             return;
         }
 
@@ -493,7 +515,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         {
             card.name.clear();
             write_label(card);
-            take_picture(card);
+            take_picture(card, false);
         }
 
         free_scratch();
@@ -518,7 +540,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
     {
         const auto app = app_of(card.front());
         const auto title = card.front()->get_title();
-        const auto id    = card.front()->get_app_id();
+        const auto id    = id_of(card.front());
         std::string name = by_app && app ? app->name : title;
         for (const auto& other : {title, app ? app->name : "", id})
         {
@@ -564,7 +586,8 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
 
     // The window without its shadow, as the graphics card has it. Made smaller by halves:
     // in one step, most of the window's pixels wouldn't count and text would be ragged.
-    void take_picture(card_t& card)
+    // Not `anew`, one of the same size stays.
+    void take_picture(card_t& card, bool anew)
     {
         auto view = card.front();
         const auto window = view->get_geometry();
@@ -580,6 +603,11 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             std::max(1, (int)std::round(window.width * fits * shown->scale)),
             std::max(1, (int)std::round(window.height * fits * shown->scale))};
         card.picture_size = {wanted.width / shown->scale, wanted.height / shown->scale};
+        if (!anew && card.picture.get_buffer() && (card.picture.get_size() == wanted))
+        {
+            return;
+        }
+
         if (card.picture.allocate(wanted) == wf::buffer_reallocation_result_t::FAILED)
         {
             card.picture.free();
@@ -648,7 +676,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
 
         auto& card = shown->cards[again];
         write_label(card);
-        take_picture(card);
+        take_picture(card, true);
         free_scratch();
         wf::scene::damage_node(node, wf::regionf_t{shown->snap(shown->layout.card(again))});
         again = (again + 1) % shown->cards.size();
@@ -706,6 +734,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         on_modifiers.disconnect();
         on_unmapped.disconnect();
         on_mapped.disconnect();
+        on_other_output.disconnect();
         on_output_gone.disconnect();
         on_layout.disconnect();
         free_scratch();
@@ -899,6 +928,8 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             }
 
             windows.erase(window);
+            // It may be of this window. And Wayfire doesn't free it when another card moves here.
+            cards[i].picture.free();
             if (windows.empty())
             {
                 cards.erase(cards.begin() + i);
@@ -955,6 +986,16 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         if (ev->output == shown->output)
         {
             close();
+        }
+    };
+
+    // A click there, for one: the keyboard is with that screen's windows now, and stays there.
+    wf::signal::connection_t<wf::output_gain_focus_signal> on_other_output =
+        [=] (wf::output_gain_focus_signal *ev)
+    {
+        if (ev->output != shown->output)
+        {
+            later.run_once([=] () { close(); });
         }
     };
 
@@ -1016,6 +1057,16 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         reply["open"]  = bool(shown);
         reply["shown"] = bool(node);
         reply["glass"] = bool(glass);
+        reply["apps"]  = wf::json_t::array();
+        std::set<std::string> known;
+        for (const auto& [_, app] : apps)
+        {
+            if (known.insert(app->id).second)
+            {
+                reply["apps"].append(app->id);
+            }
+        }
+
         reply["cards"] = wf::json_t::array();
         if (shown)
         {

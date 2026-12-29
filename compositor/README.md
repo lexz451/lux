@@ -264,11 +264,15 @@ too, Escape or a click beside them cancels.
 - **Solid**, or see-through over blur (`see_through`, also from `lux-bridge`) with see-through app windows. The
   blur is `lux-glass`'s: any plugin can ask it for one with the signal in `lux-glass/glass-signal.hpp`. It's read when the cards open.
 - **Icons and names come from the dock**, over IPC (`lux-switcher/app`): the compositor reads no icon files. Without the dock
-  there are titles and no icons.
+  there are titles and no icons. It asks with each change of the windows which apps are known (`lux-switcher/state`), and
+  tells the rest: all of them after the plugin was loaded anew. Windows without an app ID get a card each.
 - **The app keeps the keyboard until the cards show**, so a short press doesn't make its window look inactive.
-- **It doesn't open** on the lock screen, during a drag or in the overview. It does while a workspace slides in, or a quick
-  second press would get lost.
+- **It doesn't open** on the lock screen, while a window is dragged or in the overview. It does while a workspace slides in, or a
+  quick second press would get lost. While something is dragged from an app, a file for example, a short press works and
+  the cards stay away: the app would take their grab for the end of the drag.
+- **Going to another screen**, with a click for example, closes the cards, and the focus stays there.
 - **Pictures** are taken again once a second, one card at a time: twelve at once took 22 ms of the GPU, longer than a frame.
+  When a card comes or goes, the others keep theirs.
 - **The keys** are still those of Wayfire's own switcher (`switcher/next_view`, `prev_view`), so the Shortcuts page and changed keys
   stay as they were. **The way back:** `switcher` in place of `lux-switcher` in the list of plugins.
 - **Tests:** `test.cpp` for the layout, `dev/bench/switcher.py` for the rest.

@@ -1,6 +1,7 @@
 """Cmd+Tab (compositor/plugins/lux-switcher): what it shows and where it goes, and what may
 come at the wrong moment: windows that close, open or change size, a screen that is unplugged
-or locked, another program's grab. Says whether Wayfire is still there. At scales 2 and 1.
+or locked, another program's grab. After each case no app may be left with a key down. Says
+whether Wayfire is still there. At scales 2 and 1.
 
 usage: dev/bench.sh --run python3 dev/bench/switcher.py [--shell DIR] [--shots DIR] [--scale 1|2] [CASE...]
        dev/bench.sh --run python3 dev/bench/switcher.py --time | --time-old
@@ -89,10 +90,58 @@ def focused():
     return info and info["title"]
 
 
-def open_window(name, app="foot", x=100, y=100, width=600, height=400, script=STILL):
-    programs[name] = subprocess.Popen(
-        ["foot", "--app-id", app, "--title", name, "-o", "locked-title=yes", "-o", "csd.preferred=server",
-         "sh", "-c", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def build(name, *protocols):
+    """The program of this name beside this script, once."""
+    folder = os.environ["XDG_CACHE_HOME"]
+    program = f"{folder}/{name}"
+    if os.path.exists(program):
+        return program
+    sources = [os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{name}.c")]
+    for protocol in protocols:
+        path = f"{folder}/{os.path.basename(protocol)}"
+        for kind, end in (("client-header", "h"), ("private-code", "c")):
+            subprocess.run(["wayland-scanner", kind, f"/usr/share/wayland-protocols/{protocol}.xml", f"{path}.{end}"],
+                           check=True)
+        sources.append(f"{path}.c")
+    subprocess.run(["cc", "-I", folder, *sources, "-o", program, "-lwayland-client"], check=True)
+    return program
+
+
+def told(name):
+    """What the window's program was told, line by line. Not for a terminal."""
+    path = f"{os.environ['XDG_CACHE_HOME']}/{name}.told"
+    if not os.path.exists(path):
+        return []
+    with open(path) as file:
+        return file.read().splitlines()
+
+
+def keys_down(name):
+    """What its program takes for held."""
+    down, modifiers = set(), "0"
+    for line in told(name):
+        what, *rest = line.split()
+        if what in ("enter", "leave"):
+            down, modifiers = set(rest), "0"
+        elif what == "down":
+            down.add(rest[0])
+        elif what == "up":
+            down.discard(rest[0])
+        elif what == "modifiers":
+            modifiers = rest[0]
+    return down | ({f"modifiers {modifiers}"} if modifiers != "0" else set())
+
+
+def open_window(name, app="foot", x=100, y=100, width=600, height=400, script=None, drags=False):
+    """With a script it's a terminal, which has a title bar."""
+    if script:
+        programs[name] = subprocess.Popen(
+            ["foot", "--app-id", app, "--title", name, "-o", "locked-title=yes", "-o", "csd.preferred=server",
+             "sh", "-c", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        with open(f"{os.environ['XDG_CACHE_HOME']}/{name}.told", "w") as file:
+            programs[name] = subprocess.Popen(
+                [build("client", "stable/xdg-shell/xdg-shell"), name, app, *(["drag"] if drags else [])], stdout=file)
     wait(f"the window {name}", lambda: find(name))
     ipc.call("window-rules/configure-view", id=find(name)["id"],
              geometry={"x": x, "y": y, "width": width, "height": height})
@@ -152,6 +201,25 @@ def shot(name):
     if args.shots:
         os.makedirs(args.shots, exist_ok=True)
         subprocess.run(["grim", "-o", "HEADLESS-1", f"{args.shots}/{name}-{SCALE}.png"], check=True)
+
+
+def plugins(change):
+    now = ipc.call("wayfire/get-config-option", option="core/plugins")["value"]
+    ipc.call("wayfire/set-config-options", **{"core/plugins": change(now)})
+    return now
+
+
+def buffers():
+    """How many descriptors of pictures on the graphics card Wayfire has."""
+    credentials = ipc.socket.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    folder = f"/proc/{struct.unpack('3i', credentials)[0]}/fd"
+    count = 0
+    for name in os.listdir(folder):
+        try:
+            count += "dmabuf" in os.readlink(f"{folder}/{name}")
+        except FileNotFoundError:
+            pass
+    return count
 
 
 def three():
@@ -341,9 +409,9 @@ def closing():
     programs["five"] = open_programs
     wait("the new one", lambda: "five" in names())
     expect(names()[-1], "five", "the new one's place")
-    for size in (200, 900, 300, 1200):
+    for size in (1, 200, 900, 300, 3000, 1200):
         ipc.call("window-rules/configure-view", id=find("one")["id"],
-                 geometry={"x": 50, "y": 50, "width": size, "height": size // 2})
+                 geometry={"x": 50, "y": 50, "width": size, "height": size // 2 + 1})
         time.sleep(0.05)
     time.sleep(1.2)
     for name in ("five", "two", "one"):
@@ -357,6 +425,67 @@ def closing():
     for name in ("three", "two", "one"):
         close_window(name)
     let_go()
+
+
+def left_behind():
+    """No picture stays when windows close under their cards."""
+    def at_rest():
+        # What closed windows and the dock had goes with the first frames after a pause.
+        time.sleep(1)
+        open_window("last", "last")
+        close_window("last")
+        time.sleep(1)
+        return buffers()
+
+    before = at_rest()
+    for _ in range(4):
+        for i in range(6):
+            open_window(f"window {i}", f"app {i}")
+        open_cards()
+        for name in names()[:5]:
+            close_window(name)
+        let_go()
+        close_window(next(iter(programs)))
+    # 20 pictures of three descriptors each.
+    after = at_rest()
+    assert after - before < 15, f"descriptors before and after: {before}, {after}"
+    return f"fine ({before} descriptors before, {after} after)"
+
+
+def no_app_id():
+    """One card for each window without an app ID, by its title."""
+    open_window("one", "")
+    open_window("two", "")
+    time.sleep(0.3)
+    open_cards()
+    expect([(card["name"], card["windows"]) for card in state()["cards"]], [("two", 1), ("one", 1)], "cards")
+    let_go()
+    goes_to("one")
+
+
+def told_again():
+    """The dock's names, after the plugin was away and an app came meanwhile."""
+    if not args.shell:
+        return "not tried without --shell"
+
+    def shown_names():
+        open_cards()
+        found = [card["name"] for card in state()["cards"]]
+        let_go()
+        return found
+
+    open_window("one", "org.gnome.TextEditor")
+    time.sleep(0.5)
+    expect(shown_names(), ["Text Editor"], "names")
+    before = plugins(lambda now: now.replace("lux-switcher", ""))
+    wait("the plugin to go", lambda: "error" in ipc.ask("lux-switcher/state"))
+    open_window("two", "came.meanwhile")
+    time.sleep(0.5)
+    plugins(lambda _: before)
+    wait("the plugin", lambda: "error" not in ipc.ask("lux-switcher/state"))
+    open_window("three", "three")
+    time.sleep(0.5)
+    expect(shown_names(), ["three", "came.meanwhile", "Text Editor"], "names after it was away")
 
 
 def nothing():
@@ -381,6 +510,8 @@ def fullscreen():
 def other_grab():
     """The key comes while a window is dragged, or is let go in the overview."""
     three()
+    close_window("three")
+    open_window("three", "three", 400, 260, script=STILL)
     # It isn't dragged while it still opens.
     time.sleep(0.5)
     box = find("three")["geometry"]
@@ -410,6 +541,39 @@ def other_grab():
     time.sleep(0.3)
 
 
+def dragging():
+    """Something is dragged from an app: it isn't dropped by the cards."""
+    open_window("target", "target", 50, 50)
+    open_window("source", "source", 750, 50, drags=True)
+    time.sleep(0.5)
+    for held in (False, True):
+        ipc.call("stipc/move_cursor", x=800, y=200)
+        ipc.call("stipc/feed_button", combo="BTN_LEFT", mode="press")
+        wait("the drag", lambda: told("source").count("drags") == held + 1, 1)
+        for step in range(6):
+            ipc.call("stipc/move_cursor", x=800 + 10 * step, y=220)
+            time.sleep(0.01)
+        key(CMD, True)
+        tap("KEY_TAB")
+        if held:
+            time.sleep(0.3)
+            tap("KEY_TAB")
+            tap("KEY_TAB")
+            time.sleep(0.1)
+            now, dropped = state()["shown"], told("source").count("let go")
+            expect((now, dropped), (False, 1), "cards, and drops with the button still down")
+        let_go()
+        goes_to("target")
+        ipc.call("stipc/move_cursor", x=200, y=200)
+        time.sleep(0.05)
+        ipc.call("stipc/feed_button", combo="BTN_LEFT", mode="release")
+        wait("the drop", lambda: told("target").count("got it") == held + 1, 1)
+        expect(told("source").count("got it"), 0, "dropped where it came from")
+        # Back, for the next.
+        ipc.call("window-rules/focus-view", id=find("source")["id"])
+        goes_to("source")
+
+
 def screens():
     """Unplugged while it's open; windows of another screen."""
     three()
@@ -422,6 +586,19 @@ def screens():
     expect(selected(), "one", "the other screen's")
     let_go()
     goes_to("one")
+    # A click on a window of the other screen, with the cards on this one.
+    ipc.call("window-rules/focus-view", id=find("three")["id"])
+    goes_to("three")
+    open_cards()
+    expect(state()["output"], "HEADLESS-1", "the screen it's on")
+    there, window = second["geometry"], find("one")["geometry"]
+    ipc.call("stipc/move_cursor", x=there["x"] + window["x"] + 50, y=there["y"] + window["y"] + 50)
+    ipc.call("stipc/feed_button", combo="BTN_LEFT", mode="full")
+    time.sleep(0.1)
+    expect((state()["open"], focused()), (False, "one"), "open, and the focus, after a click there")
+    key(CMD, False)
+    time.sleep(0.1)
+    expect(focused(), "one", "the focus after letting go")
     wait("the other screen", lambda: ipc.call("window-rules/get-focused-output")["info"]["name"] == second["name"], 2)
     open_cards()
     expect(state()["output"], second["name"], "the screen it's on")
@@ -458,15 +635,19 @@ def see_through():
     ipc.call("wayfire/set-config-options", **{"lux-switcher/see_through": "false"})
 
 
-def build_locker():
-    folder = os.environ["XDG_CACHE_HOME"]
-    protocol = "/usr/share/wayland-protocols/staging/ext-session-lock/ext-session-lock-v1.xml"
-    for kind, end in (("client-header", "h"), ("private-code", "c")):
-        subprocess.run(["wayland-scanner", kind, protocol, f"{folder}/ext-session-lock-v1.{end}"], check=True)
-    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "locker.c")
-    subprocess.run(["cc", "-I", folder, source, f"{folder}/ext-session-lock-v1.c", "-o", f"{folder}/locker",
-                    "-lwayland-client"], check=True)
-    return f"{folder}/locker"
+def lock_screen():
+    """A locker that has locked."""
+    locker = subprocess.Popen([build("locker", "staging/ext-session-lock/ext-session-lock-v1")],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    expect(locker.stdout.readline(), b"locked\n", "the locker")
+    return locker
+
+
+def unlock(locker):
+    locker.stdin.write(b"unlock\n")
+    locker.stdin.close()
+    locker.wait(5)
+    time.sleep(0.5)
 
 
 def pixels():
@@ -478,8 +659,7 @@ def lock():
     """Nothing of it over the lock screen, and the keys do nothing there."""
     three()
     open_cards()
-    locker = subprocess.Popen([build_locker()], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    expect(locker.stdout.readline(), b"locked\n", "the locker")
+    locker = lock_screen()
     time.sleep(0.4)
     expect(state()["open"], False, "open over the lock screen")
     expect(set(pixels()), {0}, "colors on the lock screen")
@@ -490,10 +670,7 @@ def lock():
     time.sleep(0.4)
     expect(set(pixels()), {0}, "colors on the lock screen")
     key(CMD, False)
-    locker.stdin.write(b"unlock\n")
-    locker.stdin.close()
-    locker.wait(5)
-    time.sleep(0.5)
+    unlock(locker)
     expect(focused(), "three", "after unlocking")
     key(CMD, True)
     tap("KEY_TAB")
@@ -501,10 +678,40 @@ def lock():
     goes_to("two")
 
 
+def lock_early():
+    """Locked before the cards show, and a locker that crashes: still locked then."""
+    three()
+    build("locker", "staging/ext-session-lock/ext-session-lock-v1")
+    ipc.call("wayfire/set-config-options", **{"lux-switcher/delay": 600})
+    key(CMD, True)
+    tap("KEY_TAB")
+    locker = lock_screen()
+    expect(state()["open"], False, "open once it's locked")
+    time.sleep(0.7)
+    expect(set(pixels()), {0}, "colors on the lock screen")
+    key(CMD, False)
+    ipc.call("wayfire/set-config-options", **{"lux-switcher/delay": 150})
+    locker.kill()
+    locker.wait()
+    time.sleep(0.3)
+    before, lines = pixels(), [told(name) for name in programs]
+    for name in ("KEY_TAB", "KEY_ENTER", "KEY_ESC"):
+        key(CMD, True)
+        tap("KEY_TAB")
+        expect(state()["open"], False, "opened without the locker")
+        time.sleep(0.2)
+        tap(name)
+        key(CMD, False)
+    assert pixels() == before, "the screen changed without the locker"
+    expect([told(name) for name in programs], lines, "what apps were told while it was locked")
+    unlock(lock_screen())
+    expect(focused(), "three", "after unlocking")
+
+
 def many():
     """All at once, in a hurry."""
     for i in range(12):
-        open_window(f"window {i}", f"app {i}", 30 * i, 20 * i, 900, 600, BUSY if i % 4 == 0 else STILL)
+        open_window(f"window {i}", f"app {i}", 30 * i, 20 * i, 900, 600, script=BUSY if i % 4 == 0 else None)
     open_cards()
     expect(len(state()["cards"]), 12, "cards")
     if SCALE == "2":
@@ -526,8 +733,8 @@ def many():
         let_go()
 
 
-CASES = [quick, keys, mouse, apps, minimized, workspaces, closing, nothing, fullscreen, other_grab,
-         screens, see_through, lock, many]
+CASES = [quick, keys, mouse, apps, minimized, workspaces, closing, left_behind, no_app_id, told_again, nothing,
+         fullscreen, other_grab, dragging, screens, see_through, lock, lock_early, many]
 
 
 # ----------------------------------------------------------------------- how fast
@@ -575,12 +782,11 @@ def second():
 
 def measure():
     if args.time_old:
-        plugins = ipc.call("wayfire/get-config-option", option="core/plugins")["value"]
-        ipc.call("wayfire/set-config-options", **{"core/plugins": plugins.replace("lux-switcher", "switcher")})
+        plugins(lambda now: now.replace("lux-switcher", "switcher"))
         wait("the other switcher", lambda: "error" in ipc.ask("lux-switcher/state"))
     print("milliseconds from the key; median (lowest-highest)")
     for i in range(12):
-        open_window(f"window {i}", f"app {i}", 30 * i, 20 * i, 1000, 700)
+        open_window(f"window {i}", f"app {i}", 30 * i, 20 * i, 1000, 700, STILL)
         if i not in (2, 11):
             continue
         time.sleep(0.5)
@@ -606,6 +812,17 @@ def measure():
             print("  held still:", frames(), flush=True)
             let_go()
             time.sleep(0.3)
+    if not args.time_old:
+        open_cards()
+        for name in [*programs][:10]:
+            programs.pop(name).kill()
+        longest, end = 0, time.monotonic() + 1
+        while time.monotonic() < end:
+            asked = time.monotonic()
+            state()
+            longest = max(longest, time.monotonic() - asked)
+        print(f"10 of 12 close while the cards show: no answer for {1000 * longest:.0f} ms at most")
+        let_go()
 
 
 def frames():
@@ -615,6 +832,11 @@ def frames():
 
 
 # --------------------------------------------------------------------------- running
+
+
+def nothing_held():
+    for name in programs:
+        wait(f"{name} to be told that all keys are up, not {keys_down(name)}", lambda: not keys_down(name), 1)
 
 
 def clean_up():
@@ -651,8 +873,9 @@ def main():
                 if args.cases and case.__name__ not in args.cases:
                     continue
                 try:
-                    case()
-                    print(f"scale {SCALE}: {case.__name__}: fine", flush=True)
+                    skipped = case()
+                    nothing_held()
+                    print(f"scale {SCALE}: {case.__name__}: {skipped or 'fine'}", flush=True)
                 except AssertionError as error:
                     failed += 1
                     print(f"scale {SCALE}: {case.__name__}: FAILED: {error}", flush=True)
