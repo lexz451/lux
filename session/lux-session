@@ -41,6 +41,18 @@ solid_windows() {
     fi
 }
 
+# What programs get that ask for just "sans-serif" (theme/generate.py): a link among the
+# user's rules for fonts, only while Lux runs, not on another desktop. The image has it for
+# everyone instead, in /etc/fonts.
+fonts_rule() {
+    link=$config/fontconfig/conf.d/50-lux-fonts.conf
+    if [ -L "$link" ]; then rm -f "$link"; fi
+    if [ "$1" = on ] && [ -e "$prefix/share/lux/fonts.conf" ] && [ ! -e "$link" ]; then
+        mkdir -p "$config/fontconfig/conf.d"
+        ln -s "$prefix/share/lux/fonts.conf" "$link"
+    fi
+}
+
 # Stop the units, whatever apps they started that outlived the display, and
 # forget this session, so that the user's next one (Lux or not) starts clean.
 clean_up() {
@@ -64,6 +76,7 @@ clean_up() {
     # See-through apps only while Lux runs: without its blur, nobody could read them.
     # lux-bridge does this itself, unless it was killed.
     solid_windows
+    fonts_rule off
 } 2>/dev/null
 
 # The session .desktop file's DesktopNames sets this under GDM.
@@ -152,6 +165,7 @@ fi
 # killed before it could clean up.
 systemctl --user daemon-reload
 clean_up
+fonts_rule on
 
 compositor=$prefix/lib/lux-compositor
 export WAYFIRE_PLUGIN_PATH="$compositor/lib64/wayfire"
