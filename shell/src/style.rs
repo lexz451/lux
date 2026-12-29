@@ -247,6 +247,30 @@ window.lux-panel popover {
   background-color: var(--lux-line);
 }
 
+/* One of a few, side by side: the noise control of AirPods (command_center/pods.rs). */
+.lux-choices {
+  margin: 2px 7px 7px 7px;
+  background-color: var(--lux-fill);
+  border-radius: var(--lux-button-radius);
+}
+.lux-choices > button {
+  min-height: 30px;
+  min-width: 0;
+  padding: 0 8px;
+  background: none;
+  box-shadow: none;
+  border-radius: var(--lux-button-radius);
+  font-size: 0.886rem;
+  font-weight: normal;
+}
+.lux-choices > button:hover {
+  background-color: var(--lux-fill);
+}
+.lux-choices > button:checked {
+  background-color: var(--accent-bg-color);
+  color: var(--lux-on-accent);
+}
+
 /* Tray icons without room in the bar (tray/area.rs). */
 .lux-folded > button {
   min-width: 32px;

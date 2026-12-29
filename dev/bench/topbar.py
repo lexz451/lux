@@ -237,6 +237,9 @@ def shell():
 # ------------------------------------------------------------------- cases
 main = Screen()
 CONTROLS = -187
+# In the command center: the arrow of the Bluetooth tile, and a button in its list.
+BLUETOOTH_ARROW = (-32, 114)
+CANCEL_NOISE = (-60, 234)
 
 
 def controls_open():
@@ -763,7 +766,92 @@ def screens():
         time.sleep(0.5)
 
 
-CASES = [controls_open, menu, corners, wired, weather, music, players, odd_players, screens, menu_without_logind]
+BLUEZ = "org.bluez"
+PODS = "/com/superwhisper/Pods"
+AIRPODS = "/org/bluez/hci0/dev_A"
+
+
+def bluetooth(transport):
+    """BlueZ with connected AirPods, a mouse and a keyboard that is off."""
+    music = "0000110b-0000-1000-8000-00805f9b34fb"
+    objects = {
+        "/org/bluez/hci0": "'org.bluez.Adapter1': {'Powered': <true>}",
+        AIRPODS: "'org.bluez.Device1': {'Paired': <true>, 'Connected': <true>, 'ServicesResolved': <true>, "
+                 "'Alias': <'AirPods'>, 'Icon': <'audio-headphones'>, 'Modalias': <'bluetooth:v004Cp201BdB087'>, "
+                 f"'UUIDs': <['{music}']>}}",
+        "/org/bluez/hci0/dev_B": "'org.bluez.Device1': {'Paired': <true>, 'Connected': <true>, 'Alias': <'Mouse'>, "
+                                 "'Icon': <'input-mouse'>}, 'org.bluez.Battery1': {'Percentage': <byte 0x32>}",
+        "/org/bluez/hci0/dev_C": "'org.bluez.Device1': {'Paired': <true>, 'Connected': <false>, "
+                                 "'Alias': <'Keyboard'>, 'Icon': <'input-keyboard'>}",
+    }
+    if transport:
+        objects[f"{AIRPODS}/fd0"] = "'org.bluez.MediaTransport1': {'State': <'active'>}"
+    answer = ", ".join(f"objectpath '{path}': {{{interfaces}}}" for path, interfaces in objects.items())
+    return Fake("bluez", "system", {"name": BLUEZ, "objects": {
+        "/": {"org.freedesktop.DBus.ObjectManager": {"methods": {
+            "GetManagedObjects": [[], ["a{oa{sa{sv}}}"], f"({{{answer}}},)"]}}},
+        AIRPODS: {"org.bluez.Device1": {"properties": {"ServicesResolved": "true"},
+                                        "methods": {"ConnectProfile": [["s"], [], None]}}}}})
+
+
+def pods():
+    return Fake("pods", "session", {"name": "com.superwhisper.Pods", "objects": {PODS: {"com.superwhisper.Pods1": {
+        "properties": {
+            "Connected": "true", "NoiseMode": "'off'", "Capabilities": "['adaptive', 'noise_control', 'noise_off']",
+            "Batteries": "{'left': (true, false, byte 0x53), 'right': (true, false, byte 0x52), "
+                         "'case': (true, true, byte 0x3d), 'headset': (false, false, byte 0x00)}"},
+        "methods": {"SetNoiseMode": [["s"], ["s"], "('sent',)"]}}}}})
+
+
+def airpods():
+    """Their battery and noise control in the Bluetooth list; without Pods, a list as before."""
+    fake = bluetooth(transport=True)
+    try:
+        for there in (True, False):
+            helper = pods() if there else None
+            main.click(CONTROLS, 15)
+            opened("lux-command-center")
+            time.sleep(0.3)
+            main.click(*BLUETOOTH_ARROW)
+            time.sleep(0.6)
+            main.picture("airpods" if there else "airpods-without-pods")
+            if helper:
+                main.click(*CANCEL_NOISE)
+                wait("the mode", lambda: "SetNoiseMode ('anc',)" in helper.calls())
+                # Changed on the AirPods themselves.
+                helper.tell(PODS, "com.superwhisper.Pods1", "NoiseMode", "'transparency'")
+                time.sleep(0.3)
+                main.picture("airpods-transparency")
+                helper.end()
+            key("ESC")
+            opened()
+    finally:
+        fake.end()
+
+
+def airpods_calls_only():
+    """lux-bridge asks for the connection for music where it's missing, once, and only there."""
+    for missing in (True, False):
+        fake = bluetooth(transport=not missing)
+        with open(f"{WORK}/bridge.log", "w") as log:
+            bridge = subprocess.Popen([f"{args.shell}/lux-bridge"], stdout=log, stderr=log,
+                                      env={**os.environ, "LUX_SESSION": "1"})
+        try:
+            time.sleep(2)
+            for _ in range(2):
+                fake.tell(AIRPODS, "org.bluez.Device1", "ServicesResolved", "true")
+                fake.tell("emit", "/", "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved",
+                          f"(objectpath '{AIRPODS}/fd0', ['org.bluez.MediaTransport1'])")
+                time.sleep(9.5)
+            asked = [call for call in fake.calls() if call.startswith("ConnectProfile")]
+            expect(len(asked), 1 if missing else 0, "times asked")
+        finally:
+            bridge.kill()
+            bridge.wait(5)
+            fake.end()
+
+
+CASES = [controls_open, airpods, airpods_calls_only, menu, corners, wired, weather, music, players, odd_players, screens, menu_without_logind]
 
 
 def main_loop():

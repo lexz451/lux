@@ -21,6 +21,23 @@ pub async fn system_proxy(
     .await
 }
 
+/// The same on the session bus. A service that isn't running isn't started.
+pub async fn session_proxy(
+    name: &str,
+    path: &str,
+    interface: &str,
+) -> Result<gio::DBusProxy, glib::Error> {
+    gio::DBusProxy::for_bus_future(
+        gio::BusType::Session,
+        gio::DBusProxyFlags::DO_NOT_AUTO_START,
+        None,
+        name,
+        path,
+        interface,
+    )
+    .await
+}
+
 /// A cached property, or `None` if it is missing or has another type.
 pub fn prop<T: glib::variant::FromVariant>(proxy: &gio::DBusProxy, name: &str) -> Option<T> {
     proxy.cached_property(name)?.get()
