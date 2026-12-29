@@ -94,6 +94,13 @@ so that Cmd is next to the space bar. Keychron's aren't swapped either: they hav
 their own, which belongs on Mac. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
 from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
 
+**The end of a drag:** during a drag wlroots passes no keys on, but the app it began in keeps the keyboard.
+At the end Wayfire gives the keyboard to the app again, which wlroots leaves out, as the app has it already. So a key
+let go during the drag stayed down for that app, and one pressed during it went up without having gone down. That
+is in Wayfire 0.11 and wlroots 0.20 without this plugin too. The plugin takes the keyboard away first when any key is or was
+held, so the app gets the list of keys as they are now: with the Mac shortcuts on and off. `dev/bench/keys.py`
+tests it, and the same for a change of an option while a key is held. This can go once `--without` passes there too.
+
 ## lux-menu-paste
 
 Paste in an app's menu pastes. GTK apps close the menu first and ask for what was copied right after;
