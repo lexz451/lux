@@ -196,19 +196,21 @@ struct grid_t
 
     void rect(lux::rgba c, double rx, double ry, double rw, double rh) const
     {
-        if ((rw > 0) && (rh > 0))
+        // A small picture of the window has no pixel for a thin line, and wlroots takes an
+        // empty box for all of the picture.
+        const auto box = place(x(rx), y(ry), x(rx + rw), y(ry + rh));
+        if ((box.width > 0) && (box.height > 0))
         {
-            data.pass->add_rect(premultiplied(c), data.target,
-                place(x(rx), y(ry), x(rx + rw), y(ry + rh)), data.damage);
+            data.pass->add_rect(premultiplied(c), data.target, box, data.damage);
         }
     }
 
     void tex(const wf::owned_texture_t& texture, double tx, double ty, double tw, double th) const
     {
-        if (texture.get_texture() && (tw > 0) && (th > 0))
+        const auto box = place(x(tx), y(ty), x(tx + tw), y(ty + th));
+        if (texture.get_texture() && (box.width > 0) && (box.height > 0))
         {
-            data.pass->add_texture(texture.get_texture(), data.target,
-                place(x(tx), y(ty), x(tx + tw), y(ty + th)), data.damage);
+            data.pass->add_texture(texture.get_texture(), data.target, box, data.damage);
         }
     }
 };
