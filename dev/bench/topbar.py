@@ -135,6 +135,17 @@ def look():
                  *([f"{made}/gschema/23_lux-icons.gschema.override"] if os.path.isdir(symbols) else []), f"{HERE}/../../session/20_lux.gschema.override"]:
         shutil.copy(path, schemas)
     subprocess.run(["glib-compile-schemas", schemas], check=True, stderr=subprocess.DEVNULL)
+    if not os.path.isdir(symbols):
+        return
+    # GTK asks the settings portal for the icon theme, whose GTK part needs the display.
+    os.makedirs(f"{config}/xdg-desktop-portal")
+    with open(f"{config}/xdg-desktop-portal/lux-portals.conf", "w") as file:
+        file.write("[preferred]\ndefault=gtk\n")
+    subprocess.run(["dbus-update-activation-environment", "WAYLAND_DISPLAY"], check=True)
+    ask = ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop", "--object-path",
+           "/org/freedesktop/portal/desktop", "--method", "org.freedesktop.portal.Settings.ReadOne",
+           "org.gnome.desktop.interface", "icon-theme"]
+    wait("the portal", lambda: subprocess.run(ask, capture_output=True).returncode == 0, 15)
 
 
 def started():
