@@ -8,9 +8,9 @@ use gtk::prelude::*;
 
 use crate::menus;
 
-/// How wide an icon is in the bar, as style.rs has it: 16px, 9 beside it, and 2
+/// How wide an icon is in the bar, as style.rs has it: 20px, 9 beside it, and 2
 /// of the see-through border that aren't shared with the next.
-pub const ICON: i32 = 38;
+pub const ICON: i32 = 42;
 
 pub struct Area {
     pub root: gtk::Box,

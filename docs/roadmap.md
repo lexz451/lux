@@ -258,6 +258,17 @@ Found 2026-12-25 with Wayfire 0.11.0, headless.
 - **Until then:** drag it by its header bar, or close it from the dock.
 - **What could fix it:** `lux-displays` moving windows back inside after a screen changed.
 
+### An X11 program's window sometimes stays away after a drop
+
+Found 2026-12-29 with Wayfire 0.11.0 and wlroots 0.20.2, headless, on the MacBook.
+
+- **What is seen:** something is dropped on an X11 program that closes at that moment. The next X11 program then
+  sometimes runs without its window: Wayfire lists it, but not as shown. Started once more, it has one.
+- **How often:** in 4 of 7 runs of `dev/bench/x11-drop.py` ("no window of x11-drop"), once with
+  `lux-x11-drop` turned off, so it isn't that plugin's. Not in 28 starts without a drop before, nor in 16 where the
+  program closed on a drop but nothing else was dragged before.
+- **Cause:** not found.
+
 ### X11 programs get no file window from the portal
 
 Found 2026-12-23 with Files 51.2.
