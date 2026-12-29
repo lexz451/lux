@@ -307,6 +307,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
     wf::wl_timer<false> show_timer;
     wf::wl_timer<true> again_timer;
     size_t again = 0;
+    int64_t last_again = 0;
     wf::wl_idle_call later;
 
     wf::plugin_activation_data_t activation = {
@@ -471,6 +472,8 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
 
         grab = std::make_unique<wf::input_grab_t>("lux-switcher", shown->output, nullptr, this, nullptr);
         pointer = wf::get_core().get_cursor_position();
+        again = 0;
+        last_again = wf::get_current_time();
         lay_out();
         grab->grab_input(wf::scene::layer::OVERLAY);
     }
@@ -518,9 +521,16 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             take_picture(card, false);
         }
 
+        // Where it was: with windows coming and going, the later cards would never have their turn.
+        const uint32_t every = std::max<uint32_t>(1, AGAIN / shown->cards.size());
+        again %= shown->cards.size();
+        if (wf::get_current_time() - last_again >= every)
+        {
+            renew_next();
+        }
+
         free_scratch();
-        again = 0;
-        again_timer.set_timeout(std::max<uint32_t>(1, AGAIN / shown->cards.size()), [=] () { return refresh(); });
+        again_timer.set_timeout(every, [=] () { return refresh(); });
         node = std::make_shared<cards_node_t>(shown);
         auto layer = shown->output->node_for_layer(wf::scene::layer::OVERLAY);
         if (glass)
@@ -674,13 +684,19 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             return false;
         }
 
+        wf::scene::damage_node(node, wf::regionf_t{shown->snap(shown->layout.card(again))});
+        renew_next();
+        free_scratch();
+        return true;
+    }
+
+    void renew_next()
+    {
         auto& card = shown->cards[again];
         write_label(card);
         take_picture(card, true);
-        free_scratch();
-        wf::scene::damage_node(node, wf::regionf_t{shown->snap(shown->layout.card(again))});
         again = (again + 1) % shown->cards.size();
-        return true;
+        last_again = wf::get_current_time();
     }
 
     // ----------------------------------------------------------------- choosing
@@ -933,6 +949,11 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             if (windows.empty())
             {
                 cards.erase(cards.begin() + i);
+                if (again > i)
+                {
+                    again--;
+                }
+
                 if (cards.empty())
                 {
                     close();
