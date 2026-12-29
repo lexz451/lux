@@ -10,6 +10,16 @@ pub fn find() -> Option<DesktopAppInfo> {
     DesktopAppInfo::new(ID)
 }
 
+/// Start it, or bring it to the front.
+pub fn launch() {
+    let context = gtk::gdk::Display::default().map(|display| display.app_launch_context());
+    if let Some(app) = find()
+        && let Err(err) = app.launch(&[], context.as_ref())
+    {
+        eprintln!("lux: settings: {err}");
+    }
+}
+
 /// Open one of its pages, by its name, or the one it was last on with none.
 pub fn open(page: &str, context: &gio::AppLaunchContext) {
     // Its desktop file has no way to name a page.

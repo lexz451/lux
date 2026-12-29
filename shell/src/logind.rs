@@ -39,7 +39,7 @@ impl Action {
 
 pub static ACTIONS: [Action; 3] = [
     Action {
-        label: "Suspend",
+        label: "Sleep",
         icon: "weather-clear-night-symbolic",
         method: "Suspend",
         what: "sleep",

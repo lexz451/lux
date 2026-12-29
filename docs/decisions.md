@@ -3106,3 +3106,20 @@ The power readings varied too much from run to run to say what it saves.
   `install-dev.sh` leaves all as it was.
 - **Which side:** cutting-edge in looks, stable in its way back.
 - **Alternatives:** Adwaita Sans, as before (nothing to ship, has Greek); Geist Mono for the terminal alone.
+
+## 2026-12-29 · The top bar: a controls icon that is always there
+
+- **Decision:** Alex's, from three proposals with pictures. The button for the command center always ends in the same
+  icon, two switches. On a computer without a battery and Wi-Fi there was only a network icon, and nothing said that power,
+  sound and settings are behind it.
+- **A wired connection that works has no icon.** It comes back while connecting, without internet or a cable, and as a VPN's when
+  one runs over it, also one that isn't for all traffic. The tooltip always says the state: "Wired, connected".
+- **A right click** opens a menu: Settings, Lock, Sleep, Restart, Power Off, Log Out. They are the command center's own
+  (`power.rs`), with the same questions. Log Out needs no answer from logind. Ctrl+Alt+Backspace stays the way out
+  without the panel. "Suspend" is called Sleep now, everywhere.
+- **Order:** the weather is before the button, so what comes and goes never moves the button or the clock.
+- **The screen's top corners** now belong to Apps and the clock. GTK doesn't count a click in a button's round corner
+  (`shell/src/corner.rs`).
+- **Taken from:** macOS (an icon that is always there) and GNOME (which shows a power icon without a battery).
+- **Alternatives:** a power icon for it, which would say less than what it opens; a power button of its own, for something used
+  once a day.

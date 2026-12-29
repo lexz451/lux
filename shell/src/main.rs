@@ -6,6 +6,7 @@ mod battery_warning;
 mod clock;
 mod closing;
 mod command_center;
+mod corner;
 mod dialog;
 mod layout;
 mod legible;

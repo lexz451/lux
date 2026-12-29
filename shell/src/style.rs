@@ -1,6 +1,14 @@
 //! The shell's own CSS, on top of libadwaita's stylesheet and the generated
 //! gtk.css (whose CSS variables it uses). Loaded at application priority.
 
+use gtk::glib;
+
+/// One of the panel's own symbols (`assets/`), in the color of its text.
+pub fn asset_icon(svg: &'static [u8]) -> gtk::Image {
+    let icon = gtk::Svg::from_bytes(&glib::Bytes::from_static(svg));
+    gtk::Image::from_paintable(Some(&icon))
+}
+
 const CSS: &str = "
 /* Behind the wallpaper (background.rs): a gradient from the accent color, dark
    enough for the panel's white text. */
@@ -55,7 +63,7 @@ window.lux-panel.solid {
 }
 
 /* The rules for the bar itself name its buttons by their place in the bar
-   (.lux-bar > button, .lux-bar > box > button, the tray's buttons), because
+   (.lux-bar > box > button, the tray's buttons), because
    popovers opened from the panel, like the tray's menus, are its descendants
    in CSS too. */
 
@@ -67,12 +75,12 @@ window.lux-panel.solid {
 
 /* Panel icons at 14px instead of GTK's 16px. Not those of apps in the tray: they have
    space around them in the picture, so at 16px they look as large as ours. */
-.lux-bar > box > button image,
-.lux-bar > button image {
+.lux-bar > box > button image {
   -gtk-icon-size: 14px;
 }
 
-.lux-bar > .lux-apps image,
+.lux-bar > box > .lux-apps image,
+.lux-bar > box > .lux-status > box > image:last-child,
 .lux-bar > box > .lux-tray > button image,
 .lux-bar > box > .lux-weather image {
   -gtk-icon-size: 16px;
@@ -81,12 +89,8 @@ window.lux-panel.solid {
 /* Panel buttons: 24px high, 4px apart and 6px from the bar's ends. The 3px
    around them are a see-through border, so that a click at the screen's edge
    counts; the corner is that border's, and 9px inside it. */
-.lux-bar {
-  padding: 0 4px;
-}
 .lux-bar > box > button,
-.lux-bar > box > .lux-tray > button,
-.lux-bar > button {
+.lux-bar > box > .lux-tray > button {
   min-height: 24px;
   min-width: 0;
   padding: 0 9px;
@@ -96,15 +100,24 @@ window.lux-panel.solid {
   background-clip: padding-box;
   outline-offset: -5px;
 }
+/* The first and the last reach the screen's edge, and its corners (corner.rs). */
+.lux-bar > box > .lux-apps {
+  margin-left: 0;
+  border-left-width: 6px;
+  border-radius: 15px 12px 12px 15px / 12px;
+}
+.lux-bar > box > .lux-clock {
+  margin-right: 0;
+  border-right-width: 6px;
+  border-radius: 12px 15px 15px 12px / 12px;
+}
 .lux-bar > box > button:hover,
-.lux-bar > box > .lux-tray > button:hover,
-.lux-bar > button:hover {
+.lux-bar > box > .lux-tray > button:hover {
   background-color: var(--lux-bar-hover);
 }
 .lux-bar > box > button:active,
 .lux-bar > box > button:checked,
-.lux-bar > box > .lux-tray > button:active,
-.lux-bar > button:active {
+.lux-bar > box > .lux-tray > button:active {
   background-color: var(--lux-bar-open);
 }
 

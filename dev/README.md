@@ -65,6 +65,10 @@ also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40
 `dev/bench.sh --run python3 dev/bench/amplitube.py` starts `session/lux-amplitube` twice in all the ways it may happen, with
 stand-ins for Wine and AmpliTube (10 seconds). Run it after a change to that script.
 
+`dev/bench.sh --run python3 dev/bench/topbar.py` clicks through the top bar and its panes there, at scales 2 and 1
+(about a minute and a half; `--scale 1` or names of cases for a part). NetworkManager, UPower, logind and the programs
+it starts are made up (`dev/bench/fake.py`), so it can choose Power Off. Run it after a change to the panel.
+
 How the nested session is kept apart from the host desktop:
 
 - It never locks, blanks or asks for passwords: `session/lux-lock` only

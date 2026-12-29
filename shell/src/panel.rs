@@ -12,10 +12,12 @@ use lux_shell::weather::{self, Weather};
 use lux_shell::{ini, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
+use crate::corner::CornerButton;
 use crate::notifications::Notifications;
 use crate::recording::Recording;
 use crate::shared::Shared;
 use crate::sharing::Sharing;
+use crate::style::asset_icon;
 use crate::tray::Tray;
 use crate::{background, clock, layout, legible, menus};
 
@@ -134,13 +136,15 @@ pub fn open(
         let _ = &watch;
     });
 
-    // The Apps button on the left; on the right the status icons, then
-    // the date and time at the far end, as in macOS. The center stays empty.
+    // The Apps button on the left; on the right the date and time at the far
+    // end, as in macOS. The center stays empty: a notch may be there.
     let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
-    let (start, end) = (apps_button(), end(services, &status, &clock));
+    let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    start.append(&apps_button());
+    let end = end(services, &status, &clock);
     bar.set_start_widget(Some(&start));
     bar.set_end_widget(Some(&end));
     close_on_click(&bar, services, &clock, &status);
@@ -199,11 +203,10 @@ fn close_on_click(
 
 /// Opens and closes Vicinae, the launcher, like Super+Space does
 /// (session/wayfire.ini).
-fn apps_button() -> gtk::Button {
+fn apps_button() -> CornerButton {
     static ICON: &[u8] = include_bytes!("../assets/apps-symbolic.svg");
-    let icon = gtk::Svg::from_bytes(&glib::Bytes::from_static(ICON));
-    let button = gtk::Button::new();
-    button.set_child(Some(&gtk::Image::from_paintable(Some(&icon))));
+    let button = CornerButton::default();
+    button.set_child(Some(&asset_icon(ICON)));
     button.set_has_frame(false);
     button.add_css_class("lux-apps");
     button.set_tooltip_text(Some("Apps"));
@@ -225,17 +228,18 @@ pub fn vicinae(command: &str) {
 }
 
 /// The right end: who captures the screen and the recording, while there are
-/// any, tray icons from apps, the keyboard layout, the system status button,
-/// which opens the command center, the weather, which opens its app, then the clock,
-/// which opens the notifications.
+/// any, tray icons from apps, the keyboard layout, the weather, which opens its app,
+/// the system status button, which opens the command center, then the clock, which
+/// opens the notifications. The last two are always there, so nothing that comes or
+/// goes moves them.
 fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.sharing.button());
     end.append(&services.recording.button());
     end.append(&services.tray.area());
     end.append(&layout::button());
-    end.append(status);
     end.append(&clock::weather_button(&services.weather));
+    end.append(status);
     end.append(clock);
     end
 }

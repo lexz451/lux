@@ -4,6 +4,8 @@
 //! Suspend, restart and power off go to systemd-logind (`lux_shell::logind`),
 //! only in a real Lux session.
 //!
+//! A right click on the panel's status button has the same in a menu.
+//!
 //! What ends the apps asks first when a window is open. Log Out does too. Then
 //! the apps are asked to close (`closing`), and it goes on once they have.
 //!
@@ -23,7 +25,7 @@ use std::time::{Duration, Instant};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::logind::{self, ACTIONS, Action, Can};
-use lux_shell::{APP_ID, locked, own_settings, wayfire};
+use lux_shell::{APP_ID, locked, own_settings, settings_app, wayfire};
 
 use crate::command_center::{Refresh, Row};
 use crate::{closing, dialog};
@@ -79,6 +81,67 @@ pub fn page(close: Rc<dyn Fn()>) -> (gtk::Box, Refresh) {
     page.append(&log_out.button);
     let refresh = move || refreshes.iter().for_each(|refresh| refresh());
     (page, Rc::new(refresh))
+}
+
+/// The same for a menu: Settings, locking, and the page's rows. Its actions are in
+/// the group "power". The function reads again what's possible, before it opens.
+pub fn menu() -> (gio::Menu, gio::SimpleActionGroup, Refresh) {
+    let (menu, group) = (gio::Menu::new(), gio::SimpleActionGroup::new());
+    let add = |section: &gio::Menu, name: &str, label: &str, f: Rc<dyn Fn()>| {
+        let action = gio::SimpleAction::new(name, None);
+        action.connect_activate(move |_, _| f());
+        group.add_action(&action);
+        let item = gio::MenuItem::new(Some(label), Some(&format!("power.{name}")));
+        // Gone when it isn't possible, as in the command center.
+        item.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+        section.append_item(&item);
+        action
+    };
+    let sections = [(); 4].map(|()| gio::Menu::new());
+    let settings = add(
+        &sections[0],
+        "settings",
+        "Settings",
+        Rc::new(settings_app::launch),
+    );
+    let lock = add(&sections[1], "lock", "Lock", Rc::new(lock_screen));
+    let mut checks: Vec<(gio::SimpleAction, &'static Action)> = Vec::new();
+    for action in &ACTIONS {
+        let (section, dots) = match action.ends_apps() {
+            true => (&sections[2], "\u{2026}"),
+            false => (&sections[1], ""),
+        };
+        let label = format!("{}{dots}", action.label);
+        let choose = move || {
+            glib::spawn_future_local(choose(action, false));
+        };
+        let shown = add(section, action.method, &label, Rc::new(choose));
+        checks.push((shown, action));
+    }
+    // Always possible: it asks nobody.
+    let log_out = || ask(LOG_OUT, false, Rc::new(log_out_now));
+    add(
+        &sections[3],
+        "log-out",
+        &format!("{LOG_OUT}\u{2026}"),
+        Rc::new(log_out),
+    );
+    for section in &sections {
+        menu.append_section(None, section);
+    }
+    let refresh = move || {
+        settings.set_enabled(settings_app::find().is_some());
+        lock.set_enabled(can_lock());
+        for (shown, action) in &checks {
+            let (shown, action) = (shown.clone(), *action);
+            glib::spawn_future_local(async move {
+                // Without an answer it stays: choosing it says what's wrong.
+                let can = logind::can(action).await;
+                shown.set_enabled(!matches!(can, Ok(Can::Missing | Can::Forbidden)));
+            });
+        }
+    };
+    (menu, group, Rc::new(refresh))
 }
 
 /// End the compositor this panel runs in (wayland-logout finds it from
@@ -162,9 +225,14 @@ pub async fn power_key() {
 
 /// Ask in any case, also when nothing would be lost.
 async fn ask_for(action: &'static Action) {
+    choose(action, true).await;
+}
+
+/// `request`, for what doesn't know yet whether what blocks it can be skipped.
+async fn choose(action: &'static Action, key: bool) {
     let can = logind::can(action).await;
     let can_skip = !matches!(can, Ok(Can::Yes { skip: false }));
-    request(action, can_skip, true).await;
+    request(action, can_skip, key).await;
 }
 
 /// What `lux-shell` can be told to ask for: `leave` is Ctrl+Alt+Backspace

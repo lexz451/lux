@@ -9,6 +9,7 @@ use lux_shell::shared::Shared;
 use lux_shell::weather::{self, Weather};
 use lux_shell::{apps, clock_format};
 
+use crate::corner::CornerToggle;
 use crate::notifications::Notifications;
 
 /// Clock text, in GLib's `g_date_time_format` syntax: "Sun Dec 20 3:42 PM" or
@@ -23,7 +24,7 @@ fn format(twelve_hours: bool) -> &'static str {
 
 /// `screen` is the name of the one the panel is on.
 pub fn button(notifications: &Rc<Notifications>, screen: &str) -> gtk::ToggleButton {
-    let button = gtk::ToggleButton::new();
+    let button: gtk::ToggleButton = CornerToggle::default().upcast();
     button.set_has_frame(false);
     button.add_css_class("lux-clock");
     button.set_child(Some(&clock()));
