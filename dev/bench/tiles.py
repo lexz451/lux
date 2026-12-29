@@ -204,9 +204,11 @@ icons += [Gio.ThemedIcon.new_with_default_fallbacks("folder-download"), Gio.Them
 where = lambda icon: theme.lookup_by_gicon(icon, 64, 1, 1, 0).get_file().get_path()
 for icon in icons + [Gio.content_type_get_symbolic_icon("inode/directory")]:
     print(where(icon))
-# Every type there is, also those of other themes and apps.
+# Every type there is, by GTK's way (all names in one theme, then the next) and by Files',
+# which takes the first name that any theme has.
+first = lambda icon: theme.lookup_icon(next(name for name in icon.get_names() if theme.has_icon(name)), None, 64, 1, 1, 0).get_file().get_path()
 kinds = [kind for kind in Gio.content_types_get_registered() if not kind.startswith("x-content/")]
-others = [kind for kind in kinds if not any(part in where(Gio.content_type_get_icon(kind)) for part in ("/Tiles/files/", "/Tiles/accent/"))]
+others = [kind for kind in kinds if not all(any(part in way(Gio.content_type_get_icon(kind)) for part in ("/Tiles/files/", "/Tiles/accent/")) for way in (where, first))]
 print(len(kinds), "types,", len(others), "with another look", *others)
 """
     found = subprocess.run([sys.executable, "-c", ask], capture_output=True, text=True, timeout=20)
@@ -215,7 +217,7 @@ print(len(kinds), "types,", len(others), "with another look", *others)
               ("its mirrored one", "Tiles/symbolic/go-next-symbolic-rtl.svg"),
               ("a rare symbol", "Tiles/symbolic/face-sad-symbolic.svg"), ("an app", "/data/icons/Tiles/")]
     wanted += [("a PDF", "Tiles/files/application-pdf.svg"), ("an unknown text", "Tiles/files/text-x-generic.svg"),
-               ("a folder", "Tiles/accent/inode-directory.svg"), ("a letter", "Tiles/files/x-office-document.svg"),
+               ("a folder", "Tiles/accent/inode-directory.svg"), ("a letter", "Tiles/files/application-vnd.oasis.opendocument.text.svg"),
                ("Downloads", "Tiles/accent/folder-download.svg"), ("a USB disk", "Tiles/files/drive-harddisk-usb.svg")]
     wanted += [("a folder's symbol", "Tiles/symbolic/"), ("of all", " 0 with another look")]
     return [(what, end, line) for (what, end), line in zip(wanted, lines)]

@@ -582,7 +582,7 @@ pub fn build(
     if !failed.is_empty() {
         return Err(failed.join("\n"));
     }
-    let files = files::build(sources, folder)?;
+    let files = files::build(sources, base, folder)?;
     let others = colored(adwaita, base, folder, &files).map_err(error)?;
     Ok(format!(
         "{count} symbols, {} of them in the list; {} names of folders and files, {others} of others",

@@ -37,17 +37,17 @@ folder lock: folder-private
 # --- Text and documents
 page gray file: application-x-generic application-octet-stream application-x-zerosize inode-x-generic unknown x-epoc-x-generic
 page gray text-align-start: text-x-generic text-plain text-x-readme text-x-changelog text-x-copying text-x-authors text-x-install text-x-log text-x-preview text-x-generic-template
-page gray hash: text-markdown text-x-markdown text-asciidoc text-x-rst text-x-typst text-x-tex text-x-bibtex text-x-texinfo
+page gray hash: text-markdown text-x-markdown text-asciidoc text-x-rst text-x-typst text-x-tex text-x-bibtex text-x-texinfo text-org text-vnd.typst text-x-setext text-x-txt2tags
 page gray link: inode-symlink emblem-symbolic-link application-x-mswinurl
-page blue file-text: x-office-document application-msword application-rtf text-rtf
-page blue layout-template: x-office-document-template
-page red file-text: application-pdf application-postscript application-x-gzpdf application-x-bzpdf image-x-eps
+page blue file-text: x-office-document application-msword application-rtf text-rtf application-vnd.ms-word.document.macroenabled.12 application-vnd.apple.pages
+page blue layout-template: x-office-document-template application-vnd.oasis.opendocument.text-template application-vnd.oasis.opendocument.text-master-template application-vnd.openxmlformats-officedocument.wordprocessingml.template application-msword-template application-vnd.ms-word.template.macroenabled.12
+page red file-text: application-pdf application-postscript application-x-gzpdf application-x-bzpdf image-x-eps application-x-xzpdf application-x-lzpdf application-oxps application-vnd.ms-xpsdocument
 page amber book-open: application-epub+zip application-x-mobipocket-ebook application-x-mobi8-ebook application-x-fictionbook+xml application-vnd.amazon.mobi8-ebook application-vnd.comicbook+zip application-vnd.comicbook-rar application-x-cbr application-x-cbz application-x-cb7 application-x-cbt image-vnd.djvu image-vnd.djvu+multipage x-content-ebook-reader
-page green table: x-office-spreadsheet application-vnd.ms-excel text-csv text-tab-separated-values text-spreadsheet
-page green layout-template: x-office-spreadsheet-template
-page orange presentation: x-office-presentation application-vnd.ms-powerpoint
-page orange layout-template: x-office-presentation-template
-page pink pen-tool: x-office-drawing image-svg+xml image-svg+xml-compressed application-illustrator
+page green table: x-office-spreadsheet application-vnd.ms-excel text-csv text-tab-separated-values text-spreadsheet application-vnd.ms-excel.sheet.macroenabled.12 application-vnd.ms-excel.sheet.binary.macroenabled.12 application-vnd.apple.numbers
+page green layout-template: x-office-spreadsheet-template application-vnd.oasis.opendocument.spreadsheet-template application-vnd.openxmlformats-officedocument.spreadsheetml.template application-vnd.ms-excel.template.macroenabled.12
+page orange presentation: x-office-presentation application-vnd.ms-powerpoint application-vnd.ms-powerpoint.presentation.macroenabled.12 application-vnd.ms-powerpoint.slideshow.macroenabled.12 application-vnd.apple.keynote
+page orange layout-template: x-office-presentation-template application-vnd.oasis.opendocument.presentation-template application-vnd.openxmlformats-officedocument.presentationml.template application-vnd.ms-powerpoint.template.macroenabled.12
+page pink pen-tool: x-office-drawing image-svg+xml image-svg+xml-compressed application-illustrator application-vnd.oasis.opendocument.graphics application-vnd.oasis.opendocument.graphics-flat-xml application-vnd.oasis.opendocument.graphics-template application-vnd.visio application-vnd.corel-draw application-x-dia-diagram image-vnd.dwg image-vnd.dxf
 page cyan contact: x-office-address-book x-office-addressbook text-vcard text-directory
 page cyan calendar: x-office-calendar text-calendar text-x-vcalendar
 page cyan mail: message-x-generic multipart-x-generic emblem-mail message-rfc822 application-mbox
@@ -61,18 +61,18 @@ page violet image: image-x-generic
 page gray type: font-x-generic
 
 # --- Code and data
-page teal terminal: text-x-script application-x-shellscript application-x-sh application-x-csh application-x-fishscript
-page teal code: text-x-csrc text-x-chdr text-x-c++src text-x-c++hdr text-x-csharp text-x-objcsrc text-x-go text-x-java text-x-java-source text-x-kotlin text-x-scala text-swift text-x-vala text-x-lua application-x-lua text-x-haskell text-x-ocaml text-x-erlang text-x-elixir application-x-perl text-x-r application-x-ruby text-x-ruby application-x-php text-x-php text-x-pascal text-x-fortran text-x-opencl-src text-x-zig text-x-dsrc text-x-nim application-x-gdscript
+page teal terminal: text-x-script application-x-shellscript application-x-sh application-x-csh application-x-fishscript text-x-shellscript application-x-bat application-x-powershell text-x-awk
+page teal code: text-x-csrc text-x-chdr text-x-c++src text-x-c++hdr text-x-csharp text-x-cpp text-x-c++ text-x-c text-x-fsharp text-ruby text-x-clojure text-x-javascript text-x-julia text-x-arduino text-x-objcsrc text-x-go text-x-java text-x-java-source text-x-kotlin text-x-scala text-swift text-x-vala text-x-lua application-x-lua text-x-haskell text-x-ocaml text-x-erlang text-x-elixir application-x-perl text-x-r application-x-ruby text-x-ruby application-x-php text-x-php text-x-pascal text-x-fortran text-x-opencl-src text-x-zig text-x-dsrc text-x-nim application-x-gdscript text-x-objc++src text-julia text-x-crystal text-x-asm text-x-common-lisp text-x-emacs-lisp text-x-scheme text-x-matlab text-x-verilog text-x-svsrc text-x-vhdl text-x-blueprint text-x-groovy text-x-opencl-csrc text-vnd.graphviz text-x-basic text-x-vb application-vnd.dart text-slint application-vnd.coffeescript application-x-class-file
 page blue code: text-x-python text-x-python3 application-x-python-bytecode application-x-ipynb+json
 page orange code: text-rust text-x-rust
 page olive code: text-javascript application-javascript application-x-javascript text-typescript application-typescript text-x-typescript text-vnd.trolltech.linguist
 page sky globe: text-html application-xhtml+xml application-x-mimearchive
 page orange rss: application-rss+xml application-atom+xml text-x-opml+xml
 page sky brush: text-css text-x-css text-x-scss text-x-sass text-less
-page olive braces: application-json application-ld+json application-schema+json application-geo+json application-toml application-yaml application-x-yaml text-x-yaml application-xml text-xml text-x-qml text-x-uil
-page gray settings: application-x-desktop text-x-systemd-unit text-x-meson text-x-makefile text-x-cmake text-x-ini text-x-dockerfile text-x-containerfile text-x-nix
+page olive braces: application-json application-ld+json application-schema+json application-geo+json text-json text-yaml application-x-cson application-toml application-yaml application-x-yaml text-x-yaml application-xml text-xml text-x-qml text-x-uil application-json5 application-xslt+xml application-xml-dtd application-rdf+xml application-gpx+xml application-gml+xml application-raml+yaml
+page gray settings: application-x-desktop text-x-systemd-unit text-x-meson text-x-makefile text-x-cmake text-x-ini text-x-dockerfile text-x-containerfile text-x-nix text-x-gradle text-x-gradle-kts text-x-scons text-x-ms-regedit text-x-dbus-service application-x-gettext-translation text-x-gettext-translation text-x-gettext-translation-template text-x-rpm-spec application-x-godot-project
 page lime git-compare: text-x-patch text-x-diff
-page teal database: application-vnd.sqlite3 application-x-sqlite3 application-x-sqlite2 application-sql text-x-sql application-vnd.ms-access x-office-database
+page teal database: application-vnd.sqlite3 application-x-sqlite3 application-x-sqlite2 application-sql text-x-sql application-vnd.ms-access x-office-database application-x-kexiproject-sqlite2 application-x-kexiproject-sqlite3 application-vnd.oasis.opendocument.base application-vnd.dbf application-x-gdbm application-x-lmdb application-vnd.apache.parquet
 page violet flask-conical: chemical-x-generic application-x-matlab-data application-x-octave application-x-hdf
 
 # --- Archives, programs, disks
@@ -82,11 +82,11 @@ page gray app-window: application-x-executable application-x-pie-executable appl
 page gray blocks: application-x-sharedlib application-x-object application-x-archive
 page lime puzzle: application-x-addon application-x-xpinstall application-x-gnome-extension
 page cyan cpu: application-x-firmware application-x-core application-x-appliance application-x-virtual-machine
-page cyan disc-3: application-vnd.efi.iso application-x-cd-image application-x-iso9660-image application-x-cue application-x-raw-disk-image application-x-raw-disk-image-xz-compressed application-vnd.efi.img application-x-raw-floppy-disk-image application-x-apple-diskimage application-x-qemu-disk application-x-virtualbox-vdi application-x-vmdk-disk application-x-virtualbox-vmdk application-x-vhd-disk application-x-vhdx-disk
+page cyan disc-3: application-vnd.efi.iso application-x-cd-image application-x-iso9660-image application-x-cue application-x-raw-disk-image application-x-raw-disk-image-xz-compressed application-vnd.efi.img application-x-raw-floppy-disk-image application-x-apple-diskimage application-x-qemu-disk application-x-virtualbox-vdi application-x-vmdk-disk application-x-virtualbox-vmdk application-x-vhd-disk application-x-vhdx-disk application-x-vdi-disk application-x-qed-disk application-vnd.squashfs application-x-ms-wim
 page cyan magnet: application-x-bittorrent
-page cyan box: model model-x-generic
-page olive award: application-certificate application-x-x509-ca-cert application-x-x509-user-cert application-pkix-cert application-pkix-cert+pem application-x-pem-file application-x-pkcs12 application-pkcs12
-page olive key-round: application-pgp-keys application-pgp-signature application-pgp-encrypted application-x-pem-key application-pkcs8 application-x-keepass2 application-x-keepassxc security-high
+page cyan box: model model-x-generic model-3mf model-gltf+json model-gltf-binary model-iges model-mtl model-obj model-step model-stl model-vrml application-x-blender text-x.gcode text-x-gcode-gx
+page olive award: application-certificate application-x-x509-ca-cert application-x-x509-user-cert application-pkix-cert application-pkix-cert+pem application-x-pem-file application-x-pkcs12 application-pkcs12 application-pkcs7-mime application-pkcs7-signature application-pkcs10 application-pkix-crl application-x-pkcs7-certificates
+page olive key-round: application-pgp-keys application-pgp-signature application-pgp-encrypted application-x-pem-key application-pkcs8 application-x-keepass2 application-x-keepassxc security-high application-pkcs8-encrypted application-x-java-keystore text-x-ssh-private-key text-x-ssh-public-key
 
 # --- Drives and devices
 tile trash: user-trash

@@ -2,7 +2,7 @@
 //! the symbols. theme/icons/files.txt says which name gets what. Folders are made once for
 //! each accent color, and `icons::set_accent` picks the ones GTK sees.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
@@ -134,7 +134,7 @@ fn draw(entry: &Entry, accent: [u8; 3], sources: &Path) -> Result<String, String
 fn folder(accent: Lab, symbol: Option<Symbol>) -> Result<String, String> {
     let (back, front) = (shade(accent, BACK, PASTEL), shade(accent, FRONT, PASTEL));
     let mut text = format!(
-        "<path fill=\"{back}\" d=\"M24 16h22a12 12 0 0 1 9 4l6 7h43a12 12 0 0 1 12 12v60H12V28a12 12 0 0 1 12-12z\"/>\
+        "<path fill=\"{back}\" d=\"M24 16h22a12 12 0 0 1 9 4l6 7h43a12 12 0 0 1 12 12v11H12V28a12 12 0 0 1 12-12z\"/>\
          <path fill=\"{front}\" d=\"M24 38h80a12 12 0 0 1 12 12v52a12 12 0 0 1-12 12H24a12 12 0 0 1-12-12V50a12 12 0 0 1 12-12z\"/>"
     );
     if let Some(symbol) = symbol {
@@ -194,8 +194,12 @@ fn tile(accent: Option<Lab>, symbol: Option<Symbol>) -> Result<String, String> {
 
 // ------------------------------------------------------------------ all of them
 
-/// Into the theme's folder; the names it has now.
-pub fn build(sources: &Path, folder: &Path) -> Result<BTreeSet<String>, String> {
+/// Into the theme's folder; the names it has now. `base` is the theme below.
+pub fn build(
+    sources: &Path,
+    base: Option<&Path>,
+    folder: &Path,
+) -> Result<BTreeSet<String>, String> {
     let error = |err: std::io::Error| err.to_string();
     let text = fs::read_to_string(sources.join("files.txt")).map_err(error)?;
     let list = read_list(&text)?;
@@ -228,7 +232,59 @@ pub fn build(sources: &Path, folder: &Path) -> Result<BTreeSet<String>, String> 
     symlink(first, folder.join(icons::ACCENT)).map_err(error)?;
     let mut names = BTreeSet::new();
     names.extend(list.into_iter().flat_map(|entry| entry.names));
+
+    // The rest of its types too: Files takes the first of a type's names that any theme has,
+    // so a page of another look would come before our `text-x-generic`.
+    let kinds = fs::read_to_string("/usr/share/mime/generic-icons").unwrap_or_default();
+    let kinds: HashMap<&str, &str> = kinds
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .collect();
+    let theirs = base.map(|base| fs::read_dir(base.join("scalable/mimetypes")));
+    for file in theirs.into_iter().flatten().flatten().flatten() {
+        let file = file.file_name();
+        let Some(name) = file.to_str().and_then(|name| name.strip_suffix(".svg")) else {
+            continue;
+        };
+        if names.contains(name) {
+            continue;
+        }
+        let page = kind_of(name, &kinds, &names);
+        symlink(format!("{page}.svg"), to.join(&file)).map_err(error)?;
+        names.insert(name.to_owned());
+    }
     Ok(names)
+}
+
+/// In names that office suites and Google Drive have for theirs, and the page they get.
+const OFFICE: [(&str, &str); 7] = [
+    ("spreadsheet", "x-office-spreadsheet"),
+    ("table", "x-office-spreadsheet"),
+    ("database", "x-office-database"),
+    ("presentation", "x-office-presentation"),
+    ("slides", "x-office-presentation"),
+    ("draw", "x-office-drawing"),
+    ("doc", "x-office-document"),
+];
+
+/// The page for a type the list doesn't have: by what the system's list of types says, by
+/// its group, or by its name.
+fn kind_of(name: &str, kinds: &HashMap<&str, &str>, names: &BTreeSet<String>) -> String {
+    let kind = kinds.get(name.replacen('-', "/", 1).as_str()).copied();
+    let kind = kind.map(str::to_owned).or_else(|| {
+        let (group, _) = name.split_once('-')?;
+        (group != "application").then(|| format!("{group}-x-generic"))
+    });
+    if let Some(kind) = kind.filter(|kind| names.contains(kind)) {
+        return kind;
+    }
+    let office = OFFICE.iter().find(|(part, _)| name.contains(part));
+    let office = office.or_else(|| {
+        let writer = name.contains("office") || name.starts_with("oasis");
+        writer.then_some(&OFFICE[OFFICE.len() - 1])
+    });
+    let page = office.map_or("application-x-generic", |(_, page)| page);
+    page.to_owned()
 }
 
 /// The symbols the list uses.
@@ -249,7 +305,7 @@ mod tests {
         let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../theme/icons");
         let folder = std::env::temp_dir().join(format!("lux-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
-        let names = build(&sources, &folder).unwrap();
+        let names = build(&sources, None, &folder).unwrap();
         (folder, names)
     }
 
@@ -329,6 +385,20 @@ mod tests {
             assert!(differ > 12.0, "{accent}: {differ:.1}");
         }
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_type_not_in_the_list_gets_its_kind() {
+        let kinds = HashMap::from([("application/x-song", "audio-x-generic")]);
+        let names = ["audio-x-generic", "text-x-generic", "application-x-generic"];
+        let names = names.map(str::to_owned).into();
+        let kind = |name| kind_of(name, &kinds, &names);
+        assert_eq!(kind("application-x-song"), "audio-x-generic");
+        assert_eq!(kind("text-x-new"), "text-x-generic");
+        assert_eq!(kind("gdslides"), "x-office-presentation");
+        assert_eq!(kind("libreoffice-text"), "x-office-document");
+        assert_eq!(kind("application-x-new"), "application-x-generic");
+        assert_eq!(kind("org.x.Y-session"), "application-x-generic");
     }
 
     #[test]
