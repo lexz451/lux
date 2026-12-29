@@ -65,7 +65,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - **A lock screen of Lux's own in GTK4** (`lux-locker`): written 2026-12-28, behind a line in
   `lock.ini` that is off (`session/README.md`, "The new lock screen"). gtklock's author says that 5.x is probably
   its last release; it stays as what the new one falls back to. Wrong passwords, crashes and
-  screens that come and go are tested without a real screen (`dev/check-lock.sh`). **Before it's the
+  screens that come and go are tested without a real screen (`dev/check-lock.sh`). On in Alex's session on the
+  MacBook since 2026-12-29, where locking and unlocking work. **Before it's the
   default:** a real sleep, fingerprint reader and monitor, and some days of use. Then a decision on whether
   the login screen's styles still have to come from gtklock's.
 - Apps that open at login (XDG autostart) and the low battery warning: done
@@ -127,7 +128,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Mail, calendar and weather: Penguin Mail, Din and Kiwi Weather, built with Lux's patches
   2026-12-25, and on the image since 2026-12-26 with calendar events and Google Drive in Files
   (behind its switch). Still open: signing in with a real Google account. What is left to try
-  is in `apps/README.md` and `apps/google-drive.md`.
+  is in `apps/README.md` and `apps/google-drive.md`. Hyperbox in place of Penguin Mail: considered and put on
+  hold (Alex, 2026-12-28). It doesn't use the accounts from Settings, and sends usage data unless that's turned off.
 - Alex's second visual change list: near black with pastel accents and no light
   style, see-through app windows behind a switch, an unlock fade, Vicinae built by Lux, events in the calendar and the weather for a
   city the user picks. Built 2026-12-26, and seen in nested and headless
@@ -184,10 +186,10 @@ Decided 2026-12-29 (`decisions.md`, "App icons on tiles"). Each step works alone
    Adwaita's in the command center (`theme/README.md`, "Symbols"). Tested only in headless sessions. Still open: Alex's
    look at them on a real screen, and the lock and login screens on the image.
 
-### A faster Alt+Tab: trying it by hand
+### A faster Alt+Tab: what is left to try
 
-Built 2026-12-28 as the `lux-switcher` plugin (`compositor/README.md`), tested only in headless sessions
-(`dev/bench/switcher.py`). Still open, on a real keyboard and screen: the feel of a short press and of the 150 ms, the
+Built 2026-12-28 as the `lux-switcher` plugin (`compositor/README.md`), tested in headless sessions
+(`dev/bench/switcher.py`). Alex tried it on the MacBook on 2026-12-29, and it's good. Still open: the
 look with see-through windows, two screens, and a real lock while it's open.
 
 ### Software: "Restart & Update" does nothing
@@ -199,6 +201,24 @@ the button neither restarts the computer nor sets the update up for the next sta
   Xfce has had the same. The program also names logind's `Reboot`; why that doesn't help here wasn't looked into.
 - **Idea:** Lux answers that call itself: ask first, close the apps, restart (`shell/src/power.rs`), only in the real session.
 - **Until then:** close all apps, then `pkexec dnf5 offline reboot`. It installs what Software downloaded, and worked on 2026-12-29.
+
+### Geist: where nobody has looked yet
+
+On the whole desktop since 2026-12-29 (`decisions.md`), and in Alex's session on the MacBook. Not seen or built with it: the
+image and the RPM packages, the startup and login screens on a real start, Settings' own pages, and Din, Penguin Mail
+and Kiwi Weather.
+
+### `install-dev.sh` takes out apps this clone didn't build
+
+- **What happens:** it removes Din, Penguin Mail, Kiwi Weather and Google Drive from `luxdev`'s home and puts back only what
+  is in `apps/build/luxdev`. From a clone where `apps/build-luxdev.sh` never ran, they're gone, without a word. Mails, events and
+  accounts stay.
+- **Until then:** run `apps/build-luxdev.sh` first.
+- **What could fix it:** keep the installed ones and say so when the folder is missing, with an option to take them out.
+
+### `dev/check-lock.sh` sometimes fails before its first case
+
+Seen once, 2026-12-29: `rpm` ended with status 3 while the container was starting. The next runs were fine. Cause not found.
 
 ### AmpliTube: what is left
 
