@@ -146,5 +146,13 @@ Good to know:
   with a normal start.
 - Pasting into Wine's windows needs `lux-x11-paste`.
 
-Left of the test: the plugin in a DAW (none is chosen yet), logging out with it open (tried by stopping its unit), and a
-start from the menu entry.
+Started from the menu entry, before and after a logout with AmpliTube open: sound both times, and the settings panel stayed
+closed. At the logout two copies were open. Both units ended within 0.1 s, and nothing of Wine from before was left.
+
+Open:
+
+- The plugin in a DAW: none is chosen yet.
+- Opening AmpliTube again while it is open starts a second full copy (1.4 GB), and both play into the interface. That
+  happened before the logout. The first one had most likely still a window: it used about 14 % of a core over its ten minutes,
+  as an open one does, and closing the window ended the unit when that was tried. Not proven. To settle it: close AmpliTube,
+  wait ten seconds, and `systemctl --user list-units 'app-lux-amplitube*'` should list nothing.
