@@ -65,14 +65,15 @@ window.lux-panel.solid {
   font-weight: normal;
 }
 
-/* Panel icons at 14px instead of GTK's 16px. */
+/* Panel icons at 14px instead of GTK's 16px. Not those of apps in the tray: they have
+   space around them in the picture, so at 16px they look as large as ours. */
 .lux-bar > box > button image,
-.lux-bar > box > .lux-tray > button image,
 .lux-bar > button image {
   -gtk-icon-size: 14px;
 }
 
 .lux-bar > .lux-apps image,
+.lux-bar > box > .lux-tray > button image,
 .lux-bar > box > .lux-weather image {
   -gtk-icon-size: 16px;
 }
