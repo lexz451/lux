@@ -4,18 +4,9 @@
 
 use gtk::prelude::*;
 
-const PALETTE: &str = include_str!("../../theme/palette.toml");
-
 /// A value of `[font]`, as it's written there.
 fn value(key: &str) -> &'static str {
-    let font = PALETTE
-        .split_once("\n[font]\n")
-        .map_or("", |(_, rest)| rest);
-    font.lines()
-        .take_while(|line| !line.starts_with('['))
-        .filter_map(|line| line.split_once('='))
-        .find(|(name, _)| name.trim() == key)
-        .map_or("", |(_, value)| value.trim().trim_matches('"'))
+    crate::palette::value("font", key)
 }
 
 /// For programs without settings to take it from, as on the login screen: the font, and
