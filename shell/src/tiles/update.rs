@@ -43,7 +43,7 @@ fn write_made(made: &Made) -> String {
     made.iter().map(line).collect()
 }
 
-fn index() -> String {
+pub fn index() -> String {
     INDEX
         .replace("@NAME@", icons::TILES)
         .replace("@BASE@", palette::value("icons", "base"))

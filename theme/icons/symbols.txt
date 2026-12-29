@@ -1,0 +1,415 @@
+# The symbols: which drawing each name gets. `lux-tiles symbols` makes the icons from it
+# (theme/README.md).
+#
+#   drawing [dim] [+other ...]: name name ...
+#
+# A drawing is drawn/NAME.svg, or else lucide/NAME.svg. `dim` makes it faint, and each
+# `+other` is laid over it, with a gap around. A name goes without its "-symbolic".
+# ~name also gets a mirrored one, for languages written from right to left.
+
+# --- Lux's own programs, the panel and what they are told by others (UPower, the weather)
+wifi: network-wireless network-wireless-signal-excellent org.gnome.Settings-wifi
+wifi-3: network-wireless-signal-good
+wifi-2: network-wireless-signal-ok
+wifi-1: network-wireless-signal-weak
+wifi dim: network-wireless-signal-none network-wireless-connected
+wifi dim +dots: network-wireless-acquiring
+wifi dim +mark-question: network-wireless-no-route
+wifi dim +mark-cross: network-wireless-offline
+wifi-off: network-wireless-disabled network-wireless-hardware-disabled
+lock: network-wireless-encrypted channel-secure changes-prevent system-lock-screen auth-sim-locked lock-small dialog-password org.gnome.Settings-screen-lock io.github.lexz451.Lux.Settings-lock preferences-desktop-screensaver
+radio-tower: network-wireless-hotspot network-cellular-connected
+signal: ~network-cellular-signal-excellent network-cellular org.gnome.Settings-mobile-network
+signal-4: ~network-cellular-signal-good
+signal-3: ~network-cellular-signal-ok
+signal-2: ~network-cellular-signal-weak
+signal dim: ~network-cellular-signal-none
+signal dim +dots: ~network-cellular-acquiring
+signal dim +mark-question: ~network-cellular-no-route
+signal dim +mark-cross: ~network-cellular-offline
+signal dim +strike: ~network-cellular-disabled ~network-cellular-hardware-disabled
+network: network-wired network-workgroup org.gnome.Settings-network preferences-system-network network-computer
+network dim +dots: network-wired-acquiring
+network dim +mark-question: network-wired-no-route
+network dim +mark-cross: network-wired-disconnected
+shield-check: network-vpn security-high
+shield dim +dots: network-vpn-acquiring
+shield dim +mark-question: network-vpn-no-route
+shield: network-vpn-disconnected security-low org.gnome.Settings-device-security
+shield-off: network-vpn-disabled
+globe-off: network-offline
+arrow-right-left dim: network-idle
+arrow-right-left dim +mark-question: network-no-route
+arrow-right-left dim +mark-minus: network-error
+receive: ~network-receive
+transmit: ~network-transmit
+arrow-right-left: network-transmit-receive
+globe: folder-remote web-browser org.gnome.Settings-region preferences-desktop-locale text-html
+waypoints: org.gnome.Settings-network-proxy preferences-system-network-proxy
+router: modem
+plane: airplane-mode
+plane-off: airplane-mode-disabled
+bluetooth: bluetooth bluetooth-active org.gnome.Settings-bluetooth
+bluetooth dim +dots: bluetooth-acquiring
+bluetooth dim +mark-cross: bluetooth-disconnected
+bluetooth-off: bluetooth-disabled bluetooth-hardware-disabled
+
+volume-low: ~audio-volume-low
+volume-medium: ~audio-volume-medium
+volume-2: ~audio-volume-high multimedia-volume-control org.gnome.Settings-sound
+volume-2 +mark-attention: ~audio-volume-overamplified
+volume-x: ~audio-volume-muted
+speaker: ~audio-speakers audio-card
+headphones: audio-headphones
+headset: audio-headset
+mic-high: microphone-sensitivity-high
+mic: audio-input-microphone org.gnome.Settings-microphone-access
+mic-medium: microphone-sensitivity-medium
+mic-low: microphone-sensitivity-low
+mic-off: microphone-disabled microphone-hardware-disabled microphone-sensitivity-muted
+eighth-notes: audio-x-generic folder-music applications-multimedia
+play: media-playback-start
+pause: media-playback-pause
+square-small: media-playback-stop
+circle-dot: media-record
+skip-back: ~media-skip-backward
+skip-forward: ~media-skip-forward
+rewind: ~media-seek-backward
+fast-forward: ~media-seek-forward
+eject: media-eject
+repeat: media-playlist-repeat
+repeat-1: media-playlist-repeat-song
+shuffle: media-playlist-shuffle
+arrow-right: media-playlist-consecutive
+captions: media-view-subtitles
+
+battery-0: battery-level-0 battery-empty
+battery-10: battery-level-10
+battery-20: battery-level-20 battery-low
+battery-30: battery-level-30
+battery-40: battery-level-40
+battery-50: battery-level-50
+battery-60: battery-level-60 battery-good
+battery-70: battery-level-70
+battery-80: battery-level-80
+battery-90: battery-level-90
+battery-100: battery-level-100 battery-full battery org.gnome.Settings-battery
+battery-exclamation-point: battery-caution
+battery-action: battery-action
+battery dim +mark-question: battery-missing
+charging-0: battery-level-0-charging
+charging-10: battery-level-10-charging battery-caution-charging
+charging-20: battery-level-20-charging battery-low-charging
+charging-30: battery-level-30-charging
+charging-40: battery-level-40-charging
+charging-50: battery-level-50-charging
+charging-60: battery-level-60-charging battery-good-charging
+charging-70: battery-level-70-charging
+charging-80: battery-level-80-charging
+charging-90: battery-level-90-charging
+charging-100: battery-level-100-charged battery-full-charging battery-full-charged battery-level-100-charging
+plugged-0: battery-level-0-plugged-in
+plugged-10: battery-level-10-plugged-in
+plugged-20: battery-level-20-plugged-in
+plugged-30: battery-level-30-plugged-in
+plugged-40: battery-level-40-plugged-in
+plugged-50: battery-level-50-plugged-in
+plugged-60: battery-level-60-plugged-in
+plugged-70: battery-level-70-plugged-in
+plugged-80: battery-level-80-plugged-in
+plugged-90: battery-level-90-plugged-in
+plugged-100: battery-level-100-plugged-in
+scale: power-profile-balanced
+gauge: power-profile-performance gnome-power-manager
+leaf: power-profile-power-saver power-saving
+plug: ac-adapter
+
+sun: weather-clear
+moon: weather-clear-night night-light
+moon dim +strike: night-light-disabled
+cloud-sun: weather-few-clouds org.gnome.Weather
+cloud-moon: weather-few-clouds-night
+cloud: weather-overcast
+cloud-fog: weather-fog
+cloud-rain: weather-showers
+cloud-drizzle: weather-showers-scattered
+cloud-snow: weather-snow
+cloud-lightning: weather-storm
+wind: weather-windy
+tornado: weather-tornado
+triangle-attention: weather-severe-alert
+sunrise: daytime-sunrise
+sunset: daytime-sunset
+
+sun-medium: display-brightness
+keyboard-light: keyboard-brightness
+bell: preferences-system-notifications org.gnome.Settings-notifications
+bell-off: notifications-disabled
+alarm-clock: alarm
+calendar: x-office-calendar
+clock: document-open-recent org.gnome.Settings-time preferences-system-time emoji-recent
+camera: camera-photo applets-screenshooter adw-screenshot io.github.lexz451.Lux.Settings-capture
+webcam: camera-web org.gnome.Settings-camera-access
+camera-off: camera-disabled camera-hardware-disabled
+video: camera-video folder-videos video-x-generic
+switch-camera: camera-switch
+fingerprint-pattern: auth-fingerprint fingerprint-detection
+fingerprint-pattern +mark-check: fingerprint-detection-complete
+fingerprint-pattern +mark-attention: fingerprint-detection-warning
+scan-face: auth-face
+card-sim: auth-sim
+card-sim dim +mark-question: auth-sim-missing
+credit-card: auth-smartcard
+user: avatar-default adw-avatar-default user-info
+users: system-users org.gnome.Settings-users
+user-cog: ~system-switch-user
+settings: emblem-system preferences-system applications-system cog-wheel preferences-other org.gnome.Settings org.gnome.Settings-system io.github.lexz451.Lux.Settings
+app-window: application-x-executable
+map-pin: mark-location location-services-active org.gnome.Settings-location-access
+map-pin-off: location-services-disabled
+locate-fixed: find-location
+screen-share: screen-shared preferences-desktop-remote-desktop org.gnome.Settings-remote-desktop
+monitor-up: org.gnome.Settings-desktop-sharing
+monitor: video-display video-single-display computer user-desktop preferences-desktop-display org.gnome.Settings-display
+monitor-smartphone: video-joined-displays
+monitor-x: computer-fail
+projector: display-projector
+tv: tv
+log-out: ~system-log-out ~application-exit ~adw-application-exit
+rotate-cw: system-reboot view-refresh
+power: system-shutdown
+triangle-exclamation-point: dialog-warning emblem-important warning-small
+circle-exclamation-point: dialog-error
+circle-question-mark: dialog-question system-help help-browser help-contents help-faq
+info: dialog-information help-about info-outline preferences-system-details org.gnome.Settings-about
+
+# --- Settings
+rocket: io.github.lexz451.Lux.Settings-startup
+dock: io.github.lexz451.Lux.Settings-dock
+circle-person-arms-spread: preferences-desktop-accessibility org.gnome.Settings-accessibility
+eye: org.gnome.Settings-accessibility-seeing view-reveal
+ear: org.gnome.Settings-accessibility-hearing
+keyboard: org.gnome.Settings-accessibility-typing org.gnome.Settings-keyboard input-keyboard preferences-desktop-keyboard
+command: preferences-desktop-keyboard-shortcuts
+mouse-pointer-2: org.gnome.Settings-accessibility-pointing
+zoom-in: org.gnome.Settings-accessibility-zoom zoom-in
+palette: org.gnome.Settings-color preferences-color color-select applications-graphics x-office-drawing
+paintbrush: org.gnome.Settings-appearance preferences-desktop-appearance
+image: preferences-desktop-wallpaper folder-pictures image-x-generic insert-image
+layout-grid: org.gnome.Settings-applications preferences-desktop-apps view-app-grid view-grid
+layers: org.gnome.Settings-multitasking preferences-desktop-multitasking ~view-paged
+at-sign: org.gnome.Settings-online-accounts goa-panel
+zap: org.gnome.Settings-power
+printer: org.gnome.Settings-printers printer printer-network document-print printer-printing image-print
+printer +mark-minus: printer-error
+printer +mark-attention: printer-warning
+hand: org.gnome.Settings-privacy preferences-system-privacy
+hourglass: org.gnome.Settings-screen-time
+search: org.gnome.Settings-search preferences-system-search edit-find system-search
+terminal: org.gnome.Settings-secure-shell utilities-terminal
+share-2: org.gnome.Settings-sharing preferences-system-sharing send-to folder-publicshare
+heart-pulse: org.gnome.Settings-wellbeing
+activity: org.gnome.Settings-device-diagnostics
+usb-c-port: org.gnome.Settings-thunderbolt-access thunderbolt
+usb-c-port dim +dots: thunderbolt-acquiring
+trash: org.gnome.Settings-trash-file-history user-trash edit-delete
+trash-full: user-trash-full
+pen-tool: org.gnome.Settings-wacom input-tablet
+mouse: org.gnome.Settings-mouse input-mouse
+touchpad: input-touchpad
+touchpad-off: touchpad-disabled
+pointer-off: touch-disabled
+joystick: input-pointing-stick
+gamepad-2: input-gaming applications-games
+grip: input-dialpad
+users: preferences-system-parental-controls
+circle-check: check-outlined file-operation-finished software-update-available
+check: object-select check-plain emblem-ok emblem-default adw-entry-apply
+x-small: cross-small
+qr-code: qr-code
+images: slideshow
+download: system-update folder-download system-software-install
+arrow-up-to-line: list-high-priority
+cable: preferences-system-devices
+
+# --- Windows, buttons and menus
+x-small: window-close
+window-minimize: window-minimize
+window-maximize: window-maximize
+window-restore: window-restore
+app-window-plus: window-new
+chevron-right: ~go-next ~pan-end arrow-next
+chevron-left: ~go-previous ~pan-start
+chevron-up: go-up pan-up up-small
+chevron-down: go-down pan-down adw-expander-arrow down-small
+arrow-up-to-line: go-top
+arrow-down-to-line: go-bottom
+chevron-first: ~go-first
+chevron-last: ~go-last
+corner-down-right: ~go-jump
+house: go-home user-home
+menu: open-menu
+ellipsis-vertical: view-more
+ellipsis: view-more-horizontal content-loading adw-tab-overflow
+list: ~view-list ~view-list-bullet
+list-ordered: ~view-list-ordered
+arrow-up-narrow-wide: ~view-sort-ascending
+arrow-down-wide-narrow: ~view-sort-descending
+panel-left: ~sidebar-show ~adw-sidebar ~view-sidebar-start
+panel-right: ~sidebar-show-right ~view-sidebar-end
+maximize: view-fullscreen
+minimize: view-restore
+pin: view-pin
+pin-off: adw-tab-unpin
+columns-2: view-dual
+eye-off: view-conceal
+funnel: funnel-outline nautilus-search-filters
+settings-2: nautilus-file-chooser-options
+plus: list-add tab-new adw-tab-new value-increase
+minus: list-remove value-decrease
+grip-vertical: list-drag-handle
+square-check-big: selection-mode
+zoom-out: zoom-out
+search-original: zoom-original
+scan: zoom-fit-best
+external-link: ~adw-external-link ~external-link
+send: mail-send document-send adw-mail-send
+rotate-ccw: adw-rotate-acw object-rotate-left
+rotate-cw: adw-rotate-cw object-rotate-right
+
+# --- Editing
+undo-2: ~edit-undo
+redo-2: ~edit-redo
+copy: edit-copy
+scissors: edit-cut cut cut-large
+clipboard: edit-paste
+delete: ~edit-clear
+broom: edit-clear-all
+square-dashed-mouse-pointer: edit-select
+square-dashed: edit-select-all
+replace: edit-find-replace
+pencil: document-edit adw-entry-edit
+file-plus: document-new
+folder-open: document-open folder-open folder-visiting
+download: document-save
+save-pen: document-save-as
+rotate-ccw: ~document-revert
+file-cog: document-page-setup
+file-search: document-print-preview
+settings-2: document-properties
+folder-plus: folder-new
+bookmark: user-bookmarks
+bookmark-plus: bookmark-new
+circle-x: process-stop file-operation-cancelled cancel-operation
+ban: action-unavailable
+play: system-run
+link: insert-link
+puzzle: insert-object application-x-addon
+text-cursor-input: insert-text
+list-indent-decrease: ~format-indent-less
+list-indent-increase: ~format-indent-more
+text-align-center: format-justify-center
+text-align-justify: format-justify-fill
+text-align-start: format-justify-left
+text-align-end: format-justify-right
+bold: format-text-bold
+italic: format-text-italic
+strikethrough: format-text-strikethrough
+underline: format-text-underline
+type: format-text-plaintext font-x-generic preferences-desktop-font font-select
+type-outline: format-text-rich rich-text
+pilcrow-right: format-text-direction-ltr
+pilcrow-left: format-text-direction-rtl
+spell-check: tools-check-spelling
+flip-horizontal: object-flip-horizontal
+flip-vertical: object-flip-vertical
+
+# --- Files, folders and devices
+folder: folder inode-directory system-file-manager
+folder-search: folder-saved-search nautilus-folder-search
+folder-plus: folder-drag-accept
+file-text: folder-documents x-office-document
+code: folder-projects
+layout-template: folder-templates
+file: paper text-x-generic
+table: x-office-spreadsheet
+presentation: x-office-presentation
+contact: x-office-address-book
+package: package-x-generic
+award: application-certificate
+cpu: application-x-firmware
+blocks: application-x-sharedlib
+box: application-x-appliance
+rss: application-rss+xml
+star-full: starred
+star: non-starred
+star-semi: ~semi-starred
+star-plus: star-new
+server: network-server drive-multidisk
+hard-drive: drive-harddisk drive-harddisk-solidstate drive-harddisk-system drive-harddisk-usb drive-harddisk-ieee1394
+disc-3: drive-optical media-optical media-optical-cd media-optical-dvd media-optical-bd media-optical-cd-audio
+usb: drive-removable-media media-removable
+memory-stick: media-flash
+save: media-floppy media-zip
+cassette-tape: media-tape
+smartphone: phone phone-old phone-apple-iphone pda
+tablet: tablet computer-apple-ipad
+music-player: multimedia-player multimedia-player-apple-ipod-touch
+scan-line: scanner
+battery-charging: uninterruptible-power-supply
+pencil-off: emblem-readonly readonly
+lock: emblem-not-accessible not-accessible
+corner-up-right: emblem-symbolic-link symbolic-link
+refresh-cw: emblem-synchronizing goa-account-exchange-sync
+lock-open: changes-allow
+lock-open +mark-attention: channel-insecure
+paperclip: mail-attachment
+mail: mail-unread
+mail-open: mail-read
+reply: ~mail-reply-sender ~mail-replied
+reply-all: ~mail-reply-all
+forward: ~mail-forward
+square-pen: mail-message-new
+refresh-cw: mail-send-receive
+phone: call-start
+phone-off: call-stop
+phone-incoming: call-incoming
+phone-outgoing: call-outgoing
+phone-missed: call-missed
+message-square-plus: chat-message-new
+user-plus: contact-new address-book-new
+calendar-plus: appointment-new
+rotate-cw-square: rotation-allowed
+rotate-cw-square dim +mark-lock: rotation-locked
+calculator: accessories-calculator
+letters: accessories-character-map
+book-open: accessories-dictionary
+notebook-pen: accessories-text-editor text-editor
+wrench: applications-utilities
+flask-conical: applications-science
+drafting-compass: applications-engineering
+image-off: image-missing
+loader-circle: image-loading process-working
+quote: quotation
+mouse-left: mouse-primary-click
+mouse-right: mouse-secondary-click
+arrow-big-up: caps-lock
+square-terminal: container-generic
+toolbox: container-toolbox
+container: container-podman
+server: process-remote
+shield-user: process-superuser document-admin
+dot: document-modified
+tag: emblem
+image-off: remove-custom-icon
+logs: event-log
+face-slightly-smiling: face-smile emoji-people
+face-grinning: face-smile-big
+person: emoji-body
+plant-pot: emoji-nature
+apple: emoji-food
+volleyball: emoji-activities
+plane: emoji-travel
+lightbulb: emoji-objects
+heart: emoji-symbols emote-love
+flag: emoji-flags
