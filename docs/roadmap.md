@@ -181,8 +181,6 @@ AmpliTube itself plays on Lux since 2026-12-28 (`amplitube-reference.md`).
 
 - **The plugin in a music program (DAW):** not tried. First choose one, then its VST3 through `yabridge`, which has to match
   Wine's version: does it open, find the license, play without dropouts at 256 and 128, and end with the session.
-- **Opening it twice** starts a second full copy (1.4 GB), and both play. A second start should bring up the open
-  window.
 
 ## Known bugs
 
