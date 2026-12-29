@@ -3,7 +3,9 @@
 Name=@NAME@
 Comment=App icons on tiles of one shape
 Inherits=@BASE@,Adwaita,hicolor
-Directories=16x16/apps,64x64/apps,256x256/apps
+Directories=16x16/apps,64x64/apps,256x256/apps,symbolic,base/scalable/devices,base/scalable/legacy,base/scalable/mimetypes,base/scalable/places,base/16x16/places,adwaita/scalable,adwaita/16x16
+
+# The apps, which lux-tiles makes on each computer, in the user's own folder.
 
 # Without a tile: on a screen with a scale of 1, it would leave too little of the icon.
 [16x16/apps]
@@ -24,3 +26,59 @@ Size=256
 MinSize=65
 MaxSize=512
 Type=Scalable
+
+# The symbols, the same for everyone (theme/build-symbols.sh). GTK puts the folders of
+# themes with one name together, wherever they are.
+[symbolic]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+# The colored icons of the themes below, sized as there: without them, a symbol above
+# would be found first (shell/src/tiles/symbols.rs).
+[base/scalable/devices]
+Context=Devices
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[base/scalable/legacy]
+Context=Legacy
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[base/scalable/mimetypes]
+Context=MimeTypes
+Size=96
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[base/scalable/places]
+Context=Places
+Size=96
+MinSize=18
+MaxSize=512
+Type=Scalable
+
+[base/16x16/places]
+Context=Places
+Size=16
+Type=Fixed
+
+[adwaita/scalable]
+Context=MimeTypes
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[adwaita/16x16]
+Context=MimeTypes
+Size=16
+Type=Fixed

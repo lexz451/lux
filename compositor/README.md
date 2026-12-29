@@ -23,7 +23,7 @@ Wayfire, built for Lux, and Lux's own Wayfire plugins.
 
 Title bars for windows that ask the compositor for one (foot, many Qt and
 X11 apps), drawn like a libadwaita header bar: background and shade line,
-centered bold title, circular window controls with Adwaita's icons, rounded
+centered bold title, circular window controls with the icon theme's symbols, rounded
 top corners and libadwaita's window shadow, with a light line inside the edge
 (white at 14%, as in the generated gtk.css). There's only a dark style. Maximized and tiled windows lose
 the corners and shadow, as in libadwaita. Apps that draw their own title bars

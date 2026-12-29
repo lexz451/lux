@@ -66,7 +66,8 @@ leaves the fonts as they are on Fedora. The lock screen needs `gtklock`
 without it, or when it can't start, Fedora's locks the screen.
 
 Run `apps/build-icons.sh` before `install-dev.sh` for the icons under the tiles
-(`theme/README.md`, "Icons"); a MoreWaita you installed yourself is left alone.
+(`theme/README.md`, "Icons"); a MoreWaita you installed yourself is left alone. Then
+`theme/build-symbols.sh`, for the symbols: without it `install-dev.sh` stops and says so.
 
 Screenshots and recordings need `grim`, `wl-clipboard` and `wf-recorder` too,
 and editing them needs Satty: run `apps/build-satty.sh` before

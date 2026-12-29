@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="url(#gpa:foreground) black" fill-rule="evenodd">
-  <path d="M4.5 1.5h7a3 3 0 0 1 0 6h-7a3 3 0 0 1 0-6zm7 1.3a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 0 0 0-3.4z"/>
-  <path d="M4.5 8.5h7a3 3 0 0 1 0 6h-7a3 3 0 0 1 0-6zm0 1.3a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 0 0 0-3.4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="url(#gpa:foreground) black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 17H5" />
+  <path d="M19 7h-9" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
 </svg>

@@ -19,6 +19,7 @@
 !shell/Cargo.*
 !shell/assets
 !shell/src
+!theme/build-symbols.sh
 !theme/generate.py
 !theme/icons
 !theme/palette.toml

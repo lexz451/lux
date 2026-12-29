@@ -1,11 +1,11 @@
 """App icons on tiles (shell/src/tiles): installs, changes and removes apps of its own in the
 session's folders, runs lux-tiles as systemd would, and looks at the screen whether the dock,
-Cmd+Tab and notifications follow without a restart. Also that whoever picked an icon theme
+Cmd+Tab and notifications follow without a restart. Also that the symbols and colored icons are found (theme/build-symbols.sh), whoever picked an icon theme
 keeps it, and that lux-tiles touches no home from outside a session of Lux's.
 
 usage: dev/bench.sh --shell DIR --run python3 dev/bench/tiles.py DIR [--shots DIR]
 
-DIR has the shell's programs, shell/target/debug for one. Needs theme/build.
+DIR has the shell's programs, shell/target/debug for one. Needs theme/build, with the symbols.
 """
 
 import os
@@ -116,6 +116,33 @@ def shot(name):
         subprocess.run(["grim", "-o", "HEADLESS-1", f"{SHOTS}/{name}.png"], check=True)
 
 
+def symbols_found():
+    """What GTK takes for a few icons, with the tiles in one folder and the symbols in another."""
+    ask = """
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, Gio, Gtk
+Gtk.init()
+theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+for name, way in ("go-next-symbolic", 1), ("go-next-symbolic", 2), ("face-sad-symbolic", 1), ("by-name", 1):
+    print(theme.lookup_icon(name, None, 64, 1, way, 0).get_file().get_path())
+kinds = "application/pdf", "text/x-unheard-of", "inode/directory", "application/vnd.oasis.opendocument.text"
+icons = [Gio.content_type_get_icon(kind) for kind in kinds]
+icons += [Gio.ThemedIcon.new_with_default_fallbacks("folder-download"), Gio.ThemedIcon.new_with_default_fallbacks("drive-harddisk-usb")]
+for icon in icons + [Gio.content_type_get_symbolic_icon("inode/directory")]:
+    print(theme.lookup_by_gicon(icon, 64, 1, 1, 0).get_file().get_path())
+"""
+    found = subprocess.run([sys.executable, "-c", ask], capture_output=True, text=True, timeout=20)
+    lines = found.stdout.splitlines() or [found.stderr[-300:]] * 11
+    wanted = [("a symbol", "Tiles/symbolic/go-next-symbolic.svg"),
+              ("its mirrored one", "Tiles/symbolic/go-next-symbolic-rtl.svg"),
+              ("a rare symbol", "Tiles/symbolic/face-sad-symbolic.svg"), ("an app", "/data/icons/Tiles/")]
+    # Also with a symbol for "a document" and "a folder" in the first theme.
+    wanted += [(what, "/scalable/") for what in
+               ("a PDF", "an unknown text", "a folder", "a letter", "Downloads", "a USB disk")]
+    return [(what, end, line) for (what, end), line in zip(wanted + [("a folder's symbol", "Tiles/symbolic/")], lines)]
+
+
 try:
     # Lux's default for the icon theme, as install-dev.sh puts it there.
     schemas = f"{DATA}/glib-2.0/schemas"
@@ -126,6 +153,14 @@ try:
         shutil.copy(file, schemas)
     subprocess.run(["glib-compile-schemas", schemas], check=True)
     check("the theme is the default", setting("get") == "'Tiles'")
+
+    # The symbols where the image has them, in the system's folder. lux-tiles makes the rest
+    # of the theme in the user's.
+    system = f"{DATA}/system"
+    shutil.copytree("theme/build/icons/Tiles", f"{system}/icons/Tiles", symlinks=True)
+    os.environ["XDG_DATA_DIRS"] = f"{system}:{os.path.realpath('apps/build/prefix/share')}:" + \
+        os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+    os.symlink(os.path.realpath("apps/build/prefix/share/icons/MoreWaita"), f"{system}/icons/MoreWaita")
 
     # GTK asks the settings portal, whose GTK part needs the display to start.
     put(f"{os.environ['XDG_CONFIG_HOME']}/xdg-desktop-portal/lux-portals.conf", "[preferred]\ndefault=gtk\n")
@@ -149,12 +184,19 @@ try:
     icon(f"{DATA}/elsewhere/icon.svg", PINK)
     app("by-name", "by-name")
     app("by-path", f"{DATA}/elsewhere/icon.svg")
+    # As Settings' pages have.
+    icon(f"{DATA}/icons/hicolor/symbolic/apps/page-symbolic.svg", PURPLE)
+    app("page", "page-symbolic")
     put(f"{os.environ['XDG_CONFIG_HOME']}/lux/dock.ini",
         "[dock]\npinned=by-name.desktop;by-path.desktop;later.desktop;\nhide=never\nmagnify=false\ntrash=true\n")
     done = tiles()
     check("the first run: " + done.stdout.strip(), done.returncode == 0 and done.stdout.startswith("drew "))
+    symbols = [file for _, _, files in os.walk(THEME) for file in files if "symbolic" in file]
+    check("a symbol gets no tile", not symbols)
     done = tiles()
     check("the second has nothing to do", done.returncode == 0 and not done.stdout)
+    for what, wanted, found in symbols_found():
+        check(f"{what} is {wanted}" + ("" if wanted in found else f", not {found}"), wanted in found)
     dock = start("lux-dock")
     wait("the dock", lambda: any(v["app-id"] == "lux-dock" and v["mapped"] for v in ipc.call("window-rules/list-views")))
     becomes("a tile in the dock", PURPLE, TILE)

@@ -52,6 +52,7 @@ COPY shell shell
 COPY session/wayfire.ini session/
 RUN --mount=type=cache,target=/root/.cargo/registry \
     cargo build --release --locked --manifest-path shell/Cargo.toml
+RUN theme/build-symbols.sh shell/target/release
 COPY image/stage /usr/local/bin
 COPY session session
 # Where everything goes, in /out.
@@ -211,6 +212,7 @@ RUN --mount=type=tmpfs,target=/run \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \
     gtk-update-icon-cache -q -f /usr/share/icons/hicolor && \
     gtk-update-icon-cache -q -f /usr/share/icons/MoreWaita && \
+    if [ -d /usr/share/icons/Tiles ]; then gtk-update-icon-cache -q -f /usr/share/icons/Tiles; fi && \
     update-desktop-database -q && \
     systemctl enable greetd.service bluetooth.service && \
     # No remote login unless it's asked for, as on Fedora Workstation. And no
