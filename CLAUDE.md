@@ -503,7 +503,8 @@ sudo useradd -m luxdev && sudo passwd luxdev
 
 After building the shell, the theme and the compositor, install them for
 `luxdev` (rerun after every rebuild), then log in as `luxdev` and pick
-"Lux (dev)" on the login screen:
+"Lux (dev)" on the login screen. If the calendar, mail and weather apps are installed already, build them
+in this clone first: `install-dev.sh` takes out those it doesn't find in `apps/build/luxdev`.
 
 ```sh
 apps/build-luxdev.sh           # optional: calendar, mail, weather, Google Drive and calendar events
