@@ -211,7 +211,7 @@ def wheel(down, times=1):
 
 def panes():
     """The open ones: they cover the screen, invisible, and let clicks through once closed."""
-    names = ("lux-command-center", "lux-weather-pane", "lux-music-pane", "lux-dialog")
+    names = ("lux-command-center", "lux-weather-pane", "lux-music-pane", "lux-agents-pane", "lux-dialog")
     return sorted(v["app-id"] for v in ipc.call("window-rules/list-views")
                   if v["mapped"] and v["app-id"] in names and v["geometry"]["x"] >= -400)
 
@@ -674,6 +674,137 @@ def odd_players():
         end(odd)
 
 
+AGENTS = 62
+
+
+class Agents:
+    """The real lux-agents, reading session files made here, each of a real process."""
+
+    def __init__(self):
+        self.folder = f"{WORK}/agents/sessions"
+        shutil.rmtree(f"{WORK}/agents", ignore_errors=True)
+        self.processes, self.files = [], {}
+        # Its folder isn't there yet: it has to notice when it comes.
+        self.program = subprocess.Popen([f"{args.shell}/lux-agents"],
+                                        env={**os.environ, "LUX_AGENTS_FOLDERS": self.folder})
+        time.sleep(0.6)
+
+    def start(self, name, status="idle", project="lux", ago=0, command=("sleep", "600")):
+        process = subprocess.Popen(command)
+        self.processes.append(process)
+        self.write(process.pid, name=name, status=status, cwd=f"/home/someone/{project}", ago=ago)
+        return process
+
+    def write(self, pid, ago=0, **values):
+        with open(f"/proc/{pid}/stat") as file:
+            started = file.read().rsplit(")", 1)[1].split()[19]
+        known = self.files.setdefault(pid, {"pid": pid, "kind": "interactive", "procStart": started})
+        known.update(values, statusUpdatedAt=int((time.time() - ago) * 1000))
+        os.makedirs(self.folder, exist_ok=True)
+        with open(f"{self.folder}/{pid}.json", "w") as file:
+            json.dump(known, file)
+
+    def end(self):
+        for process in [*self.processes, self.program]:
+            process.kill()
+            process.wait(5)
+
+
+def quiet_bar():
+    """The bar once it stands still: the face blinks, and is happy for a while."""
+    main.go(700, 400)
+    time.sleep(1.4)
+    return main.bar()
+
+
+def agents():
+    """The face for each state, the pane, going to a terminal, a crash, and odd files."""
+    without = quiet_bar()
+    agents = Agents()
+    windows = []
+    try:
+        assert quiet_bar() == without, "a face without a session"
+        first = agents.start("Fix the dock", ago=7300)
+        resting = quiet_bar()
+        assert resting != without, "a session, but no face"
+        main.picture("agents-resting")
+        agents.write(first.pid, status="busy", ago=250)
+        second = agents.start("Read the release notes of Wayfire and say what changes for the plugins", "busy", "notes", ago=30)
+        working = quiet_bar()
+        assert working != resting, "working looks like resting"
+        main.picture("agents-working")
+        third = agents.start("Rename the settings pages", "waiting", "settings", ago=5)
+        asking = quiet_bar()
+        assert asking not in (working, resting), "one that needs the user isn't seen"
+        main.picture("agents-asking")
+        main.click(AGENTS, 15)
+        opened("lux-agents-pane")
+        time.sleep(0.3)
+        main.picture("agents-pane")
+        main.click(CONTROLS, 15)
+        opened("lux-command-center")
+        main.click(AGENTS, 15)
+        opened("lux-agents-pane")
+        key("ESC")
+        opened()
+        # Done after a while of work: happy, then as before.
+        third.kill()
+        third.wait(5)
+        assert quiet_bar() == working, "one that crashed is still there"
+        agents.write(first.pid, status="idle")
+        happy = quiet_bar()
+        assert happy != working, "nothing shows that one is done"
+        main.picture("agents-happy")
+        agents.write(second.pid, status="idle", ago=0)
+        time.sleep(6)
+        assert quiet_bar() == resting, "still happy"
+        # What isn't as expected is left out and harms nothing.
+        for name, text in (("1.json", "{"), ("2.json", "[]"), ("3.json", '{"pid": "x", "kind": "interactive"}'),
+                           ("4.json", '{"pid": 1, "kind": "interactive", "status": "idle", "cwd": "/", "procStart": "0", "statusUpdatedAt": 1}')):
+            with open(f"{agents.folder}/{name}", "w") as file:
+                file.write(text)
+        os.mkfifo(f"{agents.folder}/5.json")
+        agents.write(second.pid, status="something new")
+        assert quiet_bar() == resting, "odd files change the face"
+        # Two windows; the row goes to the one the session runs in.
+        for at in (1, 2):
+            pid_file = f"{WORK}/agents/{at}"
+            windows.append(subprocess.Popen(["foot", "-a", f"foot{at}", "sh", "-c", f"echo $$ > {pid_file}; sleep 600; true"],
+                                            stderr=subprocess.DEVNULL))
+            wait("a window", lambda: any(v["app-id"] == f"foot{at}" for v in ipc.call("window-rules/list-views")))
+            wait("its shell", lambda: os.path.exists(pid_file) and os.path.getsize(pid_file) > 0)
+        focused = lambda: next((v["app-id"] for v in ipc.call("window-rules/list-views") if v["activated"]), None)
+        wait("the second window in front", lambda: focused() == "foot2")
+        with open(f"{WORK}/agents/1") as file:
+            agents.write(int(file.read()), name="In a terminal", status="waiting", cwd="/home/someone/lux")
+        time.sleep(0.6)
+        main.click(AGENTS, 15)
+        opened("lux-agents-pane")
+        time.sleep(0.3)
+        main.click(AGENTS + 60, 70)
+        opened()
+        wait("the session's window", lambda: focused() == "foot1")
+        ini("[panel]\nagents=false\n")
+        for window in windows:
+            window.kill()
+            window.wait(5)
+        assert quiet_bar() == without, "left out, but still in the bar"
+        ini("")
+        assert quiet_bar() != without, "back in the bar, but not there"
+        # lux-agents crashes with the pane open.
+        main.click(AGENTS, 15)
+        opened("lux-agents-pane")
+        agents.program.kill()
+        agents.program.wait(5)
+        opened()
+        assert quiet_bar() == without, "a face without lux-agents"
+    finally:
+        for window in windows:
+            window.kill()
+            window.wait(5)
+        agents.end()
+
+
 ITEM = "org.kde.StatusNotifierItem"
 
 
@@ -851,7 +982,7 @@ def airpods_calls_only():
             fake.end()
 
 
-CASES = [controls_open, airpods, airpods_calls_only, menu, corners, wired, weather, music, players, odd_players, screens, menu_without_logind]
+CASES = [controls_open, airpods, airpods_calls_only, menu, corners, wired, weather, agents, music, players, odd_players, screens, menu_without_logind]
 
 
 def main_loop():

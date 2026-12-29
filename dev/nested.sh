@@ -130,6 +130,12 @@ case ${1:-} in
     keep_running ./shell/target/debug/lux-bridge
     exit 0
     ;;
+--agents)
+    # The host user's sessions, which it only reads.
+    export GIO_USE_VFS=local
+    keep_running ./shell/target/debug/lux-agents
+    exit 0
+    ;;
 --weather)
     # Its forecasts apart from those of the host's weather apps.
     export XDG_CACHE_HOME="$PWD/.dev-data/cache"
