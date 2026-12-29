@@ -28,7 +28,8 @@ BuildRequires:  python3
 BuildRequires:  systemd-rpm-macros
 # The startup screen's pictures (../stage/lux-image-plymouth).
 BuildRequires:  pango
-BuildRequires:  adwaita-sans-fonts
+BuildRequires:  vercel-geist-vf-fonts
+BuildRequires:  vercel-geist-mono-vf-fonts
 BuildRequires:  plymouth-theme-spinner
 
 %include %{_sourcedir}/requires-desktop
@@ -120,6 +121,9 @@ rm -r "$root/etc/pam.d"
 # Lux's defaults for GNOME's settings only on Lux, not on a GNOME beside it.
 # GLib can't do that for the clock's format, which has a default for each region.
 sed -i 's/^\[\(.*\)\]$/[\1:Lux]/; /^clock-format=/d' "$root"/usr/share/glib-2.0/schemas/2*_lux*.gschema.override
+# The same for the fonts of programs that ask for just "sans-serif": lux-session links to it.
+mv "$root/usr/share/fontconfig/conf.avail/50-lux-fonts.conf" "$root/usr/share/lux/fonts.conf"
+rm -r "$root/usr/share/fontconfig" "$root/etc/fonts"
 
 mkdir -p "$root/etc/yum.repos.d" "$root/etc/pki/rpm-gpg"
 install -m 644 image/repos/*.repo "$root/etc/yum.repos.d/"
@@ -196,6 +200,7 @@ fi
 %{_datadir}/wireplumber/scripts/lux
 %{_datadir}/glib-2.0/schemas/20_lux.gschema.override
 %{_datadir}/glib-2.0/schemas/21_lux-ibus.gschema.override
+%{_datadir}/glib-2.0/schemas/22_lux-fonts.gschema.override
 %{_datadir}/xdg-desktop-portal/lux-portals.conf
 %{_datadir}/xdg-desktop-portal/portals/lux.portal
 %{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.lux.service

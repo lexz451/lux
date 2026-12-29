@@ -2,12 +2,22 @@
 # The pictures of Lux's startup screen: its name, drawn here, and Plymouth's own
 # spinner and password field. Not the rest of that theme: the watermark some
 # systems put there is Fedora's logo, and Lux isn't Fedora's. Runs in
-# image/Containerfile's last stage, before the initramfs is made.
+# image/Containerfile's last stage, before the initramfs is made, with the palette
+# beside it; for the RPM packages from the repo's root.
 set -eu
+palette=$(dirname "$0")/palette.toml
+[ -e "$palette" ] || palette=theme/palette.toml
+sans=$(sed -n 's/^sans = "\(.*\)"/\1/p' "$palette")
+mono=$(sed -n 's/^mono = "\(.*\)"/\1/p' "$palette")
+# Without the font Pango would take another one and not say so.
+for font in "$sans" "$mono"; do
+    [ -n "$(fc-list "$font" family)" ] || { echo "lux-image-plymouth: no font $font" >&2; exit 1; }
+done
 from=/usr/share/plymouth/themes/spinner
 to=/usr/share/plymouth/themes/lux
 
 cp "$from"/throbber-*.png "$from/bullet.png" "$from/capslock.png" "$from/entry.png" \
     "$from/keyboard.png" "$from/keymap-render.png" "$from/lock.png" "$to/"
-pango-view --no-display --font="Adwaita Sans Bold 44" --foreground=white \
+pango-view --no-display --font="$sans Bold 44" --foreground=white \
     --background=transparent --margin=0 --text=Lux --output="$to/watermark.png"
+sed -i "s/@SANS@/$sans/; s/@MONO@/$mono/" "$to/lux.plymouth"

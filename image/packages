@@ -110,6 +110,10 @@ gvfs-goa
 # Looks.
 adw-gtk3-theme
 adwaita-icon-theme
+# The desktop's fonts (theme/palette.toml), and GNOME's for the letters they lack.
+vercel-geist-vf-fonts
+vercel-geist-serif-vf-fonts
+vercel-geist-mono-vf-fonts
 adwaita-sans-fonts
 adwaita-mono-fonts
 default-fonts-core-sans

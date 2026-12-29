@@ -38,7 +38,12 @@ put "$share/wireplumber/wireplumber.conf.d" session/sound/wireplumber.conf.d/50-
 put "$share/wireplumber/scripts/lux" session/sound/scripts/lux/clock.lua
 
 # Defaults for GNOME's settings; the image compiles them with the system's.
-put "$share/glib-2.0/schemas" session/2*.gschema.override
+put "$share/glib-2.0/schemas" session/2*.gschema.override "$theme"/gschema/*.gschema.override
+# The fonts for programs that ask for just "sans-serif", after the user's own rules
+# (50-user.conf) and before those of Fedora's fonts.
+put "$share/fontconfig/conf.avail" "$theme/fontconfig/50-lux-fonts.conf"
+mkdir -p "$out/etc/fonts/conf.d"
+ln -sfn /usr/share/fontconfig/conf.avail/50-lux-fonts.conf "$out/etc/fonts/conf.d/52-lux-fonts.conf"
 
 put "$share/xdg-desktop-portal" session/portals/lux-portals.conf
 put "$share/xdg-desktop-portal/portals" session/portals/lux.portal
