@@ -190,6 +190,16 @@ Built 2026-12-28 as the `lux-switcher` plugin (`compositor/README.md`), tested o
 (`dev/bench/switcher.py`). Still open, on a real keyboard and screen: the feel of a short press and of the 150 ms, the
 look with see-through windows, two screens, and a real lock while it's open.
 
+### Software: "Restart & Update" does nothing
+
+Seen by Alex on 2026-12-29 (GNOME Software 51.1, with its dnf5 plugin). To do later. The update is downloaded and complete, but a click on
+the button neither restarts the computer nor sets the update up for the next start, and Software offers the download again.
+
+- **Likely cause, not proven:** Software asks `org.gnome.SessionManager` on the session bus to restart, and nothing in Lux has that name.
+  Xfce has had the same. The program also names logind's `Reboot`; why that doesn't help here wasn't looked into.
+- **Idea:** Lux answers that call itself: ask first, close the apps, restart (`shell/src/power.rs`), only in the real session.
+- **Until then:** close all apps, then `pkexec dnf5 offline reboot`. It installs what Software downloaded, and worked on 2026-12-29.
+
 ### AmpliTube: what is left
 
 AmpliTube itself plays on Lux since 2026-12-28 (`amplitube-reference.md`).
