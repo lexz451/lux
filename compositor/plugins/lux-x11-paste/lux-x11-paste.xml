@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-x11-paste">
+		<_short>Paste in X11 programs</_short>
+		<_long>What was copied elsewhere can be pasted in Wine and other X11 programs that ask for it only once.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>

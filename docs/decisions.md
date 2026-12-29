@@ -2988,3 +2988,38 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge, with gtklock as the way back.
 - **Alternatives:** staying with gtklock (no more releases); hyprlock or swaylock (another look, and another toolkit
   to style); making it the default at once (a lockout is the one thing that may not happen).
+
+## 2026-12-28 · Keychron keyboards count as a Mac's
+
+- **Decision:** `lux-mac-keys` doesn't swap Alt and the Windows key on them, and Settings and the welcome window say Cmd.
+- **Why:** they have a Mac/Windows switch. On Mac, Cmd is next to the space bar already, and Lux's swap turned it into
+  Alt: Cmd+C and V did nothing on Alex's K2 HE. The keyboard doesn't tell where its switch is.
+- **Costs:** with the switch on Windows, Cmd is the Windows key.
+- **Way back:** the switch itself.
+- **Alternatives:** a setting for each keyboard (more to explain; when another brand needs it).
+
+## 2026-12-28 · Paste in an app's menu
+
+- **Decision:** a small plugin, `lux-menu-paste`, keeps what an app was offered from the clipboard for a second after
+  its menu closes.
+- **Why:** Paste in the terminal's menu pasted nothing, every time. GTK closes the menu and then asks, and wlroots has
+  dropped the offer by then, since the keyboard went back to the window. wlroots' newest code does the same.
+- **Security:** no app sees more than before. The offers are those of the app with the focus, and are still dropped when
+  something else is copied.
+- **Alternatives:** a patch for wlroots (Lux uses Fedora's); one for Wayfire (only merged ones). Worth reporting to wlroots.
+- **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
+
+## 2026-12-28 · Pasting into Wine programs
+
+- **Decision:** a small plugin, `lux-x11-paste`, tells X11 programs again what can be pasted when the keyboard comes
+  to one of them. Clipboard histories don't hear of it.
+- **Why:** nothing copied elsewhere could be pasted into a Wine program. wlroots 0.20 gives X11 programs nothing while
+  another program has the keyboard, and Wine 11.23 asks only once, at the copy. Tested in a headless session: a Wine text
+  field got nothing in 7 of 7 tries without the plugin and all of it in 7 of 7 with it.
+- **Security:** no program may read more than before. A copy that a password manager marks still stays out of
+  Vicinae's history (tested with `wl-copy --sensitive`).
+- **Costs:** Wine asks for the list of types at each change to an X11 window, not for the content.
+- **Alternatives:** sending wlroots' signal to all (simpler, but histories hear of 8 copies where there were 4, and Vicinae
+  reads each again); letting X11 programs read at any time (they could read along); patches for wlroots or Wine (both
+  are Fedora's; worth reporting to wlroots).
+- **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.

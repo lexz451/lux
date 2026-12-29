@@ -201,7 +201,9 @@ chown -R "$user:$user" "$home/.local/lib/lux-compositor"
 
 # Lux's settings app, a trial: only when settings/build.sh --luxdev built it.
 if [ -d settings/build/luxdev ]; then
-    cp -r settings/build/luxdev/home/luxdev/.local/. "$home/.local/"
+    # New files, not the old ones written over: Settings may be running, and a program that
+    # has the compiled schemas open crashes when they change under it, the panel too.
+    cp -r --remove-destination settings/build/luxdev/home/luxdev/.local/. "$home/.local/"
     chown -R "$user:$user" "$home/.local"
 fi
 

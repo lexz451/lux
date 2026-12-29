@@ -9,7 +9,8 @@
  *
  * Cmd is the key next to the space bar. On keyboards that aren't Apple's that is
  * Alt, and the Windows key is Option: those two change places there, in the
- * keyboard's layout, so that it holds for Wayfire's bindings too.
+ * keyboard's layout, so that it holds for Wayfire's bindings too. Keychron's have a
+ * switch for that themselves, and are left as they are.
  *
  * lux-bridge turns it on and off (lux-mac-keys/enabled), from a switch in Settings.
  */
@@ -577,12 +578,13 @@ class lux_mac_keys_t : public wf::plugin_interface_t
     wf::option_wrapper_t<std::string> rules{"input/xkb_rules"}, model{"input/xkb_model"},
     layout{"input/xkb_layout"}, variant{"input/xkb_variant"}, options{"input/xkb_options"};
 
-    static bool is_apple(wlr_input_device *device)
+    // Apple's, and Keychron's, whose own switch puts Cmd there. It doesn't tell its position.
+    static bool has_cmd(wlr_input_device *device)
     {
         if (wlr_input_device_is_libinput(device))
         {
             auto vendor = libinput_device_get_id_vendor(wlr_libinput_get_device_handle(device));
-            if ((vendor == 0x05ac) || (vendor == 0x004c))
+            if ((vendor == 0x05ac) || (vendor == 0x004c) || (vendor == 0x3434))
             {
                 return true;
             }
@@ -630,7 +632,7 @@ class lux_mac_keys_t : public wf::plugin_interface_t
     {
         // An input method's and a remote control's have layouts of their own.
         if ((device->type != WLR_INPUT_DEVICE_KEYBOARD) || wlr_input_device_get_virtual_keyboard(device) ||
-            is_apple(device))
+            has_cmd(device))
         {
             return;
         }
