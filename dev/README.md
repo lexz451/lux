@@ -42,8 +42,10 @@ and minimizes them in between, and says whether Wayfire is still there (45 secon
 change to a plugin that follows the scene: `lux-glass`, `lux-move`, `lux-minimize`.
 
 `dev/bench.sh --shell shell/target/debug --run python3 dev/bench/switcher.py --shell shell/target/debug` presses Cmd+Tab there in all
-the ways that could go wrong (windows that close, a drag, the lock screen, a screen that goes), at scale 2 and 1. Run it after a
-change to `lux-switcher` or `lux-glass`. `--scale 2` or names of cases run only those, so that parts can run side by side;
+the ways that could go wrong (windows that close, a drag, the lock screen, a screen that goes), at scale 2 and 1, about two
+minutes. After each case no app may be left with a key down: most windows are `client.c`, which says what it's told. Run it after a
+change to `lux-switcher` or `lux-glass`. `--scale 2` or names of cases run only those, so that parts can run side by side: four
+take half a minute;
 `--shots DIR` saves pictures. `--time` says how soon the screen changes after the key and what the cards cost, `--time-old` the same for
 Wayfire's own switcher: about a minute each, with nothing else using the GPU, not even a browser.
 

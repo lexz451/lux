@@ -812,17 +812,6 @@ def measure():
             print("  held still:", frames(), flush=True)
             let_go()
             time.sleep(0.3)
-    if not args.time_old:
-        open_cards()
-        for name in [*programs][:10]:
-            programs.pop(name).kill()
-        longest, end = 0, time.monotonic() + 1
-        while time.monotonic() < end:
-            asked = time.monotonic()
-            state()
-            longest = max(longest, time.monotonic() - asked)
-        print(f"10 of 12 close while the cards show: no answer for {1000 * longest:.0f} ms at most")
-        let_go()
 
 
 def frames():

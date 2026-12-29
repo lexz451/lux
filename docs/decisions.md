@@ -3060,15 +3060,18 @@ The power readings varied too much from run to run to say what it saves.
 
   | | old, 3 windows | new, 3 | old, 12 | new, 12 |
   |---|---|---|---|---|
-  | short press, from letting go to the first change | 6.8 | 2.3 | 18.0 | 6.5 |
-  | until the screen is still | 546 | 11 | 713 | 15 |
-  | second press, until something changes | 12 | 29 | 17 | 47 |
+  | short press, from letting go to the first change | 5–10 | 3–4 | 14–15 | 4–5 |
+  | until the screen is still | 534–543 | 14–16 | 701–706 | 13–14 |
+  | second press, until something changes | 10–12 | 28–33 | 17–18 | 40–54 |
 
-  The second press is later than before, because all pictures are taken first; what shows then is complete.
+  From two runs each on 2026-12-29. The second press is later than before, because all pictures are taken first; what
+  shows then is complete.
 - **Background (Alex):** solid, and see-through over blur while see-through app windows are on. At 94% without blur the lines
   of the windows behind could be seen through the names.
 - **Cost of a frame with 12 cards**, going from card to card: 1.2 ms of the GPU solid, 1.8 see-through. The blur is kept while
   nothing behind it changes; without that it cost three to four times as much.
+- **While something is dragged from an app** no cards show, only the short press works: their grab would end the drag, and a
+  file could land in the wrong folder. Wayfire's own switcher has that fault.
 - **Where:** in the compositor, which has every window's picture already. The dock's previews are copied one after the other,
   too late for this. Icons come from the dock, so that the compositor never reads icon files.
 - **Which side:** cutting-edge. The way back is one word in `wayfire.ini`: `switcher` for `lux-switcher`, with the same keys.
