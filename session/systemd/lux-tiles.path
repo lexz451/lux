@@ -1,0 +1,13 @@
+# Menu entries that are new, changed or gone, wherever apps put them.
+[Unit]
+Description=App icons, when apps change
+PartOf=lux-session.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+
+[Path]
+PathChanged=/usr/share/applications
+PathChanged=/usr/local/share/applications
+PathChanged=%h/.local/share/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
+PathChanged=%h/.local/share/flatpak/exports/share/applications

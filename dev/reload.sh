@@ -42,6 +42,7 @@ dock = $PWD/dev/nested.sh --dock\\
 notifications = $PWD/dev/nested.sh --notifications\\
 bridge = $PWD/dev/nested.sh --bridge\\
 weather = $PWD/dev/nested.sh --weather\\
+tiles = $PWD/dev/nested.sh --tiles\\
 vicinae = $PWD/dev/nested.sh --vicinae|" \
             -e "s|^\(command_[a-z0-9_]* = \)lux-lock|\1$PWD/session/lux-lock|" \
             -e "s|^\(command_[a-z0-9_]* = \)lux-|\1$PWD/shell/target/debug/lux-|" \
@@ -123,7 +124,8 @@ install_schemas() {
             /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.system.location.gschema.xml \
-            session/20_lux.gschema.override theme/build/gschema/22_lux-fonts.gschema.override "$1/glib-2.0/schemas/"
+            session/20_lux.gschema.override theme/build/gschema/22_lux-fonts.gschema.override \
+            theme/build/gschema/23_lux-icons.gschema.override "$1/glib-2.0/schemas/"
         glib-compile-schemas "$1/glib-2.0/schemas"
     ' sh "$1"
 }

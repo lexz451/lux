@@ -81,7 +81,7 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
             ;;
         *lux-image-install*)
             mkdir -p shell/target/release apps/build/prefix/bin
-            for program in shell dock notifications capture bridge greeter polkit locker weather events welcome; do
+            for program in shell dock notifications capture bridge greeter polkit locker weather events welcome tiles; do
                 touch "shell/target/release/lux-$program"
             done
             "$work/context/image/stage/lux-image-install" "$work/out"
@@ -90,7 +90,7 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
         esac
     done < "$work/$stage.lines"
 done
-for step in compositor shell settings install satty gtklock vicinae din kiwi penguin google-drive; do
+for step in compositor shell settings install satty gtklock icons vicinae din kiwi penguin google-drive; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

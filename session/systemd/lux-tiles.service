@@ -1,0 +1,21 @@
+# App icons on tiles of one shape: draws the new ones, takes away the old ones and ends.
+# At login, and by lux-tiles.path when apps come and go.
+[Unit]
+Description=App icons
+PartOf=lux-session.target
+# Never in another desktop of the same user.
+ConditionEnvironment=LUX_SESSION=1
+# Every change to the apps starts it, and a large update has many.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env lux-tiles
+TimeoutStartSec=120
+# It reads pictures of any app. Each is read in a process of its own with stricter limits
+# (shell/src/tiles/picture.rs); these hold for all of them together.
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=2G
+TasksMax=64
+Nice=10

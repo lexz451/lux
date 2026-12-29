@@ -41,5 +41,7 @@ odd=$(cd "$theme" && {
     find . -type l -exec sh -c 'case $(realpath -m "$1") in "$PWD"/*) ;; *) echo "$1" ;; esac' sh {} \;
 })
 [ -z "$odd" ] || { echo "build-icons.sh: not a picture: $odd" >&2; exit 1; }
+# For session/install-dev.sh: this one is ours to replace.
+touch "$theme/.lux"
 install -Dm644 "$src/LICENSE" "$prefix/share/licenses/MoreWaita/LICENSE"
 echo "built: $theme"

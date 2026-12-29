@@ -20,5 +20,6 @@
 !shell/assets
 !shell/src
 !theme/generate.py
+!theme/icons
 !theme/palette.toml
 settings/pages/target
