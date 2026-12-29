@@ -149,10 +149,7 @@ Good to know:
 Started from the menu entry, before and after a logout with AmpliTube open: sound both times, and the settings panel stayed
 closed. At the logout two copies were open. Both units ended within 0.1 s, and nothing of Wine from before was left.
 
-Open:
+Closing its window ends all of it: no unit and no Wine process was left (checked twice).
 
-- The plugin in a DAW: none is chosen yet.
-- Opening AmpliTube again while it is open starts a second full copy (1.4 GB), and both play into the interface. That
-  happened before the logout. The first one had most likely still a window: it used about 14 % of a core over its ten minutes,
-  as an open one does, and closing the window ended the unit when that was tried. Not proven. To settle it: close AmpliTube,
-  wait ten seconds, and `systemctl --user list-units 'app-lux-amplitube*'` should list nothing.
+Open, both in `roadmap.md`: the plugin in a DAW, and a second start while it is open, which starts a second full copy
+(1.4 GB). Both play into the interface then.

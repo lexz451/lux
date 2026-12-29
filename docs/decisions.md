@@ -3023,6 +3023,7 @@ The power readings varied too much from run to run to say what it saves.
   reads each again); letting X11 programs read at any time (they could read along); patches for wlroots or Wine (both
   are Fedora's; worth reporting to wlroots).
 - **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
+
 ## 2026-12-28 · AmpliTube under Wine: one command, and a WineASIO of our own
 
 - **Decision:** `lux-amplitube` and one menu entry do whatever comes next: prepare the Wine prefix, run IK's installer
