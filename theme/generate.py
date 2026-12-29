@@ -322,8 +322,7 @@ headerbar windowtitle .subtitle {
 }
 
 /* And lines no higher than there is room for, also in Text Editor's own title. */
-headerbar .title,
-headerbar .subtitle {
+headerbar label {
   line-height: @LINE_HEIGHT@;
 }
 
@@ -1118,10 +1117,10 @@ headerbar:not(.default-decoration) entry {{
   min-height: {box - 2}px;
 }}
 
-/* GTK 3 keeps room for a second line under each title, and has no line heights. */
-headerbar:not(.default-decoration) .title,
-headerbar:not(.default-decoration) .subtitle {{
-  margin-top: -1px;
+/* GTK 3 has no line heights, and keeps room for a second line under each title. It
+   measures that with a label that is in no header bar. */
+label.subtitle {{
+  margin-top: -2px;
 }}
 
 headerbar:not(.default-decoration) button.titlebutton {{
