@@ -85,6 +85,8 @@ fn sample(info: &Info, unit: Unit) -> Option<Sample> {
         Unit::Celsius => TemperatureUnit::Centigrade,
         Unit::Fahrenheit => TemperatureUnit::Fahrenheit,
     };
+    let temperature = info.value_temp(unit).filter(|value| value.is_finite())?;
+    let feels_like = info.value_apparent(unit).filter(|value| value.is_finite());
     let known = |text: glib::GString| (text != "-").then(|| text.to_string());
     let sky = || match info.value_sky() {
         Some(Sky::Invalid) | None => None,
@@ -92,7 +94,8 @@ fn sample(info: &Info, unit: Unit) -> Option<Sample> {
     };
     Some(Sample {
         time: info.value_update()?,
-        temperature: info.value_temp(unit).filter(|value| value.is_finite())?,
+        temperature,
+        feels_like: feels_like.unwrap_or(temperature),
         icon: icon(info).unwrap_or_default(),
         words: known(info.conditions()).or_else(sky).unwrap_or_default(),
     })

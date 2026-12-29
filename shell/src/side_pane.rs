@@ -1,14 +1,14 @@
-//! A pane at the right edge of the screen, under the panel: the command
-//! center. It opens and closes like the menus of GNOME Shell's panel. The
-//! notifications' pane does the same in a window of its own
-//! (notifications/window.rs).
+//! A pane under the panel, at the right edge of the screen as the command center,
+//! or under the button that opens it. It opens and closes like the menus of GNOME
+//! Shell's panel, one at a time. The notifications' pane does the same in a window
+//! of its own (notifications/window.rs).
 //!
 //! Its window covers the screen under the panel, invisible, to catch the
 //! click outside that closes it. A popover can't do that: on Wayfire it gets
 //! no keyboard, and clicks on the program's own windows don't close it.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::prelude::*;
@@ -17,11 +17,12 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::monitors;
 use crate::notch::{highest_panel, panel_height};
+use crate::shared::Shared;
 use crate::shift::Shift;
 use crate::surface::{GAP, REVEAL, WIDTH};
 
-/// The width of the window while it's beside the screen: the pane and its
-/// shadow.
+/// The width of the window while it's beside the screen: the pane, none is wider
+/// than the command center, and its shadow.
 const ASIDE: i32 = WIDTH + 3 * GAP;
 /// How long after the start a pane is drawn for the first time, out of sight.
 const PREPARE_AFTER: Duration = Duration::from_secs(2);
@@ -40,6 +41,11 @@ pub enum Change {
 
 type Listener = Rc<dyn Fn(Change)>;
 
+thread_local! {
+    /// The one that is open.
+    static OPEN: RefCell<Weak<SidePane>> = const { RefCell::new(Weak::new()) };
+}
+
 /// The screen a pane is on, its name, and the handler for when it goes.
 type Screen = (gdk::Monitor, String, glib::SignalHandlerId);
 
@@ -51,7 +57,10 @@ pub struct SidePane {
     screen: RefCell<Option<Screen>>,
     /// Had the keyboard focus since it opened; losing it closes the pane.
     focused: Cell<bool>,
-    listener: RefCell<Option<Listener>>,
+    listeners: RefCell<Vec<Listener>>,
+    width: i32,
+    /// The name of the screen it's open on, for the buttons.
+    open_on: Rc<Shared<Option<String>>>,
 }
 
 impl SidePane {
@@ -61,11 +70,12 @@ impl SidePane {
         app: &impl IsA<gtk::Application>,
         name: &str,
         title: &str,
+        width: i32,
         content: &impl IsA<gtk::Widget>,
     ) -> Rc<SidePane> {
         let surface = gtk::Box::new(gtk::Orientation::Vertical, 0);
         surface.add_css_class("lux-surface");
-        surface.set_size_request(WIDTH, -1);
+        surface.set_size_request(width, -1);
         surface.set_margin_top(GAP);
         surface.set_margin_end(GAP);
         surface.set_margin_bottom(GAP);
@@ -99,7 +109,9 @@ impl SidePane {
             open: Cell::new(false),
             screen: RefCell::default(),
             focused: Cell::new(false),
-            listener: RefCell::default(),
+            listeners: RefCell::default(),
+            width,
+            open_on: Shared::new(None),
         });
         this.close_on_leaving();
         this
@@ -107,18 +119,45 @@ impl SidePane {
 
     /// Call `f` when the pane opens and closes.
     pub fn connect_changed(&self, f: impl Fn(Change) + 'static) {
-        self.listener.replace(Some(Rc::new(f)));
+        self.listeners.borrow_mut().push(Rc::new(f));
     }
 
     fn tell(&self, change: Change) {
-        let listener = self.listener.borrow().clone();
-        if let Some(listener) = listener {
+        let listeners = self.listeners.borrow().clone();
+        for listener in listeners {
             listener(change);
         }
     }
 
     pub fn is_open(&self) -> bool {
         self.open.get()
+    }
+
+    /// Have a button of the panel on this screen open and close it, and be on while
+    /// it's open there. With `under` it opens under the button, else at the right.
+    pub fn follow(self: &Rc<Self>, button: &gtk::ToggleButton, screen: &str, under: bool) {
+        let name = screen.to_owned();
+        let show = move |button: &gtk::ToggleButton, open_on: &Option<String>| {
+            button.set_active(open_on.as_ref() == Some(&name));
+        };
+        self.open_on.show_on(button, show.clone());
+        let (this, screen) = (Rc::clone(self), screen.to_owned());
+        button.connect_clicked(move |button| {
+            if this.open_on().as_deref() == Some(&screen) {
+                this.close();
+            } else {
+                this.open(&screen, under.then(|| middle(button)).flatten());
+            }
+            show(button, &this.open_on.get());
+        });
+    }
+
+    /// Close the one that is open.
+    pub fn close_open() {
+        let open = OPEN.with_borrow(Weak::upgrade);
+        if let Some(open) = open {
+            open.close();
+        }
     }
 
     /// The name of the screen it's open on.
@@ -128,19 +167,14 @@ impl SidePane {
         name.filter(|_| self.is_open())
     }
 
-    /// Open it on the screen with this name, or close it if that's where it is.
-    pub fn toggle(self: &Rc<Self>, screen: &str) {
-        if self.open_on().as_deref() == Some(screen) {
-            self.close();
-        } else {
-            self.open(screen);
-        }
-    }
-
-    fn open(self: &Rc<Self>, screen: &str) {
+    /// `middle` is where on the screen the middle of its button is.
+    fn open(self: &Rc<Self>, screen: &str, middle: Option<i32>) {
         let Some(monitor) = monitors::named(screen) else {
             return;
         };
+        Self::close_open();
+        OPEN.set(Rc::downgrade(self));
+        self.place(middle.map(|middle| left(middle, self.width, monitor.geometry().width())));
         self.window.set_margin(Edge::Top, panel_height(&monitor));
         self.move_to(monitor, screen);
         self.open.set(true);
@@ -162,6 +196,7 @@ impl SidePane {
                 this.window.set_keyboard_mode(KeyboardMode::OnDemand);
             }
         });
+        self.open_on.set(self.open_on());
         self.tell(Change::Opened);
     }
 
@@ -169,6 +204,7 @@ impl SidePane {
         if !self.open.replace(false) {
             return;
         }
+        self.open_on.set(None);
         // The desktop gets the pointer and the keyboard back right away.
         self.set_input(false);
         self.window.set_keyboard_mode(KeyboardMode::None);
@@ -238,6 +274,7 @@ impl SidePane {
     fn draw_unseen(self: &Rc<Self>) {
         self.tell(Change::Opening);
         self.window.set_margin(Edge::Top, highest_panel());
+        self.place(None);
         self.set_aside(true);
         self.window.set_keyboard_mode(KeyboardMode::None);
         WidgetExt::realize(&self.window);
@@ -261,6 +298,15 @@ impl SidePane {
                 }
             });
         });
+    }
+
+    /// This far from the left edge of its window, or at the right.
+    fn place(&self, left: Option<i32>) {
+        self.shift.set_halign(match left {
+            Some(_) => gtk::Align::Start,
+            None => gtk::Align::End,
+        });
+        self.shift.set_margin_start(left.unwrap_or(0));
     }
 
     /// Move the window beside the screen, or back. Its first column, which is
@@ -330,6 +376,19 @@ impl SidePane {
     }
 }
 
+/// Where on its screen the middle of a button is: the panel is as wide.
+fn middle(button: &gtk::ToggleButton) -> Option<i32> {
+    let bounds = button.compute_bounds(&button.root()?)?;
+    Some((bounds.x() + bounds.width() / 2.0) as i32)
+}
+
+/// Where a pane under a button begins: with its middle under the button's, but not
+/// closer to the screen's edges than `GAP`.
+fn left(middle: i32, width: i32, screen: i32) -> i32 {
+    let last = screen - width - GAP;
+    (middle - width / 2).min(last).max(GAP)
+}
+
 /// Compiling shaders leaves over 100 MB of freed memory that the C library
 /// would keep for itself.
 pub fn give_back_memory() {
@@ -338,4 +397,18 @@ pub fn give_back_memory() {
     }
     // SAFETY: glibc's, callable at any time from any thread.
     unsafe { malloc_trim(0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GAP, left};
+
+    #[test]
+    fn under_its_button_but_on_the_screen() {
+        assert_eq!(left(700, 352, 1440), 524);
+        assert_eq!(left(60, 352, 1440), GAP);
+        assert_eq!(left(1400, 352, 1440), 1440 - 352 - GAP);
+        // A screen narrower than the pane.
+        assert_eq!(left(100, 352, 300), GAP);
+    }
 }

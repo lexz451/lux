@@ -3123,3 +3123,15 @@ The power readings varied too much from run to run to say what it saves.
 - **Taken from:** macOS (an icon that is always there) and GNOME (which shows a power icon without a battery).
 - **Alternatives:** a power icon for it, which would say less than what it opens; a power button of its own, for something used
   once a day.
+
+## 2026-12-29 · The weather in the top bar opens a pane
+
+- **Decision:** Alex's, from the same proposals. A click shows now, what it feels like, the next six hours and the days
+  ahead. Before, it started the weather app, a whole window for "will it rain at three?".
+- **The app is one button away:** "Open Weather" opens the default app for `x-scheme-handler/weather`, and isn't there without
+  one. The credit the service asks for is in the pane, with its link.
+- **Same data:** `lux-weather` had the hours already and now passes them on. No new requests to any service.
+- **The five days under the calendar stay** for now.
+- **Panes open under their button** (`shell/src/side_pane.rs`), one at a time with the command center and the notifications.
+- **A switch** on the Appearance page, `weather=` in `panel.ini`: only for the bar, the calendar keeps its days.
+- **Alternatives:** the hours in the calendar's pane, which is long already; the app as before.

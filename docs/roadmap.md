@@ -40,6 +40,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Notifications (`lux-notifications`): done 2026-12-22. Banners, and a pane
   with a calendar that opens from the date. Kept across restarts
   and logins, sounds, and replying from a banner: done 2026-12-23.
+- Top bar: a controls icon with a menu for power, and a pane for the weather, done
+  2026-12-29 (decisions).
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. The notification pane as separate groups, which a banner becomes
   part of: done 2026-12-23. Joining a new Wi-Fi network with its password, and a card for what's

@@ -8,6 +8,7 @@ usage: dev/bench.sh --run python3 dev/bench/topbar.py [--shell DIR] [--shots DIR
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -106,6 +107,27 @@ def stand_ins():
                        f"[Desktop Entry]\nType=Application\nName={program}\nExec={folder}/{program}\n")
 
 
+    with open(f"{os.environ['XDG_CONFIG_HOME']}/mimeapps.list", "w") as file:
+        file.write("[Default Applications]\nx-scheme-handler/weather=example.weather.desktop\n")
+
+
+def look():
+    """Lux's style and fonts, if theme/generate.py made them: for the pictures."""
+    made = os.path.join(HERE, "../../theme/build")
+    if not os.path.isdir(made):
+        return
+    config, data = os.environ["XDG_CONFIG_HOME"], os.environ["XDG_DATA_HOME"]
+    shutil.copytree(f"{made}/gtk-4.0", f"{config}/gtk-4.0")
+    shutil.copytree(f"{made}/fontconfig", f"{config}/fontconfig/conf.d")
+    schemas = f"{data}/glib-2.0/schemas"
+    os.makedirs(schemas)
+    names = ("enums.xml", "interface.gschema.xml", "wm.preferences.gschema.xml", "background.gschema.xml")
+    for path in [*(f"/usr/share/glib-2.0/schemas/org.gnome.desktop.{name}" for name in names),
+                 f"{made}/gschema/22_lux-fonts.gschema.override", f"{HERE}/../../session/20_lux.gschema.override"]:
+        shutil.copy(path, schemas)
+    subprocess.run(["glib-compile-schemas", schemas], check=True, stderr=subprocess.DEVNULL)
+
+
 def started():
     try:
         with open(f"{WORK}/started") as file:
@@ -146,10 +168,10 @@ class Screen:
             os.makedirs(args.shots, exist_ok=True)
             subprocess.run(["grim", "-o", self.name, f"{args.shots}/{name}.png"], check=True)
 
-    def bar(self):
-        """The bar's picture, to see that something changed."""
+    def bar(self, clock=False):
+        """The bar's picture, to see that something changed. The clock does so by itself."""
         area = self.area
-        where = f"{area['x']:.0f},{area['y']:.0f} {area['width']:.0f}x30"
+        where = f"{area['x']:.0f},{area['y']:.0f} {area['width'] - (0 if clock else 165):.0f}x30"
         return subprocess.run(["grim", "-t", "ppm", "-g", where, "-"], check=True, capture_output=True).stdout
 
 
@@ -276,10 +298,10 @@ def corners():
     try:
         time.sleep(3.5)
         for y in (0, 29):
-            closed = main.bar()
+            closed = main.bar(clock=True)
             main.click(-1, y)
             time.sleep(0.4)
-            assert main.bar() != closed, f"the clock at the corner, {y} down, did nothing"
+            assert main.bar(clock=True) != closed, f"the clock at the corner, {y} down, did nothing"
             key("ESC")
             time.sleep(0.4)
     finally:
@@ -312,12 +334,115 @@ def wired():
         assert looks[name] != looks["works"], f"{name} shows nothing"
 
 
-CASES = [controls_open, menu, corners, wired, menu_without_logind]
+def weather_state(now=True, hours=6, days=5, source='Data from the <a href="https://example.org">Example Institute</a>.'):
+    icons = ["few-clouds", "clear", "clear", "overcast", "showers", "showers", "snow"]
+    symbol = lambda at: f"'weather-{icons[at % 7]}-symbolic'"
+    first = f"(54, 51, {symbol(0)}, 'Partly cloudy')" if now else ""
+    of_hours = ", ".join(f"({(13 + at) % 24}, {[55, 57, 57, 55, 52, 50][at % 6]}, {symbol(at + 1)}, 'Some weather')"
+                         for at in range(hours))
+    of_days = ", ".join(f"(int64 {1798502400 + 86400 * at}, {high}, {low}, {symbol(at)}, 'Some weather')"
+                        for at, (low, high) in enumerate([(46, 57), (43, 51), (41, 50), (38, 54), (-12, 104)][:days]))
+    return (f"(@a(iiss) [{first}], @a(iiss) [{of_hours}], @a(xiiss) [{of_days}], "
+            f"'Rivermouth', {json.dumps(source)})")
+
+
+def weather_service(**what):
+    """lux-weather, as the panel sees it: the state of a GApplication's action."""
+    state = weather_state(**what)
+    return Fake("weather", "session", {"name": "io.github.lexz451.Lux.Weather", "objects": {
+        "/io/github/lexz451/Lux/Weather": {"org.gtk.Actions": {"methods": {"DescribeAll": [
+            [], ["a{s(bgav)}"], "({'weather': (true, signature '', [<%s>])},)" % state]}}}}})
+
+
+def ini(text):
+    folder = f"{os.environ['XDG_CONFIG_HOME']}/lux"
+    os.makedirs(folder, exist_ok=True)
+    with open(f"{folder}/panel.ini", "w") as file:
+        file.write(text)
+    time.sleep(1.2)
+
+
+WEATHER = -243
+
+
+def weather():
+    """Its pane: opened, closed, one at a time, with less to show, without an app, left out."""
+    main.go(700, 400)
+    time.sleep(0.3)
+    without = main.bar()
+    service = weather_service()
+    try:
+        time.sleep(0.4)
+        there = main.bar()
+        assert there != without, "no weather in the bar"
+        main.click(WEATHER, 15)
+        opened("lux-weather-pane")
+        time.sleep(0.2)
+        main.picture("weather")
+        main.click(CONTROLS, 15)
+        opened("lux-command-center")
+        main.click(WEATHER, 15)
+        opened("lux-weather-pane")
+        key("ESC")
+        opened()
+        for x, y in ((WEATHER, 15), (300, 500)):
+            main.click(WEATHER, 15)
+            opened("lux-weather-pane")
+            main.click(x, y)
+            opened()
+        # With the keyboard: the link, then the button.
+        before = len(started())
+        main.click(WEATHER, 15)
+        opened("lux-weather-pane")
+        key("TAB", "TAB", "ENTER")
+        opened()
+        wait("the weather app", lambda: started()[before:] == ["weather-app "])
+
+        def tell(**what):
+            fakes["weather"].tell("emit", "/io/github/lexz451/Lux/Weather", "org.gtk.Actions", "Changed",
+                                  "(@as [], @a{sb} {}, {'weather': <%s>}, @a{s(bgav)} {})" % weather_state(**what))
+            time.sleep(0.3)
+
+        desktop = f"{os.environ['XDG_DATA_HOME']}/applications/example.weather.desktop"
+        os.rename(desktop, desktop + ".gone")
+        time.sleep(0.5)
+        tell(hours=0, days=0, source="not <markup")
+        main.click(WEATHER, 15)
+        opened("lux-weather-pane")
+        time.sleep(0.2)
+        main.picture("weather-little")
+        key("TAB", "ENTER")
+        time.sleep(0.3)
+        expect(started()[before:], ["weather-app "], "programs started")
+        os.rename(desktop + ".gone", desktop)
+        # Nothing known any more, with the pane open.
+        tell(now=False, hours=0, days=0)
+        opened()
+        main.go(700, 400)
+        time.sleep(0.3)
+        assert main.bar() == without, "weather without data is still in the bar"
+        tell()
+        assert main.bar() == there, "the weather didn't come back"
+        ini("[panel]\nweather=false\n")
+        assert main.bar() == without, "left out, but still in the bar"
+        ini("")
+        assert main.bar() == there, "back in the bar, but not there"
+        main.click(WEATHER, 15)
+        opened("lux-weather-pane")
+        service.end(kill=True)
+        opened()
+    finally:
+        if service.process.poll() is None:
+            service.end(kill=True)
+
+
+CASES = [controls_open, menu, corners, wired, weather, menu_without_logind]
 
 
 def main_loop():
     chosen = [case for case in CASES if not args.cases or case.__name__ in args.cases]
     stand_ins()
+    look()
     bus = system_services()
     failed = 0
     config = os.path.join(os.path.dirname(os.environ["XDG_CONFIG_HOME"]), "wayfire.ini")

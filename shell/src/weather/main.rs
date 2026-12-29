@@ -196,7 +196,9 @@ impl Service {
         if let Some(info) = &*self.info.borrow() {
             let (now, known) = (now(), self.known.borrow());
             weather.now = known.now(now).into_iter().collect();
-            weather.days = known.days(now, &source::zone(info));
+            let zone = source::zone(info);
+            weather.hours = known.hours(now, &zone);
+            weather.days = known.days(now, &zone);
             if !(weather.now.is_empty() && weather.days.is_empty()) {
                 let config = self.config.borrow();
                 weather.city = config

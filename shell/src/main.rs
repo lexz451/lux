@@ -21,6 +21,7 @@ mod recording;
 mod sharing;
 mod style;
 mod tray;
+mod weather_pane;
 
 use std::cell::OnceCell;
 use std::rc::Rc;

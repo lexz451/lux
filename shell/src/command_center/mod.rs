@@ -41,10 +41,9 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use lux_shell::settings_app;
 use lux_shell::side_pane::{Change, SidePane};
-use lux_shell::surface::{GAP, PADDING};
+use lux_shell::surface::{GAP, PADDING, WIDTH};
 
 use crate::notifications::Notifications;
-use crate::shared::Shared;
 use crate::style::asset_icon;
 use crate::{battery, menus, network, power};
 
@@ -55,9 +54,7 @@ pub type Refresh = Rc<dyn Fn()>;
 
 /// One for all screens: it opens on the one whose panel was clicked.
 pub struct CommandCenter {
-    pane: Rc<SidePane>,
-    /// The name of the screen it's open on.
-    open_on: Rc<Shared<Option<String>>>,
+    pub pane: Rc<SidePane>,
     network: Rc<network::State>,
     battery: Rc<battery::State>,
 }
@@ -87,16 +84,7 @@ impl CommandCenter {
         self.network.show_on(&button, move |button, _| told(button));
         self.battery.show_on(&button, move |button, _| tell(button));
         self.add_menu(&button);
-        let name = screen.to_owned();
-        let show = move |button: &gtk::ToggleButton, open_on: &Option<String>| {
-            button.set_active(open_on.as_ref() == Some(&name));
-        };
-        self.open_on.show_on(&button, show.clone());
-        let (this, screen) = (Rc::clone(self), screen.to_owned());
-        button.connect_clicked(move |button| {
-            this.pane.toggle(&screen);
-            show(button, &this.open_on.get());
-        });
+        self.pane.follow(&button, screen, false);
         button
     }
 
@@ -166,7 +154,8 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
     scroll.set_propagate_natural_height(true);
     scroll.set_vexpand(true);
     scroll.set_child(Some(&content));
-    let pane = SidePane::new(app, "lux-command-center", "Command Center", &scroll);
+    let name = "lux-command-center";
+    let pane = SidePane::new(app, name, "Command Center", WIDTH, &scroll);
 
     let (row, refresh) = top_row(&pane, &details);
     content.append(&row);
@@ -197,42 +186,18 @@ pub fn new(app: &adw::Application, notifications: &Rc<Notifications>) -> Rc<Comm
 
     content.append(&media::card());
 
-    // One pane at a time.
-    let open_on = Shared::new(None);
-    let (others, shown) = (Rc::clone(notifications), Rc::clone(&open_on));
-    let weak = Rc::downgrade(&pane);
     pane.connect_changed(move |change| match change {
         Change::Opening => {
             details.close();
             refresh_all();
         }
-        Change::Opened => {
-            watch_sound(true);
-            shown.set(weak.upgrade().and_then(|pane| pane.open_on()));
-            others.close_pane();
-        }
-        Change::Closing => {
-            watch_sound(false);
-            shown.set(None);
-        }
+        Change::Opened => watch_sound(true),
+        Change::Closing => watch_sound(false),
         Change::Closed => {}
-    });
-    let was_on = Cell::new(false);
-    let (weak, others) = (Rc::downgrade(&pane), Rc::downgrade(notifications));
-    notifications.connect_changed(move || {
-        let on = others.upgrade().is_some_and(|o| !o.pane.get().is_empty());
-        if on
-            && !was_on.replace(on)
-            && let Some(pane) = weak.upgrade()
-        {
-            pane.close();
-        }
-        was_on.set(on);
     });
     pane.prepare();
     Rc::new(CommandCenter {
         pane,
-        open_on,
         network: network::watch(),
         battery: battery::watch(),
     })

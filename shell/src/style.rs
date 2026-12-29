@@ -253,6 +253,35 @@ window.lux-panel popover {
   min-height: 32px;
 }
 
+/* The weather's pane (weather_pane.rs). */
+.lux-weather-now {
+  padding: 6px 8px 4px;
+}
+.lux-weather-now .large {
+  font-size: 2.4rem;
+  font-weight: 300;
+}
+.lux-weather-now .heading {
+  font-size: 1rem;
+}
+.lux-weather-hours {
+  padding: 9px 4px;
+  font-size: 0.886rem;
+}
+.lux-weather-days {
+  padding: 5px 12px;
+  font-size: 0.886rem;
+}
+.lux-weather-days > box {
+  min-height: 28px;
+}
+.lux-weather-foot {
+  padding-left: 10px;
+}
+.lux-weather-foot link {
+  color: inherit;
+}
+
 /* dialog.rs */
 .lux-dialog {
   min-width: 340px;

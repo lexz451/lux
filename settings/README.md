@@ -36,8 +36,8 @@ Rust) linked in. What the trial found is in `docs/settings-trial.md`.
   only on an image that has Google Drive (`apps/google-drive.md`).
 - `patches/0015`: each section's symbol in a color of its own, in the sidebar and in
   search results. A new section needs a line in `shell/style.css`, or it stays white.
-- `patches/0016`: the Weather page, and the switch for see-through windows on the
-  Appearance page.
+- `patches/0016`: the Weather page, and the switches for see-through windows and the
+  top bar on the Appearance page.
 - `pages/`: the Dock, Lock Screen, Screen Capture, Startup Apps and Weather pages. They share the code
   that reads and writes the settings with the shell (`shell/src/ini.rs`,
   `dock/config.rs`, `capture/config.rs`, `weather_config.rs`, `windows_config.rs`). `lock_config.rs` is the page's own,
@@ -103,7 +103,7 @@ these were tried, and how, is in `docs/settings-trial.md`.
 | Bluetooth | on/off, pairing, devices (needs `lux-rfkill.service`) | | |
 | Sound | output and input device, configuration, volume, balance, fade, subwoofer, speaker test, volume per app; Lux's: sample rate, buffer size, Pro Audio, what is in use | Alert Sound: nothing plays it | |
 | Power | battery levels, battery charging limit, connected devices, power mode | Power button, dimming, automatic brightness, automatic power saver, screen blank, automatic suspend: gnome-settings-daemon does these. Battery percentage: the panel has none | |
-| Appearance | accent color; see-through windows, off by default; Match the Notch, only on a computer with one; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | Light or dark style: Lux has one, a dark one | the accent color, for apps and Vicinae |
+| Appearance | accent color; see-through windows, off by default; the weather in the top bar; Match the Notch, only on a computer with one; background: Lux's wallpaper, those installed for GNOME, or a picture of your own | Light or dark style: Lux has one, a dark one | the accent color, for apps and Vicinae |
 | Weather | your location or a city, searched in the list on the computer, or off; the switch for finding the location; Celsius or Fahrenheit; who the data is from. The search and that name come from `lux-weather` | | `lux-weather` |
 | Dock | icon size, magnification, window previews, the trash, hiding | | |
 | Lock Screen | time until it locks, on battery (shown only with one) and plugged in; time until a locked screen turns off; time until a computer on battery sleeps (shown only with a battery) | | |

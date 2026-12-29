@@ -1,12 +1,14 @@
 //! From the services' values, one for each hour or so, to what is shown.
 
 use gtk::glib;
-use lux_shell::weather::{Day, Now};
+use lux_shell::weather::{Day, Hour, Now};
 
 /// Never show anything older, in seconds.
 pub const OLD: i64 = 3 * 3600;
 /// The columns under the calendar.
 const DAYS: i32 = 5;
+/// The columns in the panel's pane, beside the one for now.
+const HOURS: usize = 6;
 
 /// The weather at one time.
 #[derive(Clone, Debug, PartialEq)]
@@ -14,6 +16,7 @@ pub struct Sample {
     /// Unix time.
     pub time: i64,
     pub temperature: f64,
+    pub feels_like: f64,
     pub icon: String,
     pub words: String,
 }
@@ -51,9 +54,28 @@ impl Known {
             .or_else(|| self.expected(now))?;
         Some(Now {
             temperature: whole(sample.temperature),
+            feels_like: whole(sample.feels_like),
             icon: sample.icon.clone(),
             words: sample.words.clone(),
         })
+    }
+
+    /// The next ones, by the clock of the place.
+    pub fn hours(&self, now: i64, zone: &glib::TimeZone) -> Vec<Hour> {
+        if !is_fresh(self.fetched, now) {
+            return Vec::new();
+        }
+        let coming = self.forecast.iter().filter(|sample| sample.time > now);
+        let hour = |sample: &Sample| {
+            let time = glib::DateTime::from_unix_utc(sample.time).ok()?;
+            Some(Hour {
+                hour: time.to_timezone(zone).ok()?.hour(),
+                temperature: whole(sample.temperature),
+                icon: sample.icon.clone(),
+                words: sample.words.clone(),
+            })
+        };
+        coming.filter_map(hour).take(HOURS).collect()
     }
 
     /// The forecast for this hour, where no station is near.
@@ -159,6 +181,7 @@ mod tests {
         Sample {
             time,
             temperature,
+            feels_like: temperature - 2.0,
             icon: format!("weather-{icon}-symbolic"),
             words: icon.into(),
         }
@@ -188,6 +211,30 @@ mod tests {
         // Nothing came: what was known stays.
         known.set_forecast(Vec::new(), old);
         assert!(known.now(now).is_some());
+    }
+
+    #[test]
+    fn the_next_hours() {
+        let now = morning();
+        let mut known = Known::default();
+        let utc = glib::TimeZone::utc();
+        assert!(known.hours(now, &utc).is_empty());
+        known.set_forecast(hours(now - HOUR, 72, "clear"), now);
+        assert_eq!(known.now(now).unwrap().feels_like, -1);
+        // Half an hour on: from the next full hour.
+        let next = known.hours(now + HOUR / 2, &utc);
+        let shown: Vec<_> = next.iter().map(|h| (h.hour, h.temperature)).collect();
+        assert_eq!(
+            shown,
+            [(11, 2), (12, 3), (13, 4), (14, 5), (15, 6), (16, 7)]
+        );
+        // By the clock there, past midnight.
+        let zone = glib::TimeZone::from_offset(10 * 3600);
+        let next = known.hours(now, &zone);
+        let shown: Vec<_> = next.iter().map(|h| h.hour).collect();
+        assert_eq!(shown, [21, 22, 23, 0, 1, 2]);
+        // Offline.
+        assert!(known.hours(now + OLD, &utc).is_empty());
     }
 
     #[test]

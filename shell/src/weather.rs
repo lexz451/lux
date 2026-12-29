@@ -20,6 +20,8 @@ pub const WEATHER_TYPE: &str = "x-scheme-handler/weather";
 pub struct Weather {
     /// One, or none when it isn't known: D-Bus has no optional values.
     pub now: Vec<Now>,
+    /// The ones after now.
+    pub hours: Vec<Hour>,
     /// From today on.
     pub days: Vec<Day>,
     pub city: String,
@@ -32,8 +34,19 @@ pub struct Weather {
 pub struct Now {
     /// In whole degrees of the user's unit.
     pub temperature: i32,
+    /// With the wind and the damp; the same as the temperature when it isn't known.
+    pub feels_like: i32,
     pub icon: String,
     /// "Partly cloudy".
+    pub words: String,
+}
+
+#[derive(Clone, Debug, PartialEq, glib::Variant)]
+pub struct Hour {
+    /// From 0 to 23, by the clock of the place.
+    pub hour: i32,
+    pub temperature: i32,
+    pub icon: String,
     pub words: String,
 }
 
@@ -120,6 +133,7 @@ mod tests {
         let now = |temperature, words: &str| {
             spoken(&Now {
                 temperature,
+                feels_like: temperature,
                 icon: String::new(),
                 words: words.into(),
             })
@@ -132,10 +146,11 @@ mod tests {
     fn goes_through_dbus() {
         // D-Bus has no maybe types ("m").
         let kind = Weather::static_variant_type();
-        assert_eq!(kind.as_str(), "(a(iss)a(xiiss)ss)");
+        assert_eq!(kind.as_str(), "(a(iiss)a(iiss)a(xiiss)ss)");
         let weather = Weather {
             now: vec![Now {
                 temperature: -3,
+                feels_like: -9,
                 icon: "weather-snow-symbolic".into(),
                 words: "Snow".into(),
             }],

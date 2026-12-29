@@ -1,6 +1,7 @@
 //! What lux-shell puts on each screen: the background and the panel. What they
 //! show and open is there once (`Services`), and every panel has buttons for it.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -8,7 +9,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::notch::panel_height;
-use lux_shell::weather::{self, Weather};
+use lux_shell::side_pane::{Change, SidePane};
 use lux_shell::{ini, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
@@ -19,6 +20,7 @@ use crate::shared::Shared;
 use crate::sharing::Sharing;
 use crate::style::asset_icon;
 use crate::tray::Tray;
+use crate::weather_pane::WeatherPane;
 use crate::{background, clock, layout, legible, menus};
 
 pub struct Services {
@@ -27,7 +29,7 @@ pub struct Services {
     recording: Rc<Recording>,
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
-    weather: Rc<Shared<Weather>>,
+    weather: Rc<WeatherPane>,
     /// The names of the screens with a window under the panel.
     pub under: Rc<Shared<BTreeSet<String>>>,
     pub high_contrast: Rc<Shared<bool>>,
@@ -50,21 +52,45 @@ impl Services {
         let follow = Rc::clone(&high_contrast);
         style.connect_high_contrast_notify(move |style| follow.set(style.is_high_contrast()));
         let recording = Recording::new();
-        Services {
+        let services = Services {
             command_center: command_center::new(app, &notifications),
             notifications,
             sharing: Sharing::new(&recording),
             recording,
             tray: Tray::new(),
-            weather: weather::follow(),
+            weather: WeatherPane::new(app),
             under,
             high_contrast,
+        };
+        services.one_pane_at_a_time();
+        services
+    }
+
+    /// The notifications' is a program of its own, which knows nothing of the others.
+    fn one_pane_at_a_time(&self) {
+        for pane in [&self.command_center.pane, &self.weather.pane] {
+            let notifications = Rc::clone(&self.notifications);
+            pane.connect_changed(move |change| {
+                if change == Change::Opened {
+                    notifications.close_pane();
+                }
+            });
         }
+        let was_on = Cell::new(false);
+        let notifications = Rc::downgrade(&self.notifications);
+        self.notifications.connect_changed(move || {
+            let pane = notifications.upgrade().map(|n| n.pane.get());
+            let on = pane.is_some_and(|screen| !screen.is_empty());
+            if on && !was_on.replace(on) {
+                SidePane::close_open();
+            }
+            was_on.set(on);
+        });
     }
 
     fn close_panes(&self) {
         self.notifications.close_pane();
-        self.command_center.close();
+        SidePane::close_open();
     }
 }
 
@@ -140,14 +166,19 @@ pub fn open(
     // end, as in macOS. The center stays empty: a notch may be there.
     let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
+    let weather = services.weather.button(name);
     let bar = gtk::CenterBox::new();
     bar.add_css_class("lux-bar");
     let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     start.append(&apps_button());
-    let end = end(services, &status, &clock);
+    let end = end(services, &weather, &status, &clock);
     bar.set_start_widget(Some(&start));
     bar.set_end_widget(Some(&end));
-    close_on_click(&bar, services, &clock, &status);
+    let sides = vec![
+        (status, Rc::clone(&services.command_center.pane)),
+        (weather, Rc::clone(&services.weather.pane)),
+    ];
+    close_on_click(&bar, services, &clock, sides);
     window.set_child(Some(&bar));
 
     let ends = [start.upcast_ref(), end.upcast_ref()];
@@ -166,7 +197,7 @@ fn close_on_click(
     bar: &gtk::CenterBox,
     services: &Rc<Services>,
     clock: &gtk::ToggleButton,
-    status: &gtk::ToggleButton,
+    sides: Vec<(gtk::ToggleButton, Rc<SidePane>)>,
 ) {
     let click = gtk::GestureClick::new();
     click.set_button(0);
@@ -178,8 +209,6 @@ fn close_on_click(
         services,
         #[weak]
         clock,
-        #[weak]
-        status,
         move |_, _, x, y| {
             if let Some(window) = bar.root() {
                 menus::close_others(&window);
@@ -193,8 +222,10 @@ fn close_on_click(
             if !on(&clock) {
                 services.notifications.close_pane();
             }
-            if !on(&status) {
-                services.command_center.close();
+            for (button, pane) in &sides {
+                if !on(button) {
+                    pane.close();
+                }
             }
         }
     ));
@@ -228,17 +259,21 @@ pub fn vicinae(command: &str) {
 }
 
 /// The right end: who captures the screen and the recording, while there are
-/// any, tray icons from apps, the keyboard layout, the weather, which opens its app,
-/// the system status button, which opens the command center, then the clock, which
+/// any, tray icons from apps, the keyboard layout, the weather, the system status button, which opens the command center, then the clock, which
 /// opens the notifications. The last two are always there, so nothing that comes or
 /// goes moves them.
-fn end(services: &Services, status: &gtk::ToggleButton, clock: &gtk::ToggleButton) -> gtk::Box {
+fn end(
+    services: &Services,
+    weather: &gtk::ToggleButton,
+    status: &gtk::ToggleButton,
+    clock: &gtk::ToggleButton,
+) -> gtk::Box {
     let end = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     end.append(&services.sharing.button());
     end.append(&services.recording.button());
     end.append(&services.tray.area());
     end.append(&layout::button());
-    end.append(&clock::weather_button(&services.weather));
+    end.append(weather);
     end.append(status);
     end.append(clock);
     end
