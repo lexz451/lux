@@ -230,3 +230,122 @@ pub fn build(sources: &Path, folder: &Path) -> Result<BTreeSet<String>, String> 
     names.extend(list.into_iter().flat_map(|entry| entry.names));
     Ok(names)
 }
+
+/// The symbols the list uses.
+#[cfg(test)]
+pub fn drawings(sources: &Path) -> BTreeSet<String> {
+    let list = read_list(&fs::read_to_string(sources.join("files.txt")).unwrap()).unwrap();
+    list.into_iter().filter_map(|entry| entry.symbol).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use resvg::{tiny_skia, usvg};
+
+    use super::*;
+
+    /// Made once for a test; it takes the folder away itself.
+    fn built(name: &str) -> (std::path::PathBuf, BTreeSet<String>) {
+        let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../theme/icons");
+        let folder = std::env::temp_dir().join(format!("lux-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let names = build(&sources, &folder).unwrap();
+        (folder, names)
+    }
+
+    fn drawn(file: &Path, side: u32) -> tiny_skia::Pixmap {
+        let text = fs::read(file).unwrap_or_else(|err| panic!("{}: {err}", file.display()));
+        let tree = usvg::Tree::from_data(
+            &text,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .unwrap();
+        let mut picture = tiny_skia::Pixmap::new(side, side).unwrap();
+        let scale = side as f32 / tree.size().width();
+        let place = tiny_skia::Transform::from_scale(scale, scale);
+        resvg::render(&tree, place, &mut picture.as_mut());
+        picture
+    }
+
+    fn difference(one: &tiny_skia::Pixmap, other: &tiny_skia::Pixmap) -> f64 {
+        let pairs = one.data().iter().zip(other.data());
+        let all: u64 = pairs.map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+        all as f64 / one.data().len() as f64
+    }
+
+    #[test]
+    fn every_name_has_a_picture() {
+        let (folder, names) = built("files");
+        let accents: Vec<_> = palette::keys("accents").collect();
+        assert!(accents.contains(&icons::DEFAULT_ACCENT));
+        for name in &names {
+            let file = format!("{name}.svg");
+            let once = folder.join("files").join(&file);
+            let files: Vec<_> = if once.exists() {
+                vec![once]
+            } else {
+                let one = |accent| folder.join("accents").join(accent).join(&file);
+                accents.iter().map(one).collect()
+            };
+            for file in files {
+                let picture = drawn(&file, 32);
+                let seen = picture.pixels().iter().filter(|p| p.alpha() > 200).count();
+                assert!(seen > 400, "{}: {seen}", file.display());
+            }
+            assert!(
+                folder.join("accent").join(&file).exists()
+                    || folder.join("files").join(&file).exists()
+            );
+        }
+        // None of Adwaita's shows between them, nor a kind that GTK falls back on.
+        let mut wanted: BTreeSet<String> =
+            "text audio video image font package application inode message \
+            multipart model chemical"
+                .split_whitespace()
+                .map(|kind| format!("{kind}-x-generic"))
+                .collect();
+        for part in ["devices", "mimetypes", "places"] {
+            let there = fs::read_dir(format!("/usr/share/icons/Adwaita/scalable/{part}"));
+            for file in there.into_iter().flatten().flatten() {
+                let name = file.file_name().into_string().unwrap();
+                wanted.insert(name.trim_end_matches(".svg").to_owned());
+            }
+        }
+        let missing: Vec<_> = wanted.difference(&names).collect();
+        assert!(missing.is_empty(), "add to files.txt: {missing:?}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The trash as the dock has it, on a screen with a scale of 1.
+    #[test]
+    fn a_full_trash_is_another_color() {
+        let (folder, _) = built("trash");
+        let empty = drawn(&folder.join("files/user-trash.svg"), 36);
+        for accent in palette::keys("accents") {
+            let full = format!("accents/{accent}/user-trash-full.svg");
+            let differ = difference(&empty, &drawn(&folder.join(full), 36));
+            // Slate is nearly gray: there the filled can does it.
+            assert!(differ > 12.0, "{accent}: {differ:.1}");
+        }
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn reads_the_list() {
+        let list = read_list("# a\n\nfolder: a b\npage gray file: c\ntile usb: d\n").unwrap();
+        assert!(list[0].in_accent() && list[0].symbol.is_none() && list[0].names.len() == 2);
+        assert_eq!(list[1].kind, Kind::Page([0xc7; 3]));
+        assert_eq!(list[2].symbol.as_deref(), Some("usb"));
+        for bad in [
+            "folder: a a",
+            "page: a",
+            "page nocolor file: a",
+            "sheet: a",
+            "folder a b: c",
+            "folder:",
+        ] {
+            assert!(read_list(bad).is_err(), "{bad}");
+        }
+    }
+}

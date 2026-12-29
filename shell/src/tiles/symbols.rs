@@ -761,7 +761,7 @@ mod tests {
 
     #[test]
     fn every_drawing_gives_a_symbol() {
-        let mut used = BTreeSet::new();
+        let mut used = files::drawings(&sources());
         for (name, entry) in list() {
             let layers = make(&entry.recipe, &sources()).unwrap_or_else(|err| panic!("{err}"));
             let text = svg(&layers);
@@ -917,19 +917,32 @@ mod tests {
         }
         let name = format!("lux-symbols-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
-        // A theme below with one of its own, which must stay before Adwaita's.
+        // A theme below with one of its own, which must stay before Adwaita's, and with one
+        // that only GTK's fallback leads to.
         let base = folder.join("Base");
-        fs::create_dir_all(base.join("scalable/places")).unwrap();
-        fs::write(base.join("scalable/places/folder.svg"), "").unwrap();
+        fs::create_dir_all(base.join("scalable/legacy")).unwrap();
+        for name in ["system-users", "folder", "of-its-own"] {
+            fs::write(base.join(format!("scalable/legacy/{name}.svg")), name).unwrap();
+        }
         let theme = folder.join("Tiles");
         build(&sources(), adwaita, Some(&base), &theme).unwrap();
-        let there = |file: &str| theme.join("adwaita/scalable").join(file).exists();
-        assert!(there("text-x-generic.svg") && !there("folder.svg"));
+        let text = |file: &str| fs::read_to_string(theme.join(file)).unwrap_or_default();
+        assert_eq!(text("colored/system-users.svg"), "system-users");
+        assert!(text("colored/folder.svg").is_empty() && text("colored/of-its-own.svg").is_empty());
+        assert!(text("colored/avatar-default.svg").contains("<svg"));
         assert!(theme.join("symbolic/folder-symbolic.svg").exists());
         assert!(theme.join("symbolic/go-next-symbolic-rtl.svg").exists());
-        for part in BASE_FOLDERS {
-            assert!(theme.join("base").join(part).is_symlink());
-            assert!(update::index().contains(&format!("\n[base/{part}]\n")));
+        let index = update::index();
+        let folders = index
+            .lines()
+            .find_map(|line| line.strip_prefix("Directories="));
+        for part in folders.unwrap().split(',') {
+            assert!(index.contains(&format!("\n[{part}]\n")), "{part}");
+            // Those of apps are lux-tiles' at login.
+            assert!(
+                part.ends_with("/apps") || theme.join(part).is_dir(),
+                "{part}"
+            );
         }
         // All of Adwaita's have one.
         for name in symbols_in(&adwaita.join("symbolic")).keys() {

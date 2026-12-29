@@ -87,6 +87,8 @@ type Color = (f64, f64, f64);
 /// Runs until the process ends.
 pub async fn run() {
     let settings = gio::Settings::new(SCHEMA);
+    // Left behind by a crash.
+    restore_icons(&settings);
     follow(&settings);
     settings.connect_changed(Some(KEY), |settings, _| follow(settings));
     if let Err(err) = serve(&settings).await {
@@ -163,24 +165,36 @@ fn reload_gtk3(settings: &gio::Settings) {
     });
 }
 
-/// Have open GTK 4 apps read the icon theme again: they do when its name changes, so another
-/// is announced and at once the real one. Nothing is stored. GTK 3 programs look at the
-/// theme's folder by themselves, once they draw anew.
+/// Have running programs read the icon theme again. The other name is a theme without an
+/// icon that stands on this one, so nothing looks different in between, nor after a crash.
 fn reload_icons(settings: &gio::Settings) {
-    let theme = settings.string(ICONS_KEY);
-    if theme != icons::TILES {
-        return; // The user's own choice.
+    if settings.string(ICONS_KEY) != icons::TILES {
+        return; // The user's own choice, or one is under way: that ends with these.
     }
-    glib::spawn_future_local(async move {
-        match gio::bus_get_future(gio::BusType::Session).await {
-            Ok(bus) => {
-                for name in [RELOAD, &theme] {
-                    signal_in(&bus, SCHEMA, ICONS_KEY, &name.to_variant());
-                }
-            }
-            Err(err) => eprintln!("lux-bridge: open apps keep their folders: {err}"),
+    let folder = glib::user_data_dir().join("icons").join(RELOAD);
+    let index = format!(
+        "[Icon Theme]\nName={RELOAD}\nHidden=true\nInherits={}\nDirectories=\n",
+        icons::TILES
+    );
+    if let Err(err) = replace(&folder.join("index.theme"), index.as_bytes()) {
+        return eprintln!("lux-bridge: open apps keep their folders: {err}");
+    }
+    if let Err(err) = settings.set_string(ICONS_KEY, RELOAD) {
+        return eprintln!("lux-bridge: accent color: {ICONS_KEY}: {err}");
+    }
+    let settings = settings.clone();
+    glib::timeout_add_local_once(RELOAD_TIME, move || restore_icons(&settings));
+}
+
+/// Lux's default again, unless another was picked in between.
+fn restore_icons(settings: &gio::Settings) {
+    if settings.string(ICONS_KEY) == RELOAD {
+        settings.reset(ICONS_KEY);
+        // Where another is the default, it was the user's choice.
+        if settings.string(ICONS_KEY) != icons::TILES {
+            let _ = settings.set_string(ICONS_KEY, icons::TILES);
         }
-    });
+    }
 }
 
 fn set_theme(settings: &gio::Settings, theme: &str) {
@@ -316,12 +330,8 @@ async fn motion(bus: &gio::DBusConnection) -> u32 {
 }
 
 fn signal(bus: &gio::DBusConnection, key: &str, value: &glib::Variant) {
-    signal_in(bus, NAMESPACE, key, value);
-}
-
-fn signal_in(bus: &gio::DBusConnection, namespace: &str, key: &str, value: &glib::Variant) {
     let value = glib::Variant::from_variant(value);
-    let change = glib::Variant::tuple_from_iter([namespace.to_variant(), key.to_variant(), value]);
+    let change = glib::Variant::tuple_from_iter([NAMESPACE.to_variant(), key.to_variant(), value]);
     if let Err(err) = bus.emit_signal(None, PATH, INTERFACE, "SettingChanged", Some(&change)) {
         eprintln!("lux-bridge: {key}: {err}");
     }

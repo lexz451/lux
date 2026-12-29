@@ -115,10 +115,11 @@ install_portals() {
     cp session/lux-mimeapps.list "$2/applications/"
 }
 
-# The icon theme's symbols, beside the tiles that lux-tiles makes there. None when the
-# palette names another theme.
+# The icon theme's symbols, folders and files, beside the tiles that lux-tiles makes there
+# with the link to the accent color's folders. None when the palette names another theme.
+# base and adwaita are what an earlier Lux had.
 install_symbols() {
-    for part in symbolic base adwaita index.theme; do
+    for part in symbolic files accents colored base adwaita index.theme; do
         rm -rf ".dev-data/icons/Tiles/${part:?}"
         [ -e "theme/build/icons/Tiles/$part" ] || continue
         mkdir -p .dev-data/icons/Tiles

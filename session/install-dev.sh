@@ -96,7 +96,8 @@ else
     tar -c -C "$apps/share/icons" MoreWaita |
         runuser -u "$user" -- sh -c 'cd "$1" && rm -rf MoreWaita && tar -x' sh "$icons"
 fi
-# The symbols, beside the tiles that lux-tiles makes in the same folder. Only what
+# The symbols, folders and files, beside the tiles that lux-tiles makes in the same folder,
+# with its link to the accent color's folders. Only what
 # theme/build-symbols.sh made is replaced, and nothing in a theme that isn't from here.
 if ! grep -q '^theme = "Tiles"' theme/palette.toml; then
     : # Another icon theme: lux-tiles takes the folder away at login.
@@ -106,8 +107,8 @@ else
     as_user -d "$icons"
     # The index last: with it the folder is ours.
     # shellcheck disable=SC2016
-    tar -c -C "$theme/icons/Tiles" symbolic base adwaita index.theme |
-        runuser -u "$user" -- sh -c 'mkdir -p "${1:?}/Tiles" && cd "${1:?}/Tiles" && rm -rf symbolic base adwaita && tar -x' sh "$icons"
+    tar -c -C "$theme/icons/Tiles" symbolic files accents colored index.theme |
+        runuser -u "$user" -- sh -c 'mkdir -p "${1:?}/Tiles" && cd "${1:?}/Tiles" && rm -rf symbolic files accents colored base adwaita && tar -x' sh "$icons"
 fi
 # lux-capture's editor, if apps/build-satty.sh built it: without it,
 # screenshots open in the default image viewer.

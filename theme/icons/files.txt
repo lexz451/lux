@@ -67,6 +67,7 @@ page blue code: text-x-python text-x-python3 application-x-python-bytecode appli
 page orange code: text-rust text-x-rust
 page olive code: text-javascript application-javascript application-x-javascript text-typescript application-typescript text-x-typescript text-vnd.trolltech.linguist
 page sky globe: text-html application-xhtml+xml application-x-mimearchive
+page orange rss: application-rss+xml application-atom+xml text-x-opml+xml
 page sky brush: text-css text-x-css text-x-scss text-x-sass text-less
 page olive braces: application-json application-ld+json application-schema+json application-geo+json application-toml application-yaml application-x-yaml text-x-yaml application-xml text-xml text-x-qml text-x-uil
 page gray settings: application-x-desktop text-x-systemd-unit text-x-meson text-x-makefile text-x-cmake text-x-ini text-x-dockerfile text-x-containerfile text-x-nix
