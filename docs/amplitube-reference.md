@@ -145,6 +145,8 @@ Good to know:
 - "Couldn't open the input device!" came once, while Wine's other sound was kept from the interface for a test. Not
   with a normal start.
 - Pasting into Wine's windows needs `lux-x11-paste`.
+- A song for the recorder is dragged onto its track area; 5.12.1 has no menu entry for it. With Wine 12 that needs `lux-x11-drop`.
+  Without it, a Files window on X11 does: `nautilus -q; GDK_BACKEND=x11 nautilus`.
 
 Started from the menu entry, before and after a logout with AmpliTube open: sound both times, and the settings panel stayed
 closed. At the logout two copies were open. Both units ended within 0.1 s, and nothing of Wine from before was left.

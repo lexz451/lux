@@ -3265,3 +3265,15 @@ The power readings varied too much from run to run to say what it saves.
   AirPods are headphones like any other.
 - **Alternatives:** LibrePods, podsd and EarPort (GPL-3, larger or by one author; EarPort for switching with an iPhone, later); a module of
   our own (the protocol would be ours to keep up with); no battery at all.
+
+## 2026-12-29 · Dropping files on Wine programs
+
+- **Decision:** a small plugin, `lux-x11-drop`, keeps wlroots' XdndLeave after a drop from reaching the X11 program.
+- **Why:** since the update to Wine 12.0-rc3 of that day, a song dragged from Files to AmpliTube was shown as accepted and never arrived.
+  Two things together: wlroots 0.20.3 sends XdndLeave right after XdndDrop (its newest code too), and the COPR's Wine has a patch
+  (giang17's) that takes the drop from the message loop, after the XdndLeave. Wine 11.23 takes it at once. Seen with a
+  Windows program that takes files through OLE, in a headless session: never with Wine 12, always with 11.23, and always with 12 and the plugin.
+- **Not done:** taking wlroots' listener off the signal. It then crashes when the program closes on a drop.
+- **Alternatives:** Files on X11 (works, but only for those who know); Fedora's Wine 11.23 (AmpliTube's folder is already converted
+  to 12); patches for wlroots or Wine (neither is built by Lux). Worth reporting to both.
+- **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
