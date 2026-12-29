@@ -13,8 +13,8 @@ use lux_shell::{account_view, layouts};
 use crate::lock::{Field, Lock};
 
 pub const CSS: &str = "
-/* Until the user's picture is there: not another one first. */
-.lux-waiting {
+/* Before and behind the user's picture: not another one first. */
+.lux-black {
   background-image: none;
 }
 #finger {
@@ -24,11 +24,11 @@ pub const CSS: &str = "
 
 pub fn window(lock: &Rc<Lock>) -> gtk::Window {
     let window = gtk::Window::new();
-    lock.waiting.show_on(&window, |window, waiting| {
-        if *waiting {
-            window.add_css_class("lux-waiting");
+    lock.black.show_on(&window, |window, black| {
+        if *black {
+            window.add_css_class("lux-black");
         } else {
-            window.remove_css_class("lux-waiting");
+            window.remove_css_class("lux-black");
         }
     });
 

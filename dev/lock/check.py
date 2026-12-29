@@ -14,6 +14,7 @@ import struct
 import subprocess
 import sys
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 REPO, *CHOSEN = sys.argv[1:]
@@ -667,6 +668,35 @@ def look(it):
     time.sleep(0.3)
     it.picture(second, keep="caps-lock")
     it.type("", "CAPSLOCK")
+    it.unlocks()
+
+
+@case
+def wallpaper(it):
+    """The user's own comes out of black: never Lux's first, which has blue in it."""
+    folder = f"{it.home}/.local/share/lux/lock"
+    it.do("mkdir", "-p", folder)
+    # All green, as a PNG: what is in the file counts, not its name.
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = (b"\0" + b"\0\xff\0" * 1600) * 1000
+    with open(f"{folder}/picture.jpg", "wb") as file:
+        file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1600, 1000, 8, 2, 0, 0, 0))
+                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    it.write(f"{folder}/veil", "20\n")
+    it.do("lux-lock")
+    blue, seen, end = 0, [], time.monotonic() + 4
+    while time.monotonic() < end and seen[-3:] != [204] * 3:
+        width, height, pixels = it.picture(it.first)
+        # At the left edge, where there is no text.
+        spots = [pixels[at:at + 3] for at in (3 * width * y + 30 for y in range(100, height - 100, 20))]
+        if any(red > 100 for red, _, _ in spots):
+            continue  # The desktop: it isn't locked yet.
+        blue = max(blue, *(spot[2] for spot in spots))
+        seen.append(max(spot[1] for spot in spots))
+    it.say(f"green, picture by picture: {seen}")
+    it.check("the user's wallpaper is there", seen[-3:] == [204] * 3)
+    it.check(f"nothing of Lux's before it (blue: {blue})", blue < 6)
     it.unlocks()
 
 

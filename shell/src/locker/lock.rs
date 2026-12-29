@@ -64,8 +64,9 @@ pub struct Lock {
     pub typed: gtk::PasswordEntryBuffer,
     pub state: Rc<Shared<State>>,
     pub backdrop: Rc<Shared<Option<Backdrop>>>,
-    /// The user's picture isn't there yet.
-    pub waiting: Rc<Shared<bool>>,
+    /// Nothing behind the backdrop: only without a picture of the user's is it Lux's own,
+    /// and that isn't known at first.
+    pub black: Rc<Shared<bool>>,
     /// While PAM waits for an answer.
     asking: RefCell<Option<(Conversation, Check)>>,
     attempt: RefCell<Option<glib::JoinHandle<()>>>,
@@ -99,7 +100,7 @@ impl Lock {
                 finger: false,
             }),
             backdrop: Shared::new(None),
-            waiting: Shared::new(true),
+            black: Shared::new(true),
             asking: RefCell::default(),
             attempt: RefCell::default(),
             tries: RefCell::default(),
@@ -373,9 +374,10 @@ impl Lock {
     pub fn load_pictures(self: &Rc<Self>) {
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let backdrop = gio::spawn_blocking(backdrop).await;
-            this.backdrop.set(backdrop.ok().flatten());
-            this.waiting.set(false);
+            let backdrop = gio::spawn_blocking(backdrop).await.ok().flatten();
+            // Not Lux's own behind the user's, where it would show while that fades in.
+            this.black.set(backdrop.is_some());
+            this.backdrop.set(backdrop);
         });
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
