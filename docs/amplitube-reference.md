@@ -116,6 +116,17 @@ That is about 17 ms more than reported, for two reasons:
   a small one (`api.alsa.period-num`) would force a short buffer on all sound of the interface. Not tried with PipeWire.
 - One more buffer goes by between the program and PipeWire's port: at the ports the round trip was about 1350 samples at 256.
 
+Alex plays with 34 ms and hears no delay, so it stays as it is (2026-12-28). If playing ever feels late, which shows
+first in fast muted notes to a metronome, in this order:
+
+1. Settings > Sound, Buffer Size 128: 6 ms less, no dropouts in ten minutes.
+2. A smaller hardware buffer for the interface: `api.alsa.period-num` 4 with periods of 128, in a WirePlumber rule for that
+   device. By the numbers above 4 to 5 ms less, up to 8 with 3 periods. All its sound then runs at 256 samples or less, so
+   try videos and calls too. On the live node first (`pw-cli set-param`), which unplugging takes back.
+3. The extra buffer in WineASIO: 5 ms at 256, 3 at 128. Not looked into.
+
+Measure each with the cable again.
+
 The delay moves by up to 200 samples in the first ten seconds or so after a start, and then stays.
 
 What went wrong with the packages as they are:
