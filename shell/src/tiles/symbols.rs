@@ -827,6 +827,25 @@ mod tests {
         }
     }
 
+    /// Record is only a filled circle: nothing else may look like one.
+    #[test]
+    fn nothing_looks_like_record() {
+        let list = list();
+        let picture = |entry: &Entry| drawn(&svg(&make(&entry.recipe, &sources()).unwrap()), 16);
+        let record = picture(&list["media-record"]);
+        for (name, entry) in &list {
+            if name == "media-record" {
+                continue;
+            }
+            let other = picture(entry);
+            let differ = strengths(&record).zip(strengths(&other));
+            let differ: i32 = differ.map(|(a, b)| (a - b).abs()).sum();
+            // In whole pixels, of about 175 that the circle has.
+            let differ = f64::from(differ) / 255.0;
+            assert!(differ > 40.0, "{name} looks like it: {differ:.1}");
+        }
+    }
+
     #[test]
     fn mirrored_where_adwaita_is() {
         let list = list();

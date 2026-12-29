@@ -68,14 +68,15 @@ mic-medium: microphone-sensitivity-medium
 mic-low: microphone-sensitivity-low
 mic-off: microphone-disabled microphone-hardware-disabled microphone-sensitivity-muted
 eighth-notes: audio-x-generic folder-music applications-multimedia
-play: media-playback-start
-pause: media-playback-pause
-square-small: media-playback-stop
-circle-dot: media-record
-skip-back: ~media-skip-backward
-skip-forward: ~media-skip-forward
-rewind: ~media-seek-backward
-fast-forward: ~media-seek-forward
+# Filled, as on every player.
+play-full: media-playback-start
+pause-full: media-playback-pause
+stop-full: media-playback-stop
+record: media-record
+skip-back-full: ~media-skip-backward
+skip-forward-full: ~media-skip-forward
+rewind-full: ~media-seek-backward
+fast-forward-full: ~media-seek-forward
 eject: media-eject
 repeat: media-playlist-repeat
 repeat-1: media-playlist-repeat-song

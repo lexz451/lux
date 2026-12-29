@@ -97,7 +97,7 @@ theme/build-symbols.sh     # after the shell and apps/build-icons.sh, half a sec
 - `icons/symbols.txt` says which drawing each name gets; how to write a line is at its top. Edit it, build, look.
 - `icons/lucide/` has the drawings used, unchanged from Lucide 1.96.0, with its license (ISC, some from Feather under
   MIT). `icons/drawn/` has our own in the same manner, for what Lucide lacks: levels of batteries, Wi-Fi and
-  volume, window buttons, the marks in a corner. They are plain SVGs with lines, to edit by hand: a box of 24, lines of 2
+  volume, window buttons, the marks in a corner, and play, pause, skip and record filled. They are plain SVGs with lines, to edit by hand: a box of 24, lines of 2
   with round ends. White cuts away what is below; red, yellow and lime become GTK's error, warning and success colors;
   `opacity=".35"` is for the part of a level that is off.
 - **All of Adwaita's other symbols** are in it too, 0.2px thinner on each side and rounder, so that nothing is empty.

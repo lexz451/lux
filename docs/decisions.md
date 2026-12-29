@@ -3210,6 +3210,7 @@ The power readings varied too much from run to run to say what it saves.
 - **All names, by a test:** what `shell/`, `settings/` and `session/` ask for, and what UPower and the weather name, is
   read from the code. A new name without a drawing fails the build's tests, as do two states that look alike at 16px.
 - **Lines of 1.6px** at 16px, for Lucide's 1.33: thinner than Adwaita's 2, and as strong as Geist's letters beside them.
+- **Play, pause, stop, skip, seek and record are filled**, as on every player (Alex, 2026-12-29, after the pictures).
 - **Colors stay GTK's:** symbols take the text's color, and warnings, errors and charging their classes.
 - **In the theme called Tiles**, not one of its own: one name is one switch and one way back. The theme has the colored icons too
   that would otherwise lose to a symbol, since GTK tries all names of an icon in the first theme before the next.
