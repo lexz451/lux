@@ -60,7 +60,7 @@
 
 namespace
 {
-// From one round of pictures to the next, as in the dock's previews.
+// From one picture of a card to its next, as in the dock's previews.
 constexpr uint32_t AGAIN = 1000;
 // See-through app windows (GLASS_OPACITY in theme/generate.py).
 constexpr double SEE_THROUGH = 0.80;
@@ -299,6 +299,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
     bool pressed = false;
     wf::wl_timer<false> show_timer;
     wf::wl_timer<true> again_timer;
+    size_t again = 0;
     wf::wl_idle_call later;
 
     wf::plugin_activation_data_t activation = {
@@ -450,7 +451,6 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         pointer = wf::get_core().get_cursor_position();
         lay_out();
         grab->grab_input(wf::scene::layer::OVERLAY);
-        again_timer.set_timeout(AGAIN, [=] () { return refresh(); });
     }
 
     void remove_nodes()
@@ -497,6 +497,8 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         }
 
         free_scratch();
+        again = 0;
+        again_timer.set_timeout(std::max<uint32_t>(1, AGAIN / shown->cards.size()), [=] () { return refresh(); });
         node = std::make_shared<cards_node_t>(shown);
         auto layer = shown->output->node_for_layer(wf::scene::layer::OVERLAY);
         if (glass)
@@ -635,6 +637,7 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
         wf::render_pass_t::run(params);
     }
 
+    // One card at a time: twelve pictures at once take longer than a frame.
     bool refresh()
     {
         if (!still_held())
@@ -643,14 +646,12 @@ class lux_switcher_t : public wf::plugin_interface_t, public wf::pointer_interac
             return false;
         }
 
-        for (auto& card : shown->cards)
-        {
-            write_label(card);
-            take_picture(card);
-        }
-
+        auto& card = shown->cards[again];
+        write_label(card);
+        take_picture(card);
         free_scratch();
-        wf::scene::damage_node(node, node->get_bounding_box());
+        wf::scene::damage_node(node, wf::regionf_t{shown->snap(shown->layout.card(again))});
+        again = (again + 1) % shown->cards.size();
         return true;
     }
 
