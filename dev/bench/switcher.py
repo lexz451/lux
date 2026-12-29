@@ -3,11 +3,11 @@ come at the wrong moment: windows that close, open or change size, a screen that
 or locked, another program's grab. Says whether Wayfire is still there. At scales 2 and 1.
 
 usage: dev/bench.sh --run python3 dev/bench/switcher.py [--shell DIR] [--shots DIR] [--scale 1|2] [CASE...]
-       dev/bench.sh --run python3 dev/bench/switcher.py --time [--shots DIR]
+       dev/bench.sh --run python3 dev/bench/switcher.py --time | --time-old
 
 --shell also starts the dock from there, for names and icons. --time measures how long after
-the key the screen changes, and what the cards cost; it also knows Wayfire's own switcher, with
-that one in session/wayfire.ini's list of plugins.
+the key the screen changes, and what the cards cost; --time-old the same of Wayfire's own
+switcher, which it puts in place of this one. Nothing else should be busy then.
 """
 
 import argparse
@@ -24,6 +24,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--shell")
 parser.add_argument("--shots")
 parser.add_argument("--time", action="store_true")
+parser.add_argument("--time-old", action="store_true")
 parser.add_argument("--scale", choices=("1", "2"))
 parser.add_argument("cases", nargs="*")
 args = parser.parse_args()
@@ -532,73 +533,76 @@ CASES = [quick, keys, mouse, apps, minimized, workspaces, closing, nothing, full
 # ----------------------------------------------------------------------- how fast
 
 
-def timed(rounds, press, wait_for):
+def timed(press):
+    """Milliseconds from the last key to the first frame that differs, and to the last."""
     first, last = [], []
-    for _ in range(rounds):
+    for _ in range(5):
         press()
-        time.sleep(wait_for)
+        time.sleep(0.7)
         reply = ipc.call("bench/key")
         first.append(reply["first"])
         last.append(reply["last"])
-        yield_state()
-    return (f"first change after {statistics.median(first):.1f} ms ({min(first):.1f}-{max(first):.1f}), "
-            f"done after {statistics.median(last):.1f} ms ({max(last):.1f})")
+        key("KEY_TAB", False)
+        key(CMD, False)
+        time.sleep(0.6 if args.time_old else 0.2)
+    if min(first) < 0:
+        return "nothing changed"
+    return (f"first change {statistics.median(first):.1f} ({min(first):.1f}-{max(first):.1f}), "
+            f"last {statistics.median(last):.1f} ({min(last):.1f}-{max(last):.1f})")
 
 
-def yield_state():
+def short():
+    key(CMD, True)
+    tap("KEY_TAB")
+    time.sleep(0.06)
     key(CMD, False)
-    time.sleep(0.9)
+
+
+def hold():
+    key(CMD, True)
+    key("KEY_TAB", True)
+
+
+def second():
+    key(CMD, True)
+    tap("KEY_TAB")
+    time.sleep(0.03)
+    key("KEY_TAB", True)
 
 
 def measure():
-    ours = "error" not in ipc.ask("lux-switcher/state")
-    print("lux-switcher" if ours else "Wayfire's switcher")
+    if args.time_old:
+        plugins = ipc.call("wayfire/get-config-option", option="core/plugins")["value"]
+        ipc.call("wayfire/set-config-options", **{"core/plugins": plugins.replace("lux-switcher", "switcher")})
+        wait("the other switcher", lambda: "error" in ipc.ask("lux-switcher/state"))
+    print("milliseconds from the key; median (lowest-highest)")
     for i in range(12):
         open_window(f"window {i}", f"app {i}", 30 * i, 20 * i, 1000, 700)
         if i not in (2, 11):
             continue
         time.sleep(0.5)
-
-        def short():
-            key(CMD, True)
-            tap("KEY_TAB")
-            time.sleep(0.06)
-            key(CMD, False)
-
-        def second():
-            key(CMD, True)
-            tap("KEY_TAB")
-            key("KEY_TAB", True)
-
-        def hold():
-            key(CMD, True)
-            key("KEY_TAB", True)
-
-        print(f"{i + 1} windows")
-        for see in ("false", "true") if ours else ("",):
+        for see in ("",) if args.time_old else ("false", "true"):
+            look = {"": "Wayfire's switcher", "false": "solid", "true": "see-through"}[see]
+            print(f"{i + 1} windows, {look}")
             if see:
-                print(f"  {'see-through' if see == 'true' else 'solid'}")
                 ipc.call("wayfire/set-config-options", **{"lux-switcher/see_through": see})
-            print("    short press, from letting go:", timed(10, short, 0.8))
-            print("    key held, from the press:    ", timed(10, hold, 0.8))
-            key("KEY_TAB", False)
-            print("    second press at once:        ", timed(10, second, 0.8))
-            key("KEY_TAB", False)
-            if not ours:
+            print("  short press, from letting go:", timed(short))
+            print("  held, from the press:        ", timed(hold))
+            print("  second press, from that:     ", timed(second), flush=True)
+            if args.time_old:
                 continue
-            # Going from card to card.
             open_cards()
             ipc.call("bench/read")
             for _ in range(60):
                 tap("KEY_TAB")
                 time.sleep(0.016)
-            print("    from card to card:", frames())
+            print("  from card to card:", frames())
             time.sleep(0.2)
             ipc.call("bench/read")
             time.sleep(3.2)
-            print("    held still, new pictures each second:", frames())
+            print("  held still:", frames(), flush=True)
             let_go()
-            time.sleep(0.5)
+            time.sleep(0.3)
 
 
 def frames():
@@ -627,7 +631,7 @@ def main():
                                 stderr=subprocess.DEVNULL)
         time.sleep(2)
     try:
-        if args.time:
+        if args.time or args.time_old:
             measure()
             clean_up()
             return
