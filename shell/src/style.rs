@@ -73,15 +73,20 @@ window.lux-panel.solid {
   font-weight: normal;
 }
 
-.lux-bar > box > button image,
+/* All icons in the bar alike, also beside text. Below the button's own box, so not
+   in menus that open from it. */
+.lux-bar > box > button > image,
+.lux-bar > box > button > box image,
 .lux-bar > box > .lux-tray > button image {
-  -gtk-icon-size: 16px;
-}
-
-/* The network, the battery and the controls: low drawings, which look smaller than the
-   others. At 18px the battery is as high as the digits beside it. */
-.lux-bar > box > .lux-status > box > image {
   -gtk-icon-size: 18px;
+}
+/* The battery, in a box with its percentage: lower than the others at the same width. */
+.lux-bar > box > .lux-status > box > box > image {
+  -gtk-icon-size: 20px;
+}
+/* Apps' own have space around them in the picture: at 20px they look as large. */
+.lux-bar > box > .lux-tray > button:not(.toggle) > image {
+  -gtk-icon-size: 20px;
 }
 
 /* Panel buttons: 24px high, 4px apart and 6px from the bar's ends. The 3px
@@ -399,4 +404,18 @@ pub fn load() {
     lux_shell::surface::load();
     lux_shell::surface::follow_glass();
     lux_shell::surface::add_css(CSS);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CSS;
+    use crate::tray;
+
+    /// Or the bar gets wider than a narrow screen, instead of folding the tray.
+    #[test]
+    fn the_tray_knows_its_icons_size() {
+        let size = tray::ICON - 22;
+        let rule = format!("button:not(.toggle) > image {{\n  -gtk-icon-size: {size}px;");
+        assert!(CSS.contains(&rule));
+    }
 }
