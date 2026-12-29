@@ -169,20 +169,11 @@ Built nested in the host's desktop session, in `lux-dev`.
 
 Asked for by Alex on 2026-12-28.
 
-### A faster Alt+Tab, with previews
+### A faster Alt+Tab: trying it by hand
 
-- **Now:** Wayfire's `switcher`. It turns the windows themselves in 3D, at its default of 500 ms.
-- **Wanted:** faster, and with previews.
-- **Proposal, to be decided:** a Wayfire plugin of our own that shows a row of cards over the desktop, each with
-  the window's picture, icon and title, the last used first.
-  - A short press goes to the last window at once, and no cards show. They come only when the
-    key is held for about 150 ms, without the windows moving.
-  - In the compositor because it has every window's picture already. The dock's previews are copied one after
-    the other, which would be late here.
-  - The look of the dock's previews, and the mouse can pick a card too.
-- **Open:** every window, or one entry for each app as on a Mac, with another key for the windows of one
-  app; windows of other workspaces and minimized ones; whether to start from Wayfire's `fast-switcher`, which is quick but
-  has no previews.
+Built 2026-12-28 as the `lux-switcher` plugin (`compositor/README.md`), tested only in headless sessions
+(`dev/bench/switcher.py`). Still open, on a real keyboard and screen: the feel of a short press and of the 150 ms, the
+look with see-through windows, two screens, and a real lock while it's open.
 
 ### AmpliTube: what is left
 

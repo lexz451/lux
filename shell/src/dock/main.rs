@@ -11,6 +11,7 @@ mod model;
 mod picture;
 mod previews;
 mod style;
+mod switcher;
 mod trash;
 mod view;
 

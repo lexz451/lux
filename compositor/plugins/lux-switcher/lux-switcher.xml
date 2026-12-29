@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-switcher">
+		<_short>App Switcher</_short>
+		<_long>Cards with pictures of the open apps or windows, to go to one of them. In place of the switcher plugin, whose next_view and prev_view are its keys.</_long>
+		<category>Window Management</category>
+		<option name="apps" type="bool">
+			<_short>One card for each app</_short>
+			<_long>As on macOS. Off, each window has one.</_long>
+			<default>true</default>
+		</option>
+		<option name="see_through" type="bool">
+			<_short>See-through</_short>
+			<_long>As see-through app windows are, over blur. It needs the lux-glass plugin.</_long>
+			<default>false</default>
+		</option>
+		<option name="delay" type="int">
+			<_short>Delay</_short>
+			<_long>How long the key is held before the cards show, in milliseconds.</_long>
+			<default>150</default>
+			<min>0</min>
+		</option>
+	</plugin>
+</wayfire>

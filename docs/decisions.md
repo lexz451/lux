@@ -3050,3 +3050,30 @@ The power readings varied too much from run to run to say what it saves.
 - **Alternatives:** PipeASIO 1.10.1, in the same COPR: talks to PipeWire directly and doesn't crash, but went on with 256
   samples at a buffer of 128, so the sound was wrong, and reported 640 samples of delay where WineASIO
   has 384 (it takes the default input through a loopback). To look at again. A start script that writes registry keys, as before.
+
+## 2026-12-28 · Cmd+Tab: cards with previews, in a plugin of our own
+
+- **Decision:** `lux-switcher` takes the place of Wayfire's `switcher`. A short press goes to the last app at once, without
+  cards or animation; they show after 150 ms or at the second Tab. One card for each app with the Mac shortcuts,
+  one for each window without them (Alex). An app's card goes to its window used last.
+- **Why:** the old one turned the windows in 3D for 500 ms. Measured in a headless session at 2880x1800, medians in ms:
+
+  | | old, 3 windows | new, 3 | old, 12 | new, 12 |
+  |---|---|---|---|---|
+  | short press, from letting go to the first change | 5–10 | 3–4 | 14–15 | 4–5 |
+  | until the screen is still | 534–543 | 14–16 | 701–706 | 13–14 |
+  | second press, until something changes | 10–12 | 28–33 | 17–18 | 40–54 |
+
+  From two runs each on 2026-12-29. The second press is later than before, because all pictures are taken first; what
+  shows then is complete.
+- **Background (Alex):** solid, and see-through over blur while see-through app windows are on. At 94% without blur the lines
+  of the windows behind could be seen through the names.
+- **Cost of a frame with 12 cards**, going from card to card: 1.2 ms of the GPU solid, 1.8 see-through. The blur is kept while
+  nothing behind it changes; without that it cost three to four times as much.
+- **While something is dragged from an app** no cards show, only the short press works: their grab would end the drag, and a
+  file could land in the wrong folder. Wayfire's own switcher has that fault.
+- **Where:** in the compositor, which has every window's picture already. The dock's previews are copied one after the other,
+  too late for this. Icons come from the dock, so that the compositor never reads icon files.
+- **Which side:** cutting-edge. The way back is one word in `wayfire.ini`: `switcher` for `lux-switcher`, with the same keys.
+- **Alternatives:** Wayfire's `fast-switcher` (quick, but no previews and no names); a shorter animation for `switcher`
+  (still turns the windows, and has no names); cards drawn by the shell (one more process between the key and the screen).
