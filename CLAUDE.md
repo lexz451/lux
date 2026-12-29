@@ -93,6 +93,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   `[icons]` in `theme/palette.toml` has its name and its numbers; another name there is the way back.
   Symbols are Lucide's lines, a little thicker, in the same theme (`theme/icons/symbols.txt`, made when Lux is built);
   every name our code asks for has one there, which a test checks. Names we don't list are Adwaita's, thinner.
+  Folders, files, drives and the trash are ours in the same theme (`theme/icons/files.txt`): folders in the user's accent
+  color, which `lux-bridge` follows, files in the pastels of `[pages]`. No type may show another theme's look.
   Icon files may be anything: only `lux-tiles draw`, a process with limits, reads them.
 - **Login and startup screens:** `lux-greeter` (GTK4, speaks greetd's protocol),
   in a Wayfire of its own, only on the image; gtkgreet and a text login when it
@@ -357,7 +359,7 @@ keep Adwaita's plain icon):
 apps/build-icons.sh
 ```
 
-Make the symbols of the icon theme (half a second; after the shell and MoreWaita, and again after a change in
+Make the symbols, folders and file icons of the icon theme (half a second; after the shell and MoreWaita, and again after a change in
 `theme/icons/`; `dev/reload.sh` does it by itself):
 
 ```sh
