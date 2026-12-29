@@ -121,7 +121,7 @@ install_schemas() {
             /usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml \
             /usr/share/glib-2.0/schemas/org.gnome.system.location.gschema.xml \
-            session/20_lux.gschema.override "$1/glib-2.0/schemas/"
+            session/20_lux.gschema.override theme/build/gschema/22_lux-fonts.gschema.override "$1/glib-2.0/schemas/"
         glib-compile-schemas "$1/glib-2.0/schemas"
     ' sh "$1"
 }
