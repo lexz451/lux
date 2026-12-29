@@ -7,6 +7,7 @@
 #   dev/bench.sh near-dock          only this one
 #   --shots DIR                     also a picture of each scene, with the window still
 #   --run COMMAND...                a command in that session instead of the scenes
+#   --xwayland                      first of all: X11 programs work there too, for --run
 #   --prefix DIR --shell DIR        another build of Wayfire, and of the shell's programs
 #
 # Uses the release build of the shell: cd shell && cargo build --release. To compare two
@@ -14,10 +15,26 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-if [ "${1:-}" != --inside ]; then
-    exec toolbox run -c lux-dev "$0" --inside "$@"
-fi
+xwayland=false
+case ${1:-} in
+--inside) ;;
+--inside-xwayland)
+    # As in dev/nested.sh: Xwayland refuses the host's folder of sockets.
+    mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix
+    shift
+    exec setpriv --ambient-caps=-all --inh-caps=-all "$0" --inside --xwayland "$@"
+    ;;
+--xwayland)
+    shift
+    exec toolbox run -c lux-dev unshare --user --map-current-user --mount --keep-caps \
+        "$0" --inside-xwayland "$@"
+    ;;
+*) exec toolbox run -c lux-dev "$0" --inside "$@" ;;
+esac
 shift
+if [ "${1:-}" = --xwayland ]; then
+    xwayland=true && shift
+fi
 
 prefix=$PWD/compositor/build/prefix shell=$PWD/shell/target/release shots=-
 while [ $# -gt 0 ]; do
@@ -72,8 +89,8 @@ export XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME=
 export WAYFIRE_PLUGIN_PATH="$prefix/lib64/wayfire" WAYFIRE_PLUGIN_XML_PATH="$prefix/share/wayfire/metadata"
 unset WAYLAND_DISPLAY DISPLAY EGL_PLATFORM LUX_SESSION WAYFIRE_SOCKET DBUS_SESSION_BUS_ADDRESS
 
-# Xwayland isn't needed, and neither is what starts by itself.
-sed -e "s|^plugins = .*|& $work/libframe-times.so stipc|" -e 's/^xwayland = .*/xwayland = false/' \
+# Xwayland isn't needed for the scenes, and neither is what starts by itself.
+sed -e "s|^plugins = .*|& $work/libframe-times.so stipc|" -e "s/^xwayland = .*/xwayland = $xwayland/" \
     -e '/^\[autostart\]/,/^\[/{/^\[/!d}' session/wayfire.ini > "$work/wayfire.ini"
 [ ! -f theme/build/wayfire/lux-decoration.ini ] || cat theme/build/wayfire/lux-decoration.ini >> "$work/wayfire.ini"
 printf '\n[output:HEADLESS-1]\nmode = 2880x1800@120000\nscale = 2\n' >> "$work/wayfire.ini"
@@ -122,6 +139,11 @@ WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-*[0-9])")
 WAYFIRE_SOCKET=$(ls "$XDG_RUNTIME_DIR"/wayfire-*.socket)
 DBUS_SESSION_BUS_ADDRESS=$(cat "$work/bus")
 export WAYLAND_DISPLAY WAYFIRE_SOCKET DBUS_SESSION_BUS_ADDRESS
+if $xwayland; then
+    # The only one in this folder, which is the session's own.
+    DISPLAY=$(ls /tmp/.X11-unix)
+    export DISPLAY=":${DISPLAY#X}"
+fi
 if [ "${1:-}" = --run ]; then
     shift
     "$@"

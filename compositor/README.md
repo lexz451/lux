@@ -90,8 +90,16 @@ Shortcuts as on a Mac, for the app that has the focus. Super (Cmd) is sent as wh
 Ctrl in most, Ctrl+Shift in terminals, so that Ctrl+C still interrupts there. `rules.cpp` has the
 tables, by kind of app, after Toshy; `test.cpp` tests them. Not taken over from Toshy: Enter to rename in
 Files, and Option for special characters. On keyboards that aren't Apple's it swaps Alt and Super,
-so that Cmd is next to the space bar. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
+so that Cmd is next to the space bar. Keychron's aren't swapped either: they have a Mac/Windows switch of
+their own, which belongs on Mac. `lux-mac-keys/enabled` turns it off; `lux-bridge` sets it
 from `~/.config/lux/keyboard.ini`, along with the shortcuts Lux had before.
+
+## lux-menu-paste
+
+Paste in an app's menu pastes. GTK apps close the menu first and ask for what was copied right after;
+by then wlroots had taken it back, because the keyboard went from the menu to the window, and nothing
+was pasted. The plugin keeps it there for a second. `dev/bench/paste.py` tests it. It can go once wlroots
+leaves the clipboard alone when the keyboard stays with the same app. No options.
 
 ## lux-minimize
 
@@ -269,6 +277,22 @@ picture on top once a screen is unlocked. Put `lux-unlock` in the list of plugin
 - **At a new release:** check in `session-lock.cpp` that `set_inhibited(false)` still comes only
   with the locker's unlock request and before its surfaces go, and in wlroots that a lock
   surface's `destroy` event does.
+
+## lux-x11-paste
+
+What was copied in another program can be pasted into Wine programs. Wine asks what there is only
+once, when it's told of a copy. Another program has the keyboard then, and wlroots answers X11 programs
+only while one of them has it, so Wine got nothing, for good. The plugin tells X11 programs again
+each time the keyboard comes to one of them from elsewhere. It reads nothing itself. No options.
+
+- **Who may read what is as before:** wlroots still refuses while no X11 window has the keyboard.
+- **Clipboard histories don't hear of it.** wlroots has one signal for them and for X11; the plugin takes
+  them off it meanwhile. Otherwise Vicinae would read everything copied again at each change to an X11
+  window. A clipboard history that is an X11 program itself does hear of it.
+- **What was copied in an X11 program** isn't announced again: Wine keeps what is its own.
+- `dev/bench/x11-paste.py` tests it. It can go once `--without` passes there too, with a new wlroots or Wine.
+- **At a new release** of wlroots: it uses private members of its clipboard protocols
+  (`seat_set_selection`). If they change, it doesn't build.
 
 ## lux-curtain
 

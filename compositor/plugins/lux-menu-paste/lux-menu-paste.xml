@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="lux-menu-paste">
+		<_short>Paste in menus</_short>
+		<_long>What was copied is still there for an app that closes its menu first.</_long>
+		<category>Utility</category>
+	</plugin>
+</wayfire>

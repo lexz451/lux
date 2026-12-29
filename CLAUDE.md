@@ -28,7 +28,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   (pastel symbols without tiles); the COPR's package is what to fall back on.
 - **Keyboard:** shortcuts as on a Mac are the default, in every app: the `lux-mac-keys` plugin turns
   Cmd+C into what the app has for it, after Toshy. Where Lux used a Mac key itself, macOS wins. A switch
-  under Keyboard shortcuts turns it off. On other keyboards the key next to the space bar is Cmd.
+  under Keyboard shortcuts turns it off. On other keyboards the key next to the space bar is Cmd;
+  Keychron's have a Mac/Windows switch for that and are left as they are.
 - **Default apps:** what opens mail, the calendar and the weather is the user's default app
   (`session/lux-mimeapps.list`, Default Apps in Settings), never a name in the code. For the weather the
   type is `x-scheme-handler/weather`.
@@ -197,8 +198,9 @@ apply the same on every machine.
 Since 2026-12-27 Alex also works on Lux from inside it: logged in as `luxdev`, in the
 "Lux (dev)" session, with a clone of its own. `whoami` and `echo $LUX_SESSION` (`1`) tell. Then:
 
-- **`luxdev` is no longer only for tests.** It has admin rights, Alex's logins and their
-  work. What the rules above say of the main user's settings holds for `luxdev`'s too: change
+- **`luxdev` is no longer only for tests.** It has Alex's logins and their work, and
+  admin rights on the laptop. On the AMD workstation it has none: there `pkexec` asks for the other
+  account's password, which Alex types. What the rules above say of the main user's settings holds for `luxdev`'s too: change
   them only through `session/install-dev.sh` or when asked. The other account, with GNOME, is the way back
   when Lux doesn't start: never touch it.
 - **Toolboxes belong to one user.** `luxdev` needs its own `lux-dev` (and `lux-settings`): the other
@@ -238,7 +240,7 @@ toolbox run -c lux-dev sudo dnf install -y vicinae wayland-logout ptyxis gtk4-la
   adw-gtk3-theme gstreamer1-plugins-good pipewire-gstreamer \
   wlsunset gnome-settings-daemon gtk3-devel gtk-session-lock-devel pam-devel \
   libgweather-devel evolution-data-server-devel libical-glib-devel \
-  pipewire-devel clang-devel
+  pipewire-devel clang-devel python3-gobject-base
 ```
 
 Vicinae (the launcher) isn't in Fedora; its docs point to that COPR. The
@@ -256,8 +258,9 @@ reads, and `pw-top`, which the Sound page reads. `gstreamer1-plugins-good` and
 `pipewire-gstreamer` are for recording a window. `adw-gtk3-theme` is what Lux's
 GTK 3 theme stands on. `wlsunset` is night light, and `gnome-settings-daemon` is
 only there for its settings. `gtk3-devel`, `gtk-session-lock-devel` and `pam-devel`
-build gtklock. The next three are for weather and calendar events, and the last two for
-the volume (the `pipewire` crate); the whole shell needs them to build.
+build gtklock. The next three are for weather and calendar events, and the two after them for
+the volume (the `pipewire` crate); the whole shell needs them to build. `python3-gobject-base` is for
+`dev/check-lock.sh`.
 
 ### Setting up another machine
 

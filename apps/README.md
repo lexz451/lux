@@ -48,7 +48,9 @@ toolbox run -c lux-dev sudo dnf install -y cmake ninja-build npm glaze numen-dev
 apps/build-vicinae.sh
 ```
 
-**For `luxdev`:** `apps/build-vicinae.sh --luxdev`, in `lux-settings` with the same packages. It runs
+**For `luxdev`:** `apps/build-vicinae.sh --luxdev`, in `lux-settings` with the same packages,
+`wayland-protocols-devel` and the COPR (`sudo dnf copr enable quadratech188/vicinae`), which has two of them.
+`numen` must be the host's version (`rpm -q numen`), as the COPR may have a newer one than its Vicinae was built with. It runs
 only with the Qt it was built with, and `lux-dev` may have another than the host. An image built from the
 same version and patch has one that fits a host with the same Fedora: copy `/usr/lib/lux-vicinae` from it
 to `apps/build/prefix-luxdev/lib/`, as was done on 2026-12-26. `install-dev.sh` says so when it doesn't fit.
