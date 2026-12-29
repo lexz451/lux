@@ -2996,7 +2996,8 @@ The power readings varied too much from run to run to say what it saves.
   for now; WineASIO is built by Lux (`apps/build-wineasio.sh`), with one patch.
 - **Why a patch:** WineASIO 1.3.0 can't follow PipeWire. It calls the program from a thread Wine doesn't know, and a
   program that makes a Windows call there crashes: when Settings changes the buffer, and already at the start when
-  Settings fixes 128 samples or 44.1 kHz. It also kept the old size and rate. All of it seen with `dev/asio-test.c`.
+  Settings fixes 128 samples or 44.1 kHz. It also kept the old size and rate. All of it seen with `dev/asio-test.c`. AmpliTube opens the
+  driver again on each change, which the patch allows for: without that it got the old size back and stayed silent.
 - **Locked memory:** WineASIO locks all memory, also with a limit too low for it. With Fedora's 8 MB every program using
   it hangs at the start. The `pipewire` group hid that on Alex's other setup. The patch locks only from 1 GB up.
 - **Rate:** PipeWire tells a JACK program the rate it asked for until it runs, and `jack.conf.d/50-lux.conf` asks for

@@ -70,23 +70,31 @@ machines, so ask Alex first.
 ## On Lux, 2026-12-28
 
 In `luxdev`'s real session on the same computer (Ryzen 9 9900X, Scarlett Solo 4th Gen, Fedora 45), with Wine 11.23 from
-the COPR. `session/lux-amplitube` replaces the start script, `decisions.md` has the reasons. AmpliTube
-itself isn't installed here yet: IK's server gives the installer only to a browser, and signing in is Alex's.
+the COPR. `session/lux-amplitube` replaces the start script, `decisions.md` has the reasons. AmpliTube 5.12.1, installed and
+authorized by Alex through IK Product Manager 1.1.16, plays the guitar here. IK's server gives the installer only to a browser.
 
 | By hand there | Here |
 | --- | --- |
 | Buffer and rate in three places | read from PipeWire at the start; a change in Settings while it runs is followed |
-| AmpliTube's settings file | open: does it choose WineASIO by itself, and do its drop-downs open under Wayfire? |
+| AmpliTube's settings file | nothing: it chooses WineASIO by itself, and its menus and drop-downs open under Wayfire, with the mouse too |
 | Wine's own sound driver is ALSA | set when the prefix is made |
 | Wiring | WineASIO connects the default devices; made again when the interface is back |
 | Leftovers after logging out | a systemd unit that ends with the session |
 | Two menu entries | one: Wine makes none in this prefix |
 | `pipewire` group | not needed to start or for real-time priority (rtkit gives 20) |
 
-Measured with `dev/asio-test.c`, which burns half of each cycle, not with AmpliTube. Three processes kept three of
-24 threads busy meanwhile, with no video playing:
+With AmpliTube, Alex playing through its default amplifier, nothing else running, 48 kHz:
 
-| Buffer at 48 kHz | Time | Cycles, expected | PipeWire's error count for the program | Longest gap |
+| Buffer | Time | PipeWire's errors | AmpliTube's part of each cycle, median and most |
+| --- | --- | --- | --- |
+| 256 | 40 s | 0 | 0.23 and 0.44 ms of 5.3 |
+| 128 | 40 s | 0 | 0.11 and 0.15 ms of 2.7 |
+
+The buffer was changed from 256 to 128 and back while it played: a short gap, then the sound goes on.
+
+With `dev/asio-test.c`, which burns half of each cycle, three of 24 threads busy with something else:
+
+| Buffer at 48 kHz | Time | Cycles, expected | Errors | Longest gap |
 | --- | --- | --- | --- | --- |
 | 256 | 40 s | 7504, 7500 | 0 | 9.7 ms (a cycle is 5.3) |
 | 128 | 40 s | 15008, 15000 | 0 | 7.5 ms (a cycle is 2.7), one gap over two cycles |
@@ -101,5 +109,13 @@ What went wrong with the packages as they are:
 - WineASIO hangs at the start where little memory may be locked, crashes the program when the buffer or rate changes, and
   when `WINEASIO_CLIENT_NAME` is longer than 5 letters. `apps/patches/wineasio/` fixes these.
 
-Left of the test: everything with AmpliTube itself, unplugging the real interface (tried with stand-ins only), ten
-minutes with a video, the round trip, the plugin in a DAW, and logging out with it open (tried by stopping its unit).
+Good to know:
+
+- AmpliTube is silent while its settings panel is open. It opened by itself at the first starts, which were all ended
+  without closing the program. Whether it stays closed after a normal end is not seen yet.
+- "Couldn't open the input device!" came once, while Wine's other sound was kept from the interface for a test. Not
+  with a normal start.
+- Pasting into Wine's windows needs `lux-x11-paste`.
+
+Left of the test: ten minutes with a video, unplugging the real interface (tried with stand-ins only), the round trip,
+the plugin in a DAW, logging out with it open (tried by stopping its unit), and a start from the menu entry.
