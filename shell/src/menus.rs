@@ -37,6 +37,14 @@ pub fn watch(menu: &impl IsA<gtk::Popover>) {
     });
 }
 
+/// Close the open menus: a pane opens without a click.
+pub fn close() {
+    let open = OPEN.with_borrow(Clone::clone);
+    for menu in open.iter().rev().filter_map(|menu| menu.upgrade()) {
+        menu.popdown();
+    }
+}
+
 /// Close the open menus, unless they are this window's own: GTK does that.
 pub fn close_others(window: &impl IsA<gtk::Root>) {
     let open = OPEN.with_borrow(Clone::clone);

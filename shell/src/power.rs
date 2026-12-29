@@ -18,23 +18,20 @@
 //! the lock screen still comes up before the computer sleeps.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use lux_shell::logind::{self, ACTIONS, Action, Can};
-use lux_shell::{APP_ID, locked, own_settings, settings_app, wayfire};
+use lux_shell::{locked, own_settings, settings_app, wayfire};
 
 use crate::command_center::{Refresh, Row};
-use crate::{closing, dialog};
+use crate::{closing, dialog, remote};
 
 const LOG_OUT: &str = "Log Out";
 /// The app's action that asks for one of `WORDS`.
 const END_ACTION: &str = "end";
-/// How long the panel may take to answer: it can be busy when the session starts.
-const ANSWER: Duration = Duration::from_secs(5);
 /// A second Ctrl+Alt+Backspace sooner than this is still the first: nobody has
 /// read the question yet.
 const READ: Duration = Duration::from_secs(1);
@@ -270,21 +267,7 @@ pub fn tell(word: &str) -> glib::ExitCode {
     if locked() {
         return glib::ExitCode::SUCCESS;
     }
-    let answer = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).and_then(|bus| {
-        let platform = HashMap::<String, glib::Variant>::new();
-        bus.call_sync(
-            Some(APP_ID),
-            &format!("/{}", APP_ID.replace('.', "/")),
-            "org.gtk.Actions",
-            "Activate",
-            Some(&(END_ACTION, vec![word.to_variant()], platform).to_variant()),
-            None,
-            gio::DBusCallFlags::NO_AUTO_START,
-            ANSWER.as_millis() as i32,
-            gio::Cancellable::NONE,
-        )
-    });
-    let Err(err) = answer else {
+    let Err(err) = remote::activate(END_ACTION, word) else {
         return glib::ExitCode::SUCCESS;
     };
     eprintln!("lux-shell: {word}: no answer from the panel: {err}");

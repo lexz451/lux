@@ -28,6 +28,8 @@ background layer). The bar is a `GtkCenterBox` with class `lux-bar`:
     needs `pw-dump`), screen and keyboard brightness; and tiles for Wi-Fi, Bluetooth, power mode,
     airplane mode and do not disturb (a switch of `lux-notifications`);
     and a card for what's playing while the bar doesn't have it (`src/command_center/media.rs`).
+    `lux-shell command-center` and `lux-shell notifications`, which the shortcuts run, open and close
+    these two panes on the screen in use (`src/remote.rs`).
     The power page (`src/power.rs`) has
     Sleep, Restart and Power Off through systemd-logind and Log Out
     through `wayland-logout`. When a program blocks one (an inhibitor), its

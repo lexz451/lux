@@ -41,8 +41,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   with a calendar that opens from the date. Kept across restarts
   and logins, sounds, and replying from a banner: done 2026-12-23.
 - Top bar: a controls icon with a menu for power, a pane for the weather, and what's
-  playing with a pane of its own, done 2026-12-29 (decisions). Still open: keys for the
-  command center and the notifications, and trying it beside a real notch.
+  playing with a pane of its own, done 2026-12-29 (decisions), also keys for the
+  command center and the notifications. Still open: trying it beside a real notch.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. The notification pane as separate groups, which a banner becomes
   part of: done 2026-12-23. Joining a new Wi-Fi network with its password, and a card for what's

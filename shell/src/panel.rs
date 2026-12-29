@@ -10,7 +10,7 @@ use gtk::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use lux_shell::notch::panel_height;
 use lux_shell::side_pane::{Change, SidePane};
-use lux_shell::{ini, panel_config, wayfire};
+use lux_shell::{ini, locked, monitors, panel_config, wayfire};
 
 use crate::command_center::{self, CommandCenter};
 use crate::corner::CornerButton;
@@ -24,7 +24,28 @@ use crate::sharing::Sharing;
 use crate::style::asset_icon;
 use crate::tray::Tray;
 use crate::weather_pane::WeatherPane;
-use crate::{background, clock, fit, layout, legible, menus};
+use crate::{background, clock, fit, layout, legible, menus, remote};
+
+/// What `lux-shell` can be told to open or close, by the shortcuts for them
+/// (session/wayfire.ini).
+pub const PANES: [&str; 2] = ["command-center", "notifications"];
+/// The app's action for them.
+const PANE_ACTION: &str = "toggle-pane";
+
+/// `lux-shell command-center` and the like, a process of its own.
+pub fn tell(word: &str) -> glib::ExitCode {
+    // Wayfire keeps the key from the lock screen; this is for one that was pressed just before.
+    if locked() {
+        return glib::ExitCode::SUCCESS;
+    }
+    match remote::activate(PANE_ACTION, word) {
+        Ok(()) => glib::ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("lux-shell: {word}: no answer from the panel: {err}");
+            glib::ExitCode::FAILURE
+        }
+    }
+}
 
 pub struct Services {
     notifications: Rc<Notifications>,
@@ -72,6 +93,37 @@ impl Services {
         };
         services.one_pane_at_a_time();
         services
+    }
+
+    /// Add the app's action for `PANES`.
+    pub fn install(self: &Rc<Self>, app: &adw::Application) {
+        let action = gio::SimpleAction::new(PANE_ACTION, Some(glib::VariantTy::STRING));
+        let this = Rc::clone(self);
+        action.connect_activate(move |_, word| {
+            if let Some(word) = word.and_then(|word| word.str()) {
+                this.toggle_pane(word);
+            }
+        });
+        app.add_action(&action);
+    }
+
+    /// Open a pane on the screen in use, or close it, wherever it is.
+    fn toggle_pane(&self, word: &str) {
+        let screen = wayfire::focused_output().unwrap_or_else(|err| {
+            eprintln!("lux-shell: the screen in use: {err}");
+            let first = monitors::every().into_iter().next();
+            let name = first.and_then(|monitor| monitor.connector());
+            name.unwrap_or_default().into()
+        });
+        menus::close();
+        match word {
+            "command-center" => self.command_center.pane.toggle(&screen),
+            "notifications" if self.notifications.pane.get().is_empty() => {
+                self.notifications.toggle_pane(&screen);
+            }
+            "notifications" => self.notifications.close_pane(),
+            _ => {}
+        }
     }
 
     /// The notifications' is a program of its own, which knows nothing of the others.

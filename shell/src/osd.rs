@@ -48,7 +48,7 @@ const BINDINGS: [(Binding, Key); 5] = [
 ];
 
 pub const USAGE: &str = "usage: lux-shell [volume up|down|mute | brightness up|down | \
-     screen on|off | leave | log-out | restart | power-off]";
+     screen on|off | command-center | notifications | leave | log-out | restart | power-off]";
 
 impl Key {
     /// "volume up", "volume down", "volume mute", "brightness up",

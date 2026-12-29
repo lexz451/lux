@@ -3186,3 +3186,16 @@ The power readings varied too much from run to run to say what it saves.
   away. Tried in a headless session.
 - **Alternatives:** MoreWaita, Papirus or Hatter alone (none has every app, and each has its own shape); pastel plates and larger icons (Alex
   preferred dark); tiles drawn by the dock (each program would need it); a pack with all tiles made beforehand (shipping others' logos, and new apps have none).
+
+## 2026-12-29 · Keys for the command center and the notifications
+
+- **Decision:** Alex's. Ctrl+Cmd+C opens the command center and Ctrl+Cmd+N the notifications; without Mac shortcuts Super+A and
+  Super+N. A second press closes the pane, on whichever screen it is. It opens on the screen in use and has the keyboard.
+- **The letters** are macOS's, which has both with its fn key (C, N). Super+A and Super+N are Windows 11's. Mac shortcuts
+  with Cmd alone were no choice: Cmd+C copies, Cmd+N opens a window. `lux-mac-keys` leaves Ctrl+Cmd+C alone.
+- **How:** `lux-shell command-center` and `lux-shell notifications` tell the running panel, as Ctrl+Alt+Backspace does. They are in the
+  list under Keyboard shortcuts, where they can be changed.
+- **Not on the lock screen:** plain bindings, which Wayfire keeps from it.
+- **A limit of Wayfire's, not new:** after a change of any setting it reads its keymap again and takes held keys for let go. A
+  shortcut pressed in that very moment goes to the app. Otherwise none of 180 presses was lost.
+- **Alternatives:** GNOME's Super+S and Super+V, which are Save and Paste with Mac shortcuts; fn, which most keyboards keep to themselves.

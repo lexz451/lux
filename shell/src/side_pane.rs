@@ -152,6 +152,15 @@ impl SidePane {
         });
     }
 
+    /// Without its button: open it at the right of this screen, or close it, wherever it is.
+    pub fn toggle(self: &Rc<Self>, screen: &str) {
+        if self.is_open() {
+            self.close();
+        } else {
+            self.open(screen, None);
+        }
+    }
+
     /// Close the one that is open.
     pub fn close_open() {
         let open = OPEN.with_borrow(Weak::upgrade);

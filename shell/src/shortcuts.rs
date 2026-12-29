@@ -31,6 +31,16 @@ const WITHOUT_MAC: &[(&str, &str, &str)] = &[
         "<super> KEY_ENTER",
     ),
     (LOCK, "<super> <ctrl> KEY_Q", "<super> KEY_L"),
+    (
+        "command/command_center",
+        "<super> <ctrl> KEY_C",
+        "<super> KEY_A",
+    ),
+    (
+        "command/notifications",
+        "<super> <ctrl> KEY_N",
+        "<super> KEY_N",
+    ),
     ("command/dock_1", "<super> <ctrl> KEY_1", "<super> KEY_1"),
     ("command/dock_2", "<super> <ctrl> KEY_2", "<super> KEY_2"),
     ("command/dock_3", "<super> <ctrl> KEY_3", "<super> KEY_3"),
@@ -180,6 +190,8 @@ pub const GROUPS: &[(&str, &[Shortcut])] = &[
     (
         "System",
         &[
+            shortcut("command/command_center", "Open the Command Center"),
+            shortcut("command/notifications", "Open Notifications"),
             shortcut("command/layout", "Next Keyboard Layout"),
             fixed(LOCK, "Lock the Screen"),
             fixed(EXIT, "Leave the Session"),

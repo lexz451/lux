@@ -20,6 +20,7 @@ mod panel;
 mod power;
 mod power_key;
 mod recording;
+mod remote;
 mod sharing;
 mod style;
 mod tray;
@@ -56,6 +57,9 @@ fn main() -> glib::ExitCode {
     // So do these: Ctrl+Alt+Backspace ends the session when no shell answers.
     if power::WORDS.contains(&args.as_str()) {
         return power::tell(&args);
+    }
+    if panel::PANES.contains(&args.as_str()) {
+        return panel::tell(&args);
     }
 
     // adw::Application loads the libadwaita stylesheet, so the panel picks up
@@ -148,6 +152,7 @@ fn start(app: &adw::Application) -> Rc<PerMonitor<Screen>> {
     power::install(app);
     glib::spawn_future_local(power_key::run());
     let services = Rc::new(Services::new(app));
+    services.install(app);
     let app = app.clone();
     PerMonitor::follow(
         move |monitor, name| panel::open(&app, monitor, name, &services),
