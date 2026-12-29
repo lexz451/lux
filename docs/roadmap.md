@@ -165,6 +165,44 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Before the first public package or image: settle the final name, since IDs,
   config paths and package names need migration code after that.
 
+## To fix next
+
+Asked for by Alex on 2026-12-28.
+
+### Dragging in the dock draws a rectangle around it
+
+- **What is seen:** while an item is dragged along the dock, a rectangle larger than the dock
+  has an outline.
+- **Likely cause**, from the code, not tried: libadwaita outlines whatever takes a drop
+  (`:not(window):drop(active)`, 1px in the accent color). In the dock that is `stage`, the area around
+  the visible dock (`accept_drops` in `shell/src/dock/view.rs`).
+- **What could fix it:** no `box-shadow` for it in `shell/src/dock/style.rs`. The mark on the app or the trash
+  a file is dropped onto is the dock's own and stays.
+
+### A faster Alt+Tab, with previews
+
+- **Now:** Wayfire's `switcher`. It turns the windows themselves in 3D, at its default of 500 ms.
+- **Wanted:** faster, and with previews.
+- **Proposal, to be decided:** a Wayfire plugin of our own that shows a row of cards over the desktop, each with
+  the window's picture, icon and title, the last used first.
+  - A short press goes to the last window at once, and no cards show. They come only when the
+    key is held for about 150 ms, without the windows moving.
+  - In the compositor because it has every window's picture already. The dock's previews are copied one after
+    the other, which would be late here.
+  - The look of the dock's previews, and the mouse can pick a card too.
+- **Open:** every window, or one entry for each app as on a Mac, with another key for the windows of one
+  app; windows of other workspaces and minimized ones; whether to start from Wayfire's `fast-switcher`, which is quick but
+  has no previews.
+
+### AmpliTube: what is left
+
+AmpliTube itself plays on Lux since 2026-12-28 (`amplitube-reference.md`).
+
+- **The plugin in a music program (DAW):** not tried. First choose one, then its VST3 through `yabridge`, which has to match
+  Wine's version: does it open, find the license, play without dropouts at 256 and 128, and end with the session.
+- **Opening it twice** starts a second full copy (1.4 GB), and both play. A second start should bring up the open
+  window.
+
 ## Known bugs
 
 ### Wayfire 0.11's screen lock leaves a gap

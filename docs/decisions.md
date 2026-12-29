@@ -3023,3 +3023,30 @@ The power readings varied too much from run to run to say what it saves.
   reads each again); letting X11 programs read at any time (they could read along); patches for wlroots or Wine (both
   are Fedora's; worth reporting to wlroots).
 - **Which side:** stable; without the plugin's name in `wayfire.ini` all is as before.
+
+## 2026-12-28 · AmpliTube under Wine: one command, and a WineASIO of our own
+
+- **Decision:** `lux-amplitube` and one menu entry do whatever comes next: prepare the Wine prefix, run IK's installer
+  from the downloads folder, open IK Product Manager, or AmpliTube. Wine comes from the COPR `patrickl/wine-staging-dev`
+  for now; WineASIO is built by Lux (`apps/build-wineasio.sh`), with one patch.
+- **Why a patch:** WineASIO 1.3.0 can't follow PipeWire. It calls the program from a thread Wine doesn't know, and a
+  program that makes a Windows call there crashes: when Settings changes the buffer, and already at the start when
+  Settings fixes 128 samples or 44.1 kHz. It also kept the old size and rate. All of it seen with `dev/asio-test.c`. AmpliTube opens the
+  driver again on each change, which the patch allows for: without that it got the old size back and stayed silent.
+- **Locked memory:** WineASIO locks all memory, also with a limit too low for it. With Fedora's 8 MB every program using
+  it hangs at the start. The `pipewire` group hid that on Alex's other setup. The patch locks only from 1 GB up.
+- **Rate:** PipeWire tells a JACK program the rate it asked for until it runs, and `jack.conf.d/50-lux.conf` asks for
+  44100. WineASIO believed it. The start command asks for the real one. Other JACK programs that read the rate
+  only once are open to the same: not looked into yet.
+- **Connections:** WineASIO connects itself, the default devices first. The start command only makes the same connections
+  again when the interface is back. It doesn't move them to another interface while the program runs.
+- **Leftovers:** it runs in a systemd unit that is part of the graphical session, so logging out ends all of it.
+- **No menu entries from Wine** in this prefix, and no shortcuts on the desktop.
+- **Icon:** AmpliTube's own, which the start command reads out of the installed program (`lux-exe-icon`, Python's standard
+  library). It's IK's, so it isn't in Lux. Until AmpliTube is installed the entry has a general one.
+- **Real-time priority:** 20 through rtkit without any limits, enough so far. The image's limits give 70.
+- **Costs:** a patch to carry until WineASIO takes it, and a build that has to match Wine's.
+- **Which side:** cutting-edge. The way back is the COPR's WineASIO, still installed.
+- **Alternatives:** PipeASIO 1.10.1, in the same COPR: talks to PipeWire directly and doesn't crash, but went on with 256
+  samples at a buffer of 128, so the sound was wrong, and reported 640 samples of delay where WineASIO
+  has 384 (it takes the default input through a loopback). To look at again. A start script that writes registry keys, as before.

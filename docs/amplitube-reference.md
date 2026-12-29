@@ -66,3 +66,90 @@ terminal, no file edited, menus open, no dropouts for ten minutes at 256
 samples with a browser playing video, then at 128. Measure the round trip, and
 do the same with the plugin in a DAW. Activating uses one of the license's
 machines, so ask Alex first.
+
+## On Lux, 2026-12-28
+
+In `luxdev`'s real session on the same computer (Ryzen 9 9900X, Scarlett Solo 4th Gen, Fedora 45), with Wine 11.23 from
+the COPR. `session/lux-amplitube` replaces the start script, `decisions.md` has the reasons. AmpliTube 5.12.1, installed and
+authorized by Alex through IK Product Manager 1.1.16, plays the guitar here. IK's server gives the installer only to a browser.
+
+| By hand there | Here |
+| --- | --- |
+| Buffer and rate in three places | read from PipeWire at the start; a change in Settings while it runs is followed |
+| AmpliTube's settings file | nothing: it chooses WineASIO by itself, and its menus and drop-downs open under Wayfire, with the mouse too |
+| Wine's own sound driver is ALSA | set when the prefix is made |
+| Wiring | WineASIO connects the default devices; made again when the interface is back |
+| Leftovers after logging out | a systemd unit that ends with the session |
+| Two menu entries | one: Wine makes none in this prefix |
+| `pipewire` group | not needed to start or for real-time priority (rtkit gives 20) |
+
+With AmpliTube, Alex playing through its default amplifier, a video with sound running in Brave, 48 kHz:
+
+| Buffer | Time | PipeWire's errors | AmpliTube's part of each cycle, median and most |
+| --- | --- | --- | --- |
+| 256 | 10 min | 0 | 0.22 and 0.38 ms of 5.3 |
+| 128 | 10 min | 0 | 0.11 and 0.19 ms of 2.7 |
+
+Alex heard no clicks in either. The buffer was changed from 256 to 128 and back while it played: a short gap, then the sound goes on.
+
+With `dev/asio-test.c`, which burns half of each cycle, three of 24 threads busy with something else:
+
+| Buffer at 48 kHz | Time | Cycles, expected | Errors | Longest gap |
+| --- | --- | --- | --- | --- |
+| 256 | 40 s | 7504, 7500 | 0 | 9.7 ms (a cycle is 5.3) |
+| 128 | 40 s | 15008, 15000 | 0 | 7.5 ms (a cycle is 2.7), one gap over two cycles |
+| 64 | 10 s | 7502, 7500 | 0 | 3.8 ms (a cycle is 1.3), one gap over two cycles |
+
+The round trip, measured with a cable from the Scarlett's first line output to its first input (`asio-test.exe 24 0 loop`,
+119 clicks each, 48 kHz):
+
+| Buffer | Measured, middle | From, to | What WineASIO reports, in and out together |
+| --- | --- | --- | --- |
+| 256 | 1617 samples, 33.7 ms | 1491, 1698 | 768 samples, 16 ms |
+| 128 | 1325 samples, 27.6 ms | 1187, 1387 | 448 to 512 samples, 9.3 to 10.7 ms |
+
+That is about 17 ms more than reported, for two reasons:
+
+- About 14 ms wait in the kernel's USB driver, which PipeWire doesn't count. How much depends on the size of the hardware
+  buffer. Measured with `aplay` and silence, periods of 128 samples: 670 to 770 samples with 8 periods or more (PipeWire takes
+  256), about 460 with 4, 330 with 3, 200 with 2. PipeWire can't run a longer buffer than half of the hardware's, so
+  a small one (`api.alsa.period-num`) would force a short buffer on all sound of the interface. Not tried with PipeWire.
+- One more buffer goes by between the program and PipeWire's port: at the ports the round trip was about 1350 samples at 256.
+
+Alex plays with 34 ms and hears no delay, so it stays as it is (2026-12-28). If playing ever feels late, which shows
+first in fast muted notes to a metronome, in this order:
+
+1. Settings > Sound, Buffer Size 128: 6 ms less, no dropouts in ten minutes.
+2. A smaller hardware buffer for the interface: `api.alsa.period-num` 4 with periods of 128, in a WirePlumber rule for that
+   device. By the numbers above 4 to 5 ms less, up to 8 with 3 periods. All its sound then runs at 256 samples or less, so
+   try videos and calls too. On the live node first (`pw-cli set-param`), which unplugging takes back.
+3. The extra buffer in WineASIO: 5 ms at 256, 3 at 128. Not looked into.
+
+Measure each with the cable again.
+
+The delay moves by up to 200 samples in the first ten seconds or so after a start, and then stays.
+
+What went wrong with the packages as they are:
+
+- `wineasio-register` does nothing with Wine 11 and says it went well: it looks for `wine64`.
+- WineASIO hangs at the start where little memory may be locked, crashes the program when the buffer or rate changes, and
+  when `WINEASIO_CLIENT_NAME` is longer than 5 letters. `apps/patches/wineasio/` fixes these.
+
+The Scarlett was unplugged while it played and plugged in again nine seconds later: guitar and headphones were connected
+again within 0.2 s of its ports being back. Meanwhile AmpliTube plays through another output, here the monitor's.
+
+Good to know:
+
+- AmpliTube is silent while its settings panel is open. It opened by itself at the first starts, which were all ended
+  without closing the program. After a normal end it stayed closed.
+- "Couldn't open the input device!" came once, while Wine's other sound was kept from the interface for a test. Not
+  with a normal start.
+- Pasting into Wine's windows needs `lux-x11-paste`.
+
+Started from the menu entry, before and after a logout with AmpliTube open: sound both times, and the settings panel stayed
+closed. At the logout two copies were open. Both units ended within 0.1 s, and nothing of Wine from before was left.
+
+Closing its window ends all of it: no unit and no Wine process was left (checked twice).
+
+Open, both in `roadmap.md`: the plugin in a DAW, and a second start while it is open, which starts a second full copy
+(1.4 GB). Both play into the interface then.
