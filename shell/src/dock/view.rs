@@ -193,6 +193,7 @@ impl Dock {
             if let Some(this) = weak.upgrade() {
                 // A new surface takes input everywhere.
                 this.input.set((-1, 0, 0, 0));
+                this.tell_switcher();
             }
             if let Some(surface) = window.surface() {
                 surface.connect_layout(move |_, _, _| {
@@ -319,6 +320,16 @@ impl Dock {
         self.items.replace(items);
         previews::changed(self);
         self.animate();
+        self.tell_switcher();
+    }
+
+    /// Once the window can draw.
+    fn tell_switcher(&self) {
+        if let Some(renderer) = self.window.renderer() {
+            let items = self.items.borrow();
+            let apps = items.iter().filter(|item| !item.is_trash());
+            self.model.switcher.tell(apps.map(Rc::as_ref), &renderer);
+        }
     }
 
     fn slots(&self) -> Vec<Slot> {

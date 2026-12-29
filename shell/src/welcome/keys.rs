@@ -66,7 +66,9 @@ impl Keyboard {
             ("Paste", self.fixed(paste)),
             (quit.0, self.fixed(quit.1)),
         ];
-        list.extend(next_window.map(|keys| ("Next Window", keys)));
+        // One card for each app, or for each window (lux-switcher).
+        let next = if self.mac { "Next App" } else { "Next Window" };
+        list.extend(next_window.map(|keys| (next, keys)));
         list
     }
 
@@ -130,7 +132,7 @@ mod tests {
     fn leaves_out_a_shortcut_that_is_off() {
         assert_eq!(MAC.list(None).len(), 3);
         let list = MAC.list(Some(vec!["Cmd".into(), "Tab".into()]));
-        assert_eq!(list.last().unwrap().0, "Next Window");
+        assert_eq!(list.last().unwrap().0, "Next App");
     }
 
     #[test]

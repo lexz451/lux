@@ -15,8 +15,10 @@ const RETRIES: u32 = 10;
 
 /// What `session/wayfire.ini` has for macOS's shortcuts, and what holds without them.
 /// Not in the list of shortcuts: two are the mouse's.
-const OTHERS: [(&str, &str, &str); 4] = [
+const OTHERS: [(&str, &str, &str); 5] = [
     ("lux-mac-keys/enabled", "true", "false"),
+    // One card for each app, or for each window.
+    ("lux-switcher/apps", "true", "false"),
     (
         "move/activate",
         "<super> <ctrl> BTN_LEFT",

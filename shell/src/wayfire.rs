@@ -286,6 +286,23 @@ pub fn set_minimize_targets(
     }
 }
 
+/// The name and icon of an app for the cards of Cmd+Tab (compositor/plugins/lux-switcher).
+/// `icon` is `size` x `size` pixels in base64, or empty.
+pub fn set_switcher_app(
+    app: &str,
+    name: &str,
+    app_ids: &[String],
+    size: i32,
+    icon: &str,
+) -> io::Result<()> {
+    let data = json!({"app": app, "name": name, "app-ids": app_ids, "size": size, "icon": icon});
+    let reply = call(&json!({"method": "lux-switcher/app", "data": data}))?;
+    match reply["result"] == "ok" {
+        true => Ok(()),
+        false => Err(io::Error::other(reply.to_string())),
+    }
+}
+
 /// Whether any app has a window open, also minimized or on another workspace.
 pub fn has_windows() -> io::Result<bool> {
     let reply = call(&json!({"method": "window-rules/list-views", "data": {}}))?;

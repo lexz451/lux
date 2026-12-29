@@ -1,6 +1,7 @@
 // A Wayfire plugin for dev/bench.sh only: how long each frame takes, on the GPU and to
 // put together, and how much of the screen it draws again. `bench/read` in Wayfire's IPC
-// replies the medians since the last call.
+// replies the medians since the last call, `bench/key` how long after the last key the
+// first and the last frame were that changed anything.
 #include <algorithm>
 #include <chrono>
 #include <deque>
@@ -14,6 +15,7 @@
 #include <wayfire/plugins/common/shared-core-data.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
 #include <wayfire/render-manager.hpp>
+#include <wayfire/signal-definitions.hpp>
 
 // After Wayfire's, which has the types it needs.
 #include <EGL/egl.h>
@@ -42,6 +44,14 @@ class bench_frame_times_t : public wf::plugin_interface_t
     clock::time_point started;
     std::vector<double> gpu, cpu;
     double pixels = 0;
+    clock::time_point key;
+    double first_after_key = -1, last_after_key = -1;
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_keyboard_key_event>> on_key = [=] (auto)
+    {
+        key = clock::now();
+        first_after_key = last_after_key = -1;
+    };
 
     wf::effect_hook_t on_start = [=]
     {
@@ -61,6 +71,15 @@ class bench_frame_times_t : public wf::plugin_interface_t
     wf::effect_hook_t on_done = [=]
     {
         cpu.push_back(std::chrono::duration<double, std::milli>(clock::now() - started).count());
+        if (!output->render->get_swap_damage().empty())
+        {
+            last_after_key = std::chrono::duration<double, std::milli>(clock::now() - key).count();
+            if (first_after_key < 0)
+            {
+                first_after_key = last_after_key;
+            }
+        }
+
         for (const auto& box : output->render->get_swap_damage())
         {
             pixels += 1.0 * (box.x2 - box.x1) * (box.y2 - box.y1);
@@ -142,6 +161,14 @@ class bench_frame_times_t : public wf::plugin_interface_t
         output->render->add_effect(&on_start, wf::OUTPUT_EFFECT_PRE);
         output->render->add_effect(&on_done, wf::OUTPUT_EFFECT_PASS_DONE);
         ipc->register_method("bench/read", [=] (wf::json_t) { return read(); });
+        ipc->register_method("bench/key", [=] (wf::json_t)
+        {
+            wf::json_t reply;
+            reply["first"] = first_after_key;
+            reply["last"]  = last_after_key;
+            return reply;
+        });
+        wf::get_core().connect(&on_key);
     }
 
     void fini() override
@@ -149,6 +176,7 @@ class bench_frame_times_t : public wf::plugin_interface_t
         if (output)
         {
             ipc->unregister_method("bench/read");
+            ipc->unregister_method("bench/key");
             output->render->rem_effect(&on_start);
             output->render->rem_effect(&on_done);
         }

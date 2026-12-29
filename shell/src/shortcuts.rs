@@ -145,8 +145,8 @@ pub const GROUPS: &[(&str, &[Shortcut])] = &[
     (
         "Windows",
         &[
-            shortcut("switcher/next_view", "Next Window"),
-            shortcut("switcher/prev_view", "Previous Window"),
+            shortcut("switcher/next_view", "Next App or Window"),
+            shortcut("switcher/prev_view", "Previous App or Window"),
             shortcut("scale/toggle", "Show All Windows"),
             shortcut("grid/slot_l", "Left Half"),
             shortcut("grid/slot_r", "Right Half"),
