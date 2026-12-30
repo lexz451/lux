@@ -47,10 +47,6 @@ name = "lux-events"
 path = "src/events/main.rs"
 
 [[bin]]
-name = "lux-agents"
-path = "src/agents/main.rs"
-
-[[bin]]
 name = "lux-welcome"
 path = "src/welcome/main.rs"
 

@@ -5,7 +5,6 @@
 //! ```ini
 //! [panel]
 //! match-notch=true
-//! agents=true
 //! music=true
 //! weather=false
 //! ```
@@ -22,7 +21,6 @@ const KEY: &str = "match-notch";
 /// Something that can be left out of the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Item {
-    Agents,
     Music,
     Weather,
 }
@@ -30,7 +28,6 @@ pub enum Item {
 impl Item {
     fn key(self) -> &'static str {
         match self {
-            Item::Agents => "agents",
             Item::Music => "music",
             Item::Weather => "weather",
         }

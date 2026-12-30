@@ -43,9 +43,6 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Top bar: a controls icon with a menu for power, a pane for the weather, and what's
   playing with a pane of its own, done 2026-12-29 (decisions), also keys for the
   command center and the notifications. Still open: trying it beside a real notch.
-- Coding agents in the top bar (`lux-agents`): the first step, a face and a pane with the open sessions, built 2026-12-29
-  (decisions). Still open: a real login with it, going to a tab in Orca, and whether `waiting` is what
-  Claude Code writes when it asks. Next, after a few days of use: a notification when one is done, then Allow and Deny.
 - Command center and notification pane: one look and one kind of window, done
   2026-12-22. The notification pane as separate groups, which a banner becomes
   part of: done 2026-12-23. Joining a new Wi-Fi network with its password, and a card for what's

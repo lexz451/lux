@@ -164,7 +164,6 @@ fi
 [ $1 -ne 0 ] || rm -f /run/plymouth/plymouthd.defaults
 
 %files
-%{_bindir}/lux-agents
 %{_bindir}/lux-bridge
 %{_bindir}/lux-capture
 %{_bindir}/lux-dock
