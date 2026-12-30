@@ -42,7 +42,6 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   windows on and off (also the terminal's), answers the Displays page, runs night light and IBus's input methods, and keeps
   the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
   calendars for the panel and the notifications; both parts are hidden without them.
-  `lux-agents` reads which sessions of Claude Code are open, for a face in the top bar; it never writes to Claude's files.
   `lux-tiles` draws app icons at login and when apps come and go, and ends.
   Each one restarts on its own:
   in the real session as a systemd user unit (`session/systemd/`), nested in
@@ -155,7 +154,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 
 ## How the code fits together
 
-- **One crate, thirteen programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
+- **One crate, twelve programs.** `shell/` builds every `lux-*` program in Rust. `src/lib.rs`
   lists the shared modules. The panel's own are declared in `main.rs`, the other
   programs' are in their folders (`dock/`, `bridge/`, ...).
 - **Settings pages compile the shell's files.** `settings/pages/src/lib.rs` includes

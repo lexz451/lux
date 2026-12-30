@@ -12,7 +12,6 @@ use lux_shell::notch::panel_height;
 use lux_shell::side_pane::{Change, SidePane};
 use lux_shell::{ini, locked, monitors, panel_config, wayfire};
 
-use crate::agents_pane::AgentsPane;
 use crate::command_center::{self, CommandCenter};
 use crate::corner::CornerButton;
 use crate::media::Media;
@@ -54,7 +53,6 @@ pub struct Services {
     recording: Rc<Recording>,
     sharing: Rc<Sharing>,
     tray: Rc<Tray>,
-    pub agents: Rc<AgentsPane>,
     weather: Rc<WeatherPane>,
     pub media: Rc<Media>,
     music: MusicPane,
@@ -87,7 +85,6 @@ impl Services {
             sharing: Sharing::new(&recording),
             recording,
             tray: Tray::new(),
-            agents: AgentsPane::new(app),
             weather: WeatherPane::new(app),
             music: MusicPane::new(app, &media),
             media,
@@ -134,7 +131,6 @@ impl Services {
         for pane in [
             &self.command_center.pane,
             &self.weather.pane,
-            &self.agents.pane,
             &self.music.pane,
         ] {
             let notifications = Rc::clone(&self.notifications);
@@ -230,8 +226,8 @@ pub fn open(
         let _ = &watch;
     });
 
-    // The Apps button on the left, the agents' face, which is always as wide, then what's
-    // playing: nothing else is there that it could move. On the right the date and time at the far end, as in macOS. The
+    // The Apps button on the left, then what's playing: nothing else is there that it
+    // could move. On the right the date and time at the far end, as in macOS. The
     // center stays empty: a notch may be there.
     let clock = clock::button(&services.notifications, name);
     let status = services.command_center.button(name);
@@ -240,8 +236,6 @@ pub fn open(
     bar.add_css_class("lux-bar");
     let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     start.append(&apps_button());
-    let agents = services.agents.button(name);
-    start.append(&agents);
     let music = MusicItem::new(&services.media, &services.music, name);
     start.append(&music.button);
     let tray = services.tray.area();
@@ -251,7 +245,6 @@ pub fn open(
     let sides = vec![
         (status, Rc::clone(&services.command_center.pane)),
         (weather, Rc::clone(&services.weather.pane)),
-        (agents, Rc::clone(&services.agents.pane)),
         (music.button.clone(), Rc::clone(&services.music.pane)),
     ];
     close_on_click(&bar, services, &clock, sides);

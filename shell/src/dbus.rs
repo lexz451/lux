@@ -1,12 +1,7 @@
 //! Small helpers for reading D-Bus properties with `gio::DBusProxy`.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gtk::prelude::*;
 use gtk::{gio, glib};
-
-use crate::shared::Shared;
 
 /// A proxy on the system bus. Properties are cached and kept up to date by
 /// GDBus; a service that restarts is picked up again.
@@ -130,48 +125,6 @@ pub fn dict_get(dict: &glib::Variant, key: &str) -> Option<glib::Variant> {
                 value
             }
         })
-}
-
-/// The state of another program's GApplication action, kept up to date for as long as this
-/// one runs. Its default while the other isn't there, or when it's of another type.
-pub fn follow_state<T>(id: &str, action: &'static str) -> Rc<Shared<T>>
-where
-    T: Clone + Default + PartialEq + glib::variant::FromVariant + 'static,
-{
-    let value = Shared::new(T::default());
-    let read = |state: Option<glib::Variant>| -> T {
-        state.and_then(|state| state.get()).unwrap_or_default()
-    };
-    let path = format!("/{}", id.replace('.', "/"));
-    // Dropped with the program that owned the name; nothing else holds it.
-    let group = Rc::new(RefCell::new(None));
-    let (shown, gone) = (Rc::clone(&value), Rc::clone(&value));
-    let kept = Rc::clone(&group);
-    gio::bus_watch_name(
-        gio::BusType::Session,
-        id,
-        gio::BusNameWatcherFlags::NONE,
-        move |connection, _, owner| {
-            // A new one for each run of the process, as for the notifications.
-            let actions = gio::DBusActionGroup::get(&connection, Some(owner), &path);
-            let show = Rc::clone(&shown);
-            actions.connect_action_added(Some(action), move |actions, name| {
-                show.set(read(actions.action_state(name)));
-            });
-            let show = Rc::clone(&shown);
-            actions.connect_action_state_changed(Some(action), move |_, _, state| {
-                show.set(read(Some(state.clone())));
-            });
-            // Asks for the action; it arrives as a signal.
-            actions.list_actions();
-            kept.replace(Some(actions));
-        },
-        move |_, _| {
-            group.replace(None);
-            gone.set(T::default());
-        },
-    );
-    value
 }
 
 #[cfg(test)]

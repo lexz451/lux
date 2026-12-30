@@ -14,12 +14,7 @@ use crate::panel_config::{self, Item};
 use crate::{ini, windows_config};
 
 /// What can be left out of the top bar.
-const ITEMS: [(Item, &str, &str); 3] = [
-    (
-        Item::Agents,
-        "Agents in the Top Bar",
-        "While Claude Code runs: how many sessions are working, and a way to each.",
-    ),
+const ITEMS: [(Item, &str, &str); 2] = [
     (
         Item::Music,
         "Music in the Top Bar",

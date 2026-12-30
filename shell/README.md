@@ -236,21 +236,6 @@ it; without it the pane is as it was, without a word about events.
   one open at a time. "Open in Calendar" starts the app that opens calendar files, on
   whatever day that shows, and is only there with such an app.
 
-## lux-agents
-
-The open sessions of Claude Code, for the face in the top bar and its pane (`agents_pane/`), in a
-process of its own. It only reads, and asks nothing of the internet.
-
-- Claude Code keeps a file for each session, `sessions/PID.json` in its settings folder: `~/.claude`, or one
-  for each account in Orca (`agents/claude.rs`). **Nobody promises what is in it.** A file that doesn't look as
-  expected is left out, so after a change there the face is gone rather than wrong.
-- A session counts while its process runs, told by when that started: a crash leaves the file behind.
-  Its end comes from the kernel (`agents/process.rs`), so nothing is looked at again and again.
-- "Needs you" is for the status `waiting`. That Claude Code writes it for permissions isn't confirmed yet.
-- A click on a session goes to the window of the program it was started from, and in Orca to its tab
-  (`agents/terminal.rs`), nested only to windows in there. With several tabs in one window, only the window.
-- `LUX_AGENTS_FOLDERS` names other folders, for tests.
-
 ## See-through app windows
 
 Off unless `~/.config/lux/windows.ini` has `see-through=true` under `[windows]`

@@ -44,7 +44,6 @@ dock = $PWD/dev/nested.sh --dock\\
 notifications = $PWD/dev/nested.sh --notifications\\
 bridge = $PWD/dev/nested.sh --bridge\\
 weather = $PWD/dev/nested.sh --weather\\
-agents = $PWD/dev/nested.sh --agents\\
 tiles = $PWD/dev/nested.sh --tiles\\
 vicinae = $PWD/dev/nested.sh --vicinae|" \
             -e "s|^\(command_[a-z0-9_]* = \)lux-lock|\1$PWD/session/lux-lock|" \
@@ -151,7 +150,7 @@ apply() {
     dev/nested.sh --running || return 0
     # dev/nested.sh restarts the panel, the dock and the notifications when
     # they exit; gtk.css reloads with them.
-    for program in lux-shell lux-dock lux-notifications lux-bridge lux-weather lux-agents; do
+    for program in lux-shell lux-dock lux-notifications lux-bridge lux-weather; do
         pid=$(cat ".dev-data/pids/$program" 2>/dev/null) || continue
         # The PID may be another program's by now.
         [ "$(ps -o args= -p "$pid" 2>/dev/null)" = "./shell/target/debug/$program" ] || continue
