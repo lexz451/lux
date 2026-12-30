@@ -11,6 +11,7 @@ mod headphones;
 mod input;
 mod input_method;
 mod night_light;
+mod playing;
 mod screensaver;
 mod shortcuts;
 mod surface;
@@ -65,6 +66,7 @@ fn main() -> glib::ExitCode {
 
     glib::spawn_future_local(shortcuts::run());
     glib::spawn_future_local(accent::run());
+    playing::start();
     if real_session() {
         glib::spawn_future_local(screensaver::run());
         // BlueZ is the whole computer's.

@@ -94,6 +94,26 @@ pub fn rest(after: Duration, tell: impl Fn(bool)) -> Result<(), Box<dyn Error>> 
     }
 }
 
+/// Call `tell` with true when there was no input for this long, and with false at the
+/// next. What holds off idle, such as a video, makes no difference.
+pub fn watch_input(after: Duration, tell: impl Fn(bool) + 'static) -> Result<(), Box<dyn Error>> {
+    let connection = Connection::connect_to_env()?;
+    let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
+    let handle = queue.handle();
+    let mut state = State::default();
+    let notifier: ExtIdleNotifierV1 = globals.bind(&handle, 2..=2, ())?;
+    let seat: WlSeat = globals.bind(&handle, 1..=1, ())?;
+    notifier.get_input_idle_notification(u32::try_from(after.as_millis())?, &seat, &handle, ());
+    queue.roundtrip(&mut state)?;
+    let last = Cell::new(false);
+    wayland_source::attach("input", connection, queue, state, move |state| {
+        if last.replace(state.idle) != state.idle {
+            tell(state.idle);
+        }
+    })?;
+    Ok(())
+}
+
 /// Call `lit` when a screen that was dark is on again, with the time it went
 /// dark (now, for one that already is).
 pub fn watch_lit(lit: impl Fn(Instant) + 'static) -> Result<(), Box<dyn Error>> {

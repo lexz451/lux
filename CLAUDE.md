@@ -40,7 +40,7 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
   and the notifications (`lux-notifications`), and `lux-bridge`, without a
   window, which applies the input settings, passes on the accent color, turns see-through
   windows on and off (also the terminal's), answers the Displays page, runs night light and IBus's input methods, and keeps
-  the screen on for apps. `lux-weather` and `lux-events` read the forecast and the
+  the screen on for apps and while someone plays with a gamepad or guitar. `lux-weather` and `lux-events` read the forecast and the
   calendars for the panel and the notifications; both parts are hidden without them.
   `lux-tiles` draws app icons at login and when apps come and go, and ends.
   Each one restarts on its own:
