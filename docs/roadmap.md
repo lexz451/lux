@@ -153,8 +153,8 @@ Built nested in the host's desktop session, in `lux-dev`.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`. To solve with it:
   - A guitar or a gamepad doesn't count as input, so the screen locked while
-    someone played: built 2026-12-30 (`session/README.md`, "Lock screen"), tested only with a made-up
-    gamepad and guitar. Still open: a real one of each.
+    someone played: built 2026-12-30 (`session/README.md`, "Lock screen"), and Alex played a
+    real guitar past the lock time that day. Still open: a real gamepad, tested only with a made-up one.
   - The tray has no XEmbed, which Wine's tray icons use.
   - X11 windows are soft on scaled screens (`session/README.md`, Displays).
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
