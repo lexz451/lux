@@ -1,7 +1,7 @@
 // A Wayfire plugin for dev/bench.sh only: how long each frame takes, on the GPU and to
 // put together, and how much of the screen it draws again. `bench/read` in Wayfire's IPC
 // replies the medians since the last call, `bench/key` how long after the last key the
-// first and the last frame were that changed anything.
+// first and the last frame were that changed anything, `bench/changes` when each such frame was.
 #include <algorithm>
 #include <chrono>
 #include <deque>
@@ -46,6 +46,9 @@ class bench_frame_times_t : public wf::plugin_interface_t
     double pixels = 0;
     clock::time_point key;
     double first_after_key = -1, last_after_key = -1;
+    // When each frame that changed anything was done, since `bench/changes` was asked last.
+    clock::time_point asked = clock::now();
+    std::vector<double> changes;
 
     wf::signal::connection_t<wf::input_event_signal<wlr_keyboard_key_event>> on_key = [=] (auto)
     {
@@ -74,6 +77,7 @@ class bench_frame_times_t : public wf::plugin_interface_t
         if (!output->render->get_swap_damage().empty())
         {
             last_after_key = std::chrono::duration<double, std::milli>(clock::now() - key).count();
+            changes.push_back(std::chrono::duration<double, std::milli>(clock::now() - asked).count());
             if (first_after_key < 0)
             {
                 first_after_key = last_after_key;
@@ -168,6 +172,19 @@ class bench_frame_times_t : public wf::plugin_interface_t
             reply["last"]  = last_after_key;
             return reply;
         });
+        ipc->register_method("bench/changes", [=] (wf::json_t)
+        {
+            wf::json_t reply, times = wf::json_t::array();
+            for (double time : changes)
+            {
+                times.append(time);
+            }
+
+            reply["times"] = times;
+            changes.clear();
+            asked = clock::now();
+            return reply;
+        });
         wf::get_core().connect(&on_key);
     }
 
@@ -177,6 +194,7 @@ class bench_frame_times_t : public wf::plugin_interface_t
         {
             ipc->unregister_method("bench/read");
             ipc->unregister_method("bench/key");
+            ipc->unregister_method("bench/changes");
             output->render->rem_effect(&on_start);
             output->render->rem_effect(&on_done);
         }

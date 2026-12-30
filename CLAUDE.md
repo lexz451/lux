@@ -406,7 +406,8 @@ toolbox run -c lux-dev sh -c 'cd shell && cargo build'
 
 Format and lint check. Call Fedora's `cargo-fmt` and `cargo-clippy` directly:
 if the host user has rustup, `cargo fmt` would pick up its proxies in
-`~/.cargo/bin` (the home folder is shared with the toolbox) and fail:
+`~/.cargo/bin` (the home folder is shared with the toolbox) and fail. With rustup there, also put
+`PATH=/usr/bin:$PATH` in front inside the toolbox, or its `rustc` is mixed with Fedora's clippy ("compiled by an incompatible version of rustc"):
 
 ```sh
 toolbox run -c lux-dev sh -c 'cd shell && /usr/bin/cargo-fmt fmt --check && /usr/bin/cargo-clippy clippy --locked --all-targets -- -D warnings'

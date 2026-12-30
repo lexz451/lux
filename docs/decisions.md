@@ -3308,3 +3308,20 @@ The power readings varied too much from run to run to say what it saves.
 - **Alternatives:** no lock for as long as AmpliTube is open (it would never lock when left open); a list of programs (always
   incomplete); gamepads as input in Wayfire (then moving one would also wake apps, and a guitar still wouldn't count).
 - **Which side:** stable; without it everything locks as before.
+
+## 2026-12-30 · Stacks of notifications: one glass for the window, and real cards behind the first
+
+- **Seen (Alex):** a stack with many notifications opened in jerks, and the edges under a stack were see-through in different ways.
+- **Cause of the jerks:** `backdrop-filter`. GTK passes the place on to the compositor, but also blurs what its own window has there:
+  for each card all that was drawn before it, with the blur of those cards. The cost left open on 2026-12-27 ("that isn't measured").
+  With 12 cards at 2880x1800 on the Ryzen's small GPU, pictures took up to 0.16 s, and closing began 0.44 s late.
+- **Decision:** `lux-notifications` names all its surfaces in one node, before anything is drawn (`glass.rs`). GTK has nothing to blur then, and
+  still passes the places on. While cards move it names the whole window, so that `lux-glass` can keep its picture.
+- **Result:** a picture every 8 ms (120 a second) while it opens and closes; the longest pause was 74 ms before.
+- **Decision:** the cards under a stack are surfaces like the first (`stack.rs`), each drawn only where those above leave it free. They were
+  shadows before: without blur, and darker where two lay over each other.
+- **How it moves:** each card grows from its top as a low, rounded card, in 250 ms, instead of 150.
+- **Also fixed:** a card's small buttons closed the pane. They lie over the card's surface, so a click there counted as one beside it.
+- **Depends on:** how GTK finds these places (`gsk/gskblurutils.c`, 4.24.2). If that changes, the notifications have no blur.
+- **Way back:** `--lux-glass` for `window.lux-pane` in `notifications/style.rs`.
+- **Alternatives:** no fading (as slow); GTK's other renderer (slower); the places over Wayfire's IPC (a picture late).

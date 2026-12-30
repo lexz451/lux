@@ -32,28 +32,15 @@ const CSS: &str = "
   min-width: 56px;
 }
 
-/* A card is a surface by itself, over whatever the desktop shows. The next
-   ones in a stack are behind it: its own shape as a shadow, narrower and
-   further down, each a little darker. A shadow isn't drawn under the card,
-   which is see-through. */
-.lux-card {
-  --outline: var(--lux-edge);
-  --second: 0 0 transparent;
-  --third: 0 0 transparent;
-  box-shadow: var(--outline), var(--second), var(--third), var(--lux-shadow);
-  transition: box-shadow 150ms ease-out, margin-bottom 150ms ease-out;
+/* Where the surfaces are is said once for the whole window (glass.rs). */
+window.lux-pane {
+  --lux-glass: none;
 }
+
+/* A card is a surface by itself, over whatever the desktop shows. The next ones in a
+   stack are surfaces too (stack.rs). */
 .lux-card.critical {
-  --outline: inset 0 0 0 1.5px var(--error-bg-color);
-}
-.lux-card.one-behind,
-.lux-card.two-behind {
-  --second: 0 10px 0 -4px color-mix(in srgb, var(--window-fg-color) 10%, var(--lux-surface));
-  margin-bottom: 6px;
-}
-.lux-card.two-behind {
-  --third: 0 20px 0 -8px color-mix(in srgb, var(--window-fg-color) 20%, var(--lux-surface));
-  margin-bottom: 12px;
+  box-shadow: inset 0 0 0 1.5px var(--error-bg-color), var(--lux-shadow);
 }
 /* The whole card, also with its actions under what is clicked (card.rs). */
 .lux-card.hovered,

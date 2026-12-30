@@ -181,7 +181,8 @@ over pure white, at scales 1 and 1.67.
   so it follows every animation. GTK 4.24 does it for whatever has `backdrop-filter` in CSS
   with `blur(10px)` or more (`--lux-glass` in `shell/src/surface.rs`), and Vicinae for its
   window. **A new see-through surface needs `backdrop-filter: var(--lux-glass)`, or it gets no
-  blur.** 20 px around it are drawn too, for shadows and what GTK doesn't count
+  blur.** GTK then blurs its own empty background there too. That's little for one surface, but it multiplies with
+  several in one window: the notifications name all of theirs at once instead (`shell/src/notifications/glass.rs`). 20 px around it are drawn too, for shadows and what GTK doesn't count
   (`GLASS_EDGE`). A program that doesn't know the protocol gets it on its whole surface.
 - **Loaded once, it stays in memory** (`nodelete`): programs keep objects of the protocol
   after the plugin is unloaded.
