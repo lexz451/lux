@@ -20,7 +20,6 @@ use crate::card::{self, Act, Card, Place};
 use crate::center::Center;
 use crate::edges::Edges;
 use crate::events::Events;
-use crate::forecast;
 use crate::notification::{Notification, ago};
 use crate::reply::Field;
 use crate::rows::{Key, Motion, Row, Rows};
@@ -83,8 +82,6 @@ impl Pane {
                 center.pane().close();
             }
         };
-        let forecast = forecast::tile(open.clone());
-        month.append(&forecast);
         let events = Events::new(&calendar, open);
         month.append(&events.root);
 
@@ -152,7 +149,7 @@ impl Pane {
                 }
             }
         });
-        for part in [&forecast, &this.events.root] {
+        for part in [&this.events.root, &this.events.body] {
             let weak = Rc::downgrade(&this);
             part.connect_visible_notify(move |_| {
                 if let Some(this) = weak.upgrade().filter(|this| this.is_open()) {
@@ -271,12 +268,12 @@ impl Pane {
         // The events scroll by themselves in what room there is.
         let scroll = &self.events.scroll;
         // Its own, not whether the pane shows already.
-        let listed = self.events.root.get_visible();
+        let listed = self.events.body.get_visible();
         scroll.set_vscrollbar_policy(gtk::PolicyType::Automatic);
         scroll.set_max_content_height(0);
         let least = if listed { LEAST_EVENTS } else { 0 };
         // Not lower than its scrollbar.
-        let list = if scroll.get_visible() {
+        let list = if listed && scroll.get_visible() {
             tall(scroll.upcast_ref())
         } else {
             0

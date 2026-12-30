@@ -6,6 +6,7 @@ usage: dev/bench.sh --run python3 dev/bench/topbar.py [--shell DIR] [--shots DIR
 """
 
 import argparse
+import calendar
 import json
 import os
 import shutil
@@ -335,6 +336,55 @@ def corners():
         notifications.wait(5)
 
 
+def day_weather():
+    """The weather in the calendar: on the days ahead, and beside the chosen day's name, with and
+    without events. A click there opens the weather app."""
+    weather = weather_service()
+    # Weeks are 28 high, and start on Sunday here.
+    weeks = calendar.Calendar(6).monthdatescalendar(*time.localtime()[:2])
+    beside = (-45, 177 + 28 * len(weeks))
+    kinds = {"methods": {"List": [["x", "x"], ["a(sssxxbi)"], "([('1', 'Dentist', '', int64 %d, int64 %d, false, 10)],)"
+                                  % (time.mktime((*time.localtime()[:3], 15, 0, 0, 0, 0, -1)),
+                                     time.mktime((*time.localtime()[:3], 16, 0, 0, 0, 0, -1)))]}}
+    events = None
+    notifications = subprocess.Popen([f"{args.shell}/lux-notifications"], stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(3.5)
+        for with_events in (False, True):
+            name = "events" if with_events else "alone"
+            if with_events:
+                events = Fake("events", "session", {"name": "io.github.lexz451.Lux.Events", "objects": {
+                    "/io/github/lexz451/Lux/Events": {"io.github.lexz451.Lux.Events": kinds}}})
+                time.sleep(0.5)
+            main.click(-60, 15)
+            time.sleep(0.6)
+            main.picture(f"calendar-{name}")
+            key("RIGHT")
+            time.sleep(0.3)
+            main.picture(f"calendar-{name}-tomorrow")
+            key("LEFT", "LEFT")
+            time.sleep(0.3)
+            main.picture(f"calendar-{name}-yesterday")
+            before = len(started())
+            main.click(*beside)
+            time.sleep(0.3)
+            expect(started()[before:], [], "programs started from a day without weather")
+            key("ESC")
+            time.sleep(0.5)
+            main.click(-60, 15)
+            time.sleep(0.6)
+            main.click(*beside)
+            wait("the weather app", lambda: started()[before:] == ["weather-app "])
+            time.sleep(0.5)
+    finally:
+        notifications.kill()
+        notifications.wait(5)
+        weather.end(kill=True)
+        if events:
+            events.end(kill=True)
+
+
 def wired():
     """No icon while it works. With a problem, a VPN or Wi-Fi there is one."""
     main.go(700, 400)
@@ -360,13 +410,17 @@ def wired():
         assert looks[name] != looks["works"], f"{name} shows nothing"
 
 
+# Midnight in UTC, as lux-weather has it.
+TODAY = calendar.timegm((*time.localtime()[:3], 0, 0, 0))
+
+
 def weather_state(now=True, hours=6, days=5, source='Data from the <a href="https://example.org">Example Institute</a>.'):
     icons = ["few-clouds", "clear", "clear", "overcast", "showers", "showers", "snow"]
     symbol = lambda at: f"'weather-{icons[at % 7]}-symbolic'"
     first = f"(54, 51, {symbol(0)}, 'Partly cloudy')" if now else ""
     of_hours = ", ".join(f"({(13 + at) % 24}, {[55, 57, 57, 55, 52, 50][at % 6]}, {symbol(at + 1)}, 'Some weather')"
                          for at in range(hours))
-    of_days = ", ".join(f"(int64 {1798502400 + 86400 * at}, {high}, {low}, {symbol(at)}, 'Some weather')"
+    of_days = ", ".join(f"(int64 {TODAY + 86400 * at}, {high}, {low}, {symbol(at)}, 'Some weather')"
                         for at, (low, high) in enumerate([(46, 57), (43, 51), (41, 50), (38, 54), (-12, 104)][:days]))
     return (f"(@a(iiss) [{first}], @a(iiss) [{of_hours}], @a(xiiss) [{of_days}], "
             f"'Rivermouth', {json.dumps(source)})")
@@ -986,7 +1040,7 @@ def airpods_calls_only():
             fake.end()
 
 
-CASES = [controls_open, airpods, airpods_calls_only, menu, corners, wired, weather, agents, music, players, odd_players, screens, menu_without_logind]
+CASES = [controls_open, airpods, airpods_calls_only, menu, corners, day_weather, wired, weather, agents, music, players, odd_players, screens, menu_without_logind]
 
 
 def main_loop():

@@ -3295,3 +3295,13 @@ The power readings varied too much from run to run to say what it saves.
 - **Which side:** cutting-edge, for the undocumented files. **The way back:** the switch, or without `lux-agents` all is as before.
 - **Alternatives:** WaveMascot itself; hooks from the start (they change Claude's settings, and Orca has its own on the same events);
   a place in the center (a notch hides it).
+
+## 2026-12-29 · The weather of a day is in the calendar, without a tile
+
+- **Decision (Alex):** the tile with five days under the calendar is gone. Each day with a forecast has its icon left of the number, and
+  the chosen day has icon, high and low to the right of its name ("Today"), above its events. A click there opens the weather app.
+- **Why:** the weather's own pane in the top bar shows the days ahead, so the tile said it twice.
+- **How it behaves:** the name of the day also shows without events or a calendar app, as long as that day has a forecast. The number stays
+  in the middle of its column, and all weeks are equally high. That leaves 12px for the icon, beside numbers of two digits.
+- **Alternatives:** the icon under the number (room for 16px, but weeks with a forecast are 21px higher than others); only removing the tile.
+- **Which side:** stable; the data is the same as before.

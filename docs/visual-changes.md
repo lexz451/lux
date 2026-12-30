@@ -263,18 +263,18 @@ isn't reached.
 
 ### L-19 Weather
 
-State: **built**. A 16px icon and temperature in a button of its own, a five-day
-tile under the calendar. Since 2026-12-29 the button opens a pane, 352px wide, with
-the hours too.
+State: **built**. A 16px icon and temperature in a button of its own. Since 2026-12-29
+it opens a pane, 352px wide, with the hours and days ahead, and the calendar has no
+five-day tile any more: the days ahead have a 12px icon left of the number, and the chosen
+day's is beside its name with the high and the low.
 
 - Data through libgweather, in a process of its own (`lux-weather`). A city from
   its offline list (4349 entries; Berlin is there, Rostock isn't); the forecast
   is for the city's **airport**. Every 30 minutes, 5 after a failure. Nothing is
   asked without a city. Values go after 3 hours.
-- **Differences from the list:** when the values are wide (-12/-23, 104/101), the
-  icons move up beside the weekdays, else the pane got about 25px wider. A day's
+- **Difference from the list:** a day's
   icon is the worst weather lasting a third of its daylight.
-- MET Norway's credit is in the tile's tooltip and, with its link, on the Weather
+- MET Norway's credit is in the tooltip of the chosen day's weather and, with its link, on the Weather
   page of Settings. The US service gives none.
 - **Tried:** the real service for Berlin (Germany) and Berlin (New Hampshire);
   made-up sun, rain, snow at -12 and fog at 104, at 100% and 167%; no network;

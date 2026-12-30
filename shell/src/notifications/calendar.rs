@@ -9,8 +9,10 @@ use std::rc::{Rc, Weak};
 use gtk::accessible::State;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
+use lux_shell::weather;
 
 use crate::card::set_label;
+use crate::forecast;
 
 const DAYS: i32 = 7;
 /// The most weeks a month can be in.
@@ -35,6 +37,8 @@ pub struct Calendar {
     scrolled: Cell<f64>,
     /// The number of events on the days that have any, by `Date::to_unix`.
     events: RefCell<HashMap<i64, usize>>,
+    /// For the days ahead that have a forecast, from today on.
+    weather: RefCell<Vec<weather::Day>>,
     /// Called when another day is chosen, with whether other days are shown.
     changed: RefCell<Option<Changed>>,
 }
@@ -44,6 +48,8 @@ type Changed = Box<dyn Fn(bool)>;
 struct Day {
     button: gtk::Button,
     label: gtk::Label,
+    /// The weather, on days with a forecast.
+    icon: gtk::Image,
     /// Under the number of a day with events.
     dot: gtk::Box,
 }
@@ -108,13 +114,18 @@ impl Calendar {
                 dot.add_css_class("dot");
                 dot.set_halign(gtk::Align::Center);
                 dot.set_valign(gtk::Align::End);
-                let content = gtk::Overlay::new();
-                content.set_child(Some(&label));
-                content.add_overlay(&dot);
+                let number = gtk::Overlay::new();
+                number.set_child(Some(&label));
+                number.add_overlay(&dot);
+                let icon = gtk::Image::new();
+                let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                content.append(&icon);
+                content.append(&number);
                 let day = gtk::Button::new();
                 day.set_child(Some(&content));
                 day.add_css_class("day");
-                day.set_halign(gtk::Align::Center);
+                // The number is in the middle of its column, with or without an icon.
+                day.set_halign(gtk::Align::End);
                 let weak = weak.clone();
                 day.connect_clicked(move |_| {
                     if let Some(this) = weak.upgrade() {
@@ -125,6 +136,7 @@ impl Calendar {
                 Day {
                     button: day,
                     label,
+                    icon,
                     dot,
                 }
             });
@@ -139,6 +151,7 @@ impl Calendar {
                 today: RefCell::new(today),
                 scrolled: Cell::new(0.0),
                 events: RefCell::default(),
+                weather: RefCell::default(),
                 changed: RefCell::default(),
             }
         });
@@ -222,6 +235,20 @@ impl Calendar {
         }
     }
 
+    /// Show the weather on these days.
+    pub fn forecast(&self, days: &[weather::Day]) {
+        if *self.weather.borrow() != days {
+            self.weather.replace(days.to_vec());
+            self.show();
+        }
+    }
+
+    pub fn weather_on(&self, day: &Date) -> Option<weather::Day> {
+        let date = day.to_unix();
+        let weather = self.weather.borrow();
+        weather.iter().find(|day| day.date == date).cloned()
+    }
+
     fn choose_at(&self, at: i32) {
         let day = self.first.borrow().add_days(at);
         if let Ok(day) = day {
@@ -276,7 +303,13 @@ impl Calendar {
         self.month.set_label(&text(&chosen, "%OB"));
         self.year.set_label(&text(&chosen, "%Y"));
         let events = self.events.borrow();
-        for (at, Day { button, label, dot }) in (0..).zip(&self.days) {
+        for (at, day_of) in (0..).zip(&self.days) {
+            let Day {
+                button,
+                label,
+                icon,
+                dot,
+            } = day_of;
             button.set_visible(at < shown);
             let Ok(day) = first.add_days(at) else {
                 continue;
@@ -307,6 +340,15 @@ impl Calendar {
                 1 => name.push_str(", 1 event"),
                 _ => name.push_str(&format!(", {count} events")),
             }
+            let weather = self.weather_on(&day);
+            if let Some(weather) = &weather {
+                name.push_str(", ");
+                name.push_str(&forecast::spoken(weather));
+            }
+            let symbol = weather.map(|weather| weather.icon);
+            let symbol = symbol.filter(|name| !name.is_empty());
+            icon.set_icon_name(symbol.as_deref());
+            icon.set_visible(symbol.is_some());
             set_label(button, &name);
             button.update_state(&[State::Pressed(if is_chosen {
                 gtk::AccessibleTristate::True

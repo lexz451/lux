@@ -1,6 +1,6 @@
-//! The events of the day chosen in the calendar, under it. A click opens one's
-//! details in place, one at a time. They come from lux-events; not there while
-//! that has no answer, as without Evolution Data Server.
+//! The day chosen in the calendar, under it: its weather and its events. A click opens an
+//! event's details in place, one at a time. They come from lux-events; not there while
+//! that has no answer, as without Evolution Data Server. Without the weather too, nothing is.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -12,9 +12,11 @@ use gtk::{gio, glib, pango};
 use lux_shell::clock_format;
 use lux_shell::events::{self, Event, NO_REMINDER};
 use lux_shell::surface::GAP;
+use lux_shell::weather;
 
 use crate::calendar::{Calendar, Date};
 use crate::card::set_label;
+use crate::forecast;
 
 /// How long details take to open, in milliseconds.
 const OPEN: u32 = 180;
@@ -25,7 +27,11 @@ type OpenApp = Rc<dyn Fn(&DesktopAppInfo)>;
 pub struct Events {
     pub root: gtk::Box,
     pub scroll: gtk::ScrolledWindow,
+    /// All but the heading.
+    pub body: gtk::Box,
     heading: gtk::Label,
+    /// Beside the heading.
+    weather: gtk::Box,
     /// In place of the list: that isn't lower than its scrollbar.
     none: gtk::Label,
     list: gtk::Box,
@@ -55,12 +61,17 @@ struct Card {
 impl Events {
     pub fn new(
         calendar: &Rc<Calendar>,
-        open_app: impl Fn(&DesktopAppInfo) + 'static,
+        open_app: impl Fn(&DesktopAppInfo) + Clone + 'static,
     ) -> Rc<Events> {
         let heading = gtk::Label::new(None);
         heading.set_xalign(0.0);
         heading.set_accessible_role(gtk::AccessibleRole::Heading);
-        heading.add_css_class("heading");
+        heading.set_hexpand(true);
+        let weather = forecast::new(open_app.clone());
+        let top = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
+        top.add_css_class("heading");
+        top.append(&heading);
+        top.append(&weather);
         let list = gtk::Box::new(gtk::Orientation::Vertical, GAP);
         let scroll = gtk::ScrolledWindow::new();
         scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
@@ -70,17 +81,22 @@ impl Events {
         let root = gtk::Box::new(gtk::Orientation::Vertical, GAP);
         root.add_css_class("lux-events");
         root.set_visible(false);
-        root.append(&heading);
+        root.append(&top);
+        let body = gtk::Box::new(gtk::Orientation::Vertical, GAP);
+        body.set_visible(false);
+        root.append(&body);
         let none = gtk::Label::new(Some("No events"));
         none.set_xalign(0.0);
         none.add_css_class("none");
-        root.append(&none);
-        root.append(&scroll);
+        body.append(&none);
+        body.append(&scroll);
 
         let this = Rc::new(Events {
             root,
             scroll,
+            body,
             heading,
+            weather,
             none,
             list,
             calendar: Rc::clone(calendar),
@@ -106,6 +122,14 @@ impl Events {
                 && this.root.root().is_some_and(|window| window.is_mapped())
             {
                 this.ask();
+            }
+        });
+        let weak = Rc::downgrade(&this);
+        weather::follow().show_on(&this.weather, move |root, weather| {
+            root.set_tooltip_text(Some(&forecast::about(weather)));
+            if let Some(this) = weak.upgrade() {
+                this.calendar.forecast(&weather.days);
+                this.show();
             }
         });
         this
@@ -153,9 +177,19 @@ impl Events {
 
     fn show(self: &Rc<Self>) {
         let day = self.calendar.chosen();
+        let name = if self.calendar.is_today(&day) {
+            "Today".into()
+        } else {
+            day.format("%a %b %-d").unwrap_or_default()
+        };
+        self.heading.set_label(&name);
+        let weather = self.calendar.weather_on(&day);
+        forecast::show(&self.weather, weather.as_ref());
+
         let known = self.known.borrow();
         let Some(known) = &*known else {
-            self.root.set_visible(false);
+            self.body.set_visible(false);
+            self.root.set_visible(weather.is_some());
             self.built.take();
             return;
         };
@@ -175,13 +209,6 @@ impl Events {
             .as_ref()
             .is_some_and(|(it, ..)| *it == day);
         self.built.replace(now);
-
-        let name = if self.calendar.is_today(&day) {
-            "Today".into()
-        } else {
-            day.format("%a %b %-d").unwrap_or_default()
-        };
-        self.heading.set_label(&name);
 
         // What was open or had the keyboard stays so when the list changes.
         let old = self.cards.take();
@@ -211,8 +238,9 @@ impl Events {
             })
             .collect();
         self.cards.replace(cards);
-        // Last: the pane measures it then.
+        // Last: the pane measures them then.
         self.root.set_visible(true);
+        self.body.set_visible(true);
     }
 
     fn card(
