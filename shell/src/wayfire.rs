@@ -209,6 +209,8 @@ fn parse_shareable(outputs: &[Value], mut views: Vec<Value>) -> Vec<Shareable> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppWindow {
     pub id: i64,
+    /// Its program's, 0 if Wayfire doesn't know.
+    pub pid: u32,
     pub app_id: String,
     pub title: String,
     pub minimized: bool,
@@ -230,8 +232,10 @@ fn parse_app_windows(views: &[Value]) -> Vec<AppWindow> {
         .iter()
         .filter(|view| is_window(view) && view["parent"].as_i64().is_none_or(|id| id < 0))
         .filter_map(|view| {
+            let pid = view["pid"].as_i64().and_then(|pid| pid.try_into().ok());
             Some(AppWindow {
                 id: view["id"].as_i64()?,
+                pid: pid.unwrap_or(0),
                 app_id: text(&view["app-id"]),
                 title: text(&view["title"]),
                 minimized: view["minimized"] == true,

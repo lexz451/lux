@@ -19,6 +19,7 @@ polkit_bin=shell/target/debug/lux-polkit
 locker_bin=shell/target/debug/lux-locker
 weather_bin=shell/target/debug/lux-weather
 events_bin=shell/target/debug/lux-events
+agents_bin=shell/target/debug/lux-agents
 welcome_bin=shell/target/debug/lux-welcome
 tiles_bin=shell/target/debug/lux-tiles
 apps=apps/build/prefix
@@ -33,7 +34,7 @@ if ! id "$user" >/dev/null 2>&1; then
     echo "no user $user: create it with: sudo useradd -m $user && sudo passwd $user" >&2
     exit 1
 fi
-for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$welcome_bin" "$tiles_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
+for f in "$shell_bin" "$dock_bin" "$notifications_bin" "$capture_bin" "$bridge_bin" "$polkit_bin" "$locker_bin" "$weather_bin" "$events_bin" "$agents_bin" "$welcome_bin" "$tiles_bin" "$theme/gtk-4.0/gtk.css" "$theme/gtk-4.0/gtk-see-through.css" "$theme/wayfire/lux-decoration.ini" \
     "$theme/gschema/22_lux-fonts.gschema.override" "$theme/fontconfig/50-lux-fonts.conf" "$theme/gschema/23_lux-icons.gschema.override" \
     "$theme/vicinae/lux.json" "$theme/gtklock/dark.css" "$theme/accents/blue/color" \
     "$compositor/bin/wayfire"; do
@@ -81,6 +82,7 @@ as_user -m 755 "$polkit_bin" "$home/.local/bin/lux-polkit"
 as_user -m 755 "$locker_bin" "$home/.local/bin/lux-locker"
 as_user -m 755 "$weather_bin" "$home/.local/bin/lux-weather"
 as_user -m 755 "$events_bin" "$home/.local/bin/lux-events"
+as_user -m 755 "$agents_bin" "$home/.local/bin/lux-agents"
 as_user -m 755 "$welcome_bin" "$home/.local/bin/lux-welcome"
 as_user -m 755 "$tiles_bin" "$home/.local/bin/lux-tiles"
 # The icons for what Adwaita has none for, if apps/build-icons.sh got them. As luxdev,

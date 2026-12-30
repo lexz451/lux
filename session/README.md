@@ -21,6 +21,7 @@ systemd user units and the Wayfire config.
   `lux-weather` gets the weather for the panel. `lux-events` reads the calendars of
   Evolution Data Server for the notification pane; where that or the version it was
   built with is missing, its unit is skipped.
+  `lux-agents` tells the panel which sessions of Claude Code are open.
   `lux-tray` holds back the apps that open at login until the tray is up.
   `lux-welcome` shows a new user around, once. See below.
   `lux-ibus` runs IBus, only for who types with an input method. See below.

@@ -122,6 +122,18 @@ window.lux-panel.solid {
   -gtk-icon-size: 18px;
   border-radius: 4px;
 }
+/* The agents' face (agents_pane/), in the accent color when one needs the user. */
+.lux-bar > box > .lux-agents {
+  padding: 0 7px;
+}
+.lux-bar > box > .lux-agents.asking {
+  background-color: var(--accent-bg-color);
+  color: var(--lux-on-accent);
+  text-shadow: none;
+}
+.lux-bar > box > .lux-agents.asking:hover {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 85%, black);
+}
 .lux-bar > box > button:hover,
 .lux-bar > box > .lux-tray > button:hover {
   background-color: var(--lux-bar-hover);
@@ -327,6 +339,17 @@ window.lux-panel popover {
 .lux-media .lux-button.flat {
   min-width: 32px;
   min-height: 32px;
+}
+
+/* The agents' pane (agents_pane/). */
+.lux-agents-list > .lux-row {
+  min-height: 48px;
+}
+.lux-agents-list .title {
+  font-weight: 600;
+}
+.lux-agents-list .asking .lux-face {
+  color: var(--accent-color);
 }
 
 /* The weather's pane (weather_pane.rs). */
