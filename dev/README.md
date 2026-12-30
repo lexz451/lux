@@ -72,6 +72,10 @@ GTK 3 windows and the trash follow the accent color, that no file type has anoth
 stays, and that `lux-tiles` touches no home from outside (15 seconds). Run it after a change to `shell/src/tiles` or
 `shell/src/icons.rs`. `--shots DIR` at its end saves pictures.
 
+`dev/bench.sh --shell shell/target/debug --run python3 dev/bench/groups.py shell/target/debug` opens and closes a stack of twelve
+notifications, says how evenly the pictures came, and clicks the cards' small buttons (25 seconds). Run it after a change to
+`shell/src/notifications`, `shell/src/shift.rs` or `lux-glass`. `--shots DIR` at its end saves pictures, `--no-glass` leaves the compositor's blur out.
+
 `dev/bench.sh --shell shell/target/debug --run python3 dev/bench/playing.py shell/target/debug` plays with a made-up gamepad and
 a made-up guitar, in a PipeWire of its own, and looks whether `lux-bridge` would keep the screen on (30 seconds). Run it after a
 change to `shell/src/bridge/playing`, and with a new PipeWire or WirePlumber.

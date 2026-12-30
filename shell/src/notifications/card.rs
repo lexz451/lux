@@ -15,6 +15,9 @@ use crate::image::Picture;
 use crate::markup;
 use crate::notification::Notification;
 use crate::reply::{Draft, Field};
+use crate::rows::UNFOLD;
+use crate::stack::Stack;
+use crate::window::CARD;
 
 /// A card's width: a pane's, without the room at its sides.
 pub const WIDTH: i32 = PANE - 2 * PADDING;
@@ -59,7 +62,8 @@ pub struct Card {
 
 /// What changes in a card.
 struct Parts {
-    card: gtk::Box,
+    /// The others' edges peek out under it.
+    stack: Stack,
     main: gtk::Button,
     expand: gtk::Button,
     close: gtk::Button,
@@ -154,14 +158,7 @@ impl Parts {
 
     fn set_more(&self, more: usize) {
         self.more.set(more);
-        // The others' edges peek out under it, two at most.
-        for (class, on) in [("one-behind", more == 1), ("two-behind", more > 1)] {
-            if on {
-                self.card.add_css_class(class);
-            } else {
-                self.card.remove_css_class(class);
-            }
-        }
+        self.stack.show(more, UNFOLD);
         if more > 0 {
             let spoken = format!("{}. {more} more, press to show them", self.spoken);
             set_label(&self.main, &spoken);
@@ -284,12 +281,14 @@ pub fn new(
         .accessible_role(gtk::AccessibleRole::Alert)
         .build();
     set_label(&root, &item.title);
+    root.add_css_class(CARD);
     // Labels ask for room for all of their text: never more than the card's
     // width, or a long one would widen it. They end in dots instead.
     let clamp = adw::Clamp::new();
     clamp.set_unit(adw::LengthUnit::Px);
     clamp.set_maximum_size(WIDTH);
-    clamp.set_child(Some(&card));
+    let stack = Stack::new(&card, &main);
+    clamp.set_child(Some(&stack));
     root.set_child(Some(&clamp));
     root.add_overlay(&buttons);
 
@@ -297,7 +296,7 @@ pub fn new(
         || plain.contains('\n')
         || main.create_pango_layout(Some(&plain)).pixel_size().0 > room;
     let parts = Rc::new(Parts {
-        card,
+        stack,
         main: main.clone(),
         expand: expand.clone(),
         close: close.clone(),

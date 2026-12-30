@@ -12,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
+use crate::glass::Glass;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -79,7 +80,7 @@ impl Window {
         let window = layer_window(app, "lux-notifications");
         window.set_anchor(Edge::Top, true);
         window.set_anchor(Edge::Right, true);
-        window.set_child(Some(&shift));
+        window.set_child(Some(&Glass::new(&shift)));
         window.set_resizable(false);
 
         let outside = layer_window(app, "lux-notifications-outside");
@@ -463,11 +464,14 @@ impl Window {
     }
 }
 
+/// The class of a whole card: its small buttons lie over its surface, not in it.
+pub const CARD: &str = "lux-whole-card";
+
 /// Whether a widget is one of the surfaces, or in one.
 fn on_surface(widget: &gtk::Widget) -> bool {
     let mut widget = Some(widget.clone());
     while let Some(it) = widget {
-        if it.has_css_class("lux-surface") {
+        if it.has_css_class("lux-surface") || it.has_css_class(CARD) {
             return true;
         }
         widget = it.parent();

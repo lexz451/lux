@@ -12,13 +12,14 @@ use lux_shell::surface::{GAP, REVEAL, SLIDE};
 
 use crate::card::{Card, WIDTH};
 use crate::notification::Notification;
+use crate::stack::RADIUS;
 
 /// How far a row is off the screen.
 const AWAY: f64 = (WIDTH + 3 * GAP) as f64;
 const LEAVE: u32 = 220;
-/// Most rows that slide out at a time; more only go.
-const MOST: usize = 4;
-/// More rows than fit on most screens.
+/// How long a stack takes to open or close, in milliseconds.
+pub const UNFOLD: u32 = 250;
+/// More rows than fit on most screens: any others are just there, or gone.
 const SEEN: usize = 24;
 /// Dragged this far, a card goes.
 const FAR: f64 = 90.0;
@@ -62,6 +63,7 @@ impl Row {
     pub fn new(key: Key, child: &impl IsA<gtk::Widget>) -> Rc<Row> {
         space(child);
         let shift = Shift::new(child);
+        shift.set_shape(GAP, RADIUS);
         let revealer = gtk::Revealer::new();
         revealer.set_child(Some(&shift));
         Rc::new(Row {
@@ -94,9 +96,9 @@ impl Row {
 
     fn come(&self, motion: Motion) {
         let time = match motion {
-            Motion::None | Motion::Reveal => 0,
+            // They do it themselves.
+            Motion::None | Motion::Fade | Motion::Reveal => 0,
             Motion::Slide => SLIDE,
-            Motion::Fade => REVEAL,
         };
         // First: what isn't on the screen isn't animated.
         self.revealer.set_transition_duration(time);
@@ -107,7 +109,11 @@ impl Row {
                 self.shift.set_offset(AWAY);
                 self.shift.slide(0.0, SLIDE, || {});
             }
-            Motion::Fade | Motion::Reveal => {
+            Motion::Fade => {
+                self.shift.set_folded(1.0);
+                self.shift.unfold(true, UNFOLD);
+            }
+            Motion::Reveal => {
                 self.shift.set_hidden(1.0);
                 self.shift.reveal(true, REVEAL, || {});
             }
@@ -226,7 +232,7 @@ impl Rows {
         }
         let crowd = {
             let rows = self.rows.borrow();
-            rows.iter().filter(|row| row.leaving.get()).count() > MOST
+            rows.iter().filter(|row| row.leaving.get()).count() > SEEN
         };
         // In a flood, no time to slide out.
         if crowd || motion == Motion::None {
@@ -236,15 +242,15 @@ impl Rows {
         let time = if motion == Motion::Slide {
             LEAVE
         } else {
-            REVEAL
+            UNFOLD
         };
         row.shift.set_can_target(false);
-        row.revealer.set_transition_duration(time);
-        row.revealer.set_reveal_child(false);
         if motion == Motion::Slide {
+            row.revealer.set_transition_duration(time);
+            row.revealer.set_reveal_child(false);
             row.shift.slide(AWAY, LEAVE, || {});
         } else {
-            row.shift.reveal(false, REVEAL, || {});
+            row.shift.unfold(false, UNFOLD);
         }
         let (this, row) = (Rc::clone(self), Rc::clone(row));
         glib::timeout_add_local_once(Duration::from_millis(u64::from(time) + 30), move || {
@@ -306,7 +312,7 @@ impl Rows {
                     let row = make(key);
                     // Not out of sight, below the screen.
                     let motion = match motion(&row, true) {
-                        Motion::Reveal if place >= SEEN => Motion::None,
+                        Motion::Reveal | Motion::Fade if place >= SEEN => Motion::None,
                         motion => motion,
                     };
                     self.insert(&row, self.last_leaving(after).as_ref(), motion);
