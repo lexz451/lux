@@ -3294,3 +3294,17 @@ The power readings varied too much from run to run to say what it saves.
 - **Why:** all of Alex's sessions run in Orca, which shows them, notifies when one is done or needs the user, and answers permission
   requests through a hook of its own. The next steps would have done the same a second time.
 - **To build on, if it's wanted again:** commit `013fb86`. It read the files Claude Code keeps for each session, which aren't documented.
+
+## 2026-12-30 · The screen stays on while someone plays
+
+- **Decision:** `lux-bridge` holds off idle at logind while a gamepad moves or an instrument is heard, until a minute after.
+- **Why:** Wayfire only knows mice, keyboards and the like, so the screen locked in the middle of a song.
+- **For a gamepad:** the kernel's joystick devices, which logind lets the user at the screen read. A stick has to go a quarter of its way.
+- **For an instrument:** the peaks of each tenth of a second, where a program already records from. Playing is louder than -50 dB and
+  goes up and down by 6 dB within ten seconds; a Scarlett Solo with nobody playing measured -114 dB.
+- **What it leaves alone:** it only watches after 30 seconds without mouse and keyboard, so it isn't connected in normal
+  work. Its links are passive and its node async, so nobody's sound waits for it. It never opens a microphone that no program uses.
+- **What it costs:** talking near a microphone that a program records keeps the screen on too.
+- **Alternatives:** no lock for as long as AmpliTube is open (it would never lock when left open); a list of programs (always
+  incomplete); gamepads as input in Wayfire (then moving one would also wake apps, and a guitar still wouldn't count).
+- **Which side:** stable; without it everything locks as before.

@@ -152,8 +152,9 @@ Built nested in the host's desktop session, in `lux-dev`.
   - An installer that creates a user. The image has none.
 - Wine and Proton, up to date and configured, so Windows games and programs
   (AmpliTube is the test) run out of the box. See `decisions.md`. To solve with it:
-  - A guitar or a gamepad doesn't count as input, so the screen locks while
-    someone plays.
+  - A guitar or a gamepad doesn't count as input, so the screen locked while
+    someone played: built 2026-12-30 (`session/README.md`, "Lock screen"), tested only with a made-up
+    gamepad and guitar. Still open: a real one of each.
   - The tray has no XEmbed, which Wine's tray icons use.
   - X11 windows are soft on scaled screens (`session/README.md`, Displays).
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
@@ -178,13 +179,12 @@ Asked for by Alex on 2026-12-28 and 2026-12-29.
 
 Decided 2026-12-29 (`decisions.md`, "App icons on tiles"). Each step works alone.
 
-1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`), tested only in headless sessions. Alex said yes to the look on
-   2026-12-29. Still open: some days of use, a first login on the image, and the logos, before anything is published.
+1. **App icons on tiles:** built 2026-12-29 (`lux-tiles`). Alex has seen them on a real screen, and they're good. Still open: some days of use, a first login on the image, and the logos, before anything is published.
 2. **Folders, file types and drives**, folders in the accent color: built 2026-12-29 (`theme/README.md`, "Folders and
-   files"), tested only in headless sessions. Still open: Alex's look at them on a real screen, and real drives and phones.
+   files"). Alex has seen them on a real screen, and they're good. Still open: real drives and phones.
 3. **Symbols** for the panel, menus and buttons, in one line width: built 2026-12-29, before step 2, because Alex saw
-   Adwaita's in the command center (`theme/README.md`, "Symbols"). Tested only in headless sessions. Still open: Alex's
-   look at them on a real screen, and the lock and login screens on the image.
+   Adwaita's in the command center (`theme/README.md`, "Symbols"). Alex has seen them on a real screen, and
+   they're good. Still open: the lock and login screens on the image.
 
 ### A faster Alt+Tab: what is left to try
 
@@ -219,6 +219,12 @@ and Kiwi Weather.
 ### `dev/check-lock.sh` sometimes fails before its first case
 
 Seen once, 2026-12-29: `rpm` ended with status 3 while the container was starting. The next runs were fine. Cause not found.
+
+### AirPods: they don't reach far
+
+- **What is seen:** on the AMD workstation the sound drops out at a short distance. Battery and noise control work since 2026-12-29.
+- **Tried:** none of the settings of BlueZ and PipeWire helped.
+- **Next:** another Bluetooth adapter, away from the computer's case. That needs buying one.
 
 ### AmpliTube: what is left
 

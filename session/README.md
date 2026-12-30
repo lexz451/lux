@@ -17,7 +17,7 @@ systemd user units and the Wayfire config.
   `lux-polkit` (`shell/README.md`) shows the password window when an app asks for
   admin rights; `lux-idle` and `lux-lock` are the lock screen's.
   `lux-bridge` applies the mouse, touchpad and keyboard settings, passes the
-  accent color to apps and Vicinae, and keeps the screen on for apps that ask.
+  accent color to apps and Vicinae, and keeps the screen on for apps that ask and while someone plays.
   `lux-weather` gets the weather for the panel. `lux-events` reads the calendars of
   Evolution Data Server for the notification pane; where that or the version it was
   built with is missing, its unit is skipped.
@@ -289,6 +289,12 @@ Video players and web pages that ask for it hold the lock off, as does
 Wayfire, or `org.freedesktop.ScreenSaver` on D-Bus, which is `lux-bridge`. They also keep a locked screen
 from going dark and the computer from sleeping, as does
 `systemd-inhibit --what=sleep` for the sleep alone.
+
+Playing with a gamepad or a guitar holds the lock off too, until a minute after the last move or note; then the whole
+time counts again. After half a minute without mouse and keyboard, `lux-bridge` looks at gamepads, and at how loud it is where
+a program already records from, such as AmpliTube (`shell/src/bridge/playing/`). It opens no microphone by itself and keeps no
+sound. Steady hum doesn't count, nor does music from the speakers alone. A screen that's locked already stays locked. Singing or talking into a
+microphone that a program records counts as well.
 
 ### The new lock screen
 
