@@ -98,7 +98,20 @@ const CSS: &str = "
 .lux-calendar .day {
   font-weight: normal;
 }
-.lux-calendar .day.other-month label {
+/* The columns are 50px wide: the number has the middle 28, and the icon what is left of it,
+   up to the digits. */
+.lux-calendar .day {
+  margin-right: 11px;
+}
+.lux-calendar .day label {
+  min-width: 28px;
+}
+.lux-calendar .day image {
+  -gtk-icon-size: 12px;
+  margin: 0 -4px 0 3px;
+}
+.lux-calendar .day.other-month label,
+.lux-calendar .day.other-month image {
   opacity: max(75%, var(--dim-opacity));
 }
 .lux-calendar .day.chosen {
@@ -141,15 +154,11 @@ const CSS: &str = "
 }
 
 .lux-forecast {
-  margin-top: 8px;
-  padding: 7px 4px;
-  background: var(--lux-fill);
-  border-radius: var(--lux-card-radius);
-  font-size: 0.818rem;
   font-feature-settings: \"tnum\";
+  font-weight: normal;
 }
 .lux-forecast label {
-  line-height: calc(1.334 * var(--lux-line-height, 1));
+  font-size: 1rem;
 }
 .lux-forecast .high {
   font-weight: 600;
