@@ -1,0 +1,34 @@
+diff --git a/crates/tray-host/src/atoms.rs b/crates/tray-host/src/atoms.rs
+index ad35a78..19f3802 100644
+--- a/crates/tray-host/src/atoms.rs
++++ b/crates/tray-host/src/atoms.rs
+@@ -11,6 +11,8 @@ x11rb::atom_manager! {
+         _XEMBED_INFO,
+         _NET_WM_NAME,
+         _NET_WM_ICON,
++        _NET_WM_WINDOW_TYPE,
++        _NET_WM_WINDOW_TYPE_NOTIFICATION,
+         UTF8_STRING,
+         // Private atom used to wake the blocking event loop for shutdown.
+         _XEMBSNI_WAKEUP,
+diff --git a/crates/tray-host/src/host.rs b/crates/tray-host/src/host.rs
+index 3b5941c..58cb849 100644
+--- a/crates/tray-host/src/host.rs
++++ b/crates/tray-host/src/host.rs
+@@ -334,6 +334,16 @@ impl TrayHost {
+             b"xembsni tray container",
+         )?;
+ 
++        // A compositor may give the keyboard to override-redirect windows that don't say
++        // what they are (wlroots does): the user would type into nothing.
++        self.conn.change_property32(
++            PropMode::REPLACE,
++            container,
++            self.atoms._NET_WM_WINDOW_TYPE,
++            AtomEnum::ATOM,
++            &[self.atoms._NET_WM_WINDOW_TYPE_NOTIFICATION],
++        )?;
++
+         self.conn.reparent_window(icon, container, 0, 0)?;
+         self.conn
+             .composite_redirect_window(icon, Redirect::AUTOMATIC)?;
