@@ -90,6 +90,28 @@ pub async fn new(bus: String, path: String) -> Result<Rc<Item>, glib::Error> {
     Ok(item)
 }
 
+/// Where a menu of this icon belongs, on all screens together: at its left edge, right
+/// under the panel.
+fn below(button: &gtk::Widget) -> (i32, i32) {
+    let place = || {
+        let window = button.root().and_downcast::<gtk::Window>()?;
+        let monitor =
+            gtk::prelude::WidgetExt::display(&window).monitor_at_surface(&window.surface()?)?;
+        let left = button.compute_bounds(&window)?.x() as i32;
+        let area = monitor.geometry();
+        let left = left.clamp(0, area.width() - 1);
+        Some((area.x() + left, area.y() + window.height()))
+    };
+    place().unwrap_or_default()
+}
+
+/// Close the icons behind the arrow: the app's window or menu needs the keyboard (area.rs).
+fn fold(button: &gtk::Widget) {
+    if let Some(folded) = button.ancestor(gtk::Popover::static_type()) {
+        folded.downcast::<gtk::Popover>().unwrap().popdown();
+    }
+}
+
 impl Item {
     /// A button for one more panel.
     pub fn button(self: &Rc<Self>) -> gtk::Button {
@@ -129,11 +151,12 @@ impl Item {
                 if is_menu && has_menu {
                     this.show_menu(&popover);
                 } else {
-                    call(&this.proxy, "Activate", (0i32, 0i32).to_variant());
-                    // The app's window needs the keyboard (area.rs).
-                    if let Some(folded) = button.ancestor(gtk::Popover::static_type()) {
-                        folded.downcast::<gtk::Popover>().unwrap().popdown();
-                    }
+                    call(
+                        &this.proxy,
+                        "Activate",
+                        below(button.upcast_ref()).to_variant(),
+                    );
+                    fold(button.upcast_ref());
                 }
             }
         ));
@@ -146,18 +169,26 @@ impl Item {
             self,
             #[weak]
             popover,
-            move |gesture, _, _, _| match gesture.current_button() {
-                gdk::BUTTON_SECONDARY => {
-                    if this.props.borrow().menu.is_some() {
-                        this.show_menu(&popover);
-                    } else {
-                        call(&this.proxy, "ContextMenu", (0i32, 0i32).to_variant());
+            move |gesture, _, _, _| {
+                let Some(button) = gesture.widget() else {
+                    return;
+                };
+                match gesture.current_button() {
+                    gdk::BUTTON_SECONDARY => {
+                        if this.props.borrow().menu.is_some() {
+                            this.show_menu(&popover);
+                        } else {
+                            // The app opens a menu of its own there.
+                            call(&this.proxy, "ContextMenu", below(&button).to_variant());
+                            fold(&button);
+                        }
                     }
+                    gdk::BUTTON_MIDDLE => {
+                        let place = below(&button).to_variant();
+                        call(&this.proxy, "SecondaryActivate", place);
+                    }
+                    _ => {}
                 }
-                gdk::BUTTON_MIDDLE => {
-                    call(&this.proxy, "SecondaryActivate", (0i32, 0i32).to_variant());
-                }
-                _ => {}
             }
         ));
         button.add_controller(click);

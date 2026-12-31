@@ -57,6 +57,10 @@ they do without the plugin.
 `dev/bench.sh --run python3 dev/bench/paste.py` pastes into a terminal there, with its menu and with the
 keyboard (15 seconds). Run it after a change to `lux-menu-paste` or `lux-mac-keys`, and with a new Wayfire or wlroots.
 
+`dev/bench.sh --xwayland --shell shell/target/debug --run python3 dev/bench/x11-tray.py shell/target/debug` starts a Windows program with a
+tray icon: that it shows, its clicks and menu work, and the keyboard stays where it was (35 seconds). Run it after a change to
+`shell/src/tray`, `lux-x11-menus` or `apps/build-xembsni.sh`, and with a new Wayfire, wlroots or Wine.
+
 `dev/bench.sh --xwayland --run python3 dev/bench/x11-paste.py` copies in a Wayland program and pastes in X11 ones,
 also in a Windows program if the host has Wine and the toolbox `mingw64-gcc` (40 seconds). Run it after a change to
 `lux-x11-paste`, and with a new Wayfire, wlroots or Wine. `--without` at its end turns the plugin off, to see it fail.

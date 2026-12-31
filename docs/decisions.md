@@ -3325,3 +3325,19 @@ The power readings varied too much from run to run to say what it saves.
 - **Depends on:** how GTK finds these places (`gsk/gskblurutils.c`, 4.24.2). If that changes, the notifications have no blur.
 - **Way back:** `--lux-glass` for `window.lux-pane` in `notifications/style.rs`.
 - **Alternatives:** no fading (as slow); GTK's other renderer (slower); the places over Wayfire's IPC (a picture late).
+
+## 2026-12-30 · Tray icons of Windows programs: xembsni, and a plugin for their menus
+
+- **Decision:** Wine's tray icons (XEmbed, X11's old way) reach the panel through [xembsni](https://github.com/jmylchreest/xembsni), which turns them
+  into StatusNotifierItems. Lux builds it, pinned, with one patch. Cutting-edge: it's from July 2026, without a release.
+- **Why this one:** Rust, about 2,000 lines, X11 and D-Bus only, tested upstream with a program like Wine's. Read before it was run.
+- **The patch:** its hidden windows say what they are. wlroots gave them the keyboard otherwise, and the user typed into nothing.
+- **Menus open under the icon.** Upstream calls that impossible on Wayland, but Wine 12 takes the place from the click it's sent. Our panel
+  sent every program 0, 0 as the place; now it's the icon's.
+- **Menus close again** through a plugin of ours, `lux-x11-menus` (`compositor/README.md`). Giving the menu the keyboard was tried first: Wine declines it.
+- **Only where Wine or Steam is installed:** it keeps Xwayland running, about 60 MB (measured); it takes 5 MB itself.
+- **Known limits:** the menu looks as Windows draws it. After a crash of xembsni, Wine sometimes offers a window that doesn't exist, and the icon comes
+  back only with the program. Wine draws the icon at 20 pixels, a little soft on a scaled screen.
+- **Way back:** `systemctl --user mask lux-x11-tray`, and the plugin out of `session/wayfire.ini`.
+- **Alternatives:** KDE's xembedsniproxy (needs KWindowSystem and Qt, and knows KWin); a tray of our own in the panel (as much code, for the same);
+  waiting for Wine to do it itself (open for years).

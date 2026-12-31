@@ -13,7 +13,7 @@ Wants=lux-shell.service lux-dock.service lux-notifications.service lux-vicinae.s
 Wants=lux-rfkill.service
 Wants=lux-bridge.service lux-idle-reload.path
 Wants=lux-weather.service lux-events.service
-Wants=lux-pods.service
+Wants=lux-pods.service lux-x11-tray.service
 Wants=lux-tiles.service lux-tiles.path
 # Only at a new user's first login.
 Wants=lux-welcome.service

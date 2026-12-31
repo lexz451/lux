@@ -127,6 +127,12 @@ if [ -e "$apps/bin/pods" ]; then
 else
     echo "no Pods: build it with apps/build-pods.sh for the battery and noise control of AirPods" >&2
 fi
+# What brings the tray icons of Windows programs to the panel, if apps/build-xembsni.sh built it.
+if [ -e "$apps/bin/xembsni" ]; then
+    as_user -m 755 "$apps/bin/xembsni" "$home/.local/bin/xembsni"
+else
+    echo "no xembsni: build it with apps/build-xembsni.sh for the tray icons of Windows programs" >&2
+fi
 as_user -m 755 session/lux-session "$home/.local/bin/lux-session"
 as_user -m 755 dev/check-calendars.py "$home/.local/bin/check-calendars"
 # The lock screen: its script, layout, styles and picture.

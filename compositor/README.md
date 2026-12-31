@@ -322,6 +322,17 @@ that one message from arriving. No options.
 - `dev/bench/x11-drop.py` tests it. It can go once `--without` passes there too, with a new wlroots.
 - **At a new release** of wlroots: look at `seat_handle_drag_focus` in `xwayland/selection/dnd.c`.
 
+## lux-x11-menus
+
+Closes the menus that Wine and other X11 programs open from a tray icon (`apps/build-xembsni.sh`), at Escape or a click elsewhere.
+X11 programs don't hear of either while none of their windows has the keyboard, so the menu would stay.
+
+- The menu gets a click just outside of it, sent to its window alone. Nothing else hears of it, and what was clicked gets its own click.
+- Sending it needs a connection to Xwayland of its own, in a thread: Wayfire must never wait for Xwayland, which may be waiting for it.
+- Windows that say they're a tooltip, notification or splash screen are left alone, and programs with the keyboard in one of their windows.
+- `dev/bench/x11-tray.py` tests it. It can go when Wine gives its icons to the panel itself
+  ([bug 53572](https://bugs.winehq.org/show_bug.cgi?id=53572)).
+
 ## lux-x11-paste
 
 What was copied in another program can be pasted into Wine programs. Wine asks what there is only

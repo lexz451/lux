@@ -95,7 +95,7 @@ for stage in compositor shell vicinae settings din kiwi penguin google-drive; do
         esac
     done < "$work/$stage.lines"
 done
-for step in compositor shell settings install satty pods gtklock icons symbols vicinae din kiwi penguin google-drive; do
+for step in compositor shell settings install satty pods xembsni gtklock icons symbols vicinae din kiwi penguin google-drive; do
     [ -e "$work/done/$step" ] || { echo "check-copies: didn't find where the image does this: $step" >&2; exit 1; }
 done
 echo "check-copies: all there"

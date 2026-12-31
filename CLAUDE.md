@@ -114,6 +114,8 @@ The reasons are in `docs/decisions.md`. Don't change these without asking.
 - **AirPods:** Pods, built by Lux and a process of its own (`lux-pods.service`), reads their battery and sets noise control
   for the command center. Its microphone, notifications and tray icon stay off. Never start it outside the real session: it would
   reach the real AirPods. `lux-bridge` asks for the music connection when headphones come back for calls only.
+- **Tray:** the panel shows StatusNotifierItems. Icons of Wine and old X11 programs become such through xembsni, built by Lux with a patch
+  (`lux-x11-tray.service`, only where Wine or Steam is installed); the `lux-x11-menus` plugin closes their menus.
 - **Apps:** native packages only, from Fedora, another repository or built by Lux.
   Flathub is only a list to find apps in. No Flatpak on the image, and none suggested to
   users. Users can always install any RPM package they want: choose nothing that stops
@@ -359,6 +361,12 @@ Build Pods, for the battery and noise control of AirPods (once, about a minute; 
 
 ```sh
 apps/build-pods.sh
+```
+
+Build xembsni, for the tray icons of Windows programs (once, about 20 seconds; optional):
+
+```sh
+apps/build-xembsni.sh
 ```
 
 Get MoreWaita, the icons under the tiles (once, a few seconds; without it more apps

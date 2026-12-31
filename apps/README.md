@@ -8,6 +8,7 @@ built in a toolbox and never installed to `/usr`.
 | --- | --- | --- |
 | `build-satty.sh` | Satty, the screenshot editor | yes |
 | `build-pods.sh` | Pods, the battery and noise control of AirPods, without the pictures of its tray icon | yes |
+| `build-xembsni.sh` | xembsni, tray icons of Windows and old X11 programs in the panel, with a patch (`patches/xembsni/`). It names its license, MIT or Apache-2.0, but has no file with it yet | yes |
 | `build-icons.sh` | MoreWaita, icons for what Adwaita has none for: only its pictures, nothing of it is run | yes |
 | `build-gtklock.sh` | gtklock, the lock screen's program, with patches (`patches/gtklock/`) | yes |
 | `build-wineasio.sh` | WineASIO, low-latency sound for Windows music programs, with a patch (`patches/wineasio/`) | not yet |

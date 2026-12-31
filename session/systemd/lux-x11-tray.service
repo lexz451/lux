@@ -1,0 +1,22 @@
+# Tray icons of Windows programs (Wine) and old X11 programs in the panel: xembsni, if
+# apps/build-xembsni.sh built it. The plugin lux-x11-menus closes their menus.
+[Unit]
+Description=Tray icons of Windows programs
+PartOf=lux-session.target
+After=graphical-session-pre.target lux-shell.service
+# Never in another desktop of the same user, which has a tray of its own.
+ConditionEnvironment=LUX_SESSION=1
+# A crash loop stops at the fifth start within a minute.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+# Without it the unit is skipped, not failed. Nor where nothing needs it: it keeps Xwayland
+# running, which takes about 60 MB.
+ExecCondition=/bin/sh -c 'command -v xembsni >/dev/null && { command -v wine || command -v steam; } >/dev/null'
+ExecStart=/usr/bin/env xembsni
+Environment=RUST_LOG=warn
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+NoNewPrivileges=yes

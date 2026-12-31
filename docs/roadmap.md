@@ -155,7 +155,8 @@ Built nested in the host's desktop session, in `lux-dev`.
   - A guitar or a gamepad doesn't count as input, so the screen locked while
     someone played: built 2026-12-30 (`session/README.md`, "Lock screen"), and Alex played a
     real guitar past the lock time that day. Still open: a real gamepad, tested only with a made-up one.
-  - The tray has no XEmbed, which Wine's tray icons use.
+  - Tray icons of Windows programs: built 2026-12-30 (`decisions.md`). Still open: a real program with one, the menu's
+    look (Windows' own, small on scaled screens), and that an icon may stay away after a crash of the bridge.
   - X11 windows are soft on scaled screens (`session/README.md`, Displays).
 - Sound for hi-fi listening and musicians' work: done 2026-12-23
   (`session/sound/`, Settings > Sound). Still open: trying it on a real interface
